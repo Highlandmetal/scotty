@@ -22,9 +22,13 @@ Run this after every revision without being asked. Change nothing during an audi
    dozen fasteners means parts are floating.
 4. **Real parts.** List every stand-in, every bought part without a current price, every made part nobody could make
    as drawn (a tube drawn with a kink it cannot take, a pocket no tool reaches).
-5. **Loads.** For each load-carrying part, write the load, how you got it, and the margin. Check a first estimate a
-   second way before trusting it.
-6. **Requirements.** Read the sheet again. Is every `must_keep` still there? Is it still for the right user?
+5. **Where the parts come from.** Run `screen_makers` before any order, with each maker's group (parent, brands): a
+   listed parent can stand behind an unlisted maker. Then by hand: each radio a certified module with its antenna on
+   the grant, stock and lead times for the long-lead parts, export permits (a thermal camera over 9 Hz needs one in
+   Canada), the flying rules at the design's mass, and whether the buyers follow NDAA-style rules.
+6. **Loads.** For each load-carrying part, write the load, how you got it, and the margin. Check a first estimate a
+   second way before trusting it. Stack the tolerances of every fit that must lock, seat or clear (`stacks`).
+7. **Requirements.** Read the sheet again. Is every `must_keep` still there? Is it still for the right user?
 
 ## The simplify pass
 

@@ -42,6 +42,8 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `root` | the part everything else is held to (default: the first part) |
 | `qty`, `mass_g`, `price` | count, and mass and price of one |
 | `maker`, `url`, `checked` | bought parts: who makes it, where to buy it, the date the price and stock were checked |
+| `maker_group` | the maker's parent and brands, for `screen_makers`: `["Wingtech"]` for Nexperia |
+| `radio`, `cert` | a part that transmits, and its certification (`"FCC ID 2AHMR-ELRS"`, `"IC 26467-..."`) |
 | `material`, `process` | made parts |
 | `placeholder` | true while the shape is a stand-in |
 | `features` | what the part provides, matched against `requirements.must_keep` |
@@ -89,3 +91,20 @@ several bodies), or a stand-in box size; optional offset |
 
 A device stands for any of its pins except ground; name a pin to be exact. `to` as a list means any of them. A link
 that no circuit carries is reported with what its leads reach instead.
+
+## Compass, tolerances, centre of mass
+
+- A compass device has `"compass": true` and `at` (its sensor's position). Give each lead that carries real current
+  its `amps` at full load, flowing from its `from` to its `to`. The field the leads put on the compass is checked
+  against 30 % of the Earth's (`requirements.compass_limit_ut`, default 15 uT). Steel and magnets are not counted.
+- `stacks` are the fits that must lock, seat or clear. Each dimension has `nom`, `tol` (±) and `sign` (+1 if it adds
+  to the gap, -1 if it takes away); the stack has `min` and/or `max`:
+
+```json
+"stacks": [{"id": "latch_seat", "what": "the pin's seat over the servo's target",
+            "dims": [{"name": "drum notch", "nom": 5.0, "tol": 0.15}, {"name": "pin tip", "nom": 4.6, "tol": 0.1, "sign": -1}],
+            "min": 0.2}]
+```
+
+- `requirements.cg_mm` limits the centre of mass, axis by axis: `{"x": [-5, 0]}`. Blender works it out from each
+  drawn part's `mass_g` at its solid's centroid.

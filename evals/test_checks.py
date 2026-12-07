@@ -117,6 +117,14 @@ CASES = [  # name, the real fault it repeats, the change, the codes that must co
      lambda d: (with_plug(d), d["links"].append(dict(id="S1", **{"from": "fc", "to": "gimbal"}))), {"link_part_missing"}),
     ("lead_hangs_free", "a 300 mm lead with no tie mounts on a vibrating airframe",
      lambda d: lead(d, "servo_sig").update(pts=[[0, 0, 0], [300, 0, 0]], bought_mm=400), {"lead_unsupported"}),
+    ("radio_without_cert", "the Scout's receiver picked before checking it has an ISED number",
+     lambda d: part(d, "gps").update(radio=True), {"radio_uncertified"}),
+    ("stack_rejects", "the Scout's latch seat once print tolerances are stacked",
+     lambda d: d.update(stacks=[dict(id="seat", dims=[dict(nom=5.0, tol=0.2), dict(nom=4.6, tol=0.2, sign=-1)], min=0.2)]),
+     {"stack_fails"}),
+    ("stack_worst_case_only", "a stack that holds statistically, not at its worst",
+     lambda d: d.update(stacks=[dict(id="seat", dims=[dict(nom=5.0, tol=0.12), dict(nom=4.6, tol=0.12, sign=-1)], min=0.2)]),
+     {"stack_worst_case"}),
 ]
 
 
@@ -171,6 +179,18 @@ def test_ties_hold_a_long_lead():
     d = clean()
     lead(d, "servo_sig").update(pts=[[0, 0, 0], [300, 0, 0]], bought_mm=400, ties=[[100, 1, 0], [200, -1, 0]])
     assert checks.check(d, TODAY) == []
+
+
+def test_compass_field():
+    """30 A in a long straight lead 80 mm from the compass is 75 uT (mu0 I / 2 pi d); its return laid 1 mm beside it
+    cancels nearly all of it (the Scout's S6: the pack's leads near the GPS mast)."""
+    d = dict(devices=dict(gps=dict(compass=True, at=[0, 80, 0])),
+             leads=[dict(id="pack_pos", amps=30, pts=[[-5000, 0, 0], [5000, 0, 0]])])
+    f = checks.compass(d)
+    field = float(f[0]["msg"].split(" uT")[0])
+    assert f[0]["code"] == "compass_interference" and abs(field - 75.0) < 0.5, f
+    d["leads"].append(dict(id="pack_neg", amps=30, pts=[[5000, 1, 0], [-5000, 1, 0]]))
+    assert checks.compass(d) == []
 
 
 def test_5v_on_3v3_is_a_safety_finding():

@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import checks
+from . import checks, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -32,6 +32,14 @@ def check_design(design_path: str) -> dict:
     Run it after every change to the design."""
     d = checks.load(design_path)
     return dict(findings=checks.check(d), scorecard=checks.scorecard(d))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))
+def screen_makers(design_path: str, refresh: bool = False) -> dict:
+    """Screen every bought part's maker (and its maker_group: parent, brands) against the US, Canadian, EU and UK
+    sanctions and export lists, downloaded from the governments' own sites. A hit is a name match: read the listed
+    party before acting. Run it before every order. Only public lists are downloaded; nothing about the design is sent."""
+    return supply.screen_design(design_path, refresh)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Assemble in Blender", read_only_hint=False, destructive_hint=False))

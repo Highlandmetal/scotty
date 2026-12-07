@@ -18,6 +18,8 @@ CURVE = 1.05            # a real lead is about 5 % longer than the straight runs
 WANDER = 1.8            # route length over the straight line
 SPAN_MM = 100.0         # longest run of a lead between ties: the speed jet's clip rule (a tie mount at least every 100 mm)
 STALE_DAYS = 90
+EARTH_UT = 50.0         # the Earth's field, roughly, in microtesla
+COMPASS_UT = 0.3 * EARTH_UT   # ArduPilot's compassmot: interference under 30 % of the Earth's field is acceptable
 
 
 def load(path):
@@ -227,6 +229,70 @@ def circuits(d):
     return out
 
 
+def stacks(d):
+    """Tolerance stacks (the Scout's latch): each gap from its dimensions, as drawn, at root-sum-square and worst case."""
+    out = []
+    for s in d.get("stacks", []):
+        nom = sum(x.get("sign", 1) * x["nom"] for x in s["dims"])
+        rss = math.sqrt(sum(x["tol"] ** 2 for x in s["dims"]))
+        worst = sum(x["tol"] for x in s["dims"])
+        what = f'{s["what"]}: ' if s.get("what") else ""
+        for key, sign in (("min", -1), ("max", 1)):
+            if key not in s:
+                continue
+            past = lambda v: v < s[key] if sign < 0 else v > s[key]
+            say = f'{"under" if sign < 0 else "over"} {s[key]:g}'
+            if past(nom):
+                out.append(finding("stack_fails", "function", s["id"], f"{what}{nom:.3f} as drawn, {say}"))
+            elif past(nom + sign * rss):
+                out.append(finding("stack_fails", "function", s["id"],
+                                   f"{what}{nom:.3f} ± {rss:.3f} (root-sum-square) goes {say}: expect rejects"))
+            elif past(nom + sign * worst):
+                out.append(finding("stack_worst_case", "improve", s["id"],
+                                   f"{what}only the worst case ({nom + sign * worst:.3f}) goes {say}"))
+    return out
+
+
+def _segment_ut(a, b, p, amps):
+    """The field (microtesla, a vector) at p from a straight current from a to b (mm): Biot-Savart for a segment."""
+    r1 = [a[i] - p[i] for i in range(3)]
+    r2 = [b[i] - p[i] for i in range(3)]
+    n1, n2 = math.dist(a, p), math.dist(b, p)
+    dot = sum(r1[i] * r2[i] for i in range(3))
+    den = n1 * n2 * (n1 * n2 + dot)
+    if den < 1e-9:
+        return [0.0, 0.0, 0.0]
+    cross = [r1[1] * r2[2] - r1[2] * r2[1], r1[2] * r2[0] - r1[0] * r2[2], r1[0] * r2[1] - r1[1] * r2[0]]
+    k = 100.0 * amps * (n1 + n2) / den               # mu0/4pi = 1e-7 T m/A, lengths in mm, out in uT
+    return [k * c for c in cross]
+
+
+def compass(d):
+    """The field the leads' currents put on each compass, at full current (the Scout's S6). A lead's `amps` flow from its
+    `from` to its `to`, so a pair laid side by side cancels and one laid apart does not."""
+    out, limit = [], d.get("requirements", {}).get("compass_limit_ut", COMPASS_UT)
+    for dev, v in d.get("devices", {}).items():
+        if not v.get("compass") or "at" not in v:
+            continue
+        total, each = [0.0, 0.0, 0.0], []
+        for lead in d.get("leads", []):
+            pts = lead.get("pts") or []
+            if not lead.get("amps") or len(pts) < 2:
+                continue
+            b = [0.0, 0.0, 0.0]
+            for p, q in zip(pts, pts[1:]):
+                b = [x + y for x, y in zip(b, _segment_ut(p, q, v["at"], lead["amps"]))]
+            total = [x + y for x, y in zip(total, b)]
+            each.append((math.hypot(*b), lead.get("id", "?")))
+        field = math.hypot(*total)
+        if field > limit:
+            worst = ", ".join(f"{i} {x:.1f}" for x, i in sorted(each, reverse=True)[:3])
+            out.append(finding("compass_interference", "function", dev,
+                               f"{field:.1f} uT from the leads at full current ({limit:g} allowed; the Earth's is about "
+                               f"{EARTH_UT:g}); most from {worst}: lay each lead beside its return, twist them, or move it"))
+    return out
+
+
 def fastening(d):
     """A 'held by' table: every part is held by something that leads back to the root part. Touching is not held."""
     out, parts = [], {p["id"]: p for p in d.get("parts", [])}
@@ -271,6 +337,9 @@ def parts_list(d, today=None):
                 out.append(finding("no_source", "improve", i, f"bought part without {', '.join(miss)}"))
             elif (today - date.fromisoformat(p["checked"])).days > STALE_DAYS:
                 out.append(finding("price_stale", "improve", i, f'price and stock last checked {p["checked"]}'))
+            if p.get("radio") and not p.get("cert"):
+                out.append(finding("radio_uncertified", "function", i, "a radio with no certification on the list (FCC ID, "
+                                   "ISED number): a product needs a certified module with an antenna on its grant"))
         elif not p.get("fastener"):
             miss = [k for k in ("material", "process") if k not in p]
             if miss:
@@ -318,7 +387,7 @@ def scorecard(d):
 
 
 def check(d, today=None):
-    f = wiring(d) + circuits(d) + fastening(d) + parts_list(d, today) + requirements(d)
+    f = wiring(d) + circuits(d) + compass(d) + stacks(d) + fastening(d) + parts_list(d, today) + requirements(d)
     return sorted(f, key=lambda x: LEVELS.index(x["level"]))
 
 

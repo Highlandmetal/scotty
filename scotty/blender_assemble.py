@@ -102,10 +102,13 @@ class Solid:
         self.shells = [BVHTree.FromPolygons(self.verts, [[v.index for v in f.verts] for f in body]) for body in shells(bm)]
         self.volume = abs(bm.calc_volume())
         self.closed = all(e.is_manifold for e in bm.edges)
+        tets = [(a.dot(b.cross(c)) / 6, (a + b + c) / 4) for a, b, c in ((v.co for v in f.verts) for f in bm.faces)]
         bm.free()
         self.lo = Vector([min(v[i] for v in self.verts) for i in range(3)])
         self.hi = Vector([max(v[i] for v in self.verts) for i in range(3)])
         self.centre = (self.lo + self.hi) / 2
+        vol = sum(v for v, _ in tets)                  # each face and the origin make a tetrahedron; their centroids, weighted
+        self.centroid = sum((c * v for v, c in tets), Vector()) / vol if abs(vol) > 1e-9 else self.centre
 
 
 def touches(a, b):
@@ -154,6 +157,25 @@ def samples(pts, step=1.0):
         out += [(a.lerp(b, k / n), run + (b - a).length * k / n) for k in range(n)]
         run += (b - a).length
     return out + [(Vector(pts[-1]), run)], run
+
+
+def centre_of_mass(d, solids, parts):
+    """The centre of mass (mm) of the drawn parts that have a mass, each at its solid's centroid; checked against
+    requirements.cg_mm, e.g. {"x": [-5, 0]}. Parts with no shape (screws) are left out and their mass reported."""
+    m = {i: parts[i]["mass_g"] * parts[i].get("qty", 1) for i in solids if parts[i].get("mass_g")}
+    total = sum(m.values())
+    out = dict(at=None, mass_g=round(total, 1),
+               left_out_g=round(sum(p.get("mass_g", 0) * p.get("qty", 1) for p in parts.values()) - total, 1), findings=[])
+    if not total:
+        return out
+    at = sum((solids[i].centroid * g for i, g in m.items()), Vector()) / total
+    out["at"] = [round(x, 2) for x in at]
+    for k, (lo, hi) in d.get("requirements", {}).get("cg_mm", {}).items():
+        v = at["xyz".index(k)]
+        if not lo <= v <= hi:
+            out["findings"].append(finding("cg_out", "function", "cg", f"the centre of mass is at {k} {v:.1f} mm, "
+                                           f"outside {lo:g} to {hi:g}"))
+    return out
 
 
 def lead_checks(d, solids, parts):
@@ -348,6 +370,8 @@ def main():
                 found.append(finding("fastener_misses", "function", i, f"is meant to go into {j} but does not reach it"))
                 solids[i].o.color = RED
     found += lead_checks(d, solids, parts)
+    cg = centre_of_mass(d, solids, parts)
+    found += cg.pop("findings")
 
     images = []
     if "--no-render" not in argv and solids:
@@ -384,7 +408,7 @@ def main():
         shoot(out / "exploded.png", ss, view)
         images.append("exploded.png")
 
-    (out / "assembly.json").write_text(json.dumps(dict(findings=found, steps=steps, images=images), indent=1))
+    (out / "assembly.json").write_text(json.dumps(dict(findings=found, steps=steps, cg=cg, images=images), indent=1))
 
 
 main()

@@ -88,6 +88,22 @@ def test_leads_heat_paste_and_screws(tmp_path):
 
 
 @needs_blender
+def test_centre_of_mass(tmp_path):
+    """A 100 g plate centred at x 50 and a 50 g block at x 20: the centre of mass is at x 40; the screw's 2 g, not
+    drawn, is reported as left out."""
+    box_stl(tmp_path / "plate.stl", (0, 0, 0), (100, 60, 2))
+    box_stl(tmp_path / "block.stl", (10, 10, 2), (30, 30, 12))
+    design = dict(requirements=dict(cg_mm=dict(x=[-5, 0])),
+                  parts=[dict(id="plate", mesh="plate.stl", root=True, mass_g=100),
+                         dict(id="block", mesh="block.stl", mass_g=50, held_by=[dict(to="plate", how="bond")]),
+                         dict(id="m2", fastener=True, mass_g=0.5, qty=4)])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    assert r["cg"]["at"] == [40.0, 26.67, 3.0] and r["cg"]["left_out_g"] == 2.0, r["cg"]
+    assert [f["code"] for f in r["findings"]] == ["cg_out"], r["findings"]
+
+
+@needs_blender
 def test_assembly_finds_floating_clash_and_open_bond(tmp_path):
     shapes = dict(plate=((0, 0, 0), (100, 60, 2)), block=((10, 10, 2), (30, 30, 12)), rod=((60, 28, -10), (64, 32, 20)),
                   lost=((40, 10, 30), (50, 20, 40)), lid=((70, 5, 7), (90, 25, 9)))

@@ -15,6 +15,31 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 - **Estimate first by hand.** A one-line estimate tells you whether the answer is believable.
 - **Say where it runs and what it costs.** Small runs go on the owner's machine. Anything long goes on a rented
   machine, with the price agreed before it starts.
+- **Freeze the revision.** Copy the committed design files into the run's own input folder and run only from that;
+  name the commit in the report. Designs change while long runs go (the Scout's drop study started while its CAD was
+  being edited; the frozen copy kept the results tied to one revision).
+- **Order the runs by what they decide.** Write a table first: each run, the design choice it settles, the tool.
+  Run the ones that change a part before it is ordered or a board before it is routed.
+
+## Tools that cost nothing
+
+| Question | Tool | Used on |
+|---|---|---|
+| Power rails: a motor braking into the bus, a plug's turn-on ring, a radio's transmit burst on an LDO | ngspice (inside KiCad), parts built from their data-sheet numbers when the maker gives no model | Scout boards |
+| Antennas inside carbon, one radio deafening another | openEMS | Scout |
+| A compass near current-carrying leads | Biot–Savart from the lead routes (`check_design` does it) | Scout |
+| Drops: what breaks, at which height and corner | MuJoCo for the impacts, scikit-fem for the parts' stress | Scout, whoop |
+| Heat in sealed bays | a lumped thermal network | Scout, speed jet |
+| A latch or fit with print tolerances | worst case and root-sum-square (`stacks` in the design), then Monte Carlo | Scout |
+| Flight code against the airframe | ArduPilot SITL with the real firmware and gusts | Scout, whoop |
+| Props and wings | XFOIL polars, then the blade element model | Scout, whoop |
+| Drag | OpenFOAM, rented when the mesh is big | speed jet |
+
+## Drops
+
+Drop from every height, onto every surface, on every face, edge and corner the thing can land on, folded and open.
+Report per part the lowest safety factor and how many runs it failed in ("0.22, 6 of 22 runs"), the worst run named.
+Report a hold that must not let go (a battery's) against the worst demand of all runs, not run by run.
 
 ## During the run
 
@@ -33,4 +58,5 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 - Plots a person can read: axes named, units given, the limit drawn on the plot.
 
 A result that has never been compared with a measurement is a prediction. Say so, and name the bench test that would
-check it.
+check it, with its pass mark ("240 g a motor at full throttle; the can stays under its limit"). Mark every number as
+measured, from a data sheet, or estimated, in the text beside it.
