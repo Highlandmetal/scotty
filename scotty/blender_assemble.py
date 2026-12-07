@@ -17,6 +17,11 @@ from mathutils.bvhtree import BVHTree
 
 TOL = 0.15            # mm: closer than this is touching
 CLASH_MM3 = 1.0       # shared volume below this is a touching face, not a clash
+BOND_GAP = 0.5        # mm: a gap-filling paste bridges this (the speed jet's epoxy, EA 9394)
+BONDS = ("bond", "glue", "epoxy")
+LEAD_C = 105.0        # a lead's insulation rating unless it says (PVC hook-up wire; silicone is 150-200 C)
+HOT_MM = 10.0         # a lead this close to a part hotter than its rating is cooked
+END_MM = 3.0          # a lead's ends sit in their pads: no through-part check this near them
 GREY, RED, AMBER, WIRE = (0.72, 0.72, 0.74, 1), (0.9, 0.12, 0.08, 1), (0.95, 0.6, 0.1, 1), (0.2, 0.45, 0.95, 1)
 
 
@@ -63,15 +68,38 @@ def add_part(p, base):
     return o
 
 
+def shells(bm):
+    """The mesh's separate bodies, as lists of faces (a bought motor: its bell and its magnets)."""
+    seen, out = set(), []
+    for f in bm.faces:
+        if f.index in seen:
+            continue
+        seen.add(f.index)
+        todo, body = [f], []
+        while todo:
+            g = todo.pop()
+            body.append(g)
+            for e in g.edges:
+                for h in e.link_faces:
+                    if h.index not in seen:
+                        seen.add(h.index)
+                        todo.append(h)
+        out.append(body)
+    return out
+
+
 class Solid:
     def __init__(self, o):
         bm = bmesh.new()
         bm.from_mesh(o.data)
         bm.transform(o.matrix_world)
         bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.verts.index_update()
+        bm.faces.index_update()
         self.o = o
         self.tree = BVHTree.FromBMesh(bm)
         self.verts = [v.co.copy() for v in bm.verts]
+        self.shells = [BVHTree.FromPolygons(self.verts, [[v.index for v in f.verts] for f in body]) for body in shells(bm)]
         self.volume = abs(bm.calc_volume())
         self.closed = all(e.is_manifold for e in bm.edges)
         bm.free()
@@ -84,9 +112,77 @@ def touches(a, b):
     return within(a, b, TOL)
 
 
+RAYS = (Vector((0.577, 0.577, 0.577)), Vector((-0.267, 0.535, -0.802)), Vector((0.707, -0.707, 0.0)))
+
+
+def _odd(tree, pt, ax):
+    """True when a ray from pt crosses the shell an odd number of times."""
+    hits, o = 0, pt.copy()
+    while hits < 1000:
+        loc = tree.ray_cast(o, ax)[0]
+        if loc is None:
+            break
+        hits += 1
+        o = loc + ax * 1e-4
+    return hits % 2 == 1
+
+
 def inside(s, pt):
-    p, n, _, _ = s.tree.find_nearest(pt)
-    return p is not None and (pt - p).dot(n) < 0
+    """Inside any of the part's shells, by counting crossings on three slanted rays (two of three decide). Face normals
+    are not trusted: real STLs come with some of them flipped, which read open air as solid."""
+    if not all(s.lo[i] <= pt[i] <= s.hi[i] for i in range(3)):
+        return False
+    return any(sum(_odd(t, pt, ax) for ax in RAYS) >= 2 for t in s.shells)
+
+
+def depth(s, pt):
+    """How far inside the solid pt is (mm), 0 when outside."""
+    return s.tree.find_nearest(pt)[3] if inside(s, pt) else 0.0
+
+
+def play(h):
+    """The gap a held_by joint allows: its stated clearance, a bond's paste, or touching."""
+    return h.get("clearance_mm", BOND_GAP if h.get("how") in BONDS else 0.0)
+
+
+def samples(pts, step=1.0):
+    """Points every step mm along a lead's route, with how far along each is."""
+    out, run = [], 0.0
+    for a, b in zip(pts, pts[1:]):
+        a, b = Vector(a), Vector(b)
+        n = max(1, int((b - a).length / step))
+        out += [(a.lerp(b, k / n), run + (b - a).length * k / n) for k in range(n)]
+        run += (b - a).length
+    return out + [(Vector(pts[-1]), run)], run
+
+
+def lead_checks(d, solids, parts):
+    """Each drawn lead against the parts: none hotter than its insulation within HOT_MM, none it is drawn through."""
+    found, devices = [], d.get("devices", {})
+    near = d.get("requirements", {}).get("hot_clear_mm", HOT_MM)
+    for lead in d.get("leads", []):
+        if len(lead.get("pts") or []) < 2:
+            continue
+        lid = lead.get("id") or f'{lead["from"]}>{lead["to"]}'
+        pts, length = samples(lead["pts"])
+        rated, r = lead.get("rated_c", LEAD_C), lead.get("r", 0.4)
+        own = {devices.get(e.partition(".")[0], {}).get("part", e.partition(".")[0]) for e in (lead["from"], lead["to"])}
+        for i, s in solids.items():
+            hot = parts[i].get("hot_c")
+            if hot is not None and hot > rated:
+                gaps = [s.tree.find_nearest(pt, near)[3] for pt, _ in pts]
+                gaps = [g for g in gaps if g is not None]
+                if gaps:
+                    found.append(finding("lead_near_hot", "safety", lid, f"{min(gaps):.1f} mm from {i} ({hot:.0f} C); "
+                                         f"its insulation is rated {rated:.0f} C"))
+            if i in own or i in lead.get("through", []):
+                continue
+            deep = max((depth(s, pt) for pt, at in pts if END_MM < at < length - END_MM), default=0.0)
+            if deep > max(r, TOL):
+                found.append(finding("lead_through_part", "function", lid,
+                                     f"is drawn {deep:.1f} mm into {i}: it needs a hole, a slot or another route"))
+                s.o.color = RED
+    return found
 
 
 def sampled_volume(a, b, n=14):
@@ -198,8 +294,8 @@ def main():
                 found.append(finding("not_drawn", "function", p["id"], "the part is listed but has no shape"))
             continue
         s = Solid(o)
-        play = {h["to"]: h["clearance_mm"] for h in p.get("held_by", []) if h.get("clearance_mm")}
-        on = [i for i, t in solids.items() if within(s, t, play.get(i, 0.0) + TOL)]
+        gap = {h["to"]: play(h) for h in p.get("held_by", [])}
+        on = [i for i, t in solids.items() if within(s, t, gap.get(i, 0.0) + TOL)]
         steps.append(dict(part=p["id"], touches=on))
         if solids and not on and not p.get("fastener"):
             found.append(finding("nothing_to_mount_on", "improve", p["id"],
@@ -224,9 +320,9 @@ def main():
                                          f"{i} and {j} occupy the same {v:.0f} mm3"))
                     min(a, b, key=lambda s: s.volume).o.color = RED      # the smaller part shows the fault
 
-    for i in ids:                                      # a fit with stated play links its parts when they are within it
+    for i in ids:                                      # a fit with play, or a bond's paste, links its parts within it
         for h in parts[i].get("held_by", []):
-            j, gap = h["to"], h.get("clearance_mm", 0.0)
+            j, gap = h["to"], play(h)
             if gap and j in solids and j not in link[i] and within(solids[i], solids[j], gap + TOL):
                 link[i].add(j)
                 link[j].add(i)
@@ -244,8 +340,14 @@ def main():
     for i in ids:                                      # a bond that does not meet its surface holds nothing
         for h in parts[i].get("held_by", []):
             if h["to"] in solids and h["to"] not in link[i]:
-                found.append(finding("bond_open", "function", i, f'held by {h["to"]} but does not touch it'))
+                found.append(finding("bond_open", "function", i, f'held by {h["to"]} but more than {play(h):g} mm from it'
+                                     if play(h) else f'held by {h["to"]} but does not touch it'))
                 solids[i].o.color = RED
+        for j in parts[i].get("into", []):             # a drawn screw must reach what it holds
+            if j in solids and j not in link[i]:
+                found.append(finding("fastener_misses", "function", i, f"is meant to go into {j} but does not reach it"))
+                solids[i].o.color = RED
+    found += lead_checks(d, solids, parts)
 
     images = []
     if "--no-render" not in argv and solids:

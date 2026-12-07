@@ -56,6 +56,19 @@ def drop_leads(d, *ids):
     d["leads"] = [l for l in d["leads"] if l["id"] not in ids]
 
 
+def with_plug(d):
+    """A battery feeding an ESC through a plug and its socket, and the link that says it must."""
+    pwr = lambda: {"+": dict(kind="power", volts=16.8), "-": "gnd"}
+    d["devices"].update(bat=dict(pins=pwr()), esc=dict(pins=pwr()),
+                        plug=dict(mate="socket", pins={"1": "contact", "2": "contact"}),
+                        socket=dict(mate="plug", pins={"1": "contact", "2": "contact"}))
+    d["leads"] += [dict(id=i, **{"from": a, "to": b}, pts=[[0, 0, 0], [30, 0, 0]], bought_mm=60)
+                   for i, a, b in [("bat_pos", "bat.+", "plug.1"), ("bat_neg", "bat.-", "plug.2"),
+                                   ("esc_pos", "socket.1", "esc.+"), ("esc_neg", "socket.2", "esc.-")]]
+    d["links"] = [dict(id="P1", **{"from": "bat", "to": "esc"}, what="pack to the ESC")]
+    return d
+
+
 def no_servo(d):
     d["parts"] = [p for p in d["parts"] if p["id"] != "servo"]
     del d["devices"]["servo"]
@@ -92,7 +105,18 @@ CASES = [  # name, the real fault it repeats, the change, the codes that must co
      lambda d: part(d, "gps").update(checked="2026-06-01"), {"price_stale"}),
     ("wandering_lead", "a lead that wanders to its pad",
      lambda d: lead(d, "gps_tx").update(pts=[[0, 0, 0], [60, 0, 0], [60, 40, 0], [5, 40, 0], [5, 12, 0]], bought_mm=400),
-     {"lead_wanders"}),
+     {"lead_wanders", "lead_unsupported"}),
+    ("power_on_ground", "a 5 V lead landed on a ground pad",
+     lambda d: lead(d, "gps_5v").update(to="fc.GND"), {"short", "pin_shared"}),
+    ("plug_polarity_crossed", "the speed jet's port wing: + and - swapped behind a plug",
+     lambda d: (with_plug(d), lead(d, "esc_pos").update(to="esc.-"), lead(d, "esc_neg").update(to="esc.+")),
+     {"short", "link_missing"}),
+    ("link_never_wired", "the speed jet: 6 of 33 system links drawn",
+     lambda d: (with_plug(d), drop_leads(d, "esc_pos", "esc_neg")), {"link_missing", "pin_unconnected"}),
+    ("link_to_a_part_not_drawn", "a link to a part left out of the model",
+     lambda d: (with_plug(d), d["links"].append(dict(id="S1", **{"from": "fc", "to": "gimbal"}))), {"link_part_missing"}),
+    ("lead_hangs_free", "a 300 mm lead with no tie mounts on a vibrating airframe",
+     lambda d: lead(d, "servo_sig").update(pts=[[0, 0, 0], [300, 0, 0]], bought_mm=400), {"lead_unsupported"}),
 ]
 
 
@@ -113,6 +137,39 @@ def test_pad_with_two_jobs():
     d = clean()
     d["devices"]["fc"]["pins"]["LED"] = dict(kind=["led", "pwm"])
     lead(d, "servo_sig").update(to="fc.LED")
+    assert checks.check(d, TODAY) == []
+
+
+def test_link_through_a_plug():
+    """A circuit crosses a mated plug pin for pin; the link is carried and the plug's contacts are not leads' ends."""
+    assert checks.check(with_plug(clean()), TODAY) == []
+
+
+def test_link_reports_what_it_reaches():
+    d = with_plug(clean())
+    d["links"][0]["to"] = "fc"
+    f = [x for x in checks.check(d, TODAY) if x["code"] == "link_missing"]
+    assert len(f) == 1 and f[0]["msg"].endswith("its leads reach only esc"), f
+
+
+def test_branch_off_a_lead():
+    """A BEC tapped off the pack's leads (the speed jet's cone bundle and its branches): the link is carried, and the
+    tap swapped + for - is a short."""
+    d = with_plug(clean())
+    d["devices"]["bec"] = dict(pins={"IN+": dict(kind="power", volts=16.8), "IN-": "gnd"})
+    d["leads"] += [dict(id=i, **{"from": a, "to": b}, pts=[[0, 0, 0], [20, 0, 0]], bought_mm=60)
+                   for i, a, b in [("bec_pos", "bec.IN+", "lead:bat_pos"), ("bec_neg", "bec.IN-", "lead:bat_neg")]]
+    d["links"].append(dict(id="P2", **{"from": "bat", "to": "bec"}))
+    assert checks.check(d, TODAY) == []
+    lead(d, "bec_pos")["to"], lead(d, "bec_neg")["to"] = "lead:bat_neg", "lead:bat_pos"
+    assert "short" in {f["code"] for f in checks.check(d, TODAY)}
+    lead(d, "bec_pos")["to"] = "lead:nothing"
+    assert "pin_unknown" in {f["code"] for f in checks.check(d, TODAY)}
+
+
+def test_ties_hold_a_long_lead():
+    d = clean()
+    lead(d, "servo_sig").update(pts=[[0, 0, 0], [300, 0, 0]], bought_mm=400, ties=[[100, 1, 0], [200, -1, 0]])
     assert checks.check(d, TODAY) == []
 
 

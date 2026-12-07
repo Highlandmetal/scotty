@@ -44,9 +44,11 @@ def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True
         return dict(error="Blender was not found. Install it from blender.org, or set SCOTTY_BLENDER to its path.")
     design = Path(design_path).resolve()
     out = Path(out_dir).resolve() if out_dir else design.parent / "assembly"
-    cmd = [blender, "--background", "--factory-startup", "--python", str(SCRIPT), "--", str(design), str(out)]
-    r = subprocess.run(cmd + ([] if render else ["--no-render"]), capture_output=True, text=True, timeout=1800)
+    cmd = [blender, "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(SCRIPT), "--",
+           str(design), str(out)]
     result = out / "assembly.json"
+    result.unlink(missing_ok=True)                     # a crash must not hand back the last run's answer
+    r = subprocess.run(cmd + ([] if render else ["--no-render"]), capture_output=True, text=True, timeout=1800)
     if r.returncode or not result.exists():
         return dict(error="Blender did not finish", log=(r.stdout + r.stderr)[-2000:])
     res = json.loads(result.read_text())

@@ -1,4 +1,4 @@
-"""Design checks that need no geometry: wiring, fastening, parts list, requirements.
+"""Design checks that need no geometry: wiring, circuits and links, fastening, parts list, requirements.
 
 Each check returns findings: dicts with code, level (safety | function | improve), where, msg.
 Run: python -m scotty.checks design.json
@@ -16,6 +16,7 @@ CROSSED = {"uart_tx": "uart_rx", "uart_rx": "uart_tx"}   # every other pin kind 
 STRIP_MM = 3.0          # wire stripped at the joint
 CURVE = 1.05            # a real lead is about 5 % longer than the straight runs between its points
 WANDER = 1.8            # route length over the straight line
+SPAN_MM = 100.0         # longest run of a lead between ties: the speed jet's clip rule (a tie mount at least every 100 mm)
 STALE_DAYS = 90
 
 
@@ -51,33 +52,66 @@ def route_mm(pts):
     return sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * CURVE
 
 
+def passes(dev):
+    """A connector (it has a mate) or a junction (its pins are joined inside) carries circuits through itself."""
+    return "mate" in dev or "joins" in dev
+
+
+def mismatch(fa, a, fb, b):
+    """Why pin fa (spec a) may not be joined to pin fb (spec b): (code, level, msg), or None."""
+    ka, kb = kinds(a), kinds(b)
+    name = lambda ks: "/".join(sorted(ks))
+    crossed = ka & CROSSED.keys()
+    if {"power", "gnd"} <= (ka | kb) and not ka & kb:
+        return "short", "safety", f"{fa} is {name(ka)} and {fb} is {name(kb)}: a short circuit"
+    if crossed:
+        want = {CROSSED[k] for k in crossed}
+        if not want & kb:
+            return "uart_not_crossed", "function", f"{fa} ({name(crossed)}) must go to the other side's {name(want)}, not {name(kb)}"
+    elif not ka & kb:
+        return "pin_mismatch", "function", f"{fa} is {name(ka)} but {fb} is {name(kb)}"
+    elif "volts" in a and "volts" in b and a["volts"] != b["volts"]:
+        return "pin_mismatch", "safety", f'{fa} is {a["volts"]} V but {fb} is {b["volts"]} V'
+    return None
+
+
+def _along(pts, q):
+    """How far along the route (mm, straight runs) the point nearest q lies."""
+    best, run = (math.inf, 0.0), 0.0
+    for a, b in zip(pts, pts[1:]):
+        ab = [b[i] - a[i] for i in range(3)]
+        n2 = sum(x * x for x in ab)
+        t = 0.0 if n2 == 0 else max(0.0, min(1.0, sum((q[i] - a[i]) * ab[i] for i in range(3)) / n2))
+        gap = math.dist([a[i] + t * ab[i] for i in range(3)], q)
+        if gap < best[0]:
+            best = (gap, run + t * math.sqrt(n2))
+        run += math.sqrt(n2)
+    return best[1]
+
+
+def free_span(pts, ties):
+    """The longest run of the lead (mm) between its ends and its ties."""
+    at = sorted([0.0, _along(pts, pts[-1])] + [_along(pts, t) for t in ties])
+    return max(b - a for a, b in zip(at, at[1:]))
+
+
 def wiring(d):
     """Every lead pin by pin, then every route. A clash check alone passes a GPS with no power."""
     out, devices, used = [], d.get("devices", {}), {}
+    span = d.get("requirements", {}).get("max_free_span_mm", SPAN_MM)
+    ids = {f'lead:{l["id"]}' for l in d.get("leads", []) if l.get("id")}
     for lead in d.get("leads", []):
         lid = lead.get("id") or f'{lead["from"]}>{lead["to"]}'
         ends = [_pin(devices, lead["from"]), _pin(devices, lead["to"])]
         for name, e in zip((lead["from"], lead["to"]), ends):
-            if e is None:
-                out.append(finding("pin_unknown", "function", lid, f"{name} is not a pin on any device"))
-            else:
+            if e is not None:
                 used.setdefault(name, []).append(lid)
-        if None not in ends:
-            (_, _, a), (_, _, b) = ends
-            ka, kb = kinds(a), kinds(b)
-            crossed = ka & CROSSED.keys()
-            name = lambda ks: "/".join(sorted(ks))
-            if crossed:
-                want = {CROSSED[k] for k in crossed}
-                if not want & kb:
-                    out.append(finding("uart_not_crossed", "function", lid,
-                                       f'{lead["from"]} ({name(crossed)}) must go to the other side\'s {name(want)}, not {name(kb)}'))
-            elif not ka & kb:
-                out.append(finding("pin_mismatch", "function", lid,
-                                   f'{lead["from"]} is {name(ka)} but {lead["to"]} is {name(kb)}'))
-            elif "volts" in a and "volts" in b and a["volts"] != b["volts"]:
-                out.append(finding("pin_mismatch", "safety", lid,
-                                   f'{lead["from"]} is {a["volts"]} V but {lead["to"]} is {b["volts"]} V'))
+            elif name not in ids:                      # "lead:<id>": spliced onto that lead, a branch off a bundle
+                out.append(finding("pin_unknown", "function", lid, f"{name} is not a pin on any device"))
+        if None not in ends and not any(passes(devices[e[0]]) for e in ends):   # through a plug: circuits() judges
+            bad = mismatch(lead["from"], ends[0][2], lead["to"], ends[1][2])
+            if bad:
+                out.append(finding(bad[0], bad[1], lid, bad[2]))
         pts = lead.get("pts") or []
         if len(pts) < 2:
             out.append(finding("lead_not_drawn", "function", lid, "the lead is listed but has no route"))
@@ -95,6 +129,10 @@ def wiring(d):
             out.append(finding("lead_exposed", "improve", lid, f'{lead["exposed_mm"]:.0f} mm runs outside the body'))
         if lead.get("splices", 0) > 0:
             out.append(finding("lead_spliced", "improve", lid, f'{lead["splices"]} splice(s) in the lead'))
+        hang = free_span(pts, lead.get("ties", []))
+        if hang > span:
+            out.append(finding("lead_unsupported", "function", lid,
+                               f"{hang:.0f} mm of it hangs between ties ({span:.0f} mm allowed): add a tie point"))
         for name, e, pt in zip((lead["from"], lead["to"]), ends, (pts[0], pts[-1])):
             if e and "at" in e[2] and math.dist(e[2]["at"], pt) > 1.0:
                 out.append(finding("lead_off_pin", "function", lid, f"the route does not end on {name}"))
@@ -103,12 +141,89 @@ def wiring(d):
         if len(lids) > spec.get("max_leads", 1):
             out.append(finding("pin_shared", "function", name, f"{len(lids)} leads on one pin: {', '.join(lids)}"))
     for dev, v in devices.items():
-        for pin in v.get("needs", v.get("pins", {})):          # every pin is needed unless "needs" says otherwise
+        need = v.get("needs", [] if passes(v) else v.get("pins", {}))   # every pin unless "needs" says; a plug's are spare
+        for pin in need:
             if f"{dev}.{pin}" not in used:
                 kind = _pin(devices, f"{dev}.{pin}")
                 power = kind and kinds(kind[2]) & {"power", "gnd"}
                 out.append(finding("pin_unconnected", "function", f"{dev}.{pin}",
                                    f"{dev} has no {'power or ground' if power else 'lead'} on {pin}"))
+    return out
+
+
+def nets(d):
+    """Circuits as sets of pins: joined by leads, a connector's pin to the same pin on its mate, and a junction's
+    joined pins (a bus block, a harness board's traces)."""
+    devices, up = d.get("devices", {}), {}
+
+    def top(x):
+        while up[x] != x:
+            x = up[x]
+        return x
+
+    def join(a, b):
+        for x in (a, b):
+            up.setdefault(x, x)
+        up[top(a)] = top(b)
+
+    for dev, v in devices.items():
+        for pin in v.get("pins", {}):
+            up.setdefault(f"{dev}.{pin}", f"{dev}.{pin}")
+            if pin in devices.get(v.get("mate"), {}).get("pins", {}):
+                join(f"{dev}.{pin}", f'{v["mate"]}.{pin}')
+        for group in v.get("joins", []):
+            for pin in group[1:]:
+                join(f"{dev}.{group[0]}", f"{dev}.{pin}")
+    spliced = {e for l in d.get("leads", []) for e in (l["from"], l["to"]) if e.startswith("lead:")}
+    for lead in d.get("leads", []):
+        join(lead["from"], lead["to"])
+        if f'lead:{lead.get("id")}' in spliced:        # a branch spliced onto this lead joins its circuit
+            join(lead["from"], f'lead:{lead["id"]}')
+    groups = {}
+    for x in up:
+        groups.setdefault(top(x), set()).add(x)
+    return list(groups.values())
+
+
+def circuits(d):
+    """Through plugs and junctions: each circuit's end pins must suit each other as one lead's would (a plug wired
+    pin 1 to pin 2 on one side crosses the polarity), and every link the design names must be carried by a circuit."""
+    out, devices = [], d.get("devices", {})
+    dev_of = lambda x: x.partition(".")[0]
+    groups = nets(d)
+    for g in groups:
+        via = sorted(x for x in g if x.startswith("lead:") or passes(devices.get(dev_of(x), {})))
+        ends = [(x, _pin(devices, x)) for x in sorted(g) if x not in via]
+        ends = [(x, e[2]) for x, e in ends if e]
+        if not via or len(ends) < 2:
+            continue
+        for fb, b in ends[1:]:
+            bad = mismatch(ends[0][0], ends[0][1], fb, b)
+            if bad:
+                out.append(finding(bad[0], bad[1], f"{ends[0][0]}~{fb}", f'{bad[2]} (through {", ".join(via)})'))
+
+    def pins_of(x):                                    # a device stands for its pins other than ground
+        if "." in x:
+            return {x}
+        return {f"{x}.{p}" for p in devices.get(x, {}).get("pins", {}) if kinds(_pin(devices, f"{x}.{p}")[2]) != {"gnd"}}
+
+    for ln in d.get("links", []):
+        a, b = ([x] if isinstance(x, str) else x for x in (ln["from"], ln["to"]))
+        lost = [x for x in a + b if dev_of(x) not in devices]
+        if lost:
+            out.append(finding("link_part_missing", "function", ln["id"], f'{", ".join(lost)} is not in the design'))
+            continue
+        src, dst = set().union(*map(pins_of, a)), set().union(*map(pins_of, b))
+        reach = set().union(*(g for g in groups if g & src)) - src
+        if reach & dst:
+            continue
+        far = sorted({dev_of(x) for x in reach if dev_of(x) in devices and not passes(devices[dev_of(x)])})
+        wrong = sorted(x for x in reach if dev_of(x) in set(b))          # the right part, the wrong pin
+        what = f'{ln["what"]}: ' if ln.get("what") else ""
+        out.append(finding("link_missing", "function", ln["id"], what + (
+            f"it lands on {', '.join(wrong)} instead" if wrong else
+            f"its leads reach only {', '.join(far)}" if far else
+            f"its leads end at {', '.join(sorted({dev_of(x) for x in reach}))}" if reach else "nothing is wired to it")))
     return out
 
 
@@ -203,7 +318,7 @@ def scorecard(d):
 
 
 def check(d, today=None):
-    f = wiring(d) + fastening(d) + parts_list(d, today) + requirements(d)
+    f = wiring(d) + circuits(d) + fastening(d) + parts_list(d, today) + requirements(d)
     return sorted(f, key=lambda x: LEVELS.index(x["level"]))
 
 

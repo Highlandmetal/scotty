@@ -65,6 +65,29 @@ def test_clearance_fit_and_undrawn_screw(tmp_path):
 
 
 @needs_blender
+def test_leads_heat_paste_and_screws(tmp_path):
+    """The speed jet's audit, on boxes: a lead 3 mm from a 400 C nozzle, a lead drawn through a rib, a block bonded
+    with 0.3 mm of paste (held), a drawn screw that misses the block it is meant to go into."""
+    shapes = dict(plate=((0, 0, 0), (100, 60, 2)), block=((10, 10, 2.3), (30, 30, 12)), nozzle=((60, 40, 2), (80, 55, 20)),
+                  rib=((40, 0, 2), (42, 60, 10)), screw=((50, 5, 2), (52, 7, 8)))
+    for k, (lo, hi) in shapes.items():
+        box_stl(tmp_path / f"{k}.stl", lo, hi)
+    bond = lambda: [dict(to="plate", how="bond")]
+    design = dict(requirements=dict(hot_clear_mm=4),
+                  parts=[dict(id="plate", mesh="plate.stl", root=True),
+                         dict(id="block", mesh="block.stl", held_by=bond()),
+                         dict(id="nozzle", mesh="nozzle.stl", hot_c=400, held_by=bond()),
+                         dict(id="rib", mesh="rib.stl", held_by=bond()),
+                         dict(id="screw", mesh="screw.stl", fastener=True, into=["block"])],
+                  leads=[dict(id="hot_lead", pts=[[5, 37, 15], [95, 37, 15]], **{"from": "fc.1", "to": "esc.1"}),
+                         dict(id="through_lead", pts=[[5, 35, 5], [95, 35, 5]], **{"from": "fc.2", "to": "esc.2"})])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    got = {(f["code"], f["where"]) for f in r["findings"]}
+    assert got == {("lead_near_hot", "hot_lead"), ("lead_through_part", "through_lead"), ("fastener_misses", "screw")}, r
+
+
+@needs_blender
 def test_assembly_finds_floating_clash_and_open_bond(tmp_path):
     shapes = dict(plate=((0, 0, 0), (100, 60, 2)), block=((10, 10, 2), (30, 30, 12)), rod=((60, 28, -10), (64, 32, 20)),
                   lost=((40, 10, 30), (50, 20, 40)), lid=((70, 5, 7), (90, 25, 9)))

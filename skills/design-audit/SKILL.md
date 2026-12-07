@@ -10,11 +10,16 @@ Run this after every revision without being asked. Change nothing during an audi
 ## What to check
 
 1. Run `check_design` and `assemble_in_blender`. Look at every picture.
-2. **Wiring, pin by pin.** Take each device's pins from its maker's manual and compare them with the leads drawn. Then
-   grade each route: length against the length the part comes with, length against the straight line, bends, length
-   outside the body, splices, and whether an iron or a plug can reach the pad.
-3. **Fastening.** Fill in a "held by" line for every part. A bond counts only where the two surfaces really meet.
-   Hundreds of parts and a few dozen fasteners means parts are floating.
+2. **Wiring, system first, then pin by pin.** Write the `links` the system needs (pack to ESC, GPS to the flight
+   computer, every antenna to its radio) from the requirements and the manuals before reading the leads, then let
+   `check_design` trace each one through plugs and junctions. On the speed jet only 6 of 33 links turned out drawn.
+   Take each device's pins from its maker's manual and compare them with the leads drawn. Then grade each route:
+   length against the length the part comes with, length against the straight line, bends, ties at least every
+   100 mm, distance from hot parts against the insulation's rating, length outside the body, splices, and whether an
+   iron or a plug can reach the pad.
+3. **Fastening.** Fill in a "held by" line for every part. A bond counts only where the two surfaces meet within the
+   paste's gap (0.5 mm). A drawn screw lists the parts it goes `into`, and must reach them. Hundreds of parts and a few
+   dozen fasteners means parts are floating.
 4. **Real parts.** List every stand-in, every bought part without a current price, every made part nobody could make
    as drawn (a tube drawn with a kink it cannot take, a pocket no tool reaches).
 5. **Loads.** For each load-carrying part, write the load, how you got it, and the margin. Check a first estimate a
