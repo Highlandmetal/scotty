@@ -108,6 +108,14 @@ def test_case(name, about, change, expect):
     assert {f["code"] for f in found} == expect, found
 
 
+def test_pad_with_two_jobs():
+    """A flight controller's LED pad set up as a servo output (the whoop's tilt servo): not a fault."""
+    d = clean()
+    d["devices"]["fc"]["pins"]["LED"] = dict(kind=["led", "pwm"])
+    lead(d, "servo_sig").update(to="fc.LED")
+    assert checks.check(d, TODAY) == []
+
+
 def test_5v_on_3v3_is_a_safety_finding():
     d = clean()
     lead(d, "servo_5v").update(to="fc.3V3")

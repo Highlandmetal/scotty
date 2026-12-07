@@ -17,7 +17,54 @@ def box_stl(path, lo, hi):
     path.write_text("\n".join(rows + ["endsolid b"]))
 
 
-@pytest.mark.skipif(server.find_blender() is None, reason="Blender is not installed")
+def cyl_stl(path, x, y, z0, z1, r, n=48):
+    import math
+    ring = lambda z: [(x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n), z) for k in range(n)]
+    lo, hi, rows = ring(z0), ring(z1), ["solid c"]
+    tris = []
+    for k in range(n):
+        k1 = (k + 1) % n
+        tris += [(lo[k], lo[k1], hi[k1]), (lo[k], hi[k1], hi[k]), ((x, y, z0), lo[k1], lo[k]), ((x, y, z1), hi[k], hi[k1])]
+    for t in tris:
+        rows += ["facet normal 0 0 0", "outer loop"] + ["vertex %g %g %g" % v for v in t] + ["endloop", "endfacet"]
+    path.write_text("\n".join(rows + ["endsolid c"]))
+
+
+needs_blender = pytest.mark.skipif(server.find_blender() is None, reason="Blender is not installed")
+
+
+@needs_blender
+def test_parts_face_to_face_are_not_a_clash(tmp_path):
+    """A prop's hub sitting on a motor's bell: round parts face to face must not read as passing through. (The whoop's
+    real swept prop misread here before clashes were measured with an exact boolean; plain cylinders never did.)"""
+    cyl_stl(tmp_path / "bell.stl", 0, 0, 0, 13.5, 9.95)
+    cyl_stl(tmp_path / "hub.stl", 0, 0, 13.5, 19.0, 6.5)
+    cyl_stl(tmp_path / "magnet.stl", 0, 0, 2.0, 13.5, 9.0)                  # a second shell inside the bell, sharing its top
+    design = dict(parts=[dict(id="motor", mesh=["bell.stl", "magnet.stl"], root=True),
+                         dict(id="prop", mesh="hub.stl", held_by=[dict(to="motor", how="press")])])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    assert r["findings"] == [], r["findings"]
+
+
+@needs_blender
+def test_clearance_fit_and_undrawn_screw(tmp_path):
+    """A latch with 0.3 mm of play is held if the design says so; a screw with no shape is not a missing part."""
+    box_stl(tmp_path / "plate.stl", (0, 0, 0), (100, 60, 2))
+    box_stl(tmp_path / "latch.stl", (10, 10, 2.3), (20, 20, 6))
+    design = dict(parts=[dict(id="plate", mesh="plate.stl", root=True),
+                         dict(id="latch", mesh="latch.stl", held_by=[dict(to="plate", how="clip", clearance_mm=0.4)]),
+                         dict(id="m2x6", fastener=True, qty=4)])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    assert r["findings"] == [], r["findings"]
+    design["parts"][1]["held_by"][0]["clearance_mm"] = 0.1                         # less play than drawn: an open bond
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    assert {f["code"] for f in r["findings"]} == {"floating", "bond_open", "nothing_to_mount_on"}, r["findings"]
+
+
+@needs_blender
 def test_assembly_finds_floating_clash_and_open_bond(tmp_path):
     shapes = dict(plate=((0, 0, 0), (100, 60, 2)), block=((10, 10, 2), (30, 30, 12)), rod=((60, 28, -10), (64, 32, 20)),
                   lost=((40, 10, 30), (50, 20, 40)), lid=((70, 5, 7), (90, 25, 9)))

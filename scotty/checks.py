@@ -41,6 +41,12 @@ def _pin(devices, end):
     return dev, pin, ({"kind": spec} if isinstance(spec, str) else spec)
 
 
+def kinds(spec):
+    """A pin's kinds as a set: a pad that can be set to more than one job lists them all."""
+    k = spec["kind"]
+    return {k} if isinstance(k, str) else set(k)
+
+
 def route_mm(pts):
     return sum(math.dist(a, b) for a, b in zip(pts, pts[1:])) * CURVE
 
@@ -58,14 +64,17 @@ def wiring(d):
                 used.setdefault(name, []).append(lid)
         if None not in ends:
             (_, _, a), (_, _, b) = ends
-            ka, kb = a["kind"], b["kind"]
-            if ka in CROSSED:
-                if kb != CROSSED[ka]:
+            ka, kb = kinds(a), kinds(b)
+            crossed = ka & CROSSED.keys()
+            name = lambda ks: "/".join(sorted(ks))
+            if crossed:
+                want = {CROSSED[k] for k in crossed}
+                if not want & kb:
                     out.append(finding("uart_not_crossed", "function", lid,
-                                       f'{lead["from"]} ({ka}) must go to the other side\'s {CROSSED[ka]}, not {kb}'))
-            elif ka != kb:
+                                       f'{lead["from"]} ({name(crossed)}) must go to the other side\'s {name(want)}, not {name(kb)}'))
+            elif not ka & kb:
                 out.append(finding("pin_mismatch", "function", lid,
-                                   f'{lead["from"]} is {ka} but {lead["to"]} is {kb}'))
+                                   f'{lead["from"]} is {name(ka)} but {lead["to"]} is {name(kb)}'))
             elif "volts" in a and "volts" in b and a["volts"] != b["volts"]:
                 out.append(finding("pin_mismatch", "safety", lid,
                                    f'{lead["from"]} is {a["volts"]} V but {lead["to"]} is {b["volts"]} V'))
@@ -97,7 +106,7 @@ def wiring(d):
         for pin in v.get("needs", v.get("pins", {})):          # every pin is needed unless "needs" says otherwise
             if f"{dev}.{pin}" not in used:
                 kind = _pin(devices, f"{dev}.{pin}")
-                power = kind and kind[2]["kind"] in ("power", "gnd")
+                power = kind and kinds(kind[2]) & {"power", "gnd"}
                 out.append(finding("pin_unconnected", "function", f"{dev}.{pin}",
                                    f"{dev} has no {'power or ground' if power else 'lead'} on {pin}"))
     return out

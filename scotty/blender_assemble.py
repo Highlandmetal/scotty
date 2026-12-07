@@ -17,7 +17,7 @@ from mathutils.bvhtree import BVHTree
 
 TOL = 0.15            # mm: closer than this is touching
 CLASH_MM3 = 1.0       # shared volume below this is a touching face, not a clash
-GREY, RED, AMBER = (0.72, 0.72, 0.74, 1), (0.9, 0.12, 0.08, 1), (0.95, 0.6, 0.1, 1)
+GREY, RED, AMBER, WIRE = (0.72, 0.72, 0.74, 1), (0.9, 0.12, 0.08, 1), (0.95, 0.6, 0.1, 1), (0.2, 0.45, 0.95, 1)
 
 
 def finding(code, level, where, msg):
@@ -27,12 +27,17 @@ def finding(code, level, where, msg):
 def add_part(p, base):
     if p.get("mesh"):
         before = set(bpy.data.objects)
-        path = str((base / p["mesh"]).resolve())
-        if hasattr(bpy.ops.wm, "stl_import"):
-            bpy.ops.wm.stl_import(filepath=path)
-        else:
-            bpy.ops.import_mesh.stl(filepath=path)
-        o = (set(bpy.data.objects) - before).pop()
+        for f in [p["mesh"]] if isinstance(p["mesh"], str) else p["mesh"]:   # a list: one file per shell keeps each closed
+            path = str((base / f).resolve())
+            if hasattr(bpy.ops.wm, "stl_import"):
+                bpy.ops.wm.stl_import(filepath=path)
+            else:
+                bpy.ops.import_mesh.stl(filepath=path)
+        new = list(set(bpy.data.objects) - before)
+        o = new[0]
+        if len(new) > 1:
+            with bpy.context.temp_override(active_object=o, selected_editable_objects=new):
+                bpy.ops.object.join()
         bm = bmesh.new()                               # volumes and booleans need the faces to point outward
         bm.from_mesh(o.data)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -68,26 +73,15 @@ class Solid:
         self.tree = BVHTree.FromBMesh(bm)
         self.verts = [v.co.copy() for v in bm.verts]
         self.volume = abs(bm.calc_volume())
+        self.closed = all(e.is_manifold for e in bm.edges)
         bm.free()
         self.lo = Vector([min(v[i] for v in self.verts) for i in range(3)])
         self.hi = Vector([max(v[i] for v in self.verts) for i in range(3)])
         self.centre = (self.lo + self.hi) / 2
 
 
-def near(a, b):
-    return all(a.lo[i] - TOL <= b.hi[i] and b.lo[i] - TOL <= a.hi[i] for i in range(3))
-
-
 def touches(a, b):
-    if not near(a, b):
-        return False
-    if a.tree.overlap(b.tree):
-        return True
-    for s, t in ((a, b), (b, a)):
-        step = max(1, len(s.verts) // 20000)
-        if any(t.tree.find_nearest(v, TOL)[0] is not None for v in s.verts[::step]):
-            return True
-    return False
+    return within(a, b, TOL)
 
 
 def inside(s, pt):
@@ -95,9 +89,9 @@ def inside(s, pt):
     return p is not None and (pt - p).dot(n) < 0
 
 
-def shared_volume(a, b, n=14):
-    """Volume both solids occupy (mm3), counted on a grid of points in the box where their bounds cross."""
-    # shortcut: a 14-step grid misses a sliver thinner than one cell that crosses the box at an angle; raise n if needed
+def sampled_volume(a, b, n=14):
+    """Shared volume (mm3) counted on a grid of points in the box where the bounds cross. Quick, but it misreads parts
+    that sit face to face on curved surfaces, so it only screens; exact_volume measures."""
     lo = Vector([max(a.lo[i], b.lo[i]) for i in range(3)])
     size = Vector([min(a.hi[i], b.hi[i]) for i in range(3)]) - lo
     if min(size) <= 0:
@@ -109,6 +103,67 @@ def shared_volume(a, b, n=14):
                 pt = lo + Vector(((x + 0.5) / n * size.x, (y + 0.5) / n * size.y, (z + 0.5) / n * size.z))
                 hits += inside(a, pt) and inside(b, pt)
     return hits / n ** 3 * size.x * size.y * size.z
+
+
+def exact_volume(a, b):
+    """Shared volume (mm3) by an exact boolean on copies, or None when either mesh has holes (the boolean can't be
+    trusted then)."""
+    if not (a.closed and b.closed):
+        return None
+    c = a.o.copy()
+    c.data = a.o.data.copy()
+    bpy.context.scene.collection.objects.link(c)
+    m = c.modifiers.new("both", "BOOLEAN")
+    m.operation, m.object = "INTERSECT", b.o
+    try:
+        m.solver = "EXACT"
+        m.use_self = True                              # a bought part is often several shells inside each other
+    except (TypeError, AttributeError):
+        pass
+    ev = c.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    bm = bmesh.new()
+    bm.from_mesh(ev.to_mesh())
+    bm.transform(c.matrix_world)
+    v = abs(bm.calc_volume()) if bm.faces else 0.0
+    bm.free()
+    ev.to_mesh_clear()
+    bpy.data.objects.remove(c)
+    return v
+
+
+def shared_volume(a, b):
+    v = sampled_volume(a, b)
+    if v <= CLASH_MM3:
+        return v
+    exact = exact_volume(a, b)
+    return v if exact is None else exact
+
+
+def within(a, b, d):
+    """True when the two solids come within d mm of each other."""
+    if not all(a.lo[i] - d <= b.hi[i] and b.lo[i] - d <= a.hi[i] for i in range(3)):
+        return False
+    if a.tree.overlap(b.tree):
+        return True
+    for s, t in ((a, b), (b, a)):
+        step = max(1, len(s.verts) // 20000)
+        if any(t.tree.find_nearest(v, d)[0] is not None for v in s.verts[::step]):
+            return True
+    return False
+
+
+def draw_lead(lead):
+    """A lead as a tube along its route, in the renders only (the checks never see it)."""
+    cu = bpy.data.curves.new(lead.get("id", "lead"), "CURVE")
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = "3D", lead.get("r", 0.4), 2
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(lead["pts"]) - 1)
+    for pt, xyz in zip(sp.points, lead["pts"]):
+        pt.co = (*xyz, 1.0)
+    o = bpy.data.objects.new(cu.name, cu)
+    o.color = WIRE
+    bpy.context.scene.collection.objects.link(o)
+    return o
 
 
 def shoot(path, solids, direction, hide=()):
@@ -139,10 +194,12 @@ def main():
     for p in d.get("parts", []):                       # one part at a time, in build order
         o = add_part(p, design.parent)
         if o is None:
-            found.append(finding("not_drawn", "function", p["id"], "the part is listed but has no shape"))
+            if not p.get("fastener"):                  # screws are counted, not drawn
+                found.append(finding("not_drawn", "function", p["id"], "the part is listed but has no shape"))
             continue
         s = Solid(o)
-        on = [i for i, t in solids.items() if touches(s, t)]
+        play = {h["to"]: h["clearance_mm"] for h in p.get("held_by", []) if h.get("clearance_mm")}
+        on = [i for i, t in solids.items() if within(s, t, play.get(i, 0.0) + TOL)]
         steps.append(dict(part=p["id"], touches=on))
         if solids and not on and not p.get("fastener"):
             found.append(finding("nothing_to_mount_on", "improve", p["id"],
@@ -167,6 +224,12 @@ def main():
                                          f"{i} and {j} occupy the same {v:.0f} mm3"))
                     min(a, b, key=lambda s: s.volume).o.color = RED      # the smaller part shows the fault
 
+    for i in ids:                                      # a fit with stated play links its parts when they are within it
+        for h in parts[i].get("held_by", []):
+            j, gap = h["to"], h.get("clearance_mm", 0.0)
+            if gap and j in solids and j not in link[i] and within(solids[i], solids[j], gap + TOL):
+                link[i].add(j)
+                link[j].add(i)
     if ids:                                            # floating: no chain of touching parts back to the root
         root = next((i for i in ids if parts[i].get("root")), ids[0])
         seen, todo = {root}, [root]
@@ -202,6 +265,7 @@ def main():
         scene.collection.objects.link(cam)
         scene.camera = cam
         ss = list(solids.values())
+        wires = [draw_lead(l) for l in d.get("leads", []) if len(l.get("pts") or []) >= 2]
         view = (1.0, -1.4, 0.9)
         shoot(out / "outside.png", ss, view)
         images.append("outside.png")
@@ -210,6 +274,8 @@ def main():
             shoot(out / "inside.png", ss, view, hide=shells)
             images.append("inside.png")
         centre = sum((s.centre for s in ss), Vector()) / len(ss)
+        for wo in wires:                               # leads don't explode with the parts
+            wo.hide_render = True
         for s in ss:
             s.o.location += (s.centre - centre) * 0.9
         bpy.context.view_layer.update()

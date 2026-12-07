@@ -45,17 +45,20 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `material`, `process` | made parts |
 | `placeholder` | true while the shape is a stand-in |
 | `features` | what the part provides, matched against `requirements.must_keep` |
-| `held_by` | list of `{to, how, count}`; `how` is screw, bond, press, clip, strap, solder |
+| `held_by` | list of `{to, how, count}`; `how` is screw, bond, press, clip, strap, solder, tape. Add `clearance_mm` for a
+clip or sliding fit that is meant to have play |
 | `fastener` | true for screws and the like, which need no `held_by` |
-| `mesh` or `box`, `pos` | an STL in assembly coordinates, or a stand-in box size; optional offset |
+| `mesh` or `box`, `pos` | an STL in assembly coordinates (or a list of them, one per shell, for a bought part made of
+several bodies), or a stand-in box size; optional offset |
 | `shell` | true for outer skins, hidden in the inside picture |
 | `overlap_ok` | ids this part may share space with (a screw in a hole drawn without threads) |
 
 ## Devices and leads
 
-- A pin is a kind (`"uart_tx"`) or `{kind, volts, at, max_leads}`. `at` is the pin's position, so a route can be
+- A pin is a kind (`"uart_tx"`) or `{kind, volts, at, max_leads}`. A pad that can be set to more than one job lists
+  them all: `{"kind": ["led", "pwm"]}`. `at` is the pin's position, so a route can be
   checked to end on it.
 - UART pins cross (TX to RX). Every other kind joins like for like, and power joins equal volts.
 - Every pin of a device is needed unless the device lists `needs`. Give a board with spare pads `"needs": []`.
 - A lead has `from` and `to` as `device.pin`, its route `pts`, and `bought_mm` (the length it comes with). Optional:
-  `exposed_mm`, `splices`.
+  `exposed_mm`, `splices`, and `r` (its radius, for the pictures).
