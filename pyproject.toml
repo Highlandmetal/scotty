@@ -1,0 +1,23 @@
+[project]
+name = "scotty"
+version = "0.1.0"
+description = "Open-source engineering agent: design checks, Blender assembly and skills for AI coding tools"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = ["mcp>=2,<3"]
+
+[project.scripts]
+scotty = "scotty.server:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["scotty"]
+
+[tool.pytest.ini_options]
+testpaths = ["evals"]

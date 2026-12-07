@@ -1,0 +1,65 @@
+---
+name: engineering-design
+description: Design a physical product (a drone, a machine, a board, an enclosure, a fixture) so that it can really be bought, made and assembled. Use when asked to design, redesign, lighten, cheapen or lay out anything physical, or to pick parts for it. Covers the requirements sheet, real parts first, the design.json file, and the checks to run after every change.
+---
+
+# Engineering design
+
+A design is finished when someone could order the parts, make the rest and put it together. A model that looks right
+is not that. Work in this order.
+
+## 1. Write the requirements sheet first
+
+Before any shape: who it is for, what it must do, what must never be dropped, and the limits (mass, cost, size).
+Put it in `design.json` under `requirements`. Ask the owner when you are guessing who the user is; a wrong guess here
+sends every later choice the wrong way.
+
+A feature in `must_keep` is never removed to make a number. If the mass limit cannot be met, find the grams in the
+structure and say so; do not delete the servo.
+
+## 2. Supply chain first, real parts first
+
+Pick the parts that can be bought before drawing what holds them.
+
+- A bought part enters the design only with its maker, a link, a price, the date you checked it, and its mass.
+- Get the maker's drawing or 3D model and the manual. Model the part from them: real size, real hole pattern, real
+  connector positions, real pin names.
+- A part you could not get a model for goes in as a stand-in with `"placeholder": true`. It is counted on every
+  report until it is replaced. Never let a box pass for a part.
+- Prefer parts an ordinary buyer can order this week. Note when a part is out of stock and name the fallback.
+- A made part names its material and its process (for example 2 mm carbon plate, CNC routed). If nobody could make it
+  that way, redraw it.
+
+## 3. Keep one design file
+
+`design.json` is the one list that the checks, the CAD script and the Blender assembly all read. See
+[design-format.md](design-format.md). When a part is in one place and not another, that is a fault, not a detail.
+
+List the parts in build order: a part comes after the part it mounts on.
+
+## 4. Everything connects
+
+"Connected" does not mean touching. It means three things:
+
+1. **Wiring is complete end to end.** Every lead goes from the right pin on one device to the right pin on the other.
+   Every device has power and ground. Take pin names from the maker's manual, not from memory.
+2. **The layout is clean.** Leads are short, tied down, inside the body, clear of hot and moving parts.
+3. **Every part is held.** By a screw, a bond, a press fit, a clip or a strap, to a part that is itself held.
+
+## 5. Check after every change
+
+Run `check_design` after every edit to the design, and `assemble_in_blender` after every change to a shape. Then look
+at the pictures yourself before showing anyone. A check you wrote yourself and passed is weak evidence; the picture
+and the separate reviewer are stronger.
+
+A failed check is reported. It is never forced to pass, and a limit is never loosened to make it pass.
+
+## 6. Report without being asked
+
+After every revision give the scorecard: parts, grams, cost, stand-ins left, leads drawn out of leads listed, and the
+findings by level. For any job longer than a few minutes, post progress and a quick grey picture as you go.
+
+## 7. Simpler is better
+
+Before adding a part, ask whether an existing part can do the job. Less to go wrong is worth more than a clever
+mechanism. When the owner gives a reference ("like a broom clamp"), build that, not a more complicated cousin.
