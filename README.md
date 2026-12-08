@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.6)
+## What it does (version 0.7)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -24,6 +24,8 @@ It runs on your own machine. Your design files never leave it.
   names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export
   lists. It downloads the public lists; nothing about your design is sent.
+- **Shop quotes** (`add_shop_quote`): a machine shop's quote for a part, read from the PDF or email you have, goes
+  on that part of the parts list. If you say yes for that quote, its numbers go to Highland's rates index (below).
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
   and how to run and report a simulation honestly.
 - **A reviewer agent** that audits a design from its files alone, so the builder does not mark their own work.
@@ -68,7 +70,10 @@ uv run python -m scotty.checks design.json
 
 ## Your data
 
-- Nothing is uploaded. There is no telemetry in this version.
+- Nothing is uploaded unless you say so, and there is no telemetry. The one exception you choose: when you say yes to
+  sharing a shop's quote, `add_shop_quote` sends Highland the quote's numbers (shop, city, date, material, quantity,
+  price, lead time) and the part's size (box, volume, area). Never the quote, the model or a file path. Highland uses
+  them to improve its quoting; nobody outside Highland sees them.
 - The tools read the design file you point them at and write pictures next to it.
 
 ## Contributing
