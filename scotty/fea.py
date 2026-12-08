@@ -393,10 +393,12 @@ def main():
         Path(d, "job.inp").write_text("\n".join(lines) + "\n")
         r = subprocess.run([ccx, "-i", "job"], cwd=d, capture_output=True, text=True,
                            env=dict(os.environ, OMP_NUM_THREADS=str(os.cpu_count() or 1),   # Windows: ccx's DLLs
-                                    PATH=os.pathsep.join([str(CCX_ENV / "Library" / "bin"), str(CCX_ENV), os.environ["PATH"]])))
+                                    PATH=os.pathsep.join([str(CCX_ENV / sub) for sub in ("Library/bin", "Library/mingw-w64/bin", ".")]
+                                                        + [os.environ["PATH"]])))
         if r.returncode or "*ERROR" in r.stdout:
-            done({"error": "CalculiX: " + "\n".join(x for x in r.stdout.splitlines() if "ERROR" in x)[-1500:]
-                  or r.stdout[-1500:], "input": str(Path(d, "job.inp"))})
+            said = "\n".join(x for x in r.stdout.splitlines() if "ERROR" in x) or (r.stdout + r.stderr).strip()
+            done({"error": f"CalculiX stopped (exit {r.returncode}): {said[-1500:] or 'no output: a missing DLL?'}",
+                  "input": str(Path(d, "job.inp"))})
         at = lambda i: [round(float(x), 2) for x in xyz[i - 1]]
         out = dict(mesh_mm=round(h, 3), nodes=len(xyz), elements=len(tets))
         res = read_frd(Path(d, "job.frd")) if static or nmodes else {}
