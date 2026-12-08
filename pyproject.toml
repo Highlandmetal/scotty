@@ -4,7 +4,11 @@ version = "0.7.0"
 description = "Open-source engineering agent: design checks, Blender assembly and skills for AI coding tools"
 license = "Apache-2.0"
 requires-python = ">=3.10"
-dependencies = ["mcp>=2,<3", "truststore>=0.10"]
+dependencies = [
+    "mcp>=2,<3",
+    "pypdfium2>=4.30",
+    "truststore>=0.10",
+]
 
 [project.scripts]
 scotty = "scotty.server:main"

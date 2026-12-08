@@ -35,6 +35,12 @@ It runs on your own machine. Your design files never leave it.
   request-for-quote email drafted for each, for you to send from your own email.
 - **Shop quotes** (`add_shop_quote`): a machine shop's quote for a part, read from the PDF or email you have, goes
   on that part of the parts list. If you say yes for that quote, its numbers go to Highland's rates index (below).
+- **Papers** (`search_papers`, `find_open_pdf`, `read_paper`): engineering papers found in OpenAlex or Semantic
+  Scholar, the legal free copies of one from Unpaywall, and a paper read into text with its sections, figure and table
+  captions and equations: from arXiv first, then the free copies on university repositories and publishers' sites, or
+  from a PDF you have. PDFs are read in memory and never saved. Unpaywall asks for a contact email: set
+  `SCOTTY_CONTACT_EMAIL`. Free keys make searching faster and less often busy: `OPENALEX_API_KEY`
+  (openalex.org/settings/api) and `SEMANTIC_SCHOLAR_API_KEY` (semanticscholar.org).
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
   and how to run and report a simulation honestly.
 - **A reviewer agent** that audits a design from its files alone, so the builder does not mark their own work.
@@ -42,8 +48,8 @@ It runs on your own machine. Your design files never leave it.
 It has learnt from four real designs: a sub-250 g cinewhoop, a turbojet speed drone, a folding throw drone and a
 472 km/h electric speed quad.
 
-Not in this version yet: full drop and airflow studies, tool paths for CNC machines, the research library, and rented
-machines for heavy jobs. Those are next.
+Not in this version yet: full drop and airflow studies, tool paths for CNC machines, a shared library of papers to
+search by meaning, and rented machines for heavy jobs. Those are next.
 
 ## Install
 
@@ -88,6 +94,10 @@ uv run python -m scotty.checks design.json
   Signing in keeps the site's session in `~/.config/scotty/highland-cookies.txt`, readable only by you.
 - `find_shops` sends Highland the place and the kind of shop you search for, and Highland asks Google Maps. Neither
   keeps it.
+- The paper tools send your search words to OpenAlex or Semantic Scholar, a paper's DOI to Unpaywall, and fetch the
+  paper from arXiv, Europe PMC or the site holding its free copy. `SCOTTY_CONTACT_EMAIL`, if you set it, goes only to
+  OpenAlex and Unpaywall, as they ask. Nothing goes to Highland. A paper's text is kept in your temp folder so reading
+  another section of it doesn't fetch it again.
 - The tools read the design file you point them at and write pictures next to it.
 
 ## Contributing
