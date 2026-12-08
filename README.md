@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.10)
+## What it does (version 0.11)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -28,6 +28,12 @@ It runs on your own machine. Your design files never leave it.
   [DuctAPE](https://github.com/byuflowlab/DuctAPE.jl) (BYU FLOW Lab, MIT): rpm, power, how the thrust splits between
   the blades, the duct and the hub, and what the duct saves against the same blades in the open. The first run fetches
   Julia and DuctAPE through uv (about 1 GB, 10–20 minutes). The tip gap is taken as zero.
+- **Stress and vibration** (`part_faces`, `stress_and_modes`): one part's stress, deflection, safety factor and natural
+  frequencies from its STEP file, held and loaded on the faces you pick, with [gmsh](https://gmsh.info) and
+  [CalculiX](http://www.calculix.de) (both GPL, fetched by uv and conda-forge on the first run, about 100 MB, never
+  copied here). Each run is repeated on a coarser mesh to show how settled the answer is. Checked against beam theory
+  (deflection within 1.1 %, first two modes within 0.6 %) and the NAFEMS LE1 benchmark (within 0.1 %). Linear and one
+  part at a time: no contact and no bolts yet.
 - **Boards** (`board_from_kicad`, `check_board`): a KiCad board's connector pins as a device, with kinds from the net
   names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export

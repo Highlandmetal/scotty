@@ -29,6 +29,7 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 | Antennas inside carbon, one radio deafening another | openEMS | Scout |
 | A compass near current-carrying leads | Biot–Savart from the lead routes (`check_design` does it) | Scout |
 | Drops: which hits and joints to study | `drop_estimate`, rigid body on a contact spring | any |
+| A part's stress, stiffness and resonances | `stress_and_modes` (CalculiX): hold it the way its mount does (a rigid hold makes stress at the hold, so read `peak_away_MPa`); a peak that moves on the finer mesh is a sharp corner, not an answer; set the first mode against the motors' 1P and blade-pass frequencies across the throttle range | any part |
 | Drops: what breaks, at which height and corner | MuJoCo for the impacts, scikit-fem for the parts' stress | Scout, whoop |
 | Heat in sealed bays | a lumped thermal network | Scout, speed jet |
 | A latch or fit with print tolerances | worst case and root-sum-square (`stacks` in the design), then Monte Carlo | Scout |

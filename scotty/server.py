@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import checks, drop, highland, kicad, machining, papers, quotes, rotor, spice, supply
+from . import checks, drop, fea, highland, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -103,6 +103,31 @@ def ducted_rotor(diameter_mm: float, stations: list[list[float]], duct: list[lis
     from . import duct as ducted
     return ducted.run(dict(diameter_mm=diameter_mm, stations=stations, duct=duct, hub=hub, rotor_z_mm=rotor_z_mm,
                            blades=blades, airfoil=airfoil, thrust_g=thrust_g, rpm=rpm or [], transition=transition))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="A part's faces", read_only_hint=True, open_world_hint=True))
+def part_faces(step: str) -> dict:
+    """The faces of one part's STEP file, for picking where stress_and_modes holds and loads it: each face's id, kind
+    (plane, cylinder...), area, centre, and a plane's outward normal or a cylinder's radius and axis. Millimetres."""
+    return fea.run(dict(step=step, faces_only=True))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Stress and vibration modes", read_only_hint=True, open_world_hint=True))
+def stress_and_modes(step: str, material: str | dict, fixed: list[dict] | None = None, loads: list[dict] | None = None,
+                     accel_g: list[float] | None = None, modes: int = 6, mesh_mm: float | None = None,
+                     mesh_check: bool = True, probes: list[list[float]] | None = None) -> dict:
+    """One part's stress, deflection and natural frequencies: gmsh meshes its STEP, CalculiX solves (linear elastic).
+    material: 6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, PLA, PETG, or {E_GPa, nu, density (kg/m3), yield_MPa}.
+    fixed: [{faces: [ids from part_faces]} or {box: [x0, y0, z0, x1, y1, z1]} (faces whose centre is inside), and
+    dofs: "xyz" (default) or fewer, e.g. "y" for a symmetry face]. loads: [{faces or box, and force_N: [fx, fy, fz]
+    spread over them, or pressure_MPa (positive pushes on the face)}]. accel_g: an acceleration load in g, as gravity
+    is [0, 0, -1]: [0, 0, -50] for a 50 g hit. modes: how many natural frequencies (0 for none). probes: points in mm
+    whose stress and deflection to report (the nearest node). Gives the peak von Mises stress and the peak away from
+    the held faces (safety_factor uses it), the largest deflection, each mode's frequency and the direction it moves,
+    and a mesh check (the same run on a coarser mesh: how far the answers moved). The first run fetches gmsh and
+    CalculiX (about 100 MB, through uv); a small part then takes seconds."""
+    return fea.run(dict(step=step, material=material, fixed=fixed, loads=loads, accel_g=accel_g, modes=modes,
+                        mesh_mm=mesh_mm, mesh_check=mesh_check, probes=probes))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))
