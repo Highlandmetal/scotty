@@ -7,8 +7,9 @@ def test_screen_finds_maker_and_group():
     d = dict(parts=[dict(id="cam", kind="bought", maker="Acme Optics", maker_group=["Acme Holdings"]),
                     dict(id="tvs", kind="bought", maker="Volt Parts"),
                     dict(id="frame", kind="made", maker="Acme Optics Fab")])
-    rows = [("US Entity List", "EAR", "ACME HOLDINGS LTD", "2024-12-02", "ACME HOLDINGS LTD | Shenzhen"),
-            ("UK", "Russia", "Voltparts Trading", "2025-01-01", "Voltparts Trading | Moscow")]
+    rows = [("US Entity List", "EAR", "ACME HOLDINGS LTD", "2024-12-02", "ACME HOLDINGS LTD | Shenzhen", False),
+            ("UK", "Russia", "Voltparts Trading", "2025-01-01", "Voltparts Trading | Moscow", False),
+            ("EU", "Belarus", "Volt Parts", "2025-02-02", "Volt Parts | born 1970", True)]          # a person, not the maker
     hits = supply.screen(d, rows)
     assert [h[2] for h in hits["Acme Optics"]] == ["ACME HOLDINGS LTD"]
     assert hits["Volt Parts"] == []

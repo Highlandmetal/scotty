@@ -193,6 +193,17 @@ def test_compass_field():
     assert checks.compass(d) == []
 
 
+def test_compass_magnets_and_steel():
+    """A 5 x 2 mm N52 disc (about 0.04 A m2) on a folding arm 60 mm away swings 37 uT; the same magnet fixed 30 mm away
+    is a 296 uT offset, past calibration; a 2 g steel pin that moves 30 mm away is a fraction of a microtesla."""
+    c = lambda parts: {f["code"] for f in checks.compass(dict(devices=dict(gps=dict(compass=True, at=[0, 0, 0])),
+                                                               parts=parts))}
+    assert c([dict(id="arm_magnet", magnet_am2=0.04, at=[60, 0, 0], moves=True)]) == {"compass_interference"}
+    assert c([dict(id="latch_magnet", magnet_am2=0.04, at=[30, 0, 0])]) == {"compass_offset"}
+    assert c([dict(id="pin", steel=True, mass_g=2, at=[30, 0, 0], moves=True)]) == set()
+    assert abs(2e8 * checks.STEEL_AM2_G * 2 / 30 ** 3 - 0.225) < 0.01
+
+
 def test_5v_on_3v3_is_a_safety_finding():
     d = clean()
     lead(d, "servo_5v").update(to="fc.3V3")

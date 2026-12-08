@@ -48,10 +48,13 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `placeholder` | true while the shape is a stand-in |
 | `features` | what the part provides, matched against `requirements.must_keep` |
 | `held_by` | list of `{to, how, count}`; `how` is screw, bond, press, clip, strap, solder, tape. Add `clearance_mm` for a
-clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off its surface (the paste fills it) |
+clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off its surface (the paste fills it). Add
+`strength_n` for the drop estimate |
 | `fastener` | true for screws and the like, which need no `held_by` |
 | `into` | for a drawn fastener: the parts it must pass into |
 | `hot_c` | the part's hottest surface in service (an engine, a nozzle, a motor at full load) |
+| `at` | the part's centre (mm), for the compass check |
+| `magnet_am2`, `steel`, `moves` | a magnet's moment (A m2: Br x volume / mu0, about 0.04 for a 5 x 2 mm N52 disc), a part in magnetic steel, and whether it moves in flight (a folding arm's pin or magnet) |
 | `mesh` or `box`, `pos` | an STL in assembly coordinates (or a list of them, one per shell, for a bought part made of
 several bodies), or a stand-in box size; optional offset |
 | `shell` | true for outer skins, hidden in the inside picture |
@@ -95,8 +98,9 @@ that no circuit carries is reported with what its leads reach instead.
 ## Compass, tolerances, centre of mass
 
 - A compass device has `"compass": true` and `at` (its sensor's position). Give each lead that carries real current
-  its `amps` at full load, flowing from its `from` to its `to`. The field the leads put on the compass is checked
-  against 30 % of the Earth's (`requirements.compass_limit_ut`, default 15 uT). Steel and magnets are not counted.
+  its `amps` at full load, flowing from its `from` to its `to`. What swings in flight (the leads, magnets and steel
+  that move) is checked against 30 % of the Earth's field (`requirements.compass_limit_ut`, default 15 uT); fixed
+  magnets against the 180 uT offset a calibration accepts. Fixed steel calibrates out.
 - `stacks` are the fits that must lock, seat or clear. Each dimension has `nom`, `tol` (±) and `sign` (+1 if it adds
   to the gap, -1 if it takes away); the stack has `min` and/or `max`:
 
@@ -108,3 +112,12 @@ that no circuit carries is reported with what its leads reach instead.
 
 - `requirements.cg_mm` limits the centre of mass, axis by axis: `{"x": [-5, 0]}`. Blender works it out from each
   drawn part's `mass_g` at its solid's centroid.
+
+## Drops and boards
+
+- `requirements.drop`: `{"height_m": 2, "k_n_mm": {"face": ..., "edge": ..., "corner": ...}}`, the contact stiffness
+  of each kind of hit. Without it the Scout's carbon box on concrete is used, which reads far too hard for guards,
+  skids or foam.
+- `board_from_kicad` returns a device to paste into `devices`: its connector pins ("J3-2") with kinds from the net names,
+  its `needs`, and `unverified`, the parts whose pin numbers are not the datasheet's (each is reported until it is
+  redrawn). Check the kinds: a net named from the far side ("GPS_TX" on the board's RX pin) reads backwards.

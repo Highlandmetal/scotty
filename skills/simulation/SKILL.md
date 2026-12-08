@@ -25,9 +25,10 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 
 | Question | Tool | Used on |
 |---|---|---|
-| Power rails: a motor braking into the bus, a plug's turn-on ring, a radio's transmit burst on an LDO | ngspice (inside KiCad), parts built from their data-sheet numbers when the maker gives no model | Scout boards |
+| Power rails: a motor braking into the bus, a plug's turn-on ring, a radio's transmit burst on an LDO | ngspice (`run_spice`; a `.meas` for each number), parts built from their data-sheet numbers when the maker gives no model | Scout boards |
 | Antennas inside carbon, one radio deafening another | openEMS | Scout |
 | A compass near current-carrying leads | Biot–Savart from the lead routes (`check_design` does it) | Scout |
+| Drops: which hits and joints to study | `drop_estimate`, rigid body on a contact spring | any |
 | Drops: what breaks, at which height and corner | MuJoCo for the impacts, scikit-fem for the parts' stress | Scout, whoop |
 | Heat in sealed bays | a lumped thermal network | Scout, speed jet |
 | A latch or fit with print tolerances | worst case and root-sum-square (`stacks` in the design), then Monte Carlo | Scout |

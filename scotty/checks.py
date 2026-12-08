@@ -20,6 +20,9 @@ SPAN_MM = 100.0         # longest run of a lead between ties: the speed jet's cl
 STALE_DAYS = 90
 EARTH_UT = 50.0         # the Earth's field, roughly, in microtesla
 COMPASS_UT = 0.3 * EARTH_UT   # ArduPilot's compassmot: interference under 30 % of the Earth's field is acceptable
+OFFSET_UT = 180.0       # ArduPilot's COMPASS_OFFS_MAX (1800 mGauss): a calibration with a bigger offset is refused
+# steel in the Earth's field as a sphere: m = 3 V B / mu0, per gram at 7.85 g/cm3 (A m2)
+STEEL_AM2_G = 3 * (1 / 7.85e6) * EARTH_UT * 1e-6 / (4e-7 * math.pi)
 
 
 def load(path):
@@ -150,6 +153,9 @@ def wiring(d):
                 power = kind and kinds(kind[2]) & {"power", "gnd"}
                 out.append(finding("pin_unconnected", "function", f"{dev}.{pin}",
                                    f"{dev} has no {'power or ground' if power else 'lead'} on {pin}"))
+        if v.get("unverified"):                        # from the board's schematic (kicad.board_device)
+            out.append(finding("pins_unverified", "function", dev, f'{len(v["unverified"])} part(s) whose pin numbers are '
+                               f'not the datasheet\'s: {", ".join(v["unverified"])}; redraw them before layout'))
     return out
 
 
@@ -268,9 +274,13 @@ def _segment_ut(a, b, p, amps):
 
 
 def compass(d):
-    """The field the leads' currents put on each compass, at full current (the Scout's S6). A lead's `amps` flow from its
-    `from` to its `to`, so a pair laid side by side cancels and one laid apart does not."""
+    """What swings the field at each compass in flight (the Scout's S6): the leads' currents at full load (a lead's
+    `amps` flow from its `from` to its `to`, so a pair laid side by side cancels), magnets that move, and steel that
+    moves (folding arms' pins and plates). Magnets fixed to the frame are calibrated out, up to ArduPilot's offset limit.
+    Magnets and steel are taken on their worst axis."""
     out, limit = [], d.get("requirements", {}).get("compass_limit_ut", COMPASS_UT)
+    # shortcut: steel as a sphere; a pin or plate long along the field magnetises several times more: model it then
+    moment = lambda p: p.get("magnet_am2") or (STEEL_AM2_G * p.get("mass_g", 0) * p.get("qty", 1) if p.get("steel") else 0)
     for dev, v in d.get("devices", {}).items():
         if not v.get("compass") or "at" not in v:
             continue
@@ -284,12 +294,23 @@ def compass(d):
                 b = [x + y for x, y in zip(b, _segment_ut(p, q, v["at"], lead["amps"]))]
             total = [x + y for x, y in zip(total, b)]
             each.append((math.hypot(*b), lead.get("id", "?")))
-        field = math.hypot(*total)
+        moving, fixed = [], []
+        for p in d.get("parts", []):
+            gap = math.dist(p["at"], v["at"]) if "at" in p else 0.0
+            if gap and moment(p) and (p.get("magnet_am2") or p.get("moves")):        # fixed steel calibrates out
+                b = 2e8 * moment(p) / gap ** 3                # on its axis: 2 (mu0/4pi) m / r^3, mm in, uT out
+                (moving if p.get("moves") else fixed).append((b, p["id"]))
+        field = math.hypot(*total) + sum(b for b, _ in moving)
         if field > limit:
-            worst = ", ".join(f"{i} {x:.1f}" for x, i in sorted(each, reverse=True)[:3])
+            worst = ", ".join(f"{i} {x:.1f}" for x, i in sorted(each + moving, reverse=True)[:3])
             out.append(finding("compass_interference", "function", dev,
-                               f"{field:.1f} uT from the leads at full current ({limit:g} allowed; the Earth's is about "
-                               f"{EARTH_UT:g}); most from {worst}: lay each lead beside its return, twist them, or move it"))
+                               f"{field:.1f} uT swings at full current and as parts move ({limit:g} allowed; the Earth's "
+                               f"is about {EARTH_UT:g}); most from {worst}: lay each lead beside its return, twist them, "
+                               f"move the magnets and steel, or move the compass"))
+        if sum(b for b, _ in fixed) > OFFSET_UT:
+            out.append(finding("compass_offset", "function", dev,
+                               f'{sum(b for b, _ in fixed):.0f} uT from fixed magnets ({", ".join(i for _, i in fixed)}): '
+                               f"calibration refuses an offset over {OFFSET_UT:g} uT"))
     return out
 
 

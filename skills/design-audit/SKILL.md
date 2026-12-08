@@ -20,7 +20,8 @@ Run this after every revision without being asked. Change nothing during an audi
 3. **Fastening.** Fill in a "held by" line for every part. A bond counts only where the two surfaces meet within the
    paste's gap (0.5 mm). A drawn screw lists the parts it goes `into`, and must reach them. Hundreds of parts and a few
    dozen fasteners means parts are floating.
-4. **Real parts.** List every stand-in, every bought part without a current price, every made part nobody could make
+4. **Real parts.** Read each board's pins from its schematic (`board_from_kicad`) and its fill (`check_board`).
+   List every stand-in, every bought part without a current price, every made part nobody could make
    as drawn (a tube drawn with a kink it cannot take, a pocket no tool reaches).
 5. **Where the parts come from.** Run `screen_makers` before any order, with each maker's group (parent, brands): a
    listed parent can stand behind an unlisted maker. Then by hand: each radio a certified module with its antenna on

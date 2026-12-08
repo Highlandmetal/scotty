@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import checks, supply
+from . import checks, drop, kicad, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -32,6 +32,41 @@ def check_design(design_path: str) -> dict:
     Run it after every change to the design."""
     d = checks.load(design_path)
     return dict(findings=checks.check(d), scorecard=checks.scorecard(d))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Board pins from KiCad", read_only_hint=True))
+def board_from_kicad(schematic_path: str) -> dict:
+    """Read a KiCad schematic (.kicad_sch) and return the board as a design.json device: each connector pin ("J3-2")
+    with its kind guessed from its net's name, the pins on real nets as its needs, and the parts whose pin numbers are
+    marked PLACEHOLDER. Check the kinds before trusting them: a net named from the far device's side reads backwards.
+    Needs KiCad installed."""
+    return kicad.board_device(schematic_path)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Check a board's fill", read_only_hint=True))
+def check_board(pcb_path: str) -> dict:
+    """Read a KiCad board (.kicad_pcb): parts and courtyard fill on each side against the board's outline, and the
+    footprints with no courtyard. Over 70 % of a side under courtyards is flagged: routing gets hard."""
+    return kicad.board_fill(pcb_path)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Run a circuit in ngspice", read_only_hint=True))
+def run_spice(netlist_path: str) -> dict:
+    """Run a SPICE netlist (.cir) in ngspice in batch mode and return every .meas result it declares, any errors, and
+    the end of the log. Put a .meas in the netlist for each number the question needs (a rail's peak, a ripple, a
+    settling time). Needs ngspice installed."""
+    return spice.run(netlist_path)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Estimate a drop", read_only_hint=True))
+def drop_estimate(design_path: str, assembly_dir: str = "") -> dict:
+    """A first drop estimate after assemble_in_blender: the design as one rigid body dropped on each of its 26 faces,
+    edges and corners (requirements.drop: height_m, k_n_mm per face/edge/corner). Returns each hit's peak force, every
+    part's peak g, and the safety factor of every held_by joint that gives strength_n. An estimate to aim the full drop
+    study, not a test."""
+    design = Path(design_path).resolve()
+    asm = Path(assembly_dir).resolve() if assembly_dir else design.parent / "assembly"
+    return drop.estimate(json.loads(design.read_text()), json.loads((asm / "assembly.json").read_text()))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))

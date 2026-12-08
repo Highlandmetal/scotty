@@ -6,19 +6,30 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.1)
+## What it does (version 0.5)
 
-- **Design checks** (`check_design`): every lead pin by pin and along its route, what holds each part, the parts list
-  (real parts, prices, stand-in shapes), and the requirements. It returns findings in three levels (safety, function,
-  improve) and a scorecard: parts, grams, cost, stand-ins, leads drawn.
+- **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
+  junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
+  field at the compass from lead currents, moving magnets and moving steel; tolerance stacks; what holds each part;
+  the parts list (real parts, prices, stand-ins, certified radios); and the requirements. Findings come in three levels
+  (safety, function, improve) with a scorecard: parts, grams, cost, stand-ins, leads drawn.
 - **Blender assembly** (`assemble_in_blender`): builds the design one part at a time in build order and reports parts
-  that float, pass through each other, or do not meet the part that is meant to hold them. It writes grey pictures
-  (outside, inside, exploded) with faults in red and stand-ins in amber.
+  that float, pass through each other, or do not meet the part that holds them; leads drawn through parts or too near
+  hot ones; screws that miss; the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
+- **Drop estimate** (`drop_estimate`): the assembled design dropped on its 26 faces, edges and corners as a rigid body:
+  peak forces, each part's peak g, and the safety factor of every joint that gives its strength.
+- **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.
+- **Boards** (`board_from_kicad`, `check_board`): a KiCad board's connector pins as a device, with kinds from the net
+  names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
+- **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export
+  lists. It downloads the public lists; nothing about your design is sent.
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
   and how to run and report a simulation honestly.
 - **A reviewer agent** that audits a design from its files alone, so the builder does not mark their own work.
 
-Not in this version yet: running simulations, tool paths for CNC machines, the research library, and rented
+It has learnt from three real designs: a sub-250 g cinewhoop, a turbojet speed drone and a folding throw drone.
+
+Not in this version yet: full drop and airflow studies, tool paths for CNC machines, the research library, and rented
 machines for heavy jobs. Those are next.
 
 ## Install

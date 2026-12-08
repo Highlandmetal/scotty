@@ -52,6 +52,10 @@ Run `check_design` after every edit to the design, and `assemble_in_blender` aft
 at the pictures yourself before showing anyone. A check you wrote yourself and passed is weak evidence; the picture
 and the separate reviewer are stronger.
 
+Boards: take each board's pins from its schematic with `board_from_kicad`, never by typing them, and run `check_board`
+after layout changes. Run `drop_estimate` after the assembly when the design must survive a drop, `run_spice` for power
+rails, and `screen_makers` before anything is ordered.
+
 A failed check is reported. It is never forced to pass, and a limit is never loosened to make it pass.
 
 ## 6. Report without being asked

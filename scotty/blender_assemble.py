@@ -408,7 +408,10 @@ def main():
         shoot(out / "exploded.png", ss, view)
         images.append("exploded.png")
 
-    (out / "assembly.json").write_text(json.dumps(dict(findings=found, steps=steps, cg=cg, images=images), indent=1))
+    where = {i: dict(at=[round(x, 3) for x in s.centroid], lo=[round(x, 3) for x in s.lo], hi=[round(x, 3) for x in s.hi])
+             for i, s in solids.items()}                # for the drop estimate (scotty.drop)
+    (out / "assembly.json").write_text(json.dumps(dict(findings=found, steps=steps, cg=cg, parts=where, images=images),
+                                                  indent=1))
 
 
 main()

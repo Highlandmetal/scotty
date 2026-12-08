@@ -1044,10 +1044,11 @@ wheels = [
 
 [[package]]
 name = "scotty"
-version = "0.4.0"
+version = "0.5.0"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },
+    { name = "truststore" },
 ]
 
 [package.dev-dependencies]
@@ -1056,7 +1057,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "mcp", specifier = ">=2,<3" }]
+requires-dist = [
+    { name = "mcp", specifier = ">=2,<3" },
+    { name = "truststore", specifier = ">=0.10" },
+]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8" }]
