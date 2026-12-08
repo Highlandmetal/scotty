@@ -105,8 +105,7 @@ def start(spec: dict) -> dict:
             tris = np.concatenate([read_stl(base / x) for x in files]) + pos
         else:
             tris = box_tris(pos - np.array(p["box"]) / 2, pos + np.array(p["box"]) / 2)
-        name = re.sub(r"\W", "_", str(p["id"]))
-        name = name if name[:1].isalpha() else "p_" + name
+        name = "p_" + re.sub(r"\W", "_", str(p["id"]))              # never a box's or a boundary's name (a part "mid")
         while name in shapes:
             name += "_"
         shapes[name] = (p["id"], tris)
@@ -192,9 +191,9 @@ snap true;
 addLayers true;
 geometry
 {{
-{geo}    near {{ type box; {near} }}
-    wake {{ type box; {wake} }}
-    mid {{ type box; {mid} }}
+{geo}    box_near {{ type box; {near} }}
+    box_wake {{ type box; {wake} }}
+    box_mid {{ type box; {mid} }}
 }}
 castellatedMeshControls
 {{
@@ -212,9 +211,9 @@ castellatedMeshControls
     resolveFeatureAngle 30;
     refinementRegions
     {{
-        near {{ mode inside; levels ((1e15 {max(s0 - 1, 1)})); }}
-        wake {{ mode inside; levels ((1e15 {max(s0 - 2, 1)})); }}
-        mid {{ mode inside; levels ((1e15 2)); }}
+        box_near {{ mode inside; levels ((1e15 {max(s0 - 1, 1)})); }}
+        box_wake {{ mode inside; levels ((1e15 {max(s0 - 2, 1)})); }}
+        box_mid {{ mode inside; levels ((1e15 2)); }}
     }}
     locationInMesh ({inside[0]:.6g} {inside[1]:.6g} {inside[2]:.6g});
     allowFreeStandingZoneFaces true;

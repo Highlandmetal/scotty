@@ -34,8 +34,9 @@ def test_bad_input(tmp_path):
 def test_a_cube_face_on(tmp_path):
     """A 100 mm cube face on at 20 m/s (Re 130,000): Cd 1.05 in the handbooks (Hoerner), the edges fixing where the
     flow leaves, so steady RANS should land near it (it read 14 % high
-    in a box 2 lengths ahead and 3 to the side: the box is 5 and 7 now). Square on, so no lift, no side force, no moments."""
-    (tmp_path / "d.json").write_text(json.dumps(dict(name="cube", parts=[dict(id="cube", box=[100, 100, 100])])))
+    in a box 2 lengths ahead and 3 to the side: the box is 5 and 7 now). Square on, so no lift, no side force, no moments. Named "mid", as
+    the speed quad's middle is: a refinement box of that name once took its place and read 10 kN."""
+    (tmp_path / "d.json").write_text(json.dumps(dict(name="cube", parts=[dict(id="mid", box=[100, 100, 100])])))
     r = cfd.start(dict(design=str(tmp_path / "d.json"), speed_ms=20, mesh="coarse", run_dir=str(tmp_path / "run")))
     assert "error" not in r, r
     t0 = time.time()
@@ -44,4 +45,4 @@ def test_a_cube_face_on(tmp_path):
     assert "error" not in s, s
     assert abs(s["cda_m2"] / 0.01 / 1.05 - 1) < 0.06, s                  # 1.045 on the Mac
     assert abs(s["lift_N"]) < 0.02 * s["drag_N"] and abs(s["side_N"]) < 0.02 * s["drag_N"], s
-    assert s["parts"][0]["part"] == "cube" and s["parts"][0]["pct"] == 100.0, s["parts"]
+    assert s["parts"][0]["part"] == "mid" and s["parts"][0]["pct"] == 100.0, s["parts"]
