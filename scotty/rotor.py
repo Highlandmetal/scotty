@@ -1,4 +1,4 @@
-"""A rotor in hover: blade-element momentum on NeuralFoil polars, and a first noise estimate.
+"""A rotor in hover: blade-element momentum on NeuralFoil polars, and its noise.
 
 The numbers come from NeuralFoil (an XFOIL-trained net, MIT) through AeroSandbox (MIT, with the UIUC airfoil database).
 They are not Scotty's dependencies: run() starts this file as its own program under uv, which fetches them once (about
@@ -6,8 +6,9 @@ They are not Scotty's dependencies: run() starts this file as its own program un
 
 The method is the one Highland's Scout props were sized with (Prandtl tip loss, polars at each element's Reynolds number).
 It is static hover only: no climb, no forward flight, no compressibility (a warning past tip Mach 0.5). The noise is an
-isolated rotor's: Gutin's loading tones and Schlegel-King-Mull's broadband peak. It leaves out the tones an arm, a duct or
-another rotor adds, which on a small drone are often louder, so a bench microphone has the last word.
+isolated rotor's: Gutin's loading tones and the Brooks-Pope-Marcolini broadband (bpm.py, ported from AcousticAnalogies.jl).
+It leaves out the tones an arm, a duct or another rotor adds, which on a small drone are often louder, so a bench
+microphone has the last word.
 """
 from __future__ import annotations
 
@@ -82,7 +83,7 @@ def bemt(geo, R, B, rpm, pol, n=60):
         more = dT > 4 * np.pi * RHO * rs * F * (om * rs * np.tan(phi)) ** 2
         lo, hi = np.where(more, phi, lo), np.where(more, hi, phi)
     dQ = B * 0.5 * RHO * W ** 2 * c * (cl * np.sin(phi) + cd * np.cos(phi)) * rs
-    rows = dict(r=rs, alpha=np.degrees(th - phi), cl=cl, re=re, conf=conf_f(pts))
+    rows = dict(r=rs, dr=dr, c=c, w=W, phi=np.degrees(phi), alpha=np.degrees(th - phi), cl=cl, re=re, conf=conf_f(pts))
     return float(np.sum(dT * dr)), float(np.sum(dQ * dr)), rows
 
 
@@ -92,9 +93,10 @@ def a_weight(f):
     return 20 * math.log10(ra) + 2.0
 
 
-def noise(T, Q, rpm, R, blade_area, cl75, dist, B):
-    """One rotor at dist m: Gutin's loading tones (harmonics 1-3, at their loudest angle) and Schlegel-King-Mull's
-    broadband peak (its imperial form)."""
+def noise(T, Q, rpm, R, dist, B, rows, obs_deg, tripped, te):
+    """One rotor at dist m: Gutin's loading tones (harmonics 1-3, at their loudest angle) and the BPM broadband in
+    1/3-octave bands, obs_deg below the rotor plane."""
+    import bpm
     import numpy as np
     from scipy.special import jv
     W, Re = rpm * math.pi / 30, 0.8 * R
@@ -105,16 +107,28 @@ def noise(T, Q, rpm, R, blade_area, cl75, dist, B):
             * np.abs(jv(h * B, h * B * W * Re * np.sin(th) / C0))
         f, L = h * B * rpm / 60, 20 * math.log10(max(float(p.max()), 1e-12) / 20e-6)
         tones.append(dict(f_Hz=round(f), dB=round(L, 1), dBA=round(L + a_weight(f), 1)))
-    V07, Ab = 0.7 * W * R / 0.3048, B * blade_area / 0.3048 ** 2
-    L = 10 * math.log10(V07 ** 6 * Ab * (cl75 / 0.4) ** 2 / (dist / 0.3048) ** 2) - 42.9
-    f = max(-240 * math.log10(max(T, 1e-6) / 4.448) + 2.448 * V07 + 942, 20.0)
-    bb = dict(f_Hz=round(f), dB=round(L, 1), dBA=round(L + a_weight(f), 1))
-    return dict(tones=tones, broadband_peak=bb, dBA=round(10 * math.log10(sum(10 ** (x["dBA"] / 10) for x in tones + [bb])), 1))
+    f = bpm.third_octaves(100, 20000)                    # 24 bands; labelled below by their nominal centres
+    s = bpm.rotor(f, rows["r"], rows["dr"], rows["c"], rows["w"], rows["alpha"], rows["phi"], rpm, B, dist, obs_deg, tripped,
+                  *te, c0=C0, nu=MU / RHO)
+    s["total"] = sum(s.values())
+    db = lambda e: 10 * math.log10(max(e, 1e-30))
+    bb = {k: [round(db(e), 1) if e > 1 else None for e in v]       # None: under 0 dB; a source under it throughout is left out
+          for k, v in s.items() if v.max() > 1 or k == "total"}
+    bb = dict(f_Hz=[n * 10 ** e for e in range(3) for n in (100, 125, 160, 200, 250, 315, 400, 500, 630, 800)][:24],
+              **bb, dB=round(db(s["total"].sum()), 1),
+              dBA=round(db(sum(e * 10 ** (a_weight(x) / 10) for x, e in zip(f, s["total"]))), 1))
+    return dict(tones=tones, broadband=bb, dBA=round(10 * math.log10(sum(10 ** (x["dBA"] / 10) for x in tones + [bb])), 1))
 
 
 def main():
     import numpy as np
+    sys.path.append(str(Path(__file__).parent))          # bpm.py: -I leaves this file's folder off the path
     s = json.load(sys.stdin)
+    obs_deg, te = float(s.get("observer_deg", 35)), (s.get("te_thickness_mm"), s.get("te_angle_deg"))
+    if not -90 <= obs_deg <= 90:
+        return print(json.dumps({"error": "observer_deg is the angle below the rotor plane: -90 to 90"}))
+    if (te[0] is None) != (te[1] is None) or (te[0] is not None and (te[0] <= 0 or te[1] < 0)):
+        return print(json.dumps({"error": "give both te_thickness_mm (over 0) and te_angle_deg for trailing-edge bluntness"}))
     R, B = s["diameter_mm"] / 2000, int(s.get("blades", 2))
     st = np.array([row + [None] * (4 - len(row)) for row in s["stations"]], dtype=object)
     own = None
@@ -154,14 +168,20 @@ def main():
             notes.append("tip Mach over 0.5: the polars are incompressible, so thrust and power are optimistic")
         if h["min_confidence"] < 0.5:
             notes.append("NeuralFoil is unsure somewhere on the span (confidence under 0.5): stalled or outside its training")
-        r = np.append(geo[:, 0], R)
-        c = np.append(geo[:, 1], 0.6 * geo[-1, 1])                  # the tip, rounded off
-        area = float(np.sum((c[1:] + c[:-1]) / 2 * np.diff(r)))
-        n_rot = int(s.get("rotors", 1))
+        n_rot, transition = int(s.get("rotors", 1)), s.get("transition", "rotor")
+        tripped = transition != "clean"
+        te_m = (te[0] / 1000, float(te[1])) if te[0] is not None else (None, None)
         out["noise"] = {}
         for d in s.get("noise_at_m") or [1.0, 10.0]:
-            one = noise(T, Q, rpm, R, area, h["cl_75"], float(d), B)
+            one = noise(T, Q, rpm, R, float(d), B, rows, obs_deg, tripped, te_m)
             out["noise"][f"{d:g} m"] = dict(one, all_rotors_dBA=round(one["dBA"] + 10 * math.log10(n_rot), 1), rotors=n_rot)
+        notes.append(f"broadband: Brooks-Pope-Marcolini airfoil self-noise per blade element, {obs_deg:g} deg below the rotor "
+                     f"plane (tones are at their loudest angle), ported from AcousticAnalogies.jl. Its boundary layer is NACA "
+                     f"0012's, {'tripped' if tripped else 'untripped'} (transition={transition}), at each element's angle of "
+                     f"attack whatever the airfoil; " + ("no laminar vortex shedding (tripped)" if tripped else
+                     "laminar vortex shedding on elements under Re 160,000") + "; flat tip")
+        if te[0] is None:
+            notes.append("trailing-edge bluntness left out: give te_thickness_mm and te_angle_deg to add it")
     notes.append("est: hover blade-element momentum on NeuralFoil polars, isolated rotor. Against UIUC's measured props "
                  "(Clark-Y assumed) thrust was within 4 % on an APC 10x5 and 12 % on a printed 5 in prop, and power read "
                  "5-9 % and 14-18 % low: plan on 10-20 % more power. The airfoil you name moves it more than that. Noise "

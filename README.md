@@ -125,3 +125,6 @@ A check is never loosened to make a case pass, and a change that makes any exist
 ## Licence
 
 Apache 2.0. See [LICENSE](LICENSE).
+
+`scotty/bpm.py` is ported, with changes, from [AcousticAnalogies.jl](https://github.com/OpenMDAO/AcousticAnalogies.jl),
+Copyright 2023 NASA, Apache 2.0.
