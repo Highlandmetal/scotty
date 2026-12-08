@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import checks, drop, kicad, quotes, spice, supply
+from . import checks, drop, kicad, machining, quotes, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -97,6 +97,20 @@ def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True
     res = json.loads(result.read_text())
     res["images"] = [str(out / i) for i in res["images"]]
     return res
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Check machined parts", read_only_hint=True))
+def check_machining(path: str, material: str = "") -> dict:
+    """Check machined parts as a machinist does before cutting: thin walls, hole depth, faces a cutter can't reach and
+    how many setups, sharp inside corners, tapped holes, the stock it's cut from. path: a design.json (every made part
+    with a `cad` STEP or IGES file) or one STEP or IGES file, with its material ("Aluminum 6061 T6"). Highland's own
+    quote checks, run here; nothing is uploaded. Needs Node."""
+    try:
+        if path.lower().endswith(".json"):
+            return machining.check_design(path)
+        return machining.check_model(path, material)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as e:
+        return dict(error=str(e))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Add a shop's quote", read_only_hint=False, destructive_hint=False,

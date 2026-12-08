@@ -24,6 +24,10 @@ It runs on your own machine. Your design files never leave it.
   names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export
   lists. It downloads the public lists; nothing about your design is sent.
+- **Machined parts** (`check_machining`): each made part's STEP or IGES checked as a machinist does before cutting:
+  thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock.
+  These are Highland's own quote-page checks, run on your computer. Needs Node; the first run installs OpenCascade's
+  reader (occt-import-js, LGPL-2.1) from npm.
 - **Shop quotes** (`add_shop_quote`): a machine shop's quote for a part, read from the PDF or email you have, goes
   on that part of the parts list. If you say yes for that quote, its numbers go to Highland's rates index (below).
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
@@ -86,6 +90,9 @@ The most useful contribution is a lesson: a fault a real build had that the chec
 2. Run `uv run pytest` and watch it fail.
 3. Make a check catch it, or sharpen a skill.
 4. Run the tests again. Every case must still pass.
+
+`scotty/dfm/cad-dfm.js` and `cad-worker.js` are copies of highlandmetal.ca's quote-page checks, kept unchanged so both
+give the same answer. Change them on the site first, then copy them here.
 
 Never put a real person's or company's design files in a test case. Rebuild the fault on a made-up part.
 
