@@ -49,11 +49,12 @@ def fetch(cache=CACHE, refresh=False):
 
 
 def entries(paths):
-    """Yield (list, program, listed name, date, text to search, a person?) for every listed party."""
+    """Yield (list, program, listed name, date, text to search, not a company?) for every listed party. Only names are
+    searched: a street named after someone is not a match."""
     with open(paths["us_csl"], encoding="utf-8") as f:
         for r in csv.DictReader(f):
-            txt = " | ".join(r[c] for c in ("name", "alt_names", "addresses", "remarks"))
-            yield "US " + r["source"].split(" - ")[0], r["programs"], r["name"], r["start_date"], txt, r["type"] == "Individual"
+            yield ("US " + r["source"].split(" - ")[0], r["programs"], r["name"], r["start_date"], r["name"] + " | " + r["alt_names"],
+                   r["type"] in ("Individual", "Vessel", "Aircraft"))        # shortcut: the Entity List and DPL leave type blank
     for rec in ET.parse(paths["canada"]).getroot().iter("record"):
         d = {c.tag: (c.text or "") for c in rec}
         nm = d.get("EntityOrShip-EntiteOuNavire") or " ".join(filter(None, (d.get("GivenName-Prenom"), d.get("LastName-NomDeFamille"))))
@@ -72,7 +73,7 @@ def entries(paths):
         for r in csv.DictReader(f):
             nm = " ".join(filter(None, (r.get(f"Name {i}", "") for i in range(1, 7))))
             yield ("UK", r.get("Regime Name", ""), nm, r.get("Date Designated", ""), nm + " | " + r.get("Other Information", ""),
-                   r.get("Designation Type") == "Individual")
+                   r.get("Designation Type") in ("Individual", "Ship"))
 
 
 def makers(d):
@@ -88,11 +89,11 @@ def makers(d):
 
 def screen(d, rows):
     """{maker: [(list, program, listed name, date, matched)]} for every maker in the design, over the listed rows."""
-    pats = {mk: re.compile("|".join(rf"\b{re.escape(n)}\b" for n in sorted(names)), re.I)
+    pats = {mk: re.compile("|".join(rf"(?<!\w){re.escape(n)}(?!\w)" for n in sorted(names)), re.I)
             for mk, (_, names) in makers(d).items()}
     hits = {mk: set() for mk in pats}
     for lst, prog, nm, dt, txt, person in rows:
-        if person:                                     # makers are companies: a listed Maxim is not Maxim Integrated
+        if person:                                     # makers are companies: a listed Maxim or a ship is not a maker
             continue
         for mk, rx in pats.items():
             m = rx.search(txt)

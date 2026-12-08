@@ -14,3 +14,10 @@ def test_screen_finds_maker_and_group():
     assert [h[2] for h in hits["Acme Optics"]] == ["ACME HOLDINGS LTD"]
     assert hits["Volt Parts"] == []
     assert supply.makers(d)["Acme Optics"][0] == ["cam"]
+
+
+def test_screen_names_ending_in_a_dot():
+    """A group name like "J.S.T." ends in a dot, where a word boundary never matches."""
+    d = dict(parts=[dict(id="plug", kind="bought", maker="Plugco", maker_group=["J.S.T."])])
+    hits = supply.screen(d, [("US Entity List", "", "J.S.T. Trading", "", "J.S.T. Trading", False)])
+    assert [h[2] for h in hits["Plugco"]] == ["J.S.T. Trading"]

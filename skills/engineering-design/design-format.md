@@ -42,7 +42,7 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `root` | the part everything else is held to (default: the first part) |
 | `qty`, `mass_g`, `price` | count, and mass and price of one |
 | `maker`, `url`, `checked` | bought parts: who makes it, where to buy it, the date the price and stock were checked |
-| `maker_group` | the maker's parent and brands, for `screen_makers`: `["Wingtech"]` for Nexperia |
+| `maker_group` | the maker's parent and brands, for `screen_makers`: `["Wingtech"]` for Nexperia. Write full names ("Maxim Integrated", not "Maxim"): a bare first name matches every listed Maxim |
 | `radio`, `cert` | a part that transmits, and its certification (`"FCC ID 2AHMR-ELRS"`, `"IC 26467-..."`) |
 | `material`, `process` | made parts |
 | `placeholder` | true while the shape is a stand-in |
