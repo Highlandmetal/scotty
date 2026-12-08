@@ -18,6 +18,7 @@ from mathutils.bvhtree import BVHTree
 
 TOL = 0.15            # mm: closer than this is touching
 CLASH_MM3 = 1.0       # shared volume below this is a touching face, not a clash
+CLASH_MM = 0.3        # and one thinner than this, on average, is two meshes' chords across one curved face (slivers)
 BOND_GAP = 0.5        # mm: a gap-filling paste bridges this (the speed jet's epoxy, EA 9394)
 EDGE_STEP = 0.5       # mm between the points along an edge that gaps are measured from
 THREAD_MM = 0.4      # a screw drawn without threads sits up to a thread's depth off its tapped hole (M2 0.22, M3 0.27, M4 0.38)
@@ -48,7 +49,19 @@ def add_part(p, base):
                 bpy.ops.object.join()
         bm = bmesh.new()                               # volumes and booleans need the faces to point outward
         bm.from_mesh(o.data)
+        bm.verts.index_update()
+        bm.faces.index_update()
+        bodies = shells(bm)
+        signed = [sum(f.verts[0].co.dot(f.verts[1].co.cross(f.verts[2].co)) for f in b) for b in bodies]   # as the file has it
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        if any(s < 0 for s in signed):                 # a cavity: a shell the file faces inward, in another shell's material
+            co = [v.co.copy() for v in bm.verts]       # (the speed jet's aileron: its spar bar's bore read as solid). In
+            trees = [BVHTree.FromPolygons(co, [[v.index for v in f.verts] for f in b]) if s > 0 else None   # its air, as a
+                     for b, s in zip(bodies, signed)]  # magnet in a motor's bell, it is a body faced wrong
+            for b, s in zip(bodies, signed):
+                pt = b[0].verts[0].co
+                if s < 0 and any(t and sum(_odd(t, pt, ax) for ax in RAYS) >= 2 for t in trees):
+                    bmesh.ops.reverse_faces(bm, faces=b)
         for f in bm.faces:
             f.smooth = False
         bm.to_mesh(o.data)
@@ -103,7 +116,9 @@ class Solid:
         self.tree = BVHTree.FromBMesh(bm)
         self.verts = [v.co.copy() for v in bm.verts]
         self.edges = np.array([[tuple(e.verts[0].co), tuple(e.verts[1].co)] for e in bm.edges]).reshape(-1, 2, 3)
-        self.shells = [BVHTree.FromPolygons(self.verts, [[v.index for v in f.verts] for f in body]) for body in shells(bm)]
+        self.shells = [(BVHTree.FromPolygons(self.verts, [[v.index for v in f.verts] for f in body]),
+                        sum(f.verts[0].co.dot(f.verts[1].co.cross(f.verts[2].co)) for f in body) > 0)   # False: a cavity
+                       for body in shells(bm)]
         self.volume = abs(bm.calc_volume())
         self.closed = all(e.is_manifold for e in bm.edges)
         tets = [(a.dot(b.cross(c)) / 6, (a + b + c) / 4) for a, b, c in ((v.co for v in f.verts) for f in bm.faces)]
@@ -136,10 +151,12 @@ def _odd(tree, pt, ax):
 
 def inside(s, pt):
     """Inside any of the part's shells, by counting crossings on three slanted rays (two of three decide). Face normals
-    are not trusted: real STLs come with some of them flipped, which read open air as solid."""
+    are not trusted: real STLs come with some of them flipped, which read open air as solid. A cavity shell (add_part
+    keeps the ones the file faced inward) takes its space back out."""
     if not all(s.lo[i] <= pt[i] <= s.hi[i] for i in range(3)):
         return False
-    return any(sum(_odd(t, pt, ax) for ax in RAYS) >= 2 for t in s.shells)
+    hit = [(sum(_odd(t, pt, ax) for ax in RAYS) >= 2, solid) for t, solid in s.shells]
+    return any(h and solid for h, solid in hit) and not any(h and not solid for h, solid in hit)
 
 
 def depth(s, pt):
@@ -228,10 +245,9 @@ def sampled_volume(a, b, n=14):
 
 
 def exact_volume(a, b):
-    """Shared volume (mm3) by an exact boolean on copies, or None when either mesh has holes (the boolean can't be
-    trusted then)."""
-    if not (a.closed and b.closed):
-        return None
+    """(shared volume mm3, its mean thickness mm: 2 x volume / its surface) by an exact boolean on copies. A mesh with a
+    few holes, as real STLs come (the speed jet's wing: 2 open edges in 16,346 faces), is cut hole-tolerant: the grid
+    misread that wing as 3,625 mm3 into its aileron servo, which sits in its pocket."""
     c = a.o.copy()
     c.data = a.o.data.copy()
     bpy.context.scene.collection.objects.link(c)
@@ -240,6 +256,7 @@ def exact_volume(a, b):
     try:
         m.solver = "EXACT"
         m.use_self = True                              # a bought part is often several shells inside each other
+        m.use_hole_tolerant = not (a.closed and b.closed)
     except (TypeError, AttributeError):
         pass
     ev = c.evaluated_get(bpy.context.evaluated_depsgraph_get())
@@ -247,18 +264,29 @@ def exact_volume(a, b):
     bm.from_mesh(ev.to_mesh())
     bm.transform(c.matrix_world)
     v = abs(bm.calc_volume()) if bm.faces else 0.0
+    area = sum(f.calc_area() for f in bm.faces)
     bm.free()
     ev.to_mesh_clear()
     bpy.data.objects.remove(c)
-    return v
+    if v > min(a.volume, b.volume) + CLASH_MM3:        # the cut failed: more shared than the smaller part has (two on the
+        return None                                    # speed jet). Open edges are no sign: slivers' coincident faces leave them
+    return v, (2 * v / area if area else 0.0)
 
 
 def shared_volume(a, b):
+    """(volume mm3, mean thickness mm, exact?) the two share: screened on a grid, then cut exactly. When the cut fails
+    the grid's count stands, its thickness unknown (taken as thick)."""
     v = sampled_volume(a, b)
     if v <= CLASH_MM3:
-        return v
-    exact = exact_volume(a, b)
-    return v if exact is None else exact
+        return v, 0.0, True
+    cut = exact_volume(a, b)
+    return (*cut, True) if cut else (v, float("inf"), False)
+
+
+def swallowed(a, b):
+    """One wholly inside the other: no faces cross or come near, so only a point inside tells (the speed jet's lead clips,
+    set 2.5 mm deep in its wing's core, read as 2.5 mm off the wing and loose)."""
+    return inside(b, a.verts[0]) or inside(a, b.verts[0])
 
 
 def within(a, b, d):
@@ -266,7 +294,7 @@ def within(a, b, d):
     its corners: two faces can meet where neither has a corner (the speed jet's bus conduit 0.07 mm from frame F4)."""
     if not all(a.lo[i] - d <= b.hi[i] and b.lo[i] - d <= a.hi[i] for i in range(3)):
         return False
-    if a.tree.overlap(b.tree):
+    if a.tree.overlap(b.tree) or swallowed(a, b):
         return True
     for s, t in ((a, b), (b, a)):
         lo, hi = np.array(t.lo) - d, np.array(t.hi) + d
@@ -393,11 +421,12 @@ def main():
             link[i].add(j)
             link[j].add(i)
             ok = any(y in parts[x].get(k, []) for x, y in ((i, j), (j, i)) for k in ("overlap_ok", "into"))   # a screw cuts its thread
-            if not ok and a.tree.overlap(b.tree):
-                v = shared_volume(a, b)
-                if v > max(CLASH_MM3, 0.002 * min(a.volume, b.volume)):
+            if not ok and (a.tree.overlap(b.tree) or swallowed(a, b)):
+                v, thick, exact = shared_volume(a, b)
+                if v > max(CLASH_MM3, 0.002 * min(a.volume, b.volume)) and thick > CLASH_MM:
                     found.append(finding("passes_through", "function", f"{i}+{j}",
-                                         f"{i} and {j} occupy the same {v:.0f} mm3"))
+                                         f"{i} and {j} occupy the same {v:.0f} mm3" if exact else
+                                         f"{i} and {j} occupy about {v:.0f} mm3 (counted on a grid: the exact cut failed on their meshes)"))
                     min(a, b, key=lambda s: s.volume).o.color = RED      # the smaller part shows the fault
 
     for i in ids:                                      # a fit with play, or a bond's paste, links its parts within it

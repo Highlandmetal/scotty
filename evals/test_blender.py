@@ -30,6 +30,28 @@ def cyl_stl(path, x, y, z0, z1, r, n=48):
     path.write_text("\n".join(rows + ["endsolid c"]))
 
 
+def ring_stl(path, r0, r1, z0, z1, n):
+    """A thick-walled tube, its walls n-sided."""
+    import math
+    ring = lambda r, z: [(r * math.cos(2 * math.pi * k / n), r * math.sin(2 * math.pi * k / n), z) for k in range(n)]
+    i0, i1, o0, o1, tris = ring(r0, z0), ring(r0, z1), ring(r1, z0), ring(r1, z1), []
+    for k in range(n):
+        j = (k + 1) % n
+        tris += [(o0[k], o0[j], o1[j]), (o0[k], o1[j], o1[k]), (i0[k], i1[j], i0[j]), (i0[k], i1[k], i1[j]),
+                 (i0[k], i0[j], o0[j]), (i0[k], o0[j], o0[k]), (i1[k], o1[j], i1[j]), (i1[k], o1[k], o1[j])]
+    rows = ["solid r"]
+    for t in tris:
+        rows += ["facet normal 0 0 0", "outer loop"] + ["vertex %g %g %g" % v for v in t] + ["endloop", "endfacet"]
+    path.write_text("\n".join(rows + ["endsolid r"]))
+
+
+def joined_stl(path, solid, *flipped):
+    """One STL of several bodies, the later ones faced inward (each facet's last two corners swapped)."""
+    body = lambda p: p.read_text().splitlines()[1:-1]
+    flip = lambda rows: [x for i in range(0, len(rows), 7) for x in rows[i:i + 2] + [rows[i + 3], rows[i + 2]] + rows[i + 4:i + 7]]
+    path.write_text("\n".join(["solid j"] + body(solid) + [x for p in flipped for x in flip(body(p))] + ["endsolid j"]))
+
+
 needs_blender = pytest.mark.skipif(server.find_blender() is None, reason="Blender is not installed")
 
 
@@ -154,6 +176,69 @@ def test_bond_where_no_corner_is_near(tmp_path):
     (tmp_path / "design.json").write_text(json.dumps(design))
     r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
     assert r["findings"] == [], r["findings"]
+
+
+@needs_blender
+def test_overlap_thinner_than_the_meshes_chords(tmp_path):
+    """A shaft in a collar bored for it, the two meshed differently: their chords interleave in slivers about 0.1 mm thick
+    (parts bonded to the speed jet's curved skins). Pushed 2 mm into the collar's
+    wall, it is a clash."""
+    ring_stl(tmp_path / "collar.stl", 50, 60, 0, 200, 48)          # its bore's chords cut 0.1 mm in
+    design = dict(parts=[dict(id="collar", mesh="collar.stl", root=True),
+                         dict(id="shaft", mesh="shaft.stl", held_by=[dict(to="collar", how="bond")])])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    for r, expect in ((50, set()), (52, {"passes_through"})):
+        cyl_stl(tmp_path / "shaft.stl", 0, 0, 0, 200, r, n=192)
+        r_ = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+        assert {f["code"] for f in r_["findings"]} == expect, (r, r_["findings"])
+
+
+@needs_blender
+def test_a_mesh_with_a_hole_is_still_measured_exactly(tmp_path):
+    """Real STLs have a few open edges (the jet's wing: 2 in 16,346 faces). Their overlaps are still cut exactly, not
+    guessed on a grid (which read the wing and its aileron servo as 3,625 mm3 apart-in-each-other; it is 0)."""
+    cyl_stl(tmp_path / "plate.stl", 0, 0, 0, 10, 40)
+    text = (tmp_path / "plate.stl").read_text().split("facet normal")
+    (tmp_path / "plate.stl").write_text(text[0] + "facet normal" + "facet normal".join(text[2:]))   # a side triangle short
+    box_stl(tmp_path / "block.stl", (-10, -10, 8), (10, 10, 20))                                    # 2 mm into it: 800 mm3
+    design = dict(parts=[dict(id="plate", mesh="plate.stl", root=True),
+                         dict(id="block", mesh="block.stl", held_by=[dict(to="plate", how="bond")])])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    f = [x for x in r["findings"] if x["code"] == "passes_through"]
+    assert len(f) == 1 and abs(float(f[0]["msg"].split("same ")[1].split(" mm3")[0]) - 800) < 20, r["findings"]
+
+
+@needs_blender
+def test_a_pin_in_a_hollow_part(tmp_path):
+    """A pin in a closed bore inside a moulded part, the bore meshed as an inward-facing shell (the speed jet's aileron
+    and its spar bar, read as 502 mm3 into each other): the bore is empty, not solid, so the pin is not in the part."""
+    box_stl(tmp_path / "box.stl", (0, 0, 0), (60, 30, 30))
+    cyl_stl(tmp_path / "bore.stl", 30, 15, 5, 25, 8, n=24)
+    joined_stl(tmp_path / "hollow.stl", tmp_path / "box.stl", tmp_path / "bore.stl")
+    cyl_stl(tmp_path / "pin.stl", 30, 15, 5, 25, 8, n=96)
+    design = dict(parts=[dict(id="hollow", mesh="hollow.stl", root=True),
+                         dict(id="pin", mesh="pin.stl", held_by=[dict(to="hollow", how="bond")])])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    assert r["findings"] == [], r["findings"]
+
+
+@needs_blender
+def test_a_body_faced_wrong_in_open_air_is_still_solid(tmp_path):
+    """A bought part whose file faces one body inward where it sits in the part's open air (a magnet in a motor's bell):
+    it is a body, not a hole, so a pin pushed into it clashes. The pin lies wholly inside, touching no face (as the
+    speed jet's lead clips sit in its wing's core): it is still in contact, not loose."""
+    ring_stl(tmp_path / "bell.stl", 10, 20, 0, 40, 48)
+    cyl_stl(tmp_path / "magnet.stl", 0, 0, 5, 35, 5, n=24)            # in the bell's bore, inside its bounding box
+    joined_stl(tmp_path / "motor.stl", tmp_path / "bell.stl", tmp_path / "magnet.stl")
+    cyl_stl(tmp_path / "pin.stl", 0, 0, 10, 30, 3)
+    design = dict(parts=[dict(id="motor", mesh="motor.stl", root=True),
+                         dict(id="pin", mesh="pin.stl", held_by=[dict(to="motor", how="bond")])])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    codes = {f["code"] for f in r["findings"]}
+    assert "passes_through" in codes and "bond_open" not in codes, r["findings"]
 
 
 @needs_blender

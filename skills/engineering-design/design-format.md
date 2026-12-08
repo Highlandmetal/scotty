@@ -61,7 +61,7 @@ clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off 
 | `at` | the part's centre (mm), for the compass check |
 | `magnet_am2`, `steel`, `moves` | a magnet's moment (A m2: Br x volume / mu0, about 0.04 for a 5 x 2 mm N52 disc), a part in magnetic steel, and whether it moves in flight (a folding arm's pin or magnet) |
 | `mesh` or `box`, `pos` | an STL in assembly coordinates (or a list of them, one per shell, for a bought part made of
-several bodies), or a stand-in box size; optional offset |
+several bodies), or a stand-in box size; optional offset. A sealed hollow inside a part is its own shell with its faces pointing in, as CAD exports it: Scotty keeps it hollow |
 | `shell` | true for outer skins, hidden in the inside picture |
 | `overlap_ok` | ids this part may share space with (a screw in a hole drawn without threads) |
 
