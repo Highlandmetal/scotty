@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import checks, drop, drop_sim, fea, highland, kicad, machining, papers, quotes, rotor, spice, supply
+from . import cfd, checks, drop, drop_sim, fea, highland, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -82,6 +82,30 @@ def drop_study(design_path: str, assembly_dir: str = "", heights_m: list[float] 
     twice every stiffness. The first run fetches MuJoCo (through uv); a run of 26 takes about 15 s."""
     return drop_sim.run(dict(design=design_path, assembly_dir=assembly_dir, heights_m=heights_m, grounds=grounds,
                              attitudes=attitudes))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Airflow (start)", read_only_hint=False, destructive_hint=False))
+def airflow(design_path: str, speed_ms: float, forward: list[float] | None = None, up: list[float] | None = None,
+            alpha_deg: float = 0, beta_deg: float = 0, leave_out: list[str] | None = None, mesh: str = "normal",
+            iterations: int = 600, cores: int = 0, moment_about_mm: list[float] | None = None) -> dict:
+    """Start an airflow run on the design in OpenFOAM (steady RANS, k-omega SST, snappyHexMesh) on this machine: the
+    parts' meshes (or boxes) at their pos, flying along forward ([1, 0, 0] by default; up [0, 0, 1]) at speed_ms,
+    alpha_deg nose up and beta_deg nose left of the flight path. leave_out: part ids not in the air (props, for
+    top-speed drag). mesh: coarse, normal or fine; each run is first done one level coarser as the mesh check.
+    Returns a run_dir at once: the run takes minutes for a small part, an hour or so for a drone. Then call
+    airflow_status. Needs OpenFOAM installed (it says how if not)."""
+    return cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
+                          beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations, cores=cores or None,
+                          moment_about_mm=moment_about_mm))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True))
+def airflow_status(run_dir: str) -> dict:
+    """How far an airflow run has got (its stage, iteration and drag so far), then its result: drag, lift and side
+    force, CdA, the moments about the centre of mass (pitch up, yaw left, roll right), each part's drag and share,
+    whether it settled, y+, the change from the coarser mesh, findings (not settled, mesh unsettled, compressible
+    needed) and notes."""
+    return cfd.status(run_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))

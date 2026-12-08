@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.15)
+## What it does (version 0.16)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -29,6 +29,13 @@ It runs on your own machine. Your design files never leave it.
   Checked: a flat hit against v√(Km) (within 0.2 %), an edge hit that turns and slides against the hand answer with
   friction (within 0.6 %), and turf giving way at its yield (within 0.1 %). One rigid body: the parts' own flex is left
   out. 26 drops take about 15 seconds.
+- **Airflow** (`airflow`, `airflow_status`): the design's drag, lift, side force and the moments about its centre of
+  mass at a speed and attitude, with each part's share of the drag, from [OpenFOAM](https://www.openfoam.com) (GPL,
+  your own install) on your machine: steady RANS with the k-ω SST model on a snappyHexMesh mesh of the parts as drawn.
+  Each run is first done on a coarser mesh to show how settled the answer is, and it says whether the drag stopped
+  moving. Checked: a cube face on reads Cd 1.045 against the handbooks' 1.05. It runs in the background: minutes for a
+  small part, about an hour for a drone. Incompressible, so above
+  Mach 0.3 it says the pressure forces read low.
 - **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
@@ -81,8 +88,8 @@ It runs on your own machine. Your design files never leave it.
 It has learnt from four real designs: a sub-250 g cinewhoop, a turbojet speed drone, a folding throw drone and a
 472 km/h electric speed quad.
 
-Not in this version yet: drops with the parts' own flex, airflow studies, tool paths for CNC machines, a shared library of papers to
-search by meaning, and rented machines for heavy jobs. Those are next.
+Not in this version yet: drops with the parts' own flex, compressible airflow, tool paths for CNC machines, a shared
+library of papers to search by meaning, and rented machines for heavy jobs (big airflow meshes first). Those are next.
 
 ## Install
 

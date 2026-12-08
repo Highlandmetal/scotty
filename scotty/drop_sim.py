@@ -214,6 +214,7 @@ def main():
         p = parts[i]
         if p.get("mesh"):
             tris = np.concatenate([read_stl(base / f) for f in ([p["mesh"]] if isinstance(p["mesh"], str) else p["mesh"])])
+            tris = tris + np.array(p.get("pos", (0, 0, 0)), float)       # placed as Blender places it
         else:
             tris = box_tris(where[i]["lo"], where[i]["hi"])
         q, a = skin(subdivide(tris, cell), cell)

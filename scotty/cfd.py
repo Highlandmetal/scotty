@@ -1,0 +1,524 @@
+"""Airflow round a design: steady RANS in OpenFOAM (simpleFoam, k-omega SST with wall functions) on its parts' surfaces,
+meshed by snappyHexMesh. Highland's method for the speed quad and the speed jet (its scripts/fpv/cfd.py), cut to what
+holds for any design.
+
+The parts (their meshes, or boxes for stand-ins, at pos) are turned so the air comes along +x, then meshed in a box
+5 lengths ahead, 8 behind and 7 to each side (slip walls), coarse far out; parts sealed inside others drop out of the mesh by
+themselves. Each run is done twice, first on a mesh one level coarser, so the report says how settled the answer is.
+Incompressible: above Mach 0.3 the pressure forces read low.
+
+start() turns and writes the surfaces and starts the work in the background (minutes for a small part, an hour or so
+for a drone on a laptop); status() says how far it has got, then gives the result. OpenFOAM is the user's own install
+(GPL-3, openfoam.com): it is not fetched here.
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+RHO, NU, SOUND = 1.225, 1.5e-5, 343.0       # sea-level air: kg/m3, m2/s, m/s
+LEVELS = {"coarse": (5, 6), "normal": (6, 7), "fine": (7, 8)}   # surface refinement on a background cell of L/1.5
+AHEAD, BEHIND, SIDE = 5, 8, 7      # the box round the design, in its lengths L: 2, 5 and 3 read a cube's Cd 14 % high
+ROOT = Path.home() / ".cache" / "scotty" / "airflow"
+INSTALL = ("OpenFOAM is not installed. macOS: brew install --cask gerlero/openfoam/openfoam. Linux: the openfoam.com "
+           "packages (openfoam2606-default). Windows: install it in WSL and run Scotty there.")
+
+
+def openfoam():
+    """The OpenFOAM wrapper command (openfoam on macOS, openfoam2606 and the like from Linux packages)."""
+    if p := shutil.which("openfoam"):
+        return p
+    for d in os.environ.get("PATH", "").split(os.pathsep):
+        for f in sorted(Path(d).glob("openfoam2*"), reverse=True) if Path(d).is_dir() else []:
+            return str(f)
+    return None
+
+
+def unit(v):
+    n = math.sqrt(sum(x * x for x in v))
+    return [x / n for x in v] if n else None
+
+
+def frame(forward, up, alpha, beta):
+    """Rows: the case's x (where the air goes), y, z (lift's way) in design axes. The design flies along forward at
+    alpha (nose up) and beta (nose left of the path) to it."""
+    import numpy as np
+    f, u = np.array(unit(forward)), np.array(unit(up))
+    u = u - (u @ f) * f
+    u /= np.linalg.norm(u)
+    r = np.cross(f, u)                                                   # right
+    a, b = math.radians(alpha), math.radians(beta)
+    x = -(math.cos(a) * math.cos(b) * f + math.sin(b) * r - math.sin(a) * math.cos(b) * u)   # the air, seen from it
+    z = u - (u @ x) * x
+    z /= np.linalg.norm(z)
+    return np.array([x, np.cross(z, x), z]), f, u, r
+
+
+def write_stl(path, tris):
+    import numpy as np
+    rec = np.zeros(len(tris), dtype=[("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")])
+    rec["v"] = tris
+    with open(path, "wb") as fh:
+        fh.write(b"scotty".ljust(80, b" ") + len(tris).to_bytes(4, "little") + rec.tobytes())
+
+
+def start(spec: dict) -> dict:
+    import numpy as np
+    from .drop_sim import box_tris, read_stl
+    design = Path(spec["design"])
+    if not design.is_file():
+        return {"error": f"no design at {design}"}
+    if not (spec.get("speed_ms") or 0) > 0:
+        return {"error": "speed_ms: the airspeed, above 0"}
+    level = spec.get("mesh") or "normal"
+    if level not in LEVELS:
+        return {"error": f"mesh: one of {', '.join(LEVELS)}"}
+    fwd, up = spec.get("forward") or [1, 0, 0], spec.get("up") or [0, 0, 1]
+    if not unit(fwd) or not unit(up) or abs(sum(a * b for a, b in zip(unit(fwd), unit(up)))) > 0.99:
+        return {"error": "forward and up: two directions in the design's axes, not along each other"}
+    of = openfoam()
+    if not of:
+        return {"error": INSTALL}
+    d = json.loads(design.read_text())
+    base = design.parent
+    leave = set(spec.get("leave_out") or [])
+    parts = [p for p in d.get("parts", []) if (p.get("mesh") or p.get("box")) and p["id"] not in leave]
+    if bad := leave - {p["id"] for p in d.get("parts", [])}:
+        return {"error": f"leave_out: no part {sorted(bad)}"}
+    if not parts:
+        return {"error": "no part with a mesh or a box"}
+    M, f, u, r = frame(fwd, up, spec.get("alpha_deg", 0), spec.get("beta_deg", 0))
+    shapes = {}
+    for p in parts:
+        pos = np.array(p.get("pos", (0, 0, 0)), float)
+        if p.get("mesh"):
+            files = [p["mesh"]] if isinstance(p["mesh"], str) else p["mesh"]
+            if miss := [x for x in files if not (base / x).is_file()]:
+                return {"error": f"{p['id']}: no mesh {miss}"}
+            tris = np.concatenate([read_stl(base / x) for x in files]) + pos
+        else:
+            tris = box_tris(pos - np.array(p["box"]) / 2, pos + np.array(p["box"]) / 2)
+        name = re.sub(r"\W", "_", str(p["id"]))
+        name = name if name[:1].isalpha() else "p_" + name
+        while name in shapes:
+            name += "_"
+        shapes[name] = (p["id"], tris)
+    allp = np.concatenate([t.reshape(-1, 3) for _, t in shapes.values()])
+    asm = Path(spec.get("assembly_dir") or base / "assembly") / "assembly.json"
+    cg = (json.loads(asm.read_text()).get("cg") or {}).get("at") if asm.is_file() else None
+    about = spec.get("moment_about_mm") or cg or ((allp.min(0) + allp.max(0)) / 2).tolist()
+    stem = re.sub(r"[^\w-]", "_", str(d.get("name") or design.stem))
+    run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
+    (run / "geometry").mkdir(parents=True, exist_ok=True)
+    lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
+    for name, (_, tris) in shapes.items():
+        t = (tris - np.array(about, float)) @ M.T / 1000                  # metres, in the case's axes, about the moment centre
+        lo, hi = np.minimum(lo, t.reshape(-1, 3).min(0)), np.maximum(hi, t.reshape(-1, 3).max(0))
+        write_stl(run / "geometry" / f"{name}.stl", t)
+    cores = spec.get("cores") or default_cores()
+    job = dict(spec, design=str(design.resolve()), mesh=level, openfoam=of, cores=int(cores), lo=lo.tolist(), hi=hi.tolist(),
+               parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(), forward=f.tolist(), up=u.tolist(),
+               right=r.tolist(), moment_about_mm=[round(float(x), 2) for x in about],
+               moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
+               iterations=int(spec.get("iterations") or 600), started=time.time())
+    (run / "job.json").write_text(json.dumps(job, indent=1))
+    with open(run / "worker.log", "w") as log:
+        pid = subprocess.Popen([sys.executable, "-m", "scotty.cfd", str(run)], stdout=log, stderr=subprocess.STDOUT,
+                               start_new_session=True, cwd=Path(__file__).parent.parent).pid
+    (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
+    return dict(run_dir=str(run), status="started", parts=len(shapes), cores=int(cores), length_m=round(float((hi - lo).max()), 3),
+                next="airflow_status with this run_dir: it says how far it has got, then gives the result")
+
+
+def default_cores():
+    try:                                                                 # Apple: the performance cores only
+        return int(subprocess.run(["sysctl", "-n", "hw.perflevel0.physicalcpu"], capture_output=True, text=True).stdout)
+    except (OSError, ValueError):
+        return max(1, (os.cpu_count() or 2) // 2)
+
+
+# ------------------------------------------------------------------------------------------ the OpenFOAM case
+HEAD = "FoamFile\n{{\n    version 2.0;\n    format ascii;\n    class {cls};\n    object {obj};\n}}\n"
+
+
+def foam(path, body, cls="dictionary"):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(HEAD.format(cls=cls, obj=path.name) + body)
+
+
+def write_case(case, job, lv):
+    lo, hi = job["lo"], job["hi"]
+    L = max(h - l for l, h in zip(lo, hi))
+    dx = L / 1.5                                                         # coarse far out; boxes refine towards the design
+    a = [lo[0] - AHEAD * L, lo[1] - SIDE * L, lo[2] - SIDE * L]
+    b = [hi[0] + BEHIND * L, hi[1] + SIDE * L, hi[2] + SIDE * L]
+    n = [max(1, round((b[i] - a[i]) / dx)) for i in range(3)]
+    v = [(a[0], a[1], a[2]), (b[0], a[1], a[2]), (b[0], b[1], a[2]), (a[0], b[1], a[2]),
+         (a[0], a[1], b[2]), (b[0], a[1], b[2]), (b[0], b[1], b[2]), (a[0], b[1], b[2])]
+    foam(case / "system/blockMeshDict", f"""scale 1;
+vertices ({' '.join('(%.6g %.6g %.6g)' % p for p in v)});
+blocks (hex (0 1 2 3 4 5 6 7) ({n[0]} {n[1]} {n[2]}) simpleGrading (1 1 1));
+boundary
+(
+    inlet {{ type patch; faces ((0 4 7 3)); }}
+    outlet {{ type patch; faces ((1 2 6 5)); }}
+    sides {{ type patch; faces ((0 1 5 4) (3 7 6 2) (0 3 2 1) (4 5 6 7)); }}
+);
+""")
+    names = list(job["parts"])
+    shutil.copytree(Path(job["run"]) / "geometry", case / "constant/triSurface")
+    foam(case / "system/surfaceFeatureExtractDict", "".join(
+        f'"{g}.stl" {{ extractionMethod extractFromSurface; includedAngle 150; writeObj no; }}\n' for g in names))
+    s0, s1 = lv
+    geo = "".join(f'    "{g}.stl" {{ type triSurfaceMesh; name {g}; }}\n' for g in names)
+    ref = "".join(f"        {g} {{ level ({s0} {s1}); patchInfo {{ type wall; inGroups (design); }} }}\n" for g in names)
+    fts = "".join(f'        {{ file "{g}.eMesh"; level {s1}; }}\n' for g in names)
+    m = 0.1 * L
+    near = f"min ({lo[0] - m:.6g} {lo[1] - m:.6g} {lo[2] - m:.6g}); max ({hi[0] + m:.6g} {hi[1] + m:.6g} {hi[2] + m:.6g});"
+    wake = (f"min ({lo[0]:.6g} {lo[1] - 2 * m:.6g} {lo[2] - 2 * m:.6g}); "
+            f"max ({hi[0] + 1.5 * L:.6g} {hi[1] + 2 * m:.6g} {hi[2] + 2 * m:.6g});")
+    mid = f"min ({lo[0] - L:.6g} {lo[1] - L:.6g} {lo[2] - L:.6g}); max ({hi[0] + 3 * L:.6g} {hi[1] + L:.6g} {hi[2] + L:.6g});"
+    inside = (a[0] + 0.5137 * dx, a[1] + 0.7231 * dx, a[2] + 0.6173 * dx)   # in the air, off every face
+    foam(case / "system/snappyHexMeshDict", f"""castellatedMesh true;
+snap true;
+addLayers true;
+geometry
+{{
+{geo}    near {{ type box; {near} }}
+    wake {{ type box; {wake} }}
+    mid {{ type box; {mid} }}
+}}
+castellatedMeshControls
+{{
+    maxLocalCells 4000000;
+    maxGlobalCells 30000000;
+    minRefinementCells 10;
+    maxLoadUnbalance 0.10;
+    nCellsBetweenLevels 3;
+    features
+    (
+{fts}    );
+    refinementSurfaces
+    {{
+{ref}    }}
+    resolveFeatureAngle 30;
+    refinementRegions
+    {{
+        near {{ mode inside; levels ((1e15 {max(s0 - 1, 1)})); }}
+        wake {{ mode inside; levels ((1e15 {max(s0 - 2, 1)})); }}
+        mid {{ mode inside; levels ((1e15 2)); }}
+    }}
+    locationInMesh ({inside[0]:.6g} {inside[1]:.6g} {inside[2]:.6g});
+    allowFreeStandingZoneFaces true;
+}}
+snapControls
+{{
+    nSmoothPatch 3;
+    tolerance 2.0;
+    nSolveIter 50;
+    nRelaxIter 5;
+    nFeatureSnapIter 10;
+    implicitFeatureSnap false;
+    explicitFeatureSnap true;
+    multiRegionFeatureSnap true;
+}}
+addLayersControls
+{{
+    relativeSizes true;
+    layers {{ ".*" {{ nSurfaceLayers 2; }} }}
+    expansionRatio 1.2;
+    finalLayerThickness 0.4;
+    minThickness 0.1;
+    nGrow 0;
+    featureAngle 60;
+    slipFeatureAngle 30;
+    nRelaxIter 3;
+    nSmoothSurfaceNormals 1;
+    nSmoothNormals 3;
+    nSmoothThickness 10;
+    maxFaceThicknessRatio 0.5;
+    maxThicknessToMedialRatio 0.3;
+    minMedialAxisAngle 90;
+    nBufferCellsNoExtrude 0;
+    nLayerIter 50;
+}}
+meshQualityControls
+{{
+    #includeEtc "caseDicts/meshQualityDict"
+    minFaceWeight 0.02;
+    nSmoothScale 4;
+    errorReduction 0.75;
+}}
+mergeTolerance 1e-6;
+""")
+    foam(case / "system/decomposeParDict", f"numberOfSubdomains {job['cores']};\nmethod scotch;\n")
+    U = job["speed_ms"]
+    every = max(1, job["iterations"] // 60)
+    per_part = "".join(f"""    f_{g}
+    {{
+        type forces; libs (forces); patches ({g}); rho rhoInf; rhoInf {RHO}; CofR (0 0 0);
+        writeControl timeStep; writeInterval {every}; log false;
+    }}
+""" for g in names)
+    foam(case / "system/controlDict", f"""application simpleFoam;
+startFrom startTime;
+startTime 0;
+stopAt endTime;
+endTime {job['iterations']};
+deltaT 1;
+writeControl timeStep;
+writeInterval {job['iterations']};
+purgeWrite 0;
+writeFormat binary;
+writePrecision 6;
+writeCompression off;
+timeFormat general;
+timePrecision 6;
+runTimeModifiable true;
+functions
+{{
+    total
+    {{
+        type forces; libs (forces); patches (design); rho rhoInf; rhoInf {RHO}; CofR (0 0 0);
+        writeControl timeStep; writeInterval 1; log false;
+    }}
+{per_part}    yPlus {{ type yPlus; libs (fieldFunctionObjects); writeControl writeTime; }}
+}}
+""")
+    foam(case / "system/fvSchemes", """ddtSchemes { default steadyState; }
+gradSchemes { default Gauss linear; grad(U) cellLimited Gauss linear 1; grad(k) cellLimited Gauss linear 1; grad(omega) cellLimited Gauss linear 1; }
+divSchemes
+{
+    default none;
+    div(phi,U) bounded Gauss linearUpwindV grad(U);
+    div(phi,k) bounded Gauss upwind;
+    div(phi,omega) bounded Gauss upwind;
+    div((nuEff*dev2(T(grad(U))))) Gauss linear;
+}
+laplacianSchemes { default Gauss linear limited corrected 0.5; }
+interpolationSchemes { default linear; }
+snGradSchemes { default limited corrected 0.5; }
+wallDist { method meshWave; }
+""")
+    foam(case / "system/fvSolution", """solvers
+{
+    p { solver GAMG; smoother GaussSeidel; tolerance 1e-7; relTol 0.01; }
+    Phi { $p; }
+    "(U|k|omega)" { solver smoothSolver; smoother GaussSeidel; tolerance 1e-8; relTol 0.1; nSweeps 1; }
+}
+SIMPLE { nNonOrthogonalCorrectors 0; consistent yes; residualControl { p 1e-5; U 1e-6; "(k|omega)" 1e-6; } }
+potentialFlow { nNonOrthogonalCorrectors 10; }
+relaxationFactors { equations { U 0.7; k 0.5; omega 0.5; } fields { p 0.5; } }
+cache { grad(U); }
+""")
+    foam(case / "constant/turbulenceProperties", "simulationType RAS;\nRAS { RASModel kOmegaSST; turbulence on; printCoeffs on; }\n")
+    foam(case / "constant/transportProperties", f"transportModel Newtonian;\nnu {NU};\n")
+    k = 1.5 * (U * 0.002) ** 2                                           # 0.2 % turbulence, as Highland's runs
+    om = max(10 * U / L, 1.0)
+    fields = dict(
+        U=("volVectorField", "[0 1 -1 0 0 0 0]", f"uniform ({U} 0 0)", "fixedValue; value $internalField",
+           "inletOutlet; inletValue uniform (0 0 0); value $internalField", "noSlip"),
+        p=("volScalarField", "[0 2 -2 0 0 0 0]", "uniform 0", "zeroGradient", "fixedValue; value $internalField",
+           "zeroGradient"),
+        k=("volScalarField", "[0 2 -2 0 0 0 0]", f"uniform {k:.4g}", "fixedValue; value $internalField",
+           "inletOutlet; inletValue $internalField; value $internalField", "kqRWallFunction; value $internalField"),
+        omega=("volScalarField", "[0 0 -1 0 0 0 0]", f"uniform {om:.4g}", "fixedValue; value $internalField",
+               "inletOutlet; inletValue $internalField; value $internalField", "omegaWallFunction; value $internalField"),
+        nut=("volScalarField", "[0 2 -1 0 0 0 0]", "uniform 0", "calculated; value $internalField",
+             "calculated; value $internalField", "nutkWallFunction; value $internalField"))
+    for name, (cls, dim, init, inlet, outlet, wall) in fields.items():
+        side = "calculated; value $internalField" if name == "nut" else "slip"
+        foam(case / "0.orig" / name, f"""dimensions {dim};
+internalField {init};
+boundaryField
+{{
+    #includeEtc "caseDicts/setConstraintTypes"
+    inlet {{ type {inlet}; }}
+    outlet {{ type {outlet}; }}
+    sides {{ type {side}; }}
+    design {{ type {wall}; }}
+}}
+""", cls)
+
+
+def of_run(job, case, cmd, log):
+    """One command in OpenFOAM's environment, in the case folder; its output to log."""
+    r = subprocess.run([job["openfoam"], "-c", f'cd "{case}" && ({cmd}) > {log} 2>&1'])
+    if r.returncode:
+        tail = (case / log).read_text(errors="ignore")[-1500:] if (case / log).is_file() else ""
+        raise RuntimeError(f"{cmd} failed ({case / log}):\n{tail}")
+
+
+def mesh_and_solve(job, case, say):
+    n = job["cores"]
+    mp = f"mpirun -np {n} --oversubscribe" if n > 1 else ""
+    par = " -parallel" if n > 1 else ""
+    say("background mesh")
+    of_run(job, case, "blockMesh", "log.blockMesh")
+    of_run(job, case, "surfaceFeatureExtract", "log.surfaceFeatureExtract")
+    if n > 1:
+        of_run(job, case, "decomposePar -force", "log.decomposePar")
+    say("meshing the surfaces (snappyHexMesh)")
+    of_run(job, case, f"{mp} snappyHexMesh{par} -overwrite", "log.snappyHexMesh")
+    of_run(job, case, f"{mp} checkMesh{par} -constant", "log.checkMesh")
+    for d in [case / p for p in os.listdir(case) if p.startswith("processor")] or [case]:   # start fields into each piece
+        shutil.rmtree(d / "0", ignore_errors=True)
+        shutil.copytree(case / "0.orig", d / "0")
+    say("solving (simpleFoam)")
+    of_run(job, case, f"{mp} potentialFoam{par} -writephi", "log.potentialFoam")
+    of_run(job, case, f"{mp} simpleFoam{par}", "log.simpleFoam")
+
+
+def table(path):
+    """Rows of numbers from an OpenFOAM .dat file (brackets dropped)."""
+    rows = []
+    for line in Path(path).read_text().splitlines() if Path(path).is_file() else []:
+        if line.strip() and not line.startswith("#"):
+            rows.append([float(x) for x in re.findall(r"[-+]?\d*\.?\d+(?:[eE][-+]?\d+)?", line)])
+    return rows
+
+
+def dat(case, fo, name):
+    base = case / "postProcessing" / fo
+    if not base.is_dir():
+        return []
+    rows = []
+    for t in sorted(os.listdir(base), key=float):                        # a restart writes a new time folder
+        rows += table(base / t / name)
+    return rows
+
+
+def read(job, case):
+    """Forces (case axes), moments, per part drag, convergence, y+ and cells of one finished case."""
+    import numpy as np
+    F, Mo = np.array(dat(case, "total", "force.dat")), np.array(dat(case, "total", "moment.dat"))
+    if not len(F):
+        raise RuntimeError(f"no forces written: see {case / 'log.simpleFoam'}")
+    tail = max(len(F) // 5, 1)                                           # the last fifth of the iterations
+    f, m = F[-tail:, 1:4].mean(0), Mo[-tail:, 1:4].mean(0)
+    spread = float(np.ptp(F[-tail:, 1]) / max(abs(f[0]), 1e-12) * 100)
+    parts = []
+    for g, pid in job["parts"].items():
+        r = dat(case, f"f_{g}", "force.dat")
+        if r and np.abs(r[-1][1:4]).max() > 0:
+            parts.append((pid, float(np.mean([x[1] for x in r[-max(len(r) // 5, 1):]])),
+                          float(np.mean([x[3] for x in r[-max(len(r) // 5, 1):]]))))
+    yp = [r for f in sorted((case / "postProcessing").glob("yPlus/*/yPlus.dat")) for r in table(f) if len(r) >= 4]
+    cm = re.search(r"cells:\s+(\d+)", (case / "log.checkMesh").read_text()) if (case / "log.checkMesh").is_file() else None
+    return dict(force=f, moment=m, spread_pct=spread, iterations=int(F[-1, 0]), parts=parts,
+                y_plus=dict(min=round(min(r[-3] for r in yp), 1), max=round(max(r[-2] for r in yp), 1),
+                            average=round(float(np.mean([r[-1] for r in yp])), 1)) if yp else None,
+                cells=int(cm.group(1)) if cm else None)
+
+
+def report(job, fine, rough):
+    import numpy as np
+    M = np.array(job["axes"])
+    U = job["speed_ms"]
+    q = 0.5 * RHO * U * U
+    fc = fine["force"]
+    body_f, body_m = M.T @ fine["force"], M.T @ fine["moment"]
+    f, u, r = (np.array(job[k]) for k in ("forward", "up", "right"))
+    mach = U / SOUND
+    drag = float(fc[0])
+    lo, hi = np.array(job["lo"]), np.array(job["hi"])
+    L = float((hi - lo).max())
+    change = {k: round((fine["force"][i] - rough["force"][i]) / max(abs(fine["force"][i]), 0.1 * abs(drag), 1e-9) * 100, 1)
+              for k, i in (("drag", 0), ("lift", 2))}                 # a lift near nothing: its change against a tenth of the drag
+    out = dict(
+        speed_ms=U, alpha_deg=job.get("alpha_deg", 0), beta_deg=job.get("beta_deg", 0), mach=round(mach, 3),
+        cells=fine["cells"], drag_N=round(drag, 3), lift_N=round(float(fc[2]), 3), side_N=round(float(fc[1]), 3),
+        cda_m2=round(drag / q, 6), cla_m2=round(float(fc[2]) / q, 6),
+        force_design_axes_N=[round(float(x), 3) for x in body_f],
+        moment_about_mm=job["moment_about_mm"], moment_about=job["moment_about"],
+        moment_design_axes_Nm=[round(float(x), 4) for x in body_m],
+        pitch_up_Nm=round(float(body_m @ r), 4), yaw_left_Nm=round(float(body_m @ u), 4),
+        roll_right_Nm=round(float(body_m @ f), 4),
+        parts=[dict(part=p, drag_N=round(dg, 3), pct=round(dg / drag * 100, 1) if drag else None, lift_N=round(lf, 3))
+               for p, dg, lf in sorted(fine["parts"], key=lambda x: -abs(x[1]))],
+        settled=dict(iterations=fine["iterations"], drag_spread_pct=round(fine["spread_pct"], 2)),
+        y_plus=fine["y_plus"],
+        mesh_check=dict(coarse_cells=rough["cells"], change_pct=change),
+        blockage_pct=None, minutes=round((time.time() - job["started"]) / 60, 1), run_dir=job["run"], findings=[], notes=[
+            "est: steady RANS, k-omega SST with wall functions, sea-level air; props and anything moving are as drawn "
+            "(leave_out the props for top-speed drag). A prediction until a tunnel, a coast-down or a flight log agrees"])
+    if abs(fine["spread_pct"]) > 2:
+        out["findings"].append(dict(code="not_settled", level="improve", where="airflow", msg=(
+            f"the drag still swings {fine['spread_pct']:.1f} % over the last fifth of the iterations: the flow sheds "
+            "(a bluff part) or needs more iterations; read the drag as its mean, +- half that")))
+    if abs(change["drag"]) > 5:
+        out["findings"].append(dict(code="mesh_unsettled", level="improve", where="airflow", msg=(
+            f"the drag moved {change['drag']:+.1f} % from the coarser mesh: run mesh=fine before trusting it")))
+    if mach > 0.3:
+        out["findings"].append(dict(code="compressible_needed", level="function", where="airflow", msg=(
+            f"Mach {mach:.2f}: incompressible pressure forces read low (Prandtl-Glauert x{1 / math.sqrt(1 - min(mach, 0.95) ** 2):.3f}; "
+            "Highland measured x1.163 at Mach 0.49). A compressible run is needed above about 0.3")))
+    # blockage: the frontal extent against the slip-walled box's section
+    span = hi - lo
+    out["blockage_pct"] = round(float(span[1] * span[2] / ((span[1] + 2 * SIDE * L) * (span[2] + 2 * SIDE * L)) * 100), 2)
+    if out["blockage_pct"] > 1:
+        out["notes"].append(f"the design's frontal box fills {out['blockage_pct']} % of the tunnel's section (slip walls): "
+                            "a bluff shape reads a few % high")
+    return out
+
+
+def work(run):
+    run = Path(run)
+    job = json.loads((run / "job.json").read_text())
+    job["run"] = str(run)
+    asked = LEVELS[job["mesh"]]
+
+    def say(stage, **kw):
+        (run / "status.json").write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
+
+    try:
+        got = {}
+        for tag, lv in (("check", tuple(x - 1 for x in asked)), ("asked", asked)):
+            case = run / tag
+            shutil.rmtree(case, ignore_errors=True)
+            write_case(case, job, lv)
+            mesh_and_solve(job, case, lambda s: say(f"{'coarser mesh, ' if tag == 'check' else ''}{s}", case=str(case)))
+            got[tag] = read(job, case)
+        (run / "result.json").write_text(json.dumps(report(job, got["asked"], got["check"]), indent=1))
+        say("done")
+    except Exception as e:                                               # the worker's only reader is status()
+        say("failed", error=str(e)[-2500:])
+
+
+def status(run_dir: str) -> dict:
+    run = Path(run_dir)
+    if (run / "result.json").is_file():
+        return json.loads((run / "result.json").read_text())
+    if not (run / "status.json").is_file():
+        return {"error": f"no airflow run at {run}"}
+    st = json.loads((run / "status.json").read_text())
+    if st.get("stage") == "failed":
+        return {"error": st.get("error"), "run_dir": str(run)}
+    alive = True
+    try:
+        os.kill(st["pid"], 0)
+    except (OSError, KeyError):
+        alive = False
+    if not alive and st.get("stage") != "done":
+        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
+        return {"error": f"the run stopped at '{st.get('stage')}' without a result", "log": log, "run_dir": str(run)}
+    out = dict(run_dir=str(run), stage=st.get("stage"))
+    job = json.loads((run / "job.json").read_text())
+    out["minutes"] = round((time.time() - job["started"]) / 60, 1)
+    if st.get("case"):
+        F = dat(Path(st["case"]), "total", "force.dat")
+        if F:
+            out.update(iteration=int(F[-1][0]), of=job["iterations"], drag_now_N=round(F[-1][1], 3))
+    return out
+
+
+if __name__ == "__main__":
+    work(sys.argv[1])

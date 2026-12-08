@@ -1,0 +1,47 @@
+"""Airflow (OpenFOAM) against a handbook number, and the axes it turns the design into. The run needs OpenFOAM."""
+import json
+import math
+import time
+
+import numpy as np
+import pytest
+
+from scotty import cfd
+
+
+def test_the_air_comes_from_below_the_nose_and_from_the_right():
+    """Flying along x with z up: at 10 degrees nose up the air goes back and up past it and lift leans forward; at
+    10 degrees of sideslip (nose left of the path) the air goes back and to the left (+y)."""
+    s, c = math.sin(math.radians(10)), math.cos(math.radians(10))
+    M = cfd.frame([1, 0, 0], [0, 0, 1], 0, 0)[0]
+    assert np.allclose(M, [[-1, 0, 0], [0, -1, 0], [0, 0, 1]])
+    M = cfd.frame([1, 0, 0], [0, 0, 1], 10, 0)[0]
+    assert np.allclose(M[0], [-c, 0, s]) and np.allclose(M[2], [s, 0, c])
+    M = cfd.frame([1, 0, 0], [0, 0, 1], 0, 10)[0]
+    assert np.allclose(M[0], [-c, s, 0]) and np.allclose(np.cross(M[0], M[1]), M[2])
+
+
+def test_bad_input(tmp_path):
+    (tmp_path / "d.json").write_text(json.dumps(dict(parts=[dict(id="a", box=[1, 1, 1])])))
+    d = str(tmp_path / "d.json")
+    assert "no design" in cfd.start(dict(design=str(tmp_path / "x.json"), speed_ms=10))["error"]
+    assert "speed_ms" in cfd.start(dict(design=d, speed_ms=0))["error"]
+    assert "mesh" in cfd.start(dict(design=d, speed_ms=10, mesh="huge"))["error"]
+    assert "along each other" in cfd.start(dict(design=d, speed_ms=10, forward=[0, 0, 1]))["error"]
+
+
+@pytest.mark.skipif(not cfd.openfoam(), reason="OpenFOAM is not installed")
+def test_a_cube_face_on(tmp_path):
+    """A 100 mm cube face on at 20 m/s (Re 130,000): Cd 1.05 in the handbooks (Hoerner), the edges fixing where the
+    flow leaves, so steady RANS should land near it (it read 14 % high
+    in a box 2 lengths ahead and 3 to the side: the box is 5 and 7 now). Square on, so no lift, no side force, no moments."""
+    (tmp_path / "d.json").write_text(json.dumps(dict(name="cube", parts=[dict(id="cube", box=[100, 100, 100])])))
+    r = cfd.start(dict(design=str(tmp_path / "d.json"), speed_ms=20, mesh="coarse", run_dir=str(tmp_path / "run")))
+    assert "error" not in r, r
+    t0 = time.time()
+    while "drag_N" not in (s := cfd.status(r["run_dir"])) and "error" not in s and time.time() - t0 < 3600:
+        time.sleep(5)
+    assert "error" not in s, s
+    assert abs(s["cda_m2"] / 0.01 / 1.05 - 1) < 0.06, s                  # 1.045 on the Mac
+    assert abs(s["lift_N"]) < 0.02 * s["drag_N"] and abs(s["side_N"]) < 0.02 * s["drag_N"], s
+    assert s["parts"][0]["part"] == "cube" and s["parts"][0]["pct"] == 100.0, s["parts"]
