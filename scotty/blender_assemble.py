@@ -270,6 +270,47 @@ def within(a, b, d):
     return False
 
 
+GRAZE_MM = 0.5        # a ray that meets a face this close only grazes the face the part sits against
+
+
+def way_in(p, s, solids, parts):
+    """The first part already in place that p runs into coming in along its `approach` (the way it comes from) from
+    outside everything placed so far: (id, mm before its place) or None. Each point of p is followed out along its path
+    and each point of the parts in its way back along it, so a thin pin can't slip between a face's corners. What it
+    already overlaps where it sits (a pin in its bore, a screw in its hole) is its seat: it slides along that."""
+    a = Vector(p.get("approach") or (0, 0, 0))
+    if a.length < 1e-9 or not solids:
+        return None
+    a.normalize()
+    corners = lambda t: (Vector((x, y, z)) for x in (t.lo.x, t.hi.x) for y in (t.lo.y, t.hi.y) for z in (t.lo.z, t.hi.z))
+    far = max(c.dot(a) for t in solids.values() for c in corners(t))      # out past everything placed so far
+    L = far - min(v.dot(a) for v in s.verts) + 1.0
+    lo = Vector([min(s.lo[k], s.lo[k] + a[k] * L) for k in range(3)])
+    hi = Vector([max(s.hi[k], s.hi[k] + a[k] * L) for k in range(3)])
+    seat = set(p.get("overlap_ok", [])) | set(p.get("into", []))
+    best = None
+    for i, t in solids.items():
+        if i in seat or p["id"] in parts.get(i, {}).get("overlap_ok", []) or p["id"] in parts.get(i, {}).get("into", []):
+            continue
+        if p.get("step") is not None and parts.get(i, {}).get("step") == p["step"]:
+            continue                                   # one step's parts go in together, as a sub-assembly
+        if not all(lo[k] <= t.hi[k] and t.lo[k] <= hi[k] for k in range(3)) or s.tree.overlap(t.tree):
+            continue
+        hits = []
+        for v in s.verts[::max(1, len(s.verts) // 4000)]:
+            loc, _, _, dist = t.tree.ray_cast(v + a * TOL, a, L)
+            if loc is not None and dist + TOL > GRAZE_MM:
+                hits.append(dist + TOL)
+        near = [w for w in t.verts if all(lo[k] <= w[k] <= hi[k] for k in range(3))]
+        for w in near[::max(1, len(near) // 4000)]:
+            loc, _, _, dist = s.tree.ray_cast(w - a * TOL, -a, L)
+            if loc is not None and dist + TOL > GRAZE_MM:
+                hits.append(dist + TOL)
+        if len(hits) >= 2 and (best is None or min(hits) < best[1]):   # (one ray alone may graze an edge)
+            best = (i, min(hits))
+    return best
+
+
 def draw_lead(lead):
     """A lead as a tube along its route, in the renders only (the checks never see it)."""
     cu = bpy.data.curves.new(lead.get("id", "lead"), "CURVE")
@@ -322,6 +363,13 @@ def main():
         if solids and not on and not p.get("fastener"):
             found.append(finding("nothing_to_mount_on", "improve", p["id"],
                                  "nothing it touches is in place yet at this step of the build"))
+        stop = way_in(p, s, solids, {q["id"]: q for q in d.get("parts", [])})
+        if stop:
+            ax = ", ".join(f"{c:g}" for c in p["approach"])
+            found.append(finding("blocked_path", "function", p["id"],
+                                 f"coming in from ({ax}) it meets {stop[0]} {stop[1]:.0f} mm before its place"))
+            s.o.color = RED
+            steps[-1]["blocked_by"] = stop[0]
         solids[p["id"]] = s
 
     parts = {p["id"]: p for p in d.get("parts", [])}
@@ -334,7 +382,7 @@ def main():
                 continue
             link[i].add(j)
             link[j].add(i)
-            ok = j in parts[i].get("overlap_ok", []) or i in parts[j].get("overlap_ok", [])
+            ok = any(y in parts[x].get(k, []) for x, y in ((i, j), (j, i)) for k in ("overlap_ok", "into"))   # a screw cuts its thread
             if not ok and a.tree.overlap(b.tree):
                 v = shared_volume(a, b)
                 if v > max(CLASH_MM3, 0.002 * min(a.volume, b.volume)):

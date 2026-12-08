@@ -6,16 +6,17 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.5)
+## What it does (version 0.6)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
-  field at the compass from lead currents, moving magnets and moving steel; tolerance stacks; what holds each part;
+  field at the compass from lead currents, moving magnets and moving steel; bends tighter than the wire takes; every
+  rating against the worst the part sees; tolerance stacks; what holds each part;
   the parts list (real parts, prices, stand-ins, certified radios); and the requirements. Findings come in three levels
   (safety, function, improve) with a scorecard: parts, grams, cost, stand-ins, leads drawn.
 - **Blender assembly** (`assemble_in_blender`): builds the design one part at a time in build order and reports parts
-  that float, pass through each other, or do not meet the part that holds them; leads drawn through parts or too near
-  hot ones; screws that miss; the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
+  that float, pass through each other, or do not meet the part that holds them; parts that cannot get in the way they
+  come; leads drawn through parts or too near hot ones; screws that miss; the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
 - **Drop estimate** (`drop_estimate`): the assembled design dropped on its 26 faces, edges and corners as a rigid body:
   peak forces, each part's peak g, and the safety factor of every joint that gives its strength.
 - **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.
@@ -27,7 +28,8 @@ It runs on your own machine. Your design files never leave it.
   and how to run and report a simulation honestly.
 - **A reviewer agent** that audits a design from its files alone, so the builder does not mark their own work.
 
-It has learnt from three real designs: a sub-250 g cinewhoop, a turbojet speed drone and a folding throw drone.
+It has learnt from four real designs: a sub-250 g cinewhoop, a turbojet speed drone, a folding throw drone and a
+472 km/h electric speed quad.
 
 Not in this version yet: full drop and airflow studies, tool paths for CNC machines, the research library, and rented
 machines for heavy jobs. Those are next.

@@ -125,3 +125,30 @@ def test_assembly_finds_floating_clash_and_open_bond(tmp_path):
     assert [s["touches"] for s in r["steps"]][:2] == [[], ["plate"]]
     assert len(r["images"]) == 2 and all((tmp_path / "assembly" / n).stat().st_size > 5000
                                          for n in ("outside.png", "exploded.png"))
+
+
+@needs_blender
+def test_way_in(tmp_path):
+    """A board must be able to come in along its approach: through a closed box's wall it can't (the speed quad's ESC
+    and its tail block), from the open top it can, and not once the lid is on."""
+    box_stl(tmp_path / "floor.stl", (0, 0, 0), (50, 50, 2))
+    for k, (lo, hi) in enumerate([((0, 0, 2), (2, 50, 30)), ((48, 0, 2), (50, 50, 30)), ((2, 0, 2), (48, 2, 30)), ((2, 48, 2), (48, 50, 30))]):
+        box_stl(tmp_path / f"wall{k}.stl", lo, hi)
+    box_stl(tmp_path / "lid.stl", (0, 0, 30), (50, 50, 32))
+    box_stl(tmp_path / "board.stl", (10, 10, 2), (40, 40, 4))
+    walls = [dict(id=f"wall{k}", mesh=f"wall{k}.stl", held_by=[dict(to="floor", how="bond")]) for k in range(4)]
+
+    def run(approach, lid=False, together=False):
+        parts = [dict(id="floor", mesh="floor.stl", root=True), *walls]
+        if lid:
+            parts.append(dict(id="lid", mesh="lid.stl", held_by=[dict(to="wall0", how="bond")], **({"step": "s"} if together else {})))
+        parts.append(dict(id="board", mesh="board.stl", approach=approach, held_by=[dict(to="floor", how="bond")],
+                          **({"step": "s"} if together else {})))
+        (tmp_path / "design.json").write_text(json.dumps(dict(parts=parts)))
+        return [(f["code"], f["msg"]) for f in server.assemble_in_blender(str(tmp_path / "design.json"), render=False)["findings"]]
+    assert run([0, 0, 1]) == []
+    side = run([1, 0, 0])
+    assert len(side) == 1 and side[0][0] == "blocked_path" and "wall1 8 mm" in side[0][1], side
+    top = run([0, 0, 1], lid=True)
+    assert [c for c, _ in top] == ["blocked_path"] and "lid" in top[0][1], top
+    assert run([0, 0, 1], lid=True, together=True) == []                    # lid and board go in as one sub-assembly

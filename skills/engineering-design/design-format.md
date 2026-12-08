@@ -53,6 +53,9 @@ clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off 
 | `fastener` | true for screws and the like, which need no `held_by` |
 | `into` | for a drawn fastener: the parts it must pass into |
 | `hot_c` | the part's hottest surface in service (an engine, a nozzle, a motor at full load) |
+| `approach` | the way the part comes in from, as a direction (`[1, 0, 0]`: from +x). The assembly sweeps it in and names what blocks it |
+| `step` | parts with the same step go in together, as a sub-assembly: they don't block each other's way in |
+| `ratings`, `worst` | each rating (`volts`, `amps`, `rpm`, `temp_c`...: a number, or `{"max", "peak", "source", "verified"}`) and the worst the part sees (`{"value", "source"}`): full-charge volts, accelerating amps, dive rpm. Within 5 % is no margin; `"verified": false` is reported until confirmed |
 | `at` | the part's centre (mm), for the compass check |
 | `magnet_am2`, `steel`, `moves` | a magnet's moment (A m2: Br x volume / mu0, about 0.04 for a 5 x 2 mm N52 disc), a part in magnetic steel, and whether it moves in flight (a folding arm's pin or magnet) |
 | `mesh` or `box`, `pos` | an STL in assembly coordinates (or a list of them, one per shell, for a bought part made of
@@ -68,7 +71,8 @@ several bodies), or a stand-in box size; optional offset |
 - UART pins cross (TX to RX). Every other kind joins like for like, and power joins equal volts.
 - Every pin of a device is needed unless the device lists `needs`. Give a board with spare pads `"needs": []`.
 - A lead has `from` and `to` as `device.pin`, its route `pts`, and `bought_mm` (the length it comes with). Optional:
-  `exposed_mm`, `splices`, `r` (its radius), `ties` (points where it is tied down), `rated_c` (its insulation's
+  `exposed_mm`, `splices`, `r` (its radius), `bend_r` (its least bend radius, from the wire's sheet; 3 x r if not
+  given), `ties` (points where it is tied down), `rated_c` (its insulation's
   rating, 105 if not given) and `through` (parts it may pass through, such as a grommet drawn without its hole).
 - A lead hangs no more than 100 mm between its ends and ties (`requirements.max_free_span_mm` changes it), stays
   10 mm from any part whose `hot_c` is over its rating (`requirements.hot_clear_mm`), and is not drawn through parts.

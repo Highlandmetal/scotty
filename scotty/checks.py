@@ -17,6 +17,8 @@ STRIP_MM = 3.0          # wire stripped at the joint
 CURVE = 1.05            # a real lead is about 5 % longer than the straight runs between its points
 WANDER = 1.8            # route length over the straight line
 SPAN_MM = 100.0         # longest run of a lead between ties: the speed jet's clip rule (a tie mount at least every 100 mm)
+BEND_K = 3.0            # a lead's least bend radius, in its own radii, unless it gives bend_r (its wire's data sheet)
+MARGIN = 0.95           # a part worked past this share of a rating has no margin left (the speed quad's props: 99.85 %)
 STALE_DAYS = 90
 EARTH_UT = 50.0         # the Earth's field, roughly, in microtesla
 COMPASS_UT = 0.3 * EARTH_UT   # ArduPilot's compassmot: interference under 30 % of the Earth's field is acceptable
@@ -130,6 +132,11 @@ def wiring(d):
         if straight > 10 and route_mm(pts) / straight > WANDER:
             out.append(finding("lead_wanders", "improve", lid,
                                f"the route is {route_mm(pts) / straight:.1f} times the straight line"))
+        bend = lead.get("bend_r", BEND_K * lead["r"] if "r" in lead else 0)
+        short = tight_straights(pts, bend) if bend else 0
+        if short:
+            out.append(finding("bend_too_tight", "function", lid,
+                               f"{short} of {len(pts) - 1} straights are too short to turn their corners at a {bend:.1f} mm bend"))
         if lead.get("exposed_mm", 0) > 0:
             out.append(finding("lead_exposed", "improve", lid, f'{lead["exposed_mm"]:.0f} mm runs outside the body'))
         if lead.get("splices", 0) > 0:
@@ -328,7 +335,8 @@ def fastening(d):
     while grew:
         grew = False
         for i, p in parts.items():
-            if i not in anchored and any(h["to"] in anchored for h in p.get("held_by", [])):
+            held = [h["to"] for h in p.get("held_by", [])] + (p.get("into", []) if p.get("fastener") else [])
+            if i not in anchored and any(t in anchored for t in held):      # a screw is anchored by what it goes into
                 anchored.add(i)
                 grew = True
     for i, p in parts.items():
@@ -386,6 +394,50 @@ def requirements(d):
     return out
 
 
+def tight_straights(pts, r):
+    """How many straights of a route are too short for the bends at their two ends: a corner turning by t needs
+    r * tan(t / 2) of straight on each side of it (the speed quad's phase wires, 4 or 5 of 9 a run)."""
+    seg = [[b[i] - a[i] for i in range(3)] for a, b in zip(pts, pts[1:])]
+    ln = [math.sqrt(sum(x * x for x in v)) for v in seg]
+    need = [0.0] * (len(pts))
+    for k in range(1, len(pts) - 1):
+        if ln[k - 1] and ln[k]:
+            c = sum(x * y for x, y in zip(seg[k - 1], seg[k])) / (ln[k - 1] * ln[k])
+            turn = math.acos(max(-1.0, min(1.0, c)))
+            if turn > math.radians(1):                 # (a sampled curve's small steps add up the same way)
+                need[k] = r * math.tan(min(turn, math.radians(179)) / 2)
+    return sum(1 for k in range(len(seg)) if need[k] + need[k + 1] > ln[k] + 1e-6)
+
+
+def ratings(d):
+    """Every rating against the worst the part sees: a part's `ratings` (volts, amps, rpm, temp_c...: a number, or
+    {max, peak, source, verified}) and its `worst` (a number, or {value, source}). Worst at full charge, in a dive,
+    accelerating: not the nominal."""
+    out = []
+    for p in list(d.get("parts", [])) + [dict(v, id=k) for k, v in d.get("devices", {}).items() if "ratings" in v or "worst" in v]:
+        r, w = p.get("ratings", {}), p.get("worst", {})
+        spec = {q: v if isinstance(v, dict) else dict(max=v) for q, v in r.items()}
+        for q, v in spec.items():
+            if v.get("verified") is False:
+                out.append(finding("rating_unverified", "function", p["id"],
+                                   f'its {q} rating of {v["max"]:g} is not confirmed' + (f': {v["note"]}' if v.get("note") else "")))
+        for q, val in w.items():
+            x = val["value"] if isinstance(val, dict) else val
+            src = f' ({val["source"]})' if isinstance(val, dict) and val.get("source") else ""
+            if q not in spec:
+                out.append(finding("rating_missing", "function", p["id"], f"it sees {x:g} {q}{src} but has no {q} rating"))
+                continue
+            mx = spec[q]["max"]
+            peak = f', {spec[q]["peak"]:g} peak' if spec[q].get("peak") else ""
+            if x > mx * (1 + 1e-9):                       # (12 x 4.2 is 50.400000000000006)
+                out.append(finding("rating_exceeded", "function", p["id"],
+                                   f"{x:g} {q}{src} against its {mx:g} rating{peak}: {100 * x / mx:.0f} %"))
+            elif x >= MARGIN * mx:
+                out.append(finding("rating_no_margin", "function", p["id"],
+                                   f"{x:g} {q}{src} is {100 * x / mx:.2f} % of its {mx:g} rating"))
+    return out
+
+
 def scorecard(d):
     """The numbers to report after every revision, so nobody has to ask."""
     parts, leads = d.get("parts", []), d.get("leads", [])
@@ -401,6 +453,8 @@ def scorecard(d):
         placeholders=sum(1 for p in parts if p.get("placeholder")),
         mass_g=round(sum(p.get("mass_g", 0) * q(p) for p in parts), 2),
         cost=round(sum(p.get("price", 0) * q(p) for p in parts), 2),
+        materials=len({p["material"] for p in parts if p.get("material")}),
+        processes=len({p["process"] for p in parts if p.get("process")}),
         joints=joints, leads=len(leads), leads_drawn=sum(1 for l in leads if len(l.get("pts") or []) >= 2),
         routes=[dict(id=l.get("id") or f'{l["from"]}>{l["to"]}', route_mm=round(route_mm(l["pts"]) + STRIP_MM, 1),
                      straight_mm=round(math.dist(l["pts"][0], l["pts"][-1]), 1), bought_mm=l.get("bought_mm"))
@@ -408,7 +462,7 @@ def scorecard(d):
 
 
 def check(d, today=None):
-    f = wiring(d) + circuits(d) + compass(d) + stacks(d) + fastening(d) + parts_list(d, today) + requirements(d)
+    f = wiring(d) + circuits(d) + compass(d) + stacks(d) + ratings(d) + fastening(d) + parts_list(d, today) + requirements(d)
     return sorted(f, key=lambda x: LEVELS.index(x["level"]))
 
 

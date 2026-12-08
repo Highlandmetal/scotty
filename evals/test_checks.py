@@ -214,3 +214,35 @@ def test_scorecard():
     s = checks.scorecard(clean())
     assert (s["parts"], s["placeholders"], s["leads_drawn"], s["mass_g"]) == (10, 0, 9, 38.8)
     assert s["joints"] == {"screw": 6, "bond": 1}
+
+
+def test_bend_radius():
+    """A lead must turn its corners at its least bend radius: a 2 mm jog between two right angles needs 2 x r tan 45
+    of straight (the speed quad's phase wires: 4 or 5 of 9 straights too short a run). bend_r from the wire's sheet."""
+    jog = [[0, 0, 0], [10, 0, 0], [10, 2, 0], [20, 2, 0]]
+    assert checks.tight_straights(jog, 3.0) == 1 and checks.tight_straights(jog, 0.9) == 0
+    d = dict(leads=[dict(id="phase", r=1.0, pts=jog, **{"from": "a", "to": "b"})])
+    assert "bend_too_tight" in {f["code"] for f in checks.wiring(d)}
+    d["leads"][0]["bend_r"] = 0.9
+    assert "bend_too_tight" not in {f["code"] for f in checks.wiring(d)}
+
+
+def test_ratings_against_the_worst_case():
+    """The speed quad: its AS150 at 131 A on a 60 A rating, props at 99.85 % of APC's rpm, an ESC whose 12S rating
+    rests on a 35 V capacitor, and a 3-6S flight controller fed 12S."""
+    d = dict(parts=[
+        dict(id="as150", ratings=dict(amps=dict(max=60, peak=90)), worst=dict(amps=dict(value=131, source="top speed"))),
+        dict(id="prop", ratings=dict(rpm=21429), worst=dict(rpm=21396)),
+        dict(id="esc", ratings=dict(volts=dict(max=50.4, verified=False, note="a 35 V MLCC on the bus")), worst=dict(volts=50.4)),
+        dict(id="fc", worst=dict(volts=50.4)),
+        dict(id="servo", ratings=dict(volts=8.4), worst=dict(volts=5.0))])
+    got = sorted((f["where"], f["code"]) for f in checks.ratings(d))
+    assert got == [("as150", "rating_exceeded"), ("esc", "rating_no_margin"), ("esc", "rating_unverified"),
+                   ("fc", "rating_missing"), ("prop", "rating_no_margin")], got
+
+
+def test_held_by_a_screw():
+    """A bracket held by a drawn screw is anchored through what the screw goes into (the speed quad's FC adapter)."""
+    d = dict(parts=[dict(id="plate", root=True), dict(id="m3", fastener=True, into=["bracket", "plate"]),
+                    dict(id="bracket", held_by=[dict(to="m3", how="screw")])])
+    assert checks.fastening(d) == []
