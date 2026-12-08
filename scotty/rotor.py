@@ -1,0 +1,174 @@
+"""A rotor in hover: blade-element momentum on NeuralFoil polars, and a first noise estimate.
+
+The numbers come from NeuralFoil (an XFOIL-trained net, MIT) through AeroSandbox (MIT, with the UIUC airfoil database).
+They are not Scotty's dependencies: run() starts this file as its own program under uv, which fetches them once (about
+100 MB) and caches them. JSON goes in on stdin and comes back on stdout.
+
+The method is the one Highland's Scout props were sized with (Prandtl tip loss, polars at each element's Reynolds number).
+It is static hover only: no climb, no forward flight, no compressibility (a warning past tip Mach 0.5). The noise is an
+isolated rotor's: Gutin's loading tones and Schlegel-King-Mull's broadband peak. It leaves out the tones an arm, a duct or
+another rotor adds, which on a small drone are often louder, so a bench microphone has the last word.
+"""
+from __future__ import annotations
+
+import json
+import math
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+NEURALFOIL = "neuralfoil==0.3.3"
+RHO, MU, C0, G = 1.225, 1.81e-5, 340.3, 9.81
+TRANSITION = dict(clean=dict(n_crit=9.0), rotor=dict(n_crit=5.0), tripped=dict(n_crit=9.0, xtr_upper=0.25))
+
+
+def run(spec: dict) -> dict:
+    """Run the model in its own uv environment."""
+    uv = shutil.which("uv")
+    if not uv:
+        return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches the airfoil model)"}
+    r = subprocess.run([uv, "run", "--no-project", "--quiet", "--with", NEURALFOIL, "python", "-I", __file__],
+                       input=json.dumps(spec), capture_output=True, text=True, timeout=900)
+    if r.returncode:
+        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
+    return json.loads(r.stdout)
+
+
+# ---------------------------------------------------------------------------------------- below: run under uv only
+def polars(airfoil, tcs, transition):
+    """CL, CD and NeuralFoil's confidence on a (t/c, alpha, log Re) grid: the airfoil's shape, its thickness scaled."""
+    import aerosandbox as asb
+    import neuralfoil as nf
+    import numpy as np
+    from scipy.interpolate import RegularGridInterpolator
+
+    base = asb.Airfoil(airfoil)
+    if base.coordinates is None:
+        raise ValueError(f"no airfoil called {airfoil!r} in the UIUC database")
+    x = (1 - np.cos(np.linspace(0, np.pi, 81))) / 2
+    yc, yt = base.local_camber(x), base.local_thickness(x)
+    A, R = np.meshgrid(np.arange(-12.0, 20.01, 0.5), np.logspace(4, 6.5, 11), indexing="ij")
+    tables = []
+    for tc in tcs:
+        y = yt * tc / base.max_thickness()
+        shape = asb.Airfoil(name=f"{airfoil}_t{tc:.3f}", coordinates=np.vstack([
+            np.column_stack([x[::-1], (yc + y / 2)[::-1]]), np.column_stack([x[1:], (yc - y / 2)[1:]])]))
+        r = nf.get_aero_from_airfoil(shape, alpha=A.ravel(), Re=R.ravel(), model_size="large", **TRANSITION[transition])
+        tables.append([np.asarray(r[k]).reshape(A.shape) for k in ("CL", "CD", "analysis_confidence")])
+    grid = (np.array(tcs), A[:, 0], np.log(R[0]))
+    cl, cd, conf = (np.array([t[k] for t in tables]) for k in range(3))
+    f = lambda v: RegularGridInterpolator(grid, v, bounds_error=False, fill_value=None)
+    return f(cl), f(np.maximum(cd, 0.004)), f(conf), grid
+
+
+def bemt(geo, R, B, rpm, pol, n=60):
+    """Thrust (N), torque (N m) and the span's rows at one rpm, hovering. geo: rows of r, chord (m), pitch (rad), t/c."""
+    import numpy as np
+    cl_f, cd_f, conf_f, (TC, AL, LRE) = pol
+    edges = np.linspace(geo[0, 0], min(geo[-1, 0], R), n + 1)
+    rs, dr = (edges[:-1] + edges[1:]) / 2, np.diff(edges)
+    c, th, tc = (np.interp(rs, geo[:, 0], geo[:, k]) for k in (1, 2, 3))
+    om = rpm * math.pi / 30
+    lo, hi = np.full(n, 1e-5), np.full(n, 0.9)
+    for _ in range(50):                                  # bisection on each element's inflow angle, all at once
+        phi = (lo + hi) / 2
+        W = om * rs / np.cos(phi)
+        re = RHO * W * c / MU
+        pts = np.column_stack([np.clip(tc, TC[0], TC[-1]), np.clip(np.degrees(th - phi), AL[0], AL[-1]), np.clip(np.log(re), LRE[0], LRE[-1])])
+        cl, cd = cl_f(pts), cd_f(pts)
+        F = 2 / np.pi * np.arccos(np.minimum(1.0, np.exp(-B * (R - rs) / (2 * rs * np.sin(phi)))))
+        dT = B * 0.5 * RHO * W ** 2 * c * (cl * np.cos(phi) - cd * np.sin(phi))
+        more = dT > 4 * np.pi * RHO * rs * F * (om * rs * np.tan(phi)) ** 2
+        lo, hi = np.where(more, phi, lo), np.where(more, hi, phi)
+    dQ = B * 0.5 * RHO * W ** 2 * c * (cl * np.sin(phi) + cd * np.cos(phi)) * rs
+    rows = dict(r=rs, alpha=np.degrees(th - phi), cl=cl, re=re, conf=conf_f(pts))
+    return float(np.sum(dT * dr)), float(np.sum(dQ * dr)), rows
+
+
+def a_weight(f):
+    f2 = f * f
+    ra = 12194 ** 2 * f2 * f2 / ((f2 + 20.6 ** 2) * math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2))
+    return 20 * math.log10(ra) + 2.0
+
+
+def noise(T, Q, rpm, R, blade_area, cl75, dist, B):
+    """One rotor at dist m: Gutin's loading tones (harmonics 1-3, at their loudest angle) and Schlegel-King-Mull's
+    broadband peak (its imperial form)."""
+    import numpy as np
+    from scipy.special import jv
+    W, Re = rpm * math.pi / 30, 0.8 * R
+    tones = []
+    for h in (1, 2, 3):
+        th = np.radians(np.arange(5, 176, 1.0))
+        p = h * B * W / (2 * math.sqrt(2) * math.pi * C0 * dist) * np.abs(-T * np.cos(th) + Q * C0 / (W * Re ** 2)) \
+            * np.abs(jv(h * B, h * B * W * Re * np.sin(th) / C0))
+        f, L = h * B * rpm / 60, 20 * math.log10(max(float(p.max()), 1e-12) / 20e-6)
+        tones.append(dict(f_Hz=round(f), dB=round(L, 1), dBA=round(L + a_weight(f), 1)))
+    V07, Ab = 0.7 * W * R / 0.3048, B * blade_area / 0.3048 ** 2
+    L = 10 * math.log10(V07 ** 6 * Ab * (cl75 / 0.4) ** 2 / (dist / 0.3048) ** 2) - 42.9
+    f = max(-240 * math.log10(max(T, 1e-6) / 4.448) + 2.448 * V07 + 942, 20.0)
+    bb = dict(f_Hz=round(f), dB=round(L, 1), dBA=round(L + a_weight(f), 1))
+    return dict(tones=tones, broadband_peak=bb, dBA=round(10 * math.log10(sum(10 ** (x["dBA"] / 10) for x in tones + [bb])), 1))
+
+
+def main():
+    import numpy as np
+    s = json.load(sys.stdin)
+    R, B = s["diameter_mm"] / 2000, int(s.get("blades", 2))
+    st = np.array([row + [None] * (4 - len(row)) for row in s["stations"]], dtype=object)
+    own = None
+    if any(t is None for t in st[:, 3]):
+        import aerosandbox as asb
+        own = float(asb.Airfoil(s.get("airfoil", "sd7037")).max_thickness())
+    geo = np.array([[r / 1000, c / 1000, math.radians(p), own if t is None else t] for r, c, p, t in st], dtype=float)
+    tcs = sorted({round(t, 3) for t in geo[:, 3]})
+    tcs = tcs if len(tcs) > 1 else [tcs[0] - 0.005, tcs[0] + 0.005]
+    pol = polars(s.get("airfoil", "sd7037"), tcs, s.get("transition", "rotor"))
+    D, out, notes = 2 * R, {}, []
+
+    def point(rpm):
+        T, Q, rows = bemt(geo, R, B, rpm, pol)
+        n, P = rpm / 60, Q * rpm * math.pi / 30
+        return T, Q, P, rows, dict(rpm=round(rpm), thrust_g=round(T / G * 1000, 1), torque_Nmm=round(Q * 1000, 2), shaft_W=round(P, 2),
+                                   ct=round(T / (RHO * n ** 2 * D ** 4), 4), cp=round(P / (RHO * n ** 3 * D ** 5), 4))
+
+    if s.get("rpm"):
+        out["curve"] = [point(float(r))[4] for r in s["rpm"]]
+    if s.get("thrust_g"):
+        want, rpm = s["thrust_g"] * G / 1000, 5000.0
+        for _ in range(60):                              # thrust goes about as rpm squared
+            T, Q, P, rows, row = point(rpm)
+            if abs(T / want - 1) < 1e-4 or T <= 0:
+                break
+            rpm *= math.sqrt(want / T)
+        if T <= 0:
+            return print(json.dumps({"error": "the blade makes no thrust: check the pitch angles"}))
+        i = int(np.argmin(np.abs(rows["r"] - 0.75 * R)))
+        tip = rpm * math.pi / 30 * R
+        h = dict(row, fm=round(T ** 1.5 / math.sqrt(2 * RHO * math.pi * R * R) / P, 3), tip_m_s=round(tip, 1), tip_mach=round(tip / C0, 3),
+                 re_75=int(rows["re"][i]), cl_75=round(float(rows["cl"][i]), 3), alpha_75=round(float(rows["alpha"][i]), 2),
+                 max_alpha_deg=round(float(rows["alpha"].max()), 1), min_confidence=round(float(rows["conf"].min()), 2))
+        out["hover"] = h
+        if tip / C0 > 0.5:
+            notes.append("tip Mach over 0.5: the polars are incompressible, so thrust and power are optimistic")
+        if h["min_confidence"] < 0.5:
+            notes.append("NeuralFoil is unsure somewhere on the span (confidence under 0.5): stalled or outside its training")
+        r = np.append(geo[:, 0], R)
+        c = np.append(geo[:, 1], 0.6 * geo[-1, 1])                  # the tip, rounded off
+        area = float(np.sum((c[1:] + c[:-1]) / 2 * np.diff(r)))
+        n_rot = int(s.get("rotors", 1))
+        out["noise"] = {}
+        for d in s.get("noise_at_m") or [1.0, 10.0]:
+            one = noise(T, Q, rpm, R, area, h["cl_75"], float(d), B)
+            out["noise"][f"{d:g} m"] = dict(one, all_rotors_dBA=round(one["dBA"] + 10 * math.log10(n_rot), 1), rotors=n_rot)
+    notes.append("est: hover blade-element momentum on NeuralFoil polars, isolated rotor. Against UIUC's measured props "
+                 "(Clark-Y assumed) thrust was within 4 % on an APC 10x5 and 12 % on a printed 5 in prop, and power read "
+                 "5-9 % and 14-18 % low: plan on 10-20 % more power. The airfoil you name moves it more than that. Noise "
+                 "leaves out arm, duct and rotor-rotor tones, which a bench microphone measures")
+    out["notes"] = notes
+    print(json.dumps(out))
+
+
+if __name__ == "__main__":
+    main()

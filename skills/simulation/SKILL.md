@@ -33,7 +33,8 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 | Heat in sealed bays | a lumped thermal network | Scout, speed jet |
 | A latch or fit with print tolerances | worst case and root-sum-square (`stacks` in the design), then Monte Carlo | Scout |
 | Flight code against the airframe | ArduPilot SITL with the real firmware and gusts | Scout, whoop |
-| Props and wings | XFOIL polars, then the blade element model | Scout, whoop |
+| Props: hover power, rpm, a first noise number | `rotor_hover` (NeuralFoil polars, blade element momentum); add 10–20 % to its power; the bench mic for noise | Scout, whoop |
+| Wings | XFOIL or NeuralFoil polars | Scout, whoop |
 | Drag | OpenFOAM, rented when the mesh is big | speed jet |
 
 ## Drops

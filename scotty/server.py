@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import checks, drop, highland, kicad, machining, papers, quotes, spice, supply
+from . import checks, drop, highland, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -67,6 +67,20 @@ def drop_estimate(design_path: str, assembly_dir: str = "") -> dict:
     design = Path(design_path).resolve()
     asm = Path(assembly_dir).resolve() if assembly_dir else design.parent / "assembly"
     return drop.estimate(json.loads(design.read_text()), json.loads((asm / "assembly.json").read_text()))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))
+def rotor_hover(diameter_mm: float, stations: list[list[float]], blades: int = 2, airfoil: str = "sd7037",
+                thrust_g: float = 0, rpm: list[float] | None = None, rotors: int = 1, noise_at_m: list[float] | None = None,
+                transition: str = "rotor") -> dict:
+    """A prop or rotor hovering: blade-element momentum on NeuralFoil airfoil polars. stations: [radius mm, chord mm,
+    pitch angle deg] from hub to tip, each with an optional 4th value, its thickness ratio (t/c). airfoil: a UIUC
+    database name (sd7037, clarky, naca4412, e63...). thrust_g (per rotor) gives the hover: rpm, shaft power, figure of
+    merit, tip speed, and a noise estimate at noise_at_m (1 and 10 m by default) for one rotor and for all of them.
+    rpm gives thrust and power at each. transition: rotor (default), clean or tripped. The first run fetches the airfoil
+    model (about 100 MB, through uv); then a run takes seconds. Power reads low: see the notes it returns."""
+    return rotor.run(dict(diameter_mm=diameter_mm, stations=stations, blades=blades, airfoil=airfoil, thrust_g=thrust_g,
+                          rpm=rpm or [], rotors=rotors, noise_at_m=noise_at_m, transition=transition))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))
