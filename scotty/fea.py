@@ -46,8 +46,8 @@ def run(spec: dict) -> dict:
         spec = dict(spec, material=m)
         if (spec.get("loads") or spec.get("accel_g")) and not spec.get("fixed"):
             return {"error": "loads need a fixed face to push against: give fixed"}
-        if any("mass_g" not in x for x in spec.get("masses") or []):
-            return {"error": "each of masses needs its mass_g"}
+        if any("mass_g" not in x or ("spin_axis" in x) != ("spin_ip_g_mm2" in x) for x in spec.get("masses") or []):
+            return {"error": "each of masses needs its mass_g, and a spinning one both spin_axis and spin_ip_g_mm2"}
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches gmsh and CalculiX)"}
@@ -59,42 +59,87 @@ def run(spec: dict) -> dict:
     return json.loads(out[-1])
 
 
-def campbell(modes, hover_rpm, full_rpm, blades=2, pole_pairs=None, plot=None) -> dict:
-    """Each natural frequency against the rotors' orders from 0 to full_rpm (a Campbell diagram): where they cross, and
-    whether in the hover band (+-15 %) or at high throttle (80-100 % of full rpm), the bands Highland's Scout used."""
-    hz = [float(m["hz"] if isinstance(m, dict) else m) for m in modes]
+def full_throttle(kv, volts, rm_ohm, i0_a, hover_rpm, hover_shaft_W) -> tuple[float, float]:
+    """The rpm and current where the motor's torque meets the prop's at full throttle: the prop's torque goes as rpm
+    squared from its hover point; the motor's back EMF is rpm / KV and its torque Kt (I - I0) with Kt = 60 / (2 pi KV)."""
+    kt = 60 / (2 * math.pi * kv)
+    c = hover_shaft_W / (hover_rpm * math.pi / 30) ** 3                     # prop torque = c w^2
+    b = kt * kt / rm_ohm
+    w = (-b + math.sqrt(b * b + 4 * c * kt * (volts / rm_ohm - i0_a))) / (2 * c)
+    return w * 30 / math.pi, (volts - kt * w) / rm_ohm
+
+
+def campbell(modes, hover_rpm, full_rpm=None, blades=2, pole_pairs=None, rotors=None, motor=None, hover_shaft_W=None,
+             plot=None) -> dict:
+    """Each natural frequency against the rotors' orders from 0 to full rpm (a Campbell diagram): where they cross, and
+    whether in the hover band (+-15 %) or at high throttle (80-100 % of full rpm), the bands Highland's Scout used.
+    With rotors (spinning masses from stress_and_modes, each mode carrying their tilts), the modes follow the rpm: the
+    rotors' gyroscopic moments couple the modes that tilt them, split into forward and backward whirl."""
+    import numpy as np
+    notes = []
+    if not full_rpm:
+        if not (motor and hover_shaft_W):
+            return {"error": "give full_rpm, or motor {kv, volts, rm_ohm, i0_a} and hover_shaft_W (rotor_hover's)"}
+        full_rpm, amps = full_throttle(motor["kv"], motor["volts"], motor["rm_ohm"], motor.get("i0_a", 0), hover_rpm,
+                                       hover_shaft_W)
+        notes.append(f"est: full throttle {full_rpm:.0f} rpm at {amps:.1f} A a motor, from the motor's KV, Rm and I0 and "
+                     "the prop's torque scaled from hover; volts should be the pack's under load (about 3.5-3.7 V a cell, "
+                     "est). rotor_hover reads power low, so this reads a few % high: measure it with a tachometer")
+    hz = np.array([float(m["hz"] if isinstance(m, dict) else m) for m in modes])
+    rpms = np.linspace(0, full_rpm, 241)
+    spin = bool(rotors) and all(isinstance(m, dict) and "tilt" in m for m in modes)
+    if spin:                                     # mass-normalised modes: q'' + W G q' + diag(w^2) q = 0
+        tilt = np.array([m["tilt"] for m in modes], float)                  # mode x rotor x 3
+        G = sum(r["ip_g_mm2"] * 1e-6 * np.einsum("k,ijk->ij", np.asarray(r["axis"], float),       # Ip s . (ti x tj)
+                                                 np.cross(tilt[:, None, n], tilt[None, :, n])) for n, r in enumerate(rotors))
+        n = len(hz)
+        A0 = np.block([[np.zeros((n, n)), np.eye(n)], [-np.diag((2 * np.pi * hz) ** 2), np.zeros((n, n))]])
+        F = []
+        for rpm in rpms:
+            A = A0.copy()
+            A[n:, n:] = -rpm * np.pi / 30 * G
+            im = np.linalg.eigvals(A).imag
+            F.append(np.sort(im[im > 0])[:n] / (2 * np.pi))
+        F = np.array(F)
+    else:
+        F = np.tile(hz, (len(rpms), 1))
+        notes.append("the modes are taken as fixed with rpm: give the motors' spin (stress_and_modes masses) to follow "
+                     "the gyroscopic split")
     names = {}
     for k, name in ((1, "1P"), (2, "2P"), (blades, "blade pass"), (2 * blades, "blade pass x2"), (pole_pairs, "motor electrical")):
         if k:
             names[k] = names[k] + " = " + name if k in names else name
     bands = {"hover": (0.85 * hover_rpm, 1.15 * hover_rpm), "high throttle": (0.8 * full_rpm, full_rpm)}
     crossings, findings = [], []
-    for i, f in enumerate(hz, 1):
+    for i in range(F.shape[1]):
         for k, name in sorted(names.items()):
-            rpm = 60 * f / k
-            if rpm <= full_rpm:
+            g = F[:, i] - k * rpms / 60
+            for j in np.nonzero(np.sign(g[:-1]) != np.sign(g[1:]))[0]:
+                rpm = float(rpms[j] - g[j] * (rpms[j + 1] - rpms[j]) / (g[j + 1] - g[j]))
+                f = k * rpm / 60
                 band = next((b for b, (lo, hi) in bands.items() if lo <= rpm <= hi), None)
-                crossings.append(dict(mode=i, hz=round(f, 1), order=name, rpm=round(rpm), band=band))
+                crossings.append(dict(mode=i + 1, hz=round(f, 1), order=name, rpm=round(rpm), band=band))
                 if band:
                     lo, hi = bands[band]
                     findings.append(dict(level="function" if band == "hover" else "improve", text=(
-                        f"mode {i} ({f:.0f} Hz) meets {name} at {rpm:.0f} rpm, in the {band} band ({lo:.0f}-{hi:.0f} rpm)"
-                        ": the part will ring there. Move the mode (stiffer, lighter, or held differently) or the rpm"
-                        + (". If it flies long at high throttle (racing, speed runs), treat this as hover" if band != "hover" else ""))))
-    out = dict(orders={v: k for k, v in names.items()}, bands={b: [round(x) for x in v] for b, v in bands.items()},
-               crossings=crossings, findings=findings,
-               hover_margin_pct=[round(min(abs(60 * f / k / hover_rpm - 1) for k in names) * 100, 1) for f in hz],
-               notes=["the modes are taken as fixed with rpm: a rotor spinning on an arm's tip splits its bending modes "
-                      "apart (gyroscopic), so keep margins wide near the band edges; run the modes with the part held "
-                      "firmly and loosely, as a real mount lies between"])
+                        f"mode {i + 1} ({f:.0f} Hz there) meets {name} at {rpm:.0f} rpm, in the {band} band ({lo:.0f}-"
+                        f"{hi:.0f} rpm): the part will ring there. Move the mode (stiffer, lighter, or held differently) "
+                        "or the rpm" + (". If it flies long at high throttle (racing, speed runs), treat this as hover"
+                                        if band != "hover" else ""))))
+    at_hover = [float(np.interp(hover_rpm, rpms, F[:, i])) for i in range(F.shape[1])]
+    out = dict(orders={v: k for k, v in names.items()}, full_rpm=round(full_rpm),
+               bands={b: [round(x) for x in v] for b, v in bands.items()}, crossings=crossings, findings=findings,
+               hz_at_hover=[round(f, 1) for f in at_hover],
+               hover_margin_pct=[round(min(abs(60 * f / k / hover_rpm - 1) for k in names) * 100, 1) for f in at_hover],
+               notes=notes + ["run the modes with the part held firmly and loosely: a real mount lies between"])
     if plot:
-        out["plot"] = campbell_svg(plot, hz, names, bands, hover_rpm, full_rpm, crossings)
+        out["plot"] = campbell_svg(plot, rpms, F, names, bands, hover_rpm, crossings)
     return out
 
 
-def campbell_svg(path, hz, names, bands, hover_rpm, full_rpm, crossings) -> str:
+def campbell_svg(path, rpms, F, names, bands, hover_rpm, crossings) -> str:
     W, H, L, R, T, B = 760, 460, 64, 170, 34, 46
-    xmax, ymax = full_rpm * 1.05, max(hz) * 1.25
+    xmax, ymax = rpms[-1] * 1.05, F.max() * 1.25
     X = lambda rpm: L + (W - L - R) * rpm / xmax
     Y = lambda f: H - B - (H - T - B) * f / ymax
 
@@ -113,9 +158,11 @@ def campbell_svg(path, hz, names, bands, hover_rpm, full_rpm, crossings) -> str:
         e.append(f'<line x1="{X(0)}" y1="{Y(0)}" x2="{X(xmax):.1f}" y2="{Y(k * xmax / 60):.1f}" stroke="#888" clip-path="url(#c)"/>')
         x, y = (X(xmax), Y(k * xmax / 60)) if k * xmax / 60 <= ymax else (X(60 * ymax / k), Y(ymax))
         e.append(f'<text x="{x + 4:.1f}" y="{max(y, T) + 4:.1f}" fill="#555">{name}</text>')
-    for i, f in enumerate(hz, 1):
-        e.append(f'<line x1="{L}" y1="{Y(f):.1f}" x2="{X(xmax):.1f}" y2="{Y(f):.1f}" stroke="#2457c5" stroke-dasharray="5 3"/>'
-                 f'<text x="{X(xmax) + 4:.1f}" y="{Y(f) + 4:.1f}" fill="#2457c5">mode {i}: {f:.0f} Hz</text>')
+    for i in range(F.shape[1]):
+        pts = " ".join(f"{X(r):.1f},{Y(f):.1f}" for r, f in zip(rpms, F[:, i]))
+        e.append(f'<polyline points="{pts}" fill="none" stroke="#2457c5" stroke-width="1.4"/>'
+                 f'<text x="{X(rpms[-1]) + 4:.1f}" y="{Y(F[-1, i]) + 4:.1f}" fill="#2457c5">mode {i + 1}: '
+                 f'{F[0, i]:.0f} Hz at rest</text>')
     for c in crossings:
         e.append(f'<circle cx="{X(c["rpm"]):.1f}" cy="{Y(c["hz"]):.1f}" r="4" fill="{"#d22" if c["band"] else "#999"}"/>')
     e.append(f'<line x1="{X(hover_rpm):.1f}" y1="{T}" x2="{X(hover_rpm):.1f}" y2="{H - B}" stroke="#d22" stroke-width="0.8"/>')
@@ -139,7 +186,8 @@ def ccx_program() -> str:
         from rattler import VirtualPackage, install, solve
 
         async def fetch():
-            recs = await solve(sources=["conda-forge"], specs=["calculix>=2.21"], virtual_packages=VirtualPackage.detect())
+            recs = await solve(sources=["conda-forge"], specs=["calculix>=2.21", "libblas * *openblas"],
+                               virtual_packages=VirtualPackage.detect())
             await install(recs, target_prefix=CCX_ENV, show_progress=False)
         asyncio.run(fetch())
     return find() or done({"error": f"CalculiX was fetched but no ccx program is in {CCX_ENV}"})
@@ -238,7 +286,14 @@ def main():
         ids = pick(mm, "mass")
         a = [faces[t]["area_mm2"] for t in ids]
         at = mm.get("at") or [sum(faces[t]["centre"][i] * w for t, w in zip(ids, a)) / sum(a) for i in range(3)]
-        masses.append((ids, mm["mass_g"], at))
+        i = mm.get("inertia_g_mm2") or [0, 0, 0]
+        j = [(i[1] + i[2] - i[0]) / 2, (i[0] + i[2] - i[1]) / 2, (i[0] + i[1] - i[2]) / 2]   # second moments along x, y, z
+        if min(j) < -1e-6 * max(i):
+            done({"error": f"mass {mm}: inertia_g_mm2 is not a real body's (each must be at most the sum of the others)"})
+        sp = mm.get("spin_axis")
+        sp = dict(ip_g_mm2=mm["spin_ip_g_mm2"], axis=[x / math.hypot(*sp) for x in sp]) if sp else None
+        masses.append((ids, mm["mass_g"], at, [math.sqrt(3 * max(x, 0) / mm["mass_g"]) for x in j], sp))
+    rotors = [sp for *_, sp in masses if sp]
     accel = s.get("accel_g") or [0, 0, 0]
     nmodes = int(s.get("modes", 6))
     ccx = ccx_program()
@@ -262,17 +317,40 @@ def main():
         def tris(ids):
             return np.vstack([num[gmsh.model.mesh.getElements(2, t)[2][0].astype(int)].reshape(-1, 6) for t in ids])
 
+        def tilt(nodes, U):
+            """The rotation of a rigid mount face from its nodes' motion: u = u0 + theta x r, least squares."""
+            r = xyz[nodes - 1] - xyz[nodes - 1].mean(0)
+            A = np.zeros((3 * len(r), 6))
+            A[:, :3] = np.tile(np.eye(3), (len(r), 1))
+            A[0::3, 4], A[0::3, 5] = r[:, 2], -r[:, 1]                          # theta x r, row by row
+            A[1::3, 3], A[1::3, 5] = -r[:, 2], r[:, 0]
+            A[2::3, 3], A[2::3, 4] = r[:, 1], -r[:, 0]
+            return [float(f"{x:.6g}") for x in np.linalg.lstsq(A, U[nodes - 1].ravel(), rcond=None)[0][3:]]
+
         def nset(name, nodes):
             return [f"*NSET, NSET={name}"] + [",".join(map(str, nodes[i:i + 16])) for i in range(0, len(nodes), 16)]
 
         nn, ne = len(xyz), len(tets)
         lines = ["*NODE, NSET=NALL"] + [f"{i},{x:.6g},{y:.6g},{z:.6g}" for i, (x, y, z) in enumerate(xyz, 1)]
-        lines += [f"{nn + k + 1},{at[0]:.6g},{at[1]:.6g},{at[2]:.6g}" for k, (_, _, at) in enumerate(masses)]
+        # A carried mass: a reference node at its centre and a node for its rotation, rigid with its faces and six
+        # massless points at +-k along each axis. Each point holds a sixth of the mass on stiff springs (about 100 kHz),
+        # which gives the mass its inertia: CalculiX refuses a mass on a node the rigid body moves.
+        pts = [[np.array(at) + s * kk * np.eye(3)[a] for a, kk in enumerate(ks) for s in (1, -1)] for _, _, at, ks, _ in masses]
+        for k, (_, _, at, _, _) in enumerate(masses):
+            b = nn + 14 * k
+            lines += [f"{b + i},{x:.6g},{y:.6g},{z:.6g}" for i, (x, y, z) in enumerate([at, at] + pts[k] + pts[k], 1)]
         lines += ["*ELEMENT, TYPE=C3D10, ELSET=EALL"] + [",".join(map(str, [i, *e])) for i, e in enumerate(tets, 1)]
-        for k, (ids, grams, _) in enumerate(masses):
-            lines += nset(f"MASS{k}", np.unique(tris(ids))) + [
-                f"*RIGID BODY, NSET=MASS{k}, REF NODE={nn + k + 1}", f"*ELEMENT, TYPE=MASS, ELSET=EM{k}",
-                f"{ne + k + 1},{nn + k + 1}", f"*MASS, ELSET=EM{k}", f"{grams * 1e-6:.6g}"]
+        e_no, mount = ne + 1, [np.unique(tris(ids)) for ids, *_ in masses]
+        for k, (ids, grams, _, _, _) in enumerate(masses):
+            b, mu = nn + 14 * k, grams / 6 * 1e-6
+            lines += nset(f"MASS{k}", np.r_[mount[k], b + 3 + np.arange(6)])
+            lines += [f"*RIGID BODY, NSET=MASS{k}, REF NODE={b + 1}, ROT NODE={b + 2}", f"*ELEMENT, TYPE=MASS, ELSET=EM{k}"]
+            lines += [f"{e_no + i},{b + 9 + i}" for i in range(6)] + [f"*MASS, ELSET=EM{k}", f"{mu:.6g}"]
+            e_no += 6
+            for d in (1, 2, 3):
+                lines += [f"*ELEMENT, TYPE=SPRING2, ELSET=ES{k}_{d}"] + [f"{e_no + i},{b + 3 + i},{b + 9 + i}" for i in range(6)]
+                lines += [f"*SPRING, ELSET=ES{k}_{d}", f"{d},{d}", f"{mu * (2 * math.pi * 1e5) ** 2:.6g}"]
+                e_no += 6
         held = set()
         for k, (ids, dofs) in enumerate(fixed):
             nodes = np.unique(tris(ids))
@@ -282,9 +360,9 @@ def main():
         lines += ["*MATERIAL, NAME=M", "*ELASTIC", f"{m['E_GPa'] * 1000:.6g},{m['nu']:.6g}", "*DENSITY", f"{m['density'] * 1e-12:.6g}",
                   "*SOLID SECTION, ELSET=EALL, MATERIAL=M", "*BOUNDARY"]
         lines += [f"FIX{k},{'xyz'.index(d) + 1},{'xyz'.index(d) + 1}" for k, (_, dofs) in enumerate(fixed) for d in dofs]
-        force = np.zeros((nn + len(masses) + 1, 3))
-        for k, (_, grams, _) in enumerate(masses):                         # the masses' share of accel_g
-            force[nn + k + 1] = np.array(accel) * grams * 1e-6 * 9810
+        force = np.zeros((nn + 14 * len(masses) + 1, 3))
+        for k, (_, grams, *_) in enumerate(masses):                         # the masses' share of accel_g
+            force[nn + 14 * k + 1] = np.array(accel) * grams * 1e-6 * 9810
         for ids, ld in loads:
             tr = tris(ids)
             p = xyz[tr[:, :3] - 1]
@@ -314,7 +392,8 @@ def main():
         d = tempfile.mkdtemp(prefix="scotty-fea-")
         Path(d, "job.inp").write_text("\n".join(lines) + "\n")
         r = subprocess.run([ccx, "-i", "job"], cwd=d, capture_output=True, text=True,
-                           env=dict(os.environ, OMP_NUM_THREADS=str(os.cpu_count() or 1)))
+                           env=dict(os.environ, OMP_NUM_THREADS=str(os.cpu_count() or 1),   # Windows: ccx's DLLs
+                                    PATH=os.pathsep.join([str(CCX_ENV / "Library" / "bin"), str(CCX_ENV), os.environ["PATH"]])))
         if r.returncode or "*ERROR" in r.stdout:
             done({"error": "CalculiX: " + "\n".join(x for x in r.stdout.splitlines() if "ERROR" in x)[-1500:]
                   or r.stdout[-1500:], "input": str(Path(d, "job.inp"))})
@@ -344,11 +423,13 @@ def main():
         if nmodes:
             skip = 0 if fixed else 6                                         # a free part's rigid-body modes
             out["modes"] = []
-            total = (volume * m["density"] * 1e-12 + sum(g for _, g, _ in masses) * 1e-6)
+            total = volume * m["density"] * 1e-12 + sum(g for _, g, *_ in masses) * 1e-6
             for (hz, mf), sh in list(zip(read_modes(Path(d, "job.dat"), total), res["DISP"][int(static):]))[skip:]:
                 U = np.array([sh[i][:3] for i in range(1, nn + 1)])
                 k = int(np.linalg.norm(U, axis=1).argmax())                  # where it moves most, and which way
                 mode = dict(hz=round(hz, 1), moves="xyz"[int(np.abs(U[k]).argmax())], most_at=at(k + 1))
+                if rotors:                                                   # each spinning mass's tilt, for vibration_check
+                    mode["tilt"] = [tilt(mount[n], U) for n, (*_, sp) in enumerate(masses) if sp]
                 out["modes"].append(dict(mode, mass_pct=[round(100 * x) for x in mf]) if fixed else mode)
         shutil.rmtree(d, ignore_errors=True)
         return out
@@ -358,7 +439,9 @@ def main():
     out = solve(h)
     out.update(part, mass_g=round(volume * m["density"] * 1e-6, 2), material=m)
     if masses:
-        out["masses_g"] = round(sum(g for _, g, _ in masses), 2)
+        out["masses_g"] = round(sum(g for _, g, *_ in masses), 2)
+    if rotors and out.get("modes"):
+        out["rotors"] = rotors
     notes = ["est: linear elastic, small deflection, one material, one part; held faces are rigid. A prediction until a "
              "test agrees: a tap test for the first mode (a phone's microphone hears it), a load test for the stress"]
     if "peak_MPa" in out:

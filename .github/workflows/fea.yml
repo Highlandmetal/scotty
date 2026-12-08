@@ -1,0 +1,20 @@
+# Stress and vibration on every platform: the first run fetches gmsh and CalculiX the way a user's does.
+name: stress and vibration
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  fea:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: gmsh's libraries (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libglu1-mesa libxcursor1 libxft2 libxinerama1 libgl1
+      - run: uv run pytest -q evals/test_fea.py

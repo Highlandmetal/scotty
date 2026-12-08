@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.12)
+## What it does (version 0.13)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -33,11 +33,13 @@ It runs on your own machine. Your design files never leave it.
   [CalculiX](http://www.calculix.de) (both GPL, fetched by uv and conda-forge on the first run, about 100 MB, never
   copied here). Each run is repeated on a coarser mesh to show how settled the answer is. Checked against beam theory
   (deflection within 1.1 %, modes within 0.8 %, with and without a tip mass, held and free) and the NAFEMS LE1
-  benchmark (within 0.1 %). Carried parts (a motor on an arm) ride on their faces as rigid masses. Linear and one part
-  at a time: no contact and no bolts yet.
+  benchmark (within 0.1 %). Carried parts (a motor and its prop on an arm) ride on their faces as rigid masses with
+  their inertia and spin. Linear and one part at a time: no contact and no bolts yet.
 - **Vibration against the rotors** (`vibration_check`): those modes set against what the rotors shake the part with,
   once a turn, twice, blade passing and the motor's electrical rate, from standstill to full throttle (a Campbell
-  diagram, drawn as an SVG), with a finding for every mode the hover or high-throttle rpm sits on.
+  diagram, drawn as an SVG), with a finding for every mode the hover or high-throttle rpm sits on. The modes follow the
+  rpm: the spinning props' gyroscopic moments split them (checked against the exact spinning disc on a beam, within
+  1.5 %). Full-throttle rpm comes from the motor's KV, resistance and no-load current against the prop's torque.
 - **Boards** (`board_from_kicad`, `check_board`): a KiCad board's connector pins as a device, with kinds from the net
   names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export
@@ -89,6 +91,9 @@ uv run --project /path/to/this/repo scotty
 The skills are plain `SKILL.md` folders under `skills/`; copy them to wherever your tool reads skills from.
 
 If Blender is not found, set `SCOTTY_BLENDER` to the full path of the Blender program.
+
+On Linux, the stress tools' mesher (gmsh) needs a few system libraries: `sudo apt-get install libglu1-mesa libxcursor1
+libxft2 libxinerama1 libgl1`.
 
 ## How a design is described
 

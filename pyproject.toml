@@ -1,11 +1,12 @@
 [project]
 name = "scotty"
-version = "0.12.0"
+version = "0.13.0"
 description = "Open-source engineering agent: design checks, Blender assembly and skills for AI coding tools"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 dependencies = [
     "mcp>=2,<3",
+    "numpy>=1.26",
     "pypdfium2>=4.30",
     "truststore>=0.10",
 ]

@@ -72,6 +72,42 @@ def test_a_tip_mass_and_a_free_beam_ring_as_beam_theory_says():
     assert free["moves"] == "z" and abs(free["hz"] / (4.7300 ** 2 * beam) - 1) < 0.02, free   # 1298 Hz, rigid modes left out
 
 
+@needs_uv
+def test_a_spinning_disc_on_a_beam_splits_its_modes_as_the_exact_model_does():
+    """A 50 g disc (Ip 22500, tilt 11250 g mm2) on a nearly massless beam's tip, spinning about the beam's axis, against
+    the exact 4-degree-of-freedom model: the tip's stiffness from beam theory, the disc's mass, tilt inertia and spin."""
+    import numpy as np
+    m, It, Ip = 50e-6, 11250e-6, 22500e-6
+
+    def exact(rpm):
+        kp = lambda EI, s: np.linalg.inv(np.array([[L ** 3 / 3, s * L ** 2 / 2], [s * L ** 2 / 2, L]]) / EI)
+        K = np.zeros((4, 4))
+        K[:2, :2], K[2:, 2:] = kp(E * H * B ** 3 / 12, 1), kp(E * I, -1)          # [v, tilt z, w, tilt y]
+        G = np.zeros((4, 4))
+        G[3, 1], G[1, 3] = Ip * rpm * math.pi / 30, -Ip * rpm * math.pi / 30
+        M = np.diag([m, It, m, It])
+        im = np.linalg.eigvals(np.block([[np.zeros((4, 4)), np.eye(4)], [-np.linalg.solve(M, K), -np.linalg.solve(M, G)]])).imag
+        return np.sort(im[im > 0]) / (2 * math.pi)
+    r = server.stress_and_modes(BEAM, dict(E_GPa=68.9, nu=0.33, density=1, yield_MPa=276), HELD, modes=6, mesh_check=False,
+                                masses=[dict(TIP, mass_g=50, inertia_g_mm2=[22500, 11250, 11250], spin_axis=[1, 0, 0],
+                                             spin_ip_g_mm2=22500)])
+    bending = [0, 1, 3, 4]                                                          # mode 3 is the disc twisting the beam
+    rest = np.array(server.vibration_check(r["modes"], 1, 30000, rotors=r["rotors"])["hz_at_hover"])[bending]
+    fast = np.array(server.vibration_check(r["modes"], 24000, 30000, rotors=r["rotors"])["hz_at_hover"])[bending]
+    assert np.all(abs(fast / exact(24000) - 1) < 0.015), (fast, exact(24000))
+    assert np.all(abs((fast - rest) - (exact(24000) - exact(0)))[2:] < 0.1 * abs(exact(24000) - exact(0))[2:]), (fast - rest)
+
+
+def test_full_throttle_rpm_balances_the_motor_and_the_prop():
+    from scotty import fea
+    rpm, amps = fea.full_throttle(1950, 21.6, 0.06, 1.2, 13000, 50)              # a 1950 KV motor on 6S, 50 W at 13000
+    kt, w = 60 / (2 * math.pi * 1950), rpm * math.pi / 30
+    assert abs(kt * (amps - 1.2) - 50 / (13000 * math.pi / 30) ** 3 * w ** 2) < 1e-9 and abs(21.6 - amps * 0.06 - kt * w) < 1e-9
+    assert 0.8 * 1950 * 21.6 < rpm < 1950 * 21.6 and 20 < amps < 80, (rpm, amps)   # 35500 rpm, 57 A
+    r = server.vibration_check([300], 13000, motor=dict(kv=1950, volts=21.6, rm_ohm=0.06, i0_a=1.2), hover_shaft_W=50)
+    assert r["full_rpm"] == round(rpm) and "tachometer" in r["notes"][0], r
+
+
 def test_vibration_check_finds_a_mode_on_an_order_in_hover(tmp_path):
     r = server.vibration_check([{"hz": 205.1}, 406.8], hover_rpm=6000, full_rpm=15000, blades=3, plot=str(tmp_path / "c.svg"))
     hover = [c for c in r["crossings"] if c["band"] == "hover"]
