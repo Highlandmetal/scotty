@@ -31,6 +31,8 @@ It runs on your own machine. Your design files never leave it.
 - **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_send_quote`): the instant price Highland's
   quote page would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
   parts sent to Highland for a machinist's firm price. You pay later, from the quote's page on highlandmetal.ca.
+- **Shop finder** (`find_shops`): machine shops near you from Google Maps (through Highland's server), with a
+  request-for-quote email drafted for each, for you to send from your own email.
 - **Shop quotes** (`add_shop_quote`): a machine shop's quote for a part, read from the PDF or email you have, goes
   on that part of the parts list. If you say yes for that quote, its numbers go to Highland's rates index (below).
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
@@ -84,6 +86,8 @@ uv run python -m scotty.checks design.json
 - `highland_price` downloads Highland's pricing (its quote-engine.js and price list) and works the price out here;
   nothing about your parts is sent. `highland_send_quote` uploads the files you send, and only when you say so.
   Signing in keeps the site's session in `~/.config/scotty/highland-cookies.txt`, readable only by you.
+- `find_shops` sends Highland the place and the kind of shop you search for, and Highland asks Google Maps. Neither
+  keeps it.
 - The tools read the design file you point them at and write pictures next to it.
 
 ## Contributing

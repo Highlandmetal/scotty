@@ -15,6 +15,7 @@ import os
 import subprocess
 import tempfile
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -111,6 +112,12 @@ def price(parts, tolerance="standard", lead="standard"):
     if "error" in out:
         raise ValueError(out["error"])
     return out
+
+
+def shops(near, what="CNC machine shop", site=None):
+    """Machine shops near a place, from Google Maps through Highland's server: name, address, website, phone, rating."""
+    site = site or Site()
+    return site.call("GET", "/api/site/shops?" + urllib.parse.urlencode(dict(near=near, what=what)))
 
 
 def sign_in(email, code="", site=None):

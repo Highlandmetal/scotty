@@ -58,6 +58,8 @@ class FakeSite(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         FakeSite.calls.append(("GET", self.path, self.headers.get("Origin"), self.headers.get("Cookie")))
+        if self.path.startswith("/api/site/shops"):
+            return self.reply(dict(shops=[dict(name="Valley CNC", website="https://valleycnc.example")], source="Google Maps"))
         self.reply(dict(draft=FakeSite.draft))
 
     def do_PUT(self):
@@ -125,3 +127,10 @@ def test_an_unsent_quote_on_the_site_is_left_alone(fake):
     with pytest.raises(highland.SiteError, match="unsent quote"):
         highland.send(PARTS, site=site)
     assert [c[1] for c in FakeSite.calls] == ["/api/portal/data"]
+
+
+def test_shops_near_a_place(fake):
+    site, _ = fake
+    r = highland.shops("Kelowna, BC", "5 axis machining", site=site)
+    assert r["source"] == "Google Maps" and r["shops"][0]["name"] == "Valley CNC"
+    assert FakeSite.calls[-1][1] == "/api/site/shops?near=Kelowna%2C+BC&what=5+axis+machining"

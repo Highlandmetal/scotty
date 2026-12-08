@@ -151,6 +151,17 @@ def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "
     return dict(currency=r["currency"], live_prices=r["live_prices"], estimate=r["estimate"], parts=r["parts"])
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Find machine shops", read_only_hint=True, open_world_hint=True))
+def find_shops(near: str, what: str = "CNC machine shop") -> dict:
+    """Machine shops near a place (a city, or an address), from Google Maps through Highland: name, address, website,
+    phone, rating. Say the results are from Google Maps. To ask them for quotes, draft each a request-for-quote email
+    for the user to send from their own email; never send it yourself. Sends Highland only the place and kind of shop."""
+    try:
+        return highland.shops(near, what)
+    except (OSError, highland.SiteError) as e:
+        return dict(error=str(e))
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Sign in to Highland", read_only_hint=False, open_world_hint=True))
 def highland_sign_in(email: str, code: str = "") -> dict:
     """Sign in to highlandmetal.ca, to send quotes: first with the user's email (the site emails them a 6-digit code),
