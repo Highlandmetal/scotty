@@ -98,6 +98,38 @@ def test_a_spinning_disc_on_a_beam_splits_its_modes_as_the_exact_model_does():
     assert np.all(abs((fast - rest) - (exact(24000) - exact(0)))[2:] < 0.1 * abs(exact(24000) - exact(0))[2:]), (fast - rest)
 
 
+@needs_uv
+def test_a_beam_in_two_bonded_pieces_bends_and_rings_as_one():
+    load = [dict(TIP, force_N=[0, 0, -100])]
+    one = server.stress_and_modes(BEAM, "6061-T6", HELD, load, modes=2, mesh_check=False)
+    two = server.stress_and_modes(str(CASES / "split-beam.step"), "6061-T6", HELD, load, modes=2, mesh_check=False)
+    assert two["joints"] == [dict(solids=[1, 2], kind="bonded")], two
+    assert abs(two["max_deflection_mm"]["value"] / one["max_deflection_mm"]["value"] - 1) < 0.01, (one, two)
+    assert all(abs(a["hz"] / b["hz"] - 1) < 0.01 for a, b in zip(one["modes"], two["modes"])), (one["modes"], two["modes"])
+
+
+@needs_uv
+def test_a_bolted_joint_holds_its_preload_carries_its_shear_and_all_of_a_load_that_opens_it():
+    """Two 30 x 30 x 5 mm blocks and an M4 at 2000 N, the lower block held by its sides. With no friction the bolt
+    carries all of a sideways load; pulled apart at three times the preload the joint opens and the bolt carries the
+    whole pull. Both follow from balancing the top block's forces, whatever the mesh."""
+    blocks = str(CASES / "bolted-blocks.step")
+    faces = server.part_faces(blocks)
+    assert [(t["solids"], t["area_mm2"]) for t in faces["touching"]] == [([1, 2], 884.1)], faces["touching"]   # 900 - the hole
+    sides = lambda v: [f["id"] for f in faces["faces"] if f["solid"] == v and f["kind"] == "plane" and abs(f["normal"][2]) < 0.1]
+    bolt = [dict(at=[15, 15, 5], axis=[0, 0, -1], size="M4", preload_N=2000)]
+    held = [dict(faces=sides(2))]
+    r = server.stress_and_modes(blocks, "6061-T6", held, [dict(faces=sides(1), force_N=[500, 0, 0])], modes=3, mesh_mm=2,
+                                mesh_check=False, bolts=bolt)
+    b = r["bolts"][0]
+    assert abs(b["force_N"] / 2000 - 1) < 0.01 and abs(b["shear_N"] / 500 - 1) < 0.01 and not b["friction_holds"], b
+    assert r["joints"] == [dict(solids=[1, 2], kind="contact")] and b["clamps"] == [1, 2] and b["grip_mm"] == 10, r
+    assert r["loose_modes"] >= 1 and r["modes"][0]["hz"] > 5000, r["modes"]  # the top block turning on its one bolt is left out
+    pulled = server.stress_and_modes(blocks, "6061-T6", held, [dict(box=[-1, -1, 4.9, 31, 31, 5.1], force_N=[0, 0, 6000])],
+                                     modes=0, mesh_mm=2, mesh_check=False, bolts=bolt)["bolts"][0]
+    assert abs(pulled["force_N"] / 6000 - 1) < 0.005 and pulled["safety_factor"] < 1, pulled      # 683 MPa on 8.8
+
+
 def test_full_throttle_rpm_balances_the_motor_and_the_prop():
     from scotty import fea
     rpm, amps = fea.full_throttle(1950, 21.6, 0.06, 1.2, 13000, 50)              # a 1950 KV motor on 6S, 50 W at 13000
@@ -121,3 +153,5 @@ def test_bad_inputs_are_refused_before_meshing():
     assert "fixed" in server.stress_and_modes(BEAM, "6061-T6", loads=[dict(TIP, force_N=[0, 0, -1])])["error"]
     assert "PETG" in server.stress_and_modes(BEAM, "unobtainium", HELD)["error"]
     assert "no file" in server.stress_and_modes("nope.step", "PLA", HELD)["error"]
+    assert "preload_N" in server.stress_and_modes(BEAM, "PLA", HELD, bolts=[dict(at=[0, 0, 0], axis=[0, 0, 1], size="M4")])["error"]
+    assert "M10" in server.stress_and_modes(BEAM, "PLA", HELD, bolts=[dict(at=[0, 0, 0], axis=[0, 0, 1], size="M7")])["error"]

@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.13)
+## What it does (version 0.14)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -34,7 +34,12 @@ It runs on your own machine. Your design files never leave it.
   copied here). Each run is repeated on a coarser mesh to show how settled the answer is. Checked against beam theory
   (deflection within 1.1 %, modes within 0.8 %, with and without a tip mass, held and free) and the NAFEMS LE1
   benchmark (within 0.1 %). Carried parts (a motor and its prop on an arm) ride on their faces as rigid masses with
-  their inertia and spin. Linear and one part at a time: no contact and no bolts yet.
+  their inertia and spin. An assembly (a STEP with several solids, a material each) is bonded where its parts touch,
+  and bolted where you say: each bolt is tightened to its preload (or its torque), the parts it clamps can open, and it
+  reports its force, shear, stress and safety factor under the loads and whether friction alone would hold the joint.
+  Checked: a beam cut in two and bonded bends and rings as one piece (within 0.1 %), and a bolted joint holds its
+  preload, carries all of a sideways load and, pulled open, all of the pull (within 0.1 %). Linear materials, no
+  friction; a bolted joint takes a few minutes.
 - **Vibration against the rotors** (`vibration_check`): those modes set against what the rotors shake the part with,
   once a turn, twice, blade passing and the motor's electrical rate, from standstill to full throttle (a Campbell
   diagram, drawn as an SVG), with a finding for every mode the hover or high-throttle rpm sits on. The modes follow the

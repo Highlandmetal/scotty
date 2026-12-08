@@ -107,17 +107,27 @@ def ducted_rotor(diameter_mm: float, stations: list[list[float]], duct: list[lis
 
 @mcp.tool(annotations=ToolAnnotations(title="A part's faces", read_only_hint=True, open_world_hint=True))
 def part_faces(step: str) -> dict:
-    """The faces of one part's STEP file, for picking where stress_and_modes holds and loads it: each face's id, kind
-    (plane, cylinder...), area, centre, and a plane's outward normal or a cylinder's radius and axis. Millimetres."""
+    """The faces of a part's or an assembly's STEP file, for picking where stress_and_modes holds and loads it: each
+    face's id, solid, kind (plane, cylinder...), area, centre, and a plane's outward normal or a cylinder's radius and
+    axis. Millimetres. For an assembly also its solids (in the order a list of materials follows) and where they touch."""
     return fea.run(dict(step=step, faces_only=True))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Stress and vibration modes", read_only_hint=True, open_world_hint=True))
-def stress_and_modes(step: str, material: str | dict, fixed: list[dict] | None = None, loads: list[dict] | None = None,
-                     accel_g: list[float] | None = None, masses: list[dict] | None = None, modes: int = 6,
-                     mesh_mm: float | None = None, mesh_check: bool = True, probes: list[list[float]] | None = None) -> dict:
-    """One part's stress, deflection and natural frequencies: gmsh meshes its STEP, CalculiX solves (linear elastic).
-    material: 6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, PLA, PETG, or {E_GPa, nu, density (kg/m3), yield_MPa}.
+def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] | None = None,
+                     loads: list[dict] | None = None, accel_g: list[float] | None = None, masses: list[dict] | None = None,
+                     modes: int = 6, mesh_mm: float | None = None, mesh_check: bool = True,
+                     probes: list[list[float]] | None = None, bolts: list[dict] | None = None,
+                     joints: list[dict] | None = None) -> dict:
+    """A part's or an assembly's stress, deflection and natural frequencies: gmsh meshes its STEP, CalculiX solves
+    (linear elastic). material: 6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, PLA, PETG, or {E_GPa, nu, density (kg/m3),
+    yield_MPa}; for an assembly one for all, or a list with one a solid in part_faces' order. An assembly's solids are
+    bonded where they touch, except where a bolt clamps them: there they are in contact (no friction; they can open).
+    joints: [{solids: [a, b], kind: bonded or contact}] to choose otherwise. bolts: [{at: a point on its axis at or near
+    the head, axis: from the head toward the nut, size: M2-M10, grade: 8.8 (default), 10.9, 12.9, A2-70, A4-70 or
+    Ti-6Al-4V, preload_N or torque_Nm, tapped: true when it screws into the last part instead of a nut, friction: for
+    the slip check (0.2)}]; leave the screws out of the file. Each bolt reports its force under the loads, its shear,
+    stress and safety factor, and whether friction alone would hold the shear.
     fixed: [{faces: [ids from part_faces]} or {box: [x0, y0, z0, x1, y1, z1]} (faces whose centre is inside), and
     dofs: "xyz" (default) or fewer, e.g. "y" for a symmetry face]. With no fixed, the part's modes are free (a frame in
     flight). loads: [{faces or box, and force_N: [fx, fy, fz] spread over them, or pressure_MPa (positive pushes on the
@@ -130,9 +140,10 @@ def stress_and_modes(step: str, material: str | dict, fixed: list[dict] | None =
     probes: points in mm whose stress and deflection to report (the nearest node). Gives the peak von Mises stress and
     the peak away from the held faces (safety_factor uses it), the largest deflection, each mode's frequency and where
     and which way it moves most, and a mesh check (the same run on a coarser mesh: how far the answers moved). The
-    first run fetches gmsh and CalculiX (about 100 MB, through uv); a small part then takes seconds."""
+    first run fetches gmsh and CalculiX (about 100 MB, through uv); a small part then takes seconds, a bolted joint
+    minutes."""
     return fea.run(dict(step=step, material=material, fixed=fixed, loads=loads, accel_g=accel_g, masses=masses,
-                        modes=modes, mesh_mm=mesh_mm, mesh_check=mesh_check, probes=probes))
+                        modes=modes, mesh_mm=mesh_mm, mesh_check=mesh_check, probes=probes, bolts=bolts, joints=joints))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Vibration against the rotors", read_only_hint=False, open_world_hint=False))
