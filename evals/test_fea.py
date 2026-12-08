@@ -57,6 +57,30 @@ def test_nafems_le1():
     assert not r["peak_MPa"]["on_a_fixed_face"], r                            # symmetry faces are not holds
 
 
+@needs_uv
+def test_a_tip_mass_and_a_free_beam_ring_as_beam_theory_says():
+    """A 50 g motor-like mass on the tip (the exact root of the tip-mass frequency equation), and the same beam free."""
+    mu = 50e-6 / (RHO * B * H * L)
+    g = lambda x: 1 + math.cos(x) * math.cosh(x) + mu * x * (math.cos(x) * math.sinh(x) - math.sin(x) * math.cosh(x))
+    a, b = 0.5, 1.8751
+    for _ in range(60):
+        a, b = (a, (a + b) / 2) if g(a) * g((a + b) / 2) <= 0 else ((a + b) / 2, b)
+    beam = math.sqrt(E * I / (RHO * B * H * L ** 4)) / (2 * math.pi)
+    r = server.stress_and_modes(BEAM, "6061-T6", HELD, masses=[dict(TIP, mass_g=50)], modes=1, mesh_check=False)
+    assert abs(r["modes"][0]["hz"] / (a ** 2 * beam) - 1) < 0.02, r["modes"]                 # 120.0 Hz
+    free = server.stress_and_modes(BEAM, "6061-T6", modes=1, mesh_check=False)["modes"][0]
+    assert free["moves"] == "z" and abs(free["hz"] / (4.7300 ** 2 * beam) - 1) < 0.02, free   # 1298 Hz, rigid modes left out
+
+
+def test_vibration_check_finds_a_mode_on_an_order_in_hover(tmp_path):
+    r = server.vibration_check([{"hz": 205.1}, 406.8], hover_rpm=6000, full_rpm=15000, blades=3, plot=str(tmp_path / "c.svg"))
+    hover = [c for c in r["crossings"] if c["band"] == "hover"]
+    assert [(c["mode"], c["order"], c["rpm"]) for c in hover] == [(1, "2P", 6153)], r["crossings"]
+    assert [f["level"] for f in r["findings"]] == ["improve", "function", "improve"], r["findings"]
+    assert r["hover_margin_pct"][0] == 2.6 and (tmp_path / "c.svg").read_text().startswith("<svg"), r
+    assert server.vibration_check([300], hover_rpm=6000, full_rpm=8000, blades=2)["findings"] == []   # 2P at 9000: clear
+
+
 def test_bad_inputs_are_refused_before_meshing():
     assert "fixed" in server.stress_and_modes(BEAM, "6061-T6", loads=[dict(TIP, force_N=[0, 0, -1])])["error"]
     assert "PETG" in server.stress_and_modes(BEAM, "unobtainium", HELD)["error"]

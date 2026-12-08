@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.11)
+## What it does (version 0.12)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -32,8 +32,12 @@ It runs on your own machine. Your design files never leave it.
   frequencies from its STEP file, held and loaded on the faces you pick, with [gmsh](https://gmsh.info) and
   [CalculiX](http://www.calculix.de) (both GPL, fetched by uv and conda-forge on the first run, about 100 MB, never
   copied here). Each run is repeated on a coarser mesh to show how settled the answer is. Checked against beam theory
-  (deflection within 1.1 %, first two modes within 0.6 %) and the NAFEMS LE1 benchmark (within 0.1 %). Linear and one
-  part at a time: no contact and no bolts yet.
+  (deflection within 1.1 %, modes within 0.8 %, with and without a tip mass, held and free) and the NAFEMS LE1
+  benchmark (within 0.1 %). Carried parts (a motor on an arm) ride on their faces as rigid masses. Linear and one part
+  at a time: no contact and no bolts yet.
+- **Vibration against the rotors** (`vibration_check`): those modes set against what the rotors shake the part with,
+  once a turn, twice, blade passing and the motor's electrical rate, from standstill to full throttle (a Campbell
+  diagram, drawn as an SVG), with a finding for every mode the hover or high-throttle rpm sits on.
 - **Boards** (`board_from_kicad`, `check_board`): a KiCad board's connector pins as a device, with kinds from the net
   names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export

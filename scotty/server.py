@@ -114,20 +114,35 @@ def part_faces(step: str) -> dict:
 
 @mcp.tool(annotations=ToolAnnotations(title="Stress and vibration modes", read_only_hint=True, open_world_hint=True))
 def stress_and_modes(step: str, material: str | dict, fixed: list[dict] | None = None, loads: list[dict] | None = None,
-                     accel_g: list[float] | None = None, modes: int = 6, mesh_mm: float | None = None,
-                     mesh_check: bool = True, probes: list[list[float]] | None = None) -> dict:
+                     accel_g: list[float] | None = None, masses: list[dict] | None = None, modes: int = 6,
+                     mesh_mm: float | None = None, mesh_check: bool = True, probes: list[list[float]] | None = None) -> dict:
     """One part's stress, deflection and natural frequencies: gmsh meshes its STEP, CalculiX solves (linear elastic).
     material: 6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, PLA, PETG, or {E_GPa, nu, density (kg/m3), yield_MPa}.
     fixed: [{faces: [ids from part_faces]} or {box: [x0, y0, z0, x1, y1, z1]} (faces whose centre is inside), and
-    dofs: "xyz" (default) or fewer, e.g. "y" for a symmetry face]. loads: [{faces or box, and force_N: [fx, fy, fz]
-    spread over them, or pressure_MPa (positive pushes on the face)}]. accel_g: an acceleration load in g, as gravity
-    is [0, 0, -1]: [0, 0, -50] for a 50 g hit. modes: how many natural frequencies (0 for none). probes: points in mm
-    whose stress and deflection to report (the nearest node). Gives the peak von Mises stress and the peak away from
-    the held faces (safety_factor uses it), the largest deflection, each mode's frequency and the direction it moves,
-    and a mesh check (the same run on a coarser mesh: how far the answers moved). The first run fetches gmsh and
-    CalculiX (about 100 MB, through uv); a small part then takes seconds."""
-    return fea.run(dict(step=step, material=material, fixed=fixed, loads=loads, accel_g=accel_g, modes=modes,
-                        mesh_mm=mesh_mm, mesh_check=mesh_check, probes=probes))
+    dofs: "xyz" (default) or fewer, e.g. "y" for a symmetry face]. With no fixed, the part's modes are free (a frame in
+    flight). loads: [{faces or box, and force_N: [fx, fy, fz] spread over them, or pressure_MPa (positive pushes on the
+    face)}]. accel_g: an acceleration load in g, as gravity is [0, 0, -1]: [0, 0, -50] for a 50 g hit. masses: parts
+    it carries, [{faces or box it is fastened to, mass_g, and at: [x, y, z] its centre of mass (the faces' centre if
+    left out)}], rigid on those faces: a motor on an arm's mount. modes: how many natural frequencies (0 for none).
+    probes: points in mm whose stress and deflection to report (the nearest node). Gives the peak von Mises stress and
+    the peak away from the held faces (safety_factor uses it), the largest deflection, each mode's frequency and where
+    and which way it moves most, and a mesh check (the same run on a coarser mesh: how far the answers moved). The
+    first run fetches gmsh and CalculiX (about 100 MB, through uv); a small part then takes seconds."""
+    return fea.run(dict(step=step, material=material, fixed=fixed, loads=loads, accel_g=accel_g, masses=masses,
+                        modes=modes, mesh_mm=mesh_mm, mesh_check=mesh_check, probes=probes))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Vibration against the rotors", read_only_hint=False, open_world_hint=False))
+def vibration_check(modes: list[float | dict], hover_rpm: float, full_rpm: float, blades: int = 2,
+                    pole_pairs: int | None = None, plot: str | None = None) -> dict:
+    """A part's or frame's natural frequencies against what the rotors shake it with, from 0 to full_rpm (a Campbell
+    diagram): once a turn (1P, imbalance), twice (2P), blade passing and its 2nd harmonic, and with pole_pairs the
+    motor's electrical rate. modes: Hz, or stress_and_modes' modes as they come (run it with the motors as masses, and
+    with no fixed for a whole frame in flight). hover_rpm from rotor_hover; full_rpm at full throttle (rotor_hover at
+    the motor's loaded rpm, about KV x pack volts x 0.8, est). Gives every crossing and its rpm, a finding for each one
+    in the hover band (+-15 %) or at high throttle (80-100 %), and each mode's margin from hover. plot: a path to write
+    the diagram to as SVG."""
+    return fea.campbell(modes, hover_rpm, full_rpm, blades, pole_pairs, plot)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))
