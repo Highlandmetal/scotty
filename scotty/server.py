@@ -88,6 +88,23 @@ def rotor_hover(diameter_mm: float, stations: list[list[float]], blades: int = 2
                           observer_deg=observer_deg, te_thickness_mm=te_thickness_mm, te_angle_deg=te_angle_deg))
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Ducted rotor in hover", read_only_hint=True, open_world_hint=True))
+def ducted_rotor(diameter_mm: float, stations: list[list[float]], duct: list[list[float]], hub: list[list[float]],
+                 rotor_z_mm: float, blades: int = 2, airfoil: str = "sd7037", thrust_g: float = 0,
+                 rpm: list[float] | None = None, transition: str = "rotor") -> dict:
+    """A rotor in a duct, hovering: DuctAPE's panel method for the duct and the hub coupled to blade elements, on the
+    same polars as rotor_hover. stations as for rotor_hover. duct: its section as [z mm, r mm] points (z downstream),
+    from the inner trailing edge forward along the inside, round the lip, and back along the outside to the outer
+    trailing edge. hub: the centre body as [z mm, r mm] from its nose (r 0) to its tail. rotor_z_mm: the rotor's plane,
+    inside the duct. thrust_g (all of it: rotor, duct and hub) gives the hover rpm, shaft power, figure of merit, how
+    the thrust splits, and the same blades run open at that thrust (power_vs_open). rpm gives thrust and power at each.
+    The first run fetches Julia and DuctAPE (about 1 GB, 10-20 minutes, through uv); then a run takes a few minutes.
+    The tip gap is zero: see the notes it returns."""
+    from . import duct as ducted
+    return ducted.run(dict(diameter_mm=diameter_mm, stations=stations, duct=duct, hub=hub, rotor_z_mm=rotor_z_mm,
+                           blades=blades, airfoil=airfoil, thrust_g=thrust_g, rpm=rpm or [], transition=transition))
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))
 def screen_makers(design_path: str, refresh: bool = False) -> dict:
     """Screen every bought part's maker (and its maker_group: parent, brands) against the US, Canadian, EU and UK

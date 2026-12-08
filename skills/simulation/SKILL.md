@@ -34,6 +34,7 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 | A latch or fit with print tolerances | worst case and root-sum-square (`stacks` in the design), then Monte Carlo | Scout |
 | Flight code against the airframe | ArduPilot SITL with the real firmware and gusts | Scout, whoop |
 | Props: hover power, rpm, a first noise number | `rotor_hover` (NeuralFoil polars, blade element momentum); add 10–20 % to its power; the bench mic for noise | Scout, whoop |
+| Ducts: what one saves, how the thrust splits | `ducted_rotor` (DuctAPE); its gap is zero, so it is the best a duct can do: weigh the duct's grams against it, and take most of the gain back if the real gap passes 1 % of the diameter | whoop |
 | Wings | XFOIL or NeuralFoil polars | Scout, whoop |
 | Drag | OpenFOAM, rented when the mesh is big | speed jet |
 

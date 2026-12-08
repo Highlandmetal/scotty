@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.8)
+## What it does (version 0.10)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -24,6 +24,10 @@ It runs on your own machine. Your design files never leave it.
 - **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
+- **Ducted rotor** (`ducted_rotor`): the same blades inside a duct, hovering, with
+  [DuctAPE](https://github.com/byuflowlab/DuctAPE.jl) (BYU FLOW Lab, MIT): rpm, power, how the thrust splits between
+  the blades, the duct and the hub, and what the duct saves against the same blades in the open. The first run fetches
+  Julia and DuctAPE through uv (about 1 GB, 10–20 minutes). The tip gap is taken as zero.
 - **Boards** (`board_from_kicad`, `check_board`): a KiCad board's connector pins as a device, with kinds from the net
   names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export
@@ -128,3 +132,6 @@ Apache 2.0. See [LICENSE](LICENSE).
 
 `scotty/bpm.py` is ported, with changes, from [AcousticAnalogies.jl](https://github.com/OpenMDAO/AcousticAnalogies.jl),
 Copyright 2023 NASA, Apache 2.0.
+
+`evals/test_duct.py` uses the example duct and centre body from [DuctAPE.jl](https://github.com/byuflowlab/DuctAPE.jl)'s
+tutorial, Copyright 2024 Judd Mehr, MIT. DuctAPE itself is fetched when `ducted_rotor` first runs, not copied here.
