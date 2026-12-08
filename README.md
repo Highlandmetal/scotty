@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.7)
+## What it does (version 0.8)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
