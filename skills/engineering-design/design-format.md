@@ -49,7 +49,7 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `material`, `process` | made parts |
 | `placeholder` | true while the shape is a stand-in |
 | `features` | what the part provides, matched against `requirements.must_keep` |
-| `held_by` | list of `{to, how, count}`; `how` is screw, bond, press, clip, strap, solder, tape. Add `clearance_mm` for a
+| `held_by` | list of `{to, how, count}`; `how` is screw, bond, press, clip, strap, solder, tape. A joint holds both its parts, so list it on either one; every part must join back to the `root` part. Add `clearance_mm` for a
 clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off its surface (the paste fills it). Add
 `strength_n` for the drop estimate |
 | `fastener` | true for screws and the like, which need no `held_by` |
@@ -75,9 +75,12 @@ several bodies), or a stand-in box size; optional offset |
 - A lead has `from` and `to` as `device.pin`, its route `pts`, and `bought_mm` (the length it comes with). Optional:
   `exposed_mm`, `splices`, `r` (its radius), `bend_r` (its least bend radius, from the wire's sheet; 3 x r if not
   given), `ties` (points where it is tied down), `rated_c` (its insulation's
-  rating, 105 if not given) and `through` (parts it may pass through, such as a grommet drawn without its hole).
+  rating, 105 if not given) and `through` (parts or leads it may pass through: a grommet drawn without its hole, the
+  conduit it is sleeved in).
 - A lead hangs no more than 100 mm between its ends and ties (`requirements.max_free_span_mm` changes it), stays
-  10 mm from any part whose `hot_c` is over its rating (`requirements.hot_clear_mm`), and is not drawn through parts.
+  10 mm from any part whose `hot_c` is over its rating (`requirements.hot_clear_mm`), and is not drawn through parts
+  or, away from its last 3 mm at each end, through other leads.
+- `pts` is the lead's centreline. A route taken off a swept tube's surface reads its bends up to r tighter or looser.
 - A lead may end on another lead, a branch spliced onto it or leaving its bundle: `"to": "lead:<id>"`.
 - A device that is a separate part from its pins' board names it: `"part": "fc_board"` (default: the same id).
 

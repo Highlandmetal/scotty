@@ -246,3 +246,28 @@ def test_held_by_a_screw():
     d = dict(parts=[dict(id="plate", root=True), dict(id="m3", fastener=True, into=["bracket", "plate"]),
                     dict(id="bracket", held_by=[dict(to="m3", how="screw")])])
     assert checks.fastening(d) == []
+
+
+def test_leads_through_each_other():
+    """Two leads drawn through each other mid-run (the speed jet's audit lists every such pair). Side by side is fine, a
+    lead sleeved in a conduit says so with `through`, and leads meeting at their ends (a splice, one plug) are fine."""
+    lead = lambda i, pts, r=1.5, **k: dict(id=i, r=r, pts=pts, **{"from": f"a.{i}", "to": f"b.{i}"}, **k)
+    across = lead("power", [[0, 0, 0], [100, 0, 0]])
+    d = dict(leads=[across, lead("signal", [[50, -40, 0], [50, 40, 0]], r=0.6)])
+    assert [(f["code"], f["where"]) for f in checks.crossings(d)] == [("leads_cross", "power+signal")]
+    d["leads"][1]["pts"] = [[0, 3.0, 0], [100, 3.0, 0]]                              # alongside, touching
+    assert checks.crossings(d) == []
+    d["leads"][1].update(pts=[[0, 0, 0], [100, 0, 0]], through=["power"])            # inside it, on purpose
+    assert checks.crossings(d) == []
+    d["leads"][1] = lead("tap", [[100, 0, 0], [100, 30, 0]])                         # spliced on at its end
+    assert checks.crossings(d) == []
+
+
+def test_a_joint_holds_both_parts():
+    """A joint written on either part holds both (the speed jet lists its skins as held by the frames, so 107 parts read
+    as loose when only one direction counted). A group joined only to itself is still loose."""
+    d = dict(parts=[dict(id="skin", root=True, held_by=[dict(to="frame", how="bond")]), dict(id="frame"),
+                    dict(id="bracket", held_by=[dict(to="frame", how="screw")])])
+    assert checks.fastening(d) == []
+    d["parts"] += [dict(id="servo", held_by=[dict(to="block", how="screw")]), dict(id="block")]
+    assert sorted((f["where"], f["code"]) for f in checks.fastening(d)) == [("block", "not_anchored"), ("servo", "not_anchored")]

@@ -10,13 +10,15 @@ It runs on your own machine. Your design files never leave it.
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
-  field at the compass from lead currents, moving magnets and moving steel; bends tighter than the wire takes; every
-  rating against the worst the part sees; tolerance stacks; what holds each part;
+  field at the compass from lead currents, moving magnets and moving steel; bends tighter than the wire takes; leads
+  drawn through each other; every rating against the worst the part sees; tolerance stacks; that every part is joined
+  back to the root part (a joint holds both its parts);
   the parts list (real parts, prices, stand-ins, certified radios); and the requirements. Findings come in three levels
   (safety, function, improve) with a scorecard: parts, grams, cost, stand-ins, leads drawn.
 - **Blender assembly** (`assemble_in_blender`): builds the design one part at a time in build order and reports parts
   that float, pass through each other, or do not meet the part that holds them; parts that cannot get in the way they
-  come; leads drawn through parts or too near hot ones; screws that miss; the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
+  come; leads drawn through parts or too near hot ones; screws that miss (one drawn without threads may sit a thread's
+  depth, 0.4 mm, off its hole); the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
 - **Drop estimate** (`drop_estimate`): the assembled design dropped on its 26 faces, edges and corners as a rigid body:
   peak forces, each part's peak g, and the safety factor of every joint that gives its strength.
 - **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.

@@ -88,6 +88,22 @@ def test_leads_heat_paste_and_screws(tmp_path):
 
 
 @needs_blender
+def test_screw_drawn_without_threads(tmp_path):
+    """The speed jet draws its screws as plain rods: 50 of them sit a thread's depth (0.22-0.27 mm, M2-M3) off their
+    inserts and still hold. 0.6 mm off is a screw that misses."""
+    box_stl(tmp_path / "plate.stl", (0, 0, 0), (40, 40, 2))
+    box_stl(tmp_path / "insert.stl", (10, 10, 2), (20, 20, 8))
+    design = dict(parts=[dict(id="plate", mesh="plate.stl", root=True),
+                         dict(id="insert", mesh="insert.stl", held_by=[dict(to="plate", how="press")]),
+                         dict(id="screw", mesh="screw.stl", fastener=True, into=["insert"])])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    for off, expect in ((0.27, set()), (0.6, {"fastener_misses"})):
+        box_stl(tmp_path / "screw.stl", (20 + off, 14, 2), (22 + off, 16, 8))
+        r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+        assert {f["code"] for f in r["findings"]} == expect, (off, r["findings"])
+
+
+@needs_blender
 def test_centre_of_mass(tmp_path):
     """A 100 g plate centred at x 50 and a 50 g block at x 20: the centre of mass is at x 40; the screw's 2 g, not
     drawn, is reported as left out."""
@@ -125,6 +141,19 @@ def test_assembly_finds_floating_clash_and_open_bond(tmp_path):
     assert [s["touches"] for s in r["steps"]][:2] == [[], ["plate"]]
     assert len(r["images"]) == 2 and all((tmp_path / "assembly" / n).stat().st_size > 5000
                                          for n in ("outside.png", "exploded.png"))
+
+
+@needs_blender
+def test_bond_where_no_corner_is_near(tmp_path):
+    """Two bars crossing 0.3 mm apart, bonded: no corner of either is near the other, but their faces are (the speed
+    jet's bus conduit 0.07 mm from frame F4 read as more than 0.5 mm off)."""
+    box_stl(tmp_path / "lower.stl", (0, 20, 0), (100, 30, 5))
+    box_stl(tmp_path / "upper.stl", (45, -40, 5.3), (55, 90, 9))
+    design = dict(parts=[dict(id="lower", mesh="lower.stl", root=True),
+                         dict(id="upper", mesh="upper.stl", held_by=[dict(to="lower", how="bond")])])
+    (tmp_path / "design.json").write_text(json.dumps(design))
+    r = server.assemble_in_blender(str(tmp_path / "design.json"), render=False)
+    assert r["findings"] == [], r["findings"]
 
 
 @needs_blender

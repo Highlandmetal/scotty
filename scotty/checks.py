@@ -102,6 +102,41 @@ def free_span(pts, ties):
     return max(b - a for a, b in zip(at, at[1:]))
 
 
+def _inner(pts, step=0.5, end=3.0):
+    """Points every step mm along a route, but for its first and last end mm (where it meets a pad, a plug or a splice)."""
+    total, run, out = sum(math.dist(a, b) for a, b in zip(pts, pts[1:])), 0.0, []
+    for a, b in zip(pts, pts[1:]):
+        L = math.dist(a, b)
+        n = max(1, math.ceil(L / step))
+        out += [[a[i] + (b[i] - a[i]) * k / n for i in range(3)] for k in range(n) if end < run + L * k / n < total - end]
+        run += L
+    return out
+
+
+def crossings(d):
+    """Leads may lie side by side, not run through each other: a centreline inside the other lead is a fault (the speed
+    jet's audit lists such pairs). A lead in a sleeve or conduit names it in `through`. Only leads with a radius `r`."""
+    leads = [l for l in d.get("leads", []) if l.get("r") and len(l.get("pts") or []) > 1]
+    cell = 2 * max((l["r"] for l in leads), default=1.0)
+    grid = {}
+    for k, l in enumerate(leads):
+        for p in _inner(l["pts"]):
+            grid.setdefault(tuple(math.floor(c / cell) for c in p), []).append((k, p))
+    hit = {}
+    for (x, y, z), items in grid.items():
+        near = [q for dx in (-1, 0, 1) for dy in (-1, 0, 1) for dz in (-1, 0, 1) for q in grid.get((x + dx, y + dy, z + dz), [])]
+        for i, p in items:
+            for j, q in near:
+                a, b = leads[i], leads[j]
+                if j > i and (i, j) not in hit and b["id"] not in a.get("through", []) and a["id"] not in b.get("through", []) \
+                        and math.dist(p, q) < max(a["r"], b["r"]):
+                    hit[i, j] = p
+    return [finding("leads_cross", "function", f'{leads[i]["id"]}+{leads[j]["id"]}',
+                    f'{leads[i]["id"]} and {leads[j]["id"]} run through each other at ({", ".join(f"{c:.0f}" for c in p)}); '
+                    "route one round the other, or list it in the other's through if it is sleeved in it")
+            for (i, j), p in sorted(hit.items())]
+
+
 def wiring(d):
     """Every lead pin by pin, then every route. A clash check alone passes a GPS with no power."""
     out, devices, used = [], d.get("devices", {}), {}
@@ -322,27 +357,30 @@ def compass(d):
 
 
 def fastening(d):
-    """A 'held by' table: every part is held by something that leads back to the root part. Touching is not held."""
+    """A 'held by' table: every part is joined, through its joints, back to the root part. A joint holds both its parts,
+    whichever one lists it; a screw joins what it goes into. Touching is not held."""
     out, parts = [], {p["id"]: p for p in d.get("parts", [])}
     if not parts:
         return out
     root = next((i for i, p in parts.items() if p.get("root")), next(iter(parts)))
-    anchored, grew = {root}, True
+    joined = {i: set() for i in parts}
     for i, p in parts.items():
         for h in p.get("held_by", []):
             if h["to"] not in parts:
                 out.append(finding("held_by_unknown", "function", i, f'held by {h["to"]}, which is not a part'))
-    while grew:
-        grew = False
-        for i, p in parts.items():
-            held = [h["to"] for h in p.get("held_by", [])] + (p.get("into", []) if p.get("fastener") else [])
-            if i not in anchored and any(t in anchored for t in held):      # a screw is anchored by what it goes into
-                anchored.add(i)
-                grew = True
+        for t in [h["to"] for h in p.get("held_by", [])] + (p.get("into", []) if p.get("fastener") else []):
+            if t in parts:
+                joined[i].add(t)
+                joined[t].add(i)
+    anchored, todo = {root}, [root]
+    while todo:
+        for t in joined[todo.pop()] - anchored:
+            anchored.add(t)
+            todo.append(t)
     for i, p in parts.items():
         if i in anchored or p.get("fastener"):
             continue
-        if not p.get("held_by"):
+        if not joined[i]:
             out.append(finding("not_held", "function", i, "nothing holds this part (no screw, bond, press fit, clip or strap)"))
         else:
             out.append(finding("not_anchored", "function", i, f"its fastening never reaches {root}"))
@@ -462,7 +500,7 @@ def scorecard(d):
 
 
 def check(d, today=None):
-    f = wiring(d) + circuits(d) + compass(d) + stacks(d) + ratings(d) + fastening(d) + parts_list(d, today) + requirements(d)
+    f = wiring(d) + crossings(d) + circuits(d) + compass(d) + stacks(d) + ratings(d) + fastening(d) + parts_list(d, today) + requirements(d)
     return sorted(f, key=lambda x: LEVELS.index(x["level"]))
 
 

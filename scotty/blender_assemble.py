@@ -12,12 +12,15 @@ from pathlib import Path
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 TOL = 0.15            # mm: closer than this is touching
 CLASH_MM3 = 1.0       # shared volume below this is a touching face, not a clash
 BOND_GAP = 0.5        # mm: a gap-filling paste bridges this (the speed jet's epoxy, EA 9394)
+EDGE_STEP = 0.5       # mm between the points along an edge that gaps are measured from
+THREAD_MM = 0.4      # a screw drawn without threads sits up to a thread's depth off its tapped hole (M2 0.22, M3 0.27, M4 0.38)
 BONDS = ("bond", "glue", "epoxy")
 LEAD_C = 105.0        # a lead's insulation rating unless it says (PVC hook-up wire; silicone is 150-200 C)
 HOT_MM = 10.0         # a lead this close to a part hotter than its rating is cooked
@@ -99,6 +102,7 @@ class Solid:
         self.o = o
         self.tree = BVHTree.FromBMesh(bm)
         self.verts = [v.co.copy() for v in bm.verts]
+        self.edges = np.array([[tuple(e.verts[0].co), tuple(e.verts[1].co)] for e in bm.edges]).reshape(-1, 2, 3)
         self.shells = [BVHTree.FromPolygons(self.verts, [[v.index for v in f.verts] for f in body]) for body in shells(bm)]
         self.volume = abs(bm.calc_volume())
         self.closed = all(e.is_manifold for e in bm.edges)
@@ -258,15 +262,21 @@ def shared_volume(a, b):
 
 
 def within(a, b, d):
-    """True when the two solids come within d mm of each other."""
+    """True when the two solids come within d mm of each other. Measured from points along each one's edges, not only
+    its corners: two faces can meet where neither has a corner (the speed jet's bus conduit 0.07 mm from frame F4)."""
     if not all(a.lo[i] - d <= b.hi[i] and b.lo[i] - d <= a.hi[i] for i in range(3)):
         return False
     if a.tree.overlap(b.tree):
         return True
     for s, t in ((a, b), (b, a)):
-        step = max(1, len(s.verts) // 20000)
-        if any(t.tree.find_nearest(v, d)[0] is not None for v in s.verts[::step]):
-            return True
+        lo, hi = np.array(t.lo) - d, np.array(t.hi) + d
+        E = s.edges[np.all((s.edges.min(axis=1) <= hi) & (s.edges.max(axis=1) >= lo), axis=1)]   # edges that reach t's box
+        for p, q in E:
+            n = max(1, int(np.ceil(np.linalg.norm(q - p) / EDGE_STEP)))
+            pts = p + (q - p) * (np.arange(n + 1)[:, None] / n)
+            pts = pts[np.all((pts >= lo) & (pts <= hi), axis=1)]
+            if any(t.tree.find_nearest(Vector(x), d)[0] is not None for x in pts):
+                return True
     return False
 
 
@@ -394,6 +404,10 @@ def main():
         for h in parts[i].get("held_by", []):
             j, gap = h["to"], play(h)
             if gap and j in solids and j not in link[i] and within(solids[i], solids[j], gap + TOL):
+                link[i].add(j)
+                link[j].add(i)
+        for j in parts[i].get("into", []):             # a screw drawn as a plain rod: within a thread's depth is home
+            if j in solids and j not in link[i] and within(solids[i], solids[j], THREAD_MM):
                 link[i].add(j)
                 link[j].add(i)
     if ids:                                            # floating: no chain of touching parts back to the root
