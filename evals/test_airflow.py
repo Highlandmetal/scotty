@@ -46,3 +46,15 @@ def test_a_cube_face_on(tmp_path):
     assert abs(s["cda_m2"] / 0.01 / 1.05 - 1) < 0.06, s                  # 1.045 on the Mac
     assert abs(s["lift_N"]) < 0.02 * s["drag_N"] and abs(s["side_N"]) < 0.02 * s["drag_N"], s
     assert s["parts"][0]["part"] == "mid" and s["parts"][0]["pct"] == 100.0, s["parts"]
+
+
+def test_a_part_inside_the_skin_that_feels_the_air_is_a_leak():
+    """A battery inside its shell's box carrying force means air got in; a part beside the shell is just in the air."""
+    job = dict(axes=np.eye(3).tolist(), speed_ms=20, forward=[1, 0, 0], up=[0, 0, 1], right=[0, -1, 0], lo=[0, 0, 0],
+               hi=[0.1, 0.1, 0.1], moment_about_mm=[0, 0, 0], moment_about="given", run=".", started=time.time(),
+               boxes=dict(shell=[[0, 0, 0], [100, 100, 100]], battery=[[20, 20, 20], [60, 60, 60]],
+                          fin=[[100, 40, 40], [140, 60, 60]]))
+    run = dict(force=np.array([10.0, 0, 0]), moment=np.zeros(3), spread_pct=0.1, iterations=600, y_plus=None,
+               cells=1000, parts=[("shell", 8.0, 0), ("battery", 1.0, 0), ("fin", 1.0, 0)])
+    found = {f["code"]: f for f in cfd.report(job, run, run)["findings"]}
+    assert found["air_inside"]["where"] == "battery", found

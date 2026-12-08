@@ -103,7 +103,7 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
 def airflow_status(run_dir: str) -> dict:
     """How far an airflow run has got (its stage, iteration and drag so far), then its result: drag, lift and side
     force, CdA, the moments about the centre of mass (pitch up, yaw left, roll right), each part's drag and share,
-    whether it settled, y+, the change from the coarser mesh, findings (not settled, mesh unsettled, compressible
+    whether it settled, y+, the change from the coarser mesh, findings (not settled, mesh unsettled, air inside the skin, compressible
     needed) and notes."""
     return cfd.status(run_dir)
 

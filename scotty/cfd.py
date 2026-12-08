@@ -123,7 +123,8 @@ def start(spec: dict) -> dict:
         write_stl(run / "geometry" / f"{name}.stl", t)
     cores = spec.get("cores") or default_cores()
     job = dict(spec, design=str(design.resolve()), mesh=level, openfoam=of, cores=int(cores), lo=lo.tolist(), hi=hi.tolist(),
-               parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(), forward=f.tolist(), up=u.tolist(),
+               parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(),
+               boxes={pid: [t.reshape(-1, 3).min(0).tolist(), t.reshape(-1, 3).max(0).tolist()] for pid, t in shapes.values()}, forward=f.tolist(), up=u.tolist(),
                right=r.tolist(), moment_about_mm=[round(float(x), 2) for x in about],
                moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
                iterations=int(spec.get("iterations") or 600), started=time.time())
@@ -460,6 +461,18 @@ def report(job, fine, rough):
         out["findings"].append(dict(code="compressible_needed", level="function", where="airflow", msg=(
             f"Mach {mach:.2f}: incompressible pressure forces read low (Prandtl-Glauert x{1 / math.sqrt(1 - min(mach, 0.95) ** 2):.3f}; "
             "Highland measured x1.163 at Mach 0.49). A compressible run is needed above about 0.3")))
+    inside = {}                                                          # parts the air should not reach
+    for p, dg, lf in fine["parts"]:
+        a = np.array(job["boxes"][p])
+        host = [q for q, b in job["boxes"].items() if q != p and (np.array(b[0]) < a[0] - 1).all() and (a[1] < np.array(b[1]) - 1).all()]
+        if host and math.hypot(dg, lf) > 0.01 * abs(drag):
+            inside[p] = min(host, key=lambda q: np.prod(np.subtract(job["boxes"][q][1], job["boxes"][q][0])))
+    if inside:
+        out["findings"].append(dict(code="air_inside", level="function", where=", ".join(inside), msg=(
+            "the air gets inside: " + ", ".join(f"{p} (in {h})" for p, h in inside.items()) + " carry force. The skin "
+            "has gaps the mesh sees (seams, holes, parts that don't meet), and they open wider on a finer mesh. Close "
+            "them for the airflow run (a sealed outer skin, or leave_out what sits inside once the skin is closed), "
+            "or read this drag as the leaky shape's")))
     # blockage: the frontal extent against the slip-walled box's section
     span = hi - lo
     out["blockage_pct"] = round(float(span[1] * span[2] / ((span[1] + 2 * SIDE * L) * (span[2] + 2 * SIDE * L)) * 100), 2)
