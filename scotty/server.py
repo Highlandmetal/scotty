@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import checks, drop, fea, highland, kicad, machining, papers, quotes, rotor, spice, supply
+from . import checks, drop, drop_sim, fea, highland, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -67,6 +67,21 @@ def drop_estimate(design_path: str, assembly_dir: str = "") -> dict:
     design = Path(design_path).resolve()
     asm = Path(assembly_dir).resolve() if assembly_dir else design.parent / "assembly"
     return drop.estimate(json.loads(design.read_text()), json.loads((asm / "assembly.json").read_text()))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Drop study", read_only_hint=True, open_world_hint=True))
+def drop_study(design_path: str, assembly_dir: str = "", heights_m: list[float] | None = None,
+               grounds: list[str] | None = None, attitudes: str | list[dict] = "all") -> dict:
+    """The drop study after assemble_in_blender: the design as one rigid body (MuJoCo) dropped through every hit, each
+    part that reaches the ground a contact of its own (part.drop.k_n_mm from stress_and_modes with a unit load where it
+    hits, zeta; part.mesh STL files give its shape, else its assembly box) on concrete, turf or rigid, with friction.
+    heights_m and grounds default to requirements.drop (height_m, grounds), else 2 m on concrete. attitudes: "all" (26
+    faces, edges and corners), "faces", or [{"down": [x, y, z]}] for given ones. Returns every run's ground force and
+    worst g, per part its peak g and contact force, per held_by joint with strength_n its worst load (mass times the
+    shock response at the mount's frequency) and safety factor, findings, and how far the worst runs move at half and
+    twice every stiffness. The first run fetches MuJoCo (through uv); a run of 26 takes about 15 s."""
+    return drop_sim.run(dict(design=design_path, assembly_dir=assembly_dir, heights_m=heights_m, grounds=grounds,
+                             attitudes=attitudes))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))

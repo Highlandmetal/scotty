@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.14)
+## What it does (version 0.15)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -21,6 +21,14 @@ It runs on your own machine. Your design files never leave it.
   depth, 0.4 mm, off its hole); the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
 - **Drop estimate** (`drop_estimate`): the assembled design dropped on its 26 faces, edges and corners as a rigid body:
   peak forces, each part's peak g, and the safety factor of every joint that gives its strength.
+- **Drop study** (`drop_study`): the same drops run in time with [MuJoCo](https://mujoco.org) (Apache-2.0, fetched by
+  uv on the first run) onto concrete, turf or a rigid floor: each part that reaches the ground is a contact of its own,
+  shaped by its mesh, with its stiffness, the ground's under the patch it presses, damping and friction, so the body
+  turns and slides as it hits. Each carried part loads its holds with its mass times the shock response at its mount's
+  frequency. The worst runs are repeated at half and twice every stiffness to show how much the answer rests on them.
+  Checked: a flat hit against v√(Km) (within 0.2 %), an edge hit that turns and slides against the hand answer with
+  friction (within 0.6 %), and turf giving way at its yield (within 0.1 %). One rigid body: the parts' own flex is left
+  out. 26 drops take about 15 seconds.
 - **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
@@ -73,7 +81,7 @@ It runs on your own machine. Your design files never leave it.
 It has learnt from four real designs: a sub-250 g cinewhoop, a turbojet speed drone, a folding throw drone and a
 472 km/h electric speed quad.
 
-Not in this version yet: full drop and airflow studies, tool paths for CNC machines, a shared library of papers to
+Not in this version yet: drops with the parts' own flex, airflow studies, tool paths for CNC machines, a shared library of papers to
 search by meaning, and rented machines for heavy jobs. Those are next.
 
 ## Install
