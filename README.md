@@ -28,6 +28,9 @@ It runs on your own machine. Your design files never leave it.
   thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock.
   These are Highland's own quote-page checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.
+- **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_send_quote`): the instant price Highland's
+  quote page would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
+  parts sent to Highland for a machinist's firm price. You pay later, from the quote's page on highlandmetal.ca.
 - **Shop quotes** (`add_shop_quote`): a machine shop's quote for a part, read from the PDF or email you have, goes
   on that part of the parts list. If you say yes for that quote, its numbers go to Highland's rates index (below).
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
@@ -78,6 +81,9 @@ uv run python -m scotty.checks design.json
   sharing a shop's quote, `add_shop_quote` sends Highland the quote's numbers (shop, city, date, material, quantity,
   price, lead time) and the part's size (box, volume, area). Never the quote, the model or a file path. Highland uses
   them to improve its quoting; nobody outside Highland sees them.
+- `highland_price` downloads Highland's pricing (its quote-engine.js and price list) and works the price out here;
+  nothing about your parts is sent. `highland_send_quote` uploads the files you send, and only when you say so.
+  Signing in keeps the site's session in `~/.config/scotty/highland-cookies.txt`, readable only by you.
 - The tools read the design file you point them at and write pictures next to it.
 
 ## Contributing

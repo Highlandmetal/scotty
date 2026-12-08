@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import checks, drop, kicad, machining, quotes, spice, supply
+from . import checks, drop, highland, kicad, machining, quotes, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -135,6 +135,44 @@ def add_shop_quote(design_path: str, part_id: str, quote: dict, share: bool = Fa
         except OSError as e:
             out["shared"] = dict(error=f"not sent: {e}", would_send=body)
     return out
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Price machined parts at Highland", read_only_hint=True, open_world_hint=True))
+def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "standard") -> dict:
+    """The instant price Highland's quote page (highlandmetal.ca) would show for machined parts. parts: [{path (a STEP
+    or IGES), material ("Aluminum 6061 T6"), qty, finish ("None", "Anodize Type II"...)}]; tolerance standard, precision
+    or tight; lead standard, expedite or rush. Read and priced on this computer with the site's own pricing, fetched
+    from the site; nothing about the parts is sent. Returns the price in CAD with its range, lead days, the breakdown and
+    each part's design checks: show the user all of it, failures first."""
+    try:
+        r = highland.price(parts, tolerance, lead)
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as e:
+        return dict(error=str(e))
+    return dict(currency=r["currency"], live_prices=r["live_prices"], estimate=r["estimate"], parts=r["parts"])
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Sign in to Highland", read_only_hint=False, open_world_hint=True))
+def highland_sign_in(email: str, code: str = "") -> dict:
+    """Sign in to highlandmetal.ca, to send quotes: first with the user's email (the site emails them a 6-digit code),
+    then again with the code the user gives you. Never guess a code."""
+    try:
+        return highland.sign_in(email, code)
+    except (OSError, highland.SiteError) as e:
+        return dict(error=str(e))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Send parts to Highland for a firm price", read_only_hint=False,
+                                      destructive_hint=False, open_world_hint=True))
+def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: str = "standard") -> dict:
+    """Send machined parts to Highland for a machinist's firm price, uploading their files, as the site's dashboard
+    does. Only after the user has seen highland_price's answer for these same parts and said to send it. Needs
+    highland_sign_in first. Returns the quote's ref and its page. No payment is taken here: the machinist confirms the
+    price within a business day and the customer pays from that page. Refuses if the user has an unsent quote on the
+    site, so it is never overwritten."""
+    try:
+        return highland.send(parts, tolerance, lead)
+    except (OSError, ValueError, RuntimeError, highland.SiteError, subprocess.SubprocessError) as e:
+        return dict(error=str(e))
 
 
 def main():
