@@ -314,6 +314,8 @@ What to wire into Scotty first, given the products:
    - The spear's `cfd.py` and `cfd_remote.sh` are the proven template.
    - Add SU2 after this for the jet's compressible runs.
 5. **Flight and control** (ArduPilot SITL harness + Python 6-DOF; JSBSim for the jet). Highland's Scout harness is complete; the work is making it generic.
+   - Done for multirotors: `flight_margins` (0.18, the rate loops' margins and start gains) and `flight_sim` (0.19, the real firmware in wind, rc_loss and motor_out).
+   - Still to do: a pack model with the battery failsafe, a throw launch, and JSBSim for the jet.
 6. **Thermal network, battery** (PyBaMM), **antennas** (openEMS) **and magnets** (Magpylib). Each is cheap and laptop-sized. They matter most for the Scout's sealed carbon box and its own boards.
 7. **Specialist tools, as each product reaches them:**
    - jet flutter (package `flutter_ff.py`);

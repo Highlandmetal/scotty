@@ -88,7 +88,7 @@ def model(design, asm, flight=None):
     given = fl.get("mix")
     if given and not all(len(given.get(a, [])) == len(rotors) for a in AXES):
         raise ValueError("flight.mix: roll, pitch and yaw, one factor per rotor in the rotors' order")
-    return dict(mass=m, cg=cg, inertia=R @ inertia @ R.T, rotors=rotors, mix=given, kq=float(fl.get("kq_m", 0.016)),
+    return dict(mass=m, cg=cg, R=R, inertia=R @ inertia @ R.T, rotors=rotors, mix=given, kq=float(fl.get("kq_m", 0.016)),
                 tau=float(fl.get("lag_s", 0.045)), j_rotor=fl.get("rotor_inertia_kgm2"), rpm_hover=fl.get("rpm_hover"))
 
 

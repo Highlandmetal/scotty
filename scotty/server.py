@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import cfd, checks, drop, drop_sim, fea, flight, highland, kicad, machining, papers, quotes, rotor, spice, supply
+from . import cfd, checks, drop, drop_sim, fea, flight, flight_sim, highland, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -122,6 +122,33 @@ def flight_margins(design_path: str, assembly_dir: str = "", params_path: str = 
     yaw} for a frame scripted in Lua, kq_m (torque per thrust, 0.016), lag_s (the motor's, 0.045), rotor_inertia_kgm2
     and rpm_hover. A linear model to start the first hover from; an autotune and the log decide. Under a second."""
     return flight.run(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Flight sim on ArduPilot (start)", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", flight: dict | None = None,
+               wind_ms: float = 5, turbulence: str = "light", wind_from_deg: float = 0, cases: list[str] | None = None,
+               lua: list[str] | None = None, hold_s: float = 60) -> dict:
+    """ArduCopter's real firmware (4.7.3 SITL) flying a multirotor built from the design, after assemble_in_blender and
+    with the same "flight" block as flight_margins (rotors in ArduPilot's motor order; it says if they aren't), plus
+    optionally cda_m2 [forward, side, vertical] from airflow. Cases, run at once: wind (hold position hold_s in wind_ms
+    from wind_from_deg with Dryden turbulence none|light|moderate|severe, then full stick into the wind), rc_loss
+    (radio lost 60 m out: the failsafe should bring it home and land) and motor_out (output 1 stops). params_path: the
+    drone's ArduPilot params (its own sensors, ports and radio are left out); lua: scripts for a scripted frame.
+    Returns a run_dir at once; then call flight_sim_status. About a minute for all three; the first run builds
+    ArduPilot (1.4 GB, a few minutes). macOS and Linux (Windows: WSL)."""
+    return flight_sim.start(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight,
+                                 wind_ms=wind_ms, turbulence=turbulence, wind_from_deg=wind_from_deg, cases=cases, lua=lua,
+                                 hold_s=hold_s))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Flight sim (status and result)", read_only_hint=True))
+def flight_sim_status(run_dir: str) -> dict:
+    """How far a flight_sim run has got (building ArduPilot, or each case's sim time and mode), then its result: per
+    case how far it wandered holding, tilt, throttle and time the motors spent pinned, speed into the wind, the modes
+    after the radio was lost and where it landed, what a motor out did, any crash, findings and notes. Each case's
+    log.csv (50 Hz) is in the run folder."""
+    return flight_sim.status(run_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))
