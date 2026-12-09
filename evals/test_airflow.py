@@ -58,3 +58,27 @@ def test_a_part_inside_the_skin_that_feels_the_air_is_a_leak():
                cells=1000, parts=[("shell", 8.0, 0), ("battery", 1.0, 0), ("fin", 1.0, 0)])
     found = {f["code"]: f for f in cfd.report(job, run, run)["findings"]}
     assert found["air_inside"]["where"] == "battery", found
+
+
+def test_where_a_run_goes(monkeypatch):
+    """70 % of 10 cores is 7: with 1 busy a run takes the 6 left; with 9 busy it goes out if there is credit, else it
+    takes one core here; the settings can send it out whatever the load."""
+    from scotty import highland
+    monkeypatch.setattr(cfd.os, "cpu_count", lambda: 10)
+    account = {}
+
+    def call(self, method, path, body=None):
+        if not account:
+            raise highland.SiteError("signin")
+        return account
+    monkeypatch.setattr(highland.Site, "call", call)
+    monkeypatch.setattr(cfd, "busy_cores", lambda n: 1.0)
+    assert cfd.place({"cores": 8})[:2] == ("local", 6)
+    monkeypatch.setattr(cfd, "busy_cores", lambda n: 9.0)
+    assert cfd.place({"cores": 8})[:2] == ("local", 1)                  # not signed in: no credit
+    account.update(settings=dict(max_local_cpu_pct=70, place={}, job_cap_cents=500), credit_cents=2000)
+    assert cfd.place({"cores": 8})[0] == "rented"
+    monkeypatch.setattr(cfd, "busy_cores", lambda n: 0.0)
+    account["settings"]["place"] = {"airflow": "rented"}
+    assert cfd.place({"cores": 8})[0] == "rented"
+    assert cfd.place({"cores": 8, "where": "local"})[:2] == ("local", 7)

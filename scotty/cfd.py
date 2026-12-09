@@ -121,7 +121,7 @@ def start(spec: dict) -> dict:
         t = (tris - np.array(about, float)) @ M.T / 1000                  # metres, in the case's axes, about the moment centre
         lo, hi = np.minimum(lo, t.reshape(-1, 3).min(0)), np.maximum(hi, t.reshape(-1, 3).max(0))
         write_stl(run / "geometry" / f"{name}.stl", t)
-    cores = spec.get("cores") or default_cores()
+    where, cores, why = place(spec)
     job = dict(spec, design=str(design.resolve()), mesh=level, openfoam=of, cores=int(cores), lo=lo.tolist(), hi=hi.tolist(),
                parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(),
                boxes={pid: [t.reshape(-1, 3).min(0).tolist(), t.reshape(-1, 3).max(0).tolist()] for pid, t in shapes.values()}, forward=f.tolist(), up=u.tolist(),
@@ -129,12 +129,86 @@ def start(spec: dict) -> dict:
                moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
                iterations=int(spec.get("iterations") or 600), started=time.time())
     (run / "job.json").write_text(json.dumps(job, indent=1))
-    with open(run / "worker.log", "w") as log:
+    out = dict(run_dir=str(run), status="started", where=where, why=why, parts=len(shapes), length_m=round(float((hi - lo).max()), 3),
+               next="airflow_status with this run_dir: it says how far it has got, then gives the result")
+    if where == "rented":
+        r = send_out(run, job)
+        return {**r, "run_dir": str(run)} if "error" in r else {**out, **r}
+    with open(run / "worker.log", "w") as log:                           # niced: the user's own work comes first
         pid = subprocess.Popen([sys.executable, "-m", "scotty.cfd", str(run)], stdout=log, stderr=subprocess.STDOUT,
-                               start_new_session=True, cwd=Path(__file__).parent.parent).pid
+                               start_new_session=True, cwd=Path(__file__).parent.parent,
+                               preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
     (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
-    return dict(run_dir=str(run), status="started", parts=len(shapes), cores=int(cores), length_m=round(float((hi - lo).max()), 3),
-                next="airflow_status with this run_dir: it says how far it has got, then gives the result")
+    return {**out, "cores": int(cores)}
+
+
+def place(spec):
+    """Where a run goes and on how many cores: (local | rented, cores, why). The user's settings come from their Highland
+    account (max_local_cpu_pct, place.airflow), else 70 % and auto. Local runs take only the cores that keep the
+    computer under the limit, counting what is already busy (the load average); auto sends the run out when fewer than
+    half the cores it wants are free and there is credit for it."""
+    s, credit = dict(max_local_cpu_pct=70, place={}), None
+    try:
+        from .highland import Site
+        o = Site().call("GET", "/api/portal/sims")
+        s, credit = o["settings"], o["credit_cents"]
+    except Exception:                                                    # not signed in, or offline: the defaults
+        pass
+    pref = spec.get("where") or s["place"].get("airflow") or "auto"
+    n = os.cpu_count() or 2
+    busy = busy_cores(n)
+    free = int(s["max_local_cpu_pct"] / 100 * n - busy)
+    want = int(spec.get("cores") or default_cores())
+    limit = f"{s['max_local_cpu_pct']} % of {n} cores with {busy:.1f} busy leaves {max(free, 0)}"
+    if pref == "rented":
+        return "rented", None, "settings: airflow runs on a rented machine"
+    if pref == "auto" and free < max(2, want // 2):
+        if credit:
+            return "rented", None, f"{limit}: a rented machine"
+        return "local", max(1, free), f"{limit}: no credit for a rented machine, so this computer on {max(1, free)}"
+    return "local", max(1, min(want, free)), f"{limit}: this computer on {max(1, min(want, free))}"
+
+
+def busy_cores(n):
+    """Cores in use now, from the CPU's idle time over a second (macOS: top; Linux: /proc/stat). The load average is
+    no gauge on macOS: it read 70 on 10 cores with an 8-core run going."""
+    try:
+        if sys.platform == "darwin":
+            out = subprocess.run(["top", "-l", "2", "-n", "0", "-s", "1"], capture_output=True, text=True, timeout=15).stdout
+            return n * (1 - float(re.findall(r"([\d.]+)% idle", out)[-1]) / 100)
+        if Path("/proc/stat").is_file():
+            def snap():
+                v = [int(x) for x in Path("/proc/stat").read_text().splitlines()[0].split()[1:]]
+                return v[3] + v[4], sum(v)
+            i0, t0 = snap()
+            time.sleep(1)
+            i1, t1 = snap()
+            return n * (1 - (i1 - i0) / max(t1 - t0, 1))
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+        pass
+    return os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
+
+
+def send_out(run, job):
+    """The case to Highland, and a rented machine for it (Highland bills the user's credit at cost + 40 %)."""
+    import io
+    import tarfile
+    from .highland import Site, SiteError
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as t:
+        t.add(run / "job.json", "run/job.json")
+        t.add(run / "geometry", "run/geometry")
+    data = buf.getvalue()
+    site = Site()
+    try:
+        j = site.call("POST", "/api/portal/sim-start", dict(kind="airflow", name=Path(job["design"]).parent.name + f" {job['speed_ms']} m/s",
+                                                             size=len(data)))
+        site.put(j["upload"]["url"], j["upload"]["headers"], data)
+        g = site.call("POST", "/api/portal/sim-go", dict(id=j["id"], token=j["token"], cores=32, ram_gb=64))
+    except SiteError as e:
+        return {"error": f"rented machine: {e}"}
+    (run / "rented.json").write_text(json.dumps(dict(id=j["id"], cap_cents=j["cap_cents"])))
+    return dict(job_id=j["id"], cap_cents=j["cap_cents"], machine=g["job"].get("machine"))
 
 
 def default_cores():
@@ -486,6 +560,9 @@ def work(run):
     run = Path(run)
     job = json.loads((run / "job.json").read_text())
     job["run"] = str(run)
+    if not Path(job["openfoam"]).exists():                               # sent out: this machine's own install
+        job["openfoam"] = openfoam()
+    job["cores"] = int(os.environ.get("SCOTTY_CORES") or job["cores"] or default_cores())
     asked = LEVELS[job["mesh"]]
 
     def say(stage, **kw):
@@ -509,6 +586,8 @@ def status(run_dir: str) -> dict:
     run = Path(run_dir)
     if (run / "result.json").is_file():
         return json.loads((run / "result.json").read_text())
+    if (run / "rented.json").is_file():
+        return rented_status(run)
     if not (run / "status.json").is_file():
         return {"error": f"no airflow run at {run}"}
     st = json.loads((run / "status.json").read_text())
@@ -530,6 +609,34 @@ def status(run_dir: str) -> dict:
         if F:
             out.update(iteration=int(F[-1][0]), of=job["iterations"], drag_now_N=round(F[-1][1], 3))
     return out
+
+
+def rented_status(run):
+    """A rented run: its job at Highland, and once done its result fetched into the run folder."""
+    import io
+    import tarfile
+    from .highland import Site, SiteError, fetch
+    r = json.loads((run / "rented.json").read_text())
+    try:
+        o = Site().call("GET", f"/api/portal/sim-job?id={r['id']}")
+    except SiteError as e:
+        return {"error": f"rented machine: {e}", "run_dir": str(run)}
+    j = o["job"]
+    if j["status"] == "done" and j.get("result_url"):
+        with tarfile.open(fileobj=io.BytesIO(fetch(j["result_url"])), mode="r:gz") as t:
+            for m in t.getmembers():                                     # files only, and only inside the run folder
+                to = (run / m.name).resolve()
+                if m.isfile() and to.is_relative_to(run.resolve()):
+                    to.parent.mkdir(parents=True, exist_ok=True)
+                    to.write_bytes(t.extractfile(m).read())
+        res = json.loads((run / "result.json").read_text())
+        res.update(run_dir=str(run), rented=dict(cost_cad=j["cost_cents"] / 100, machine=j.get("machine")))
+        (run / "result.json").write_text(json.dumps(res, indent=1))
+        return res
+    if j["status"] in ("failed", "stopped", "capped"):
+        return {"error": f"rented machine {j['status']}: {j.get('error') or ''}", "cost_cad": j["cost_cents"] / 100, "run_dir": str(run)}
+    return dict(run_dir=str(run), where="rented", stage=j["status"], progress=j.get("progress"), cost_cad=j["cost_cents"] / 100,
+                cap_cad=j["cap_cents"] / 100, credit_cad=o.get("credit_cents", 0) / 100, machine=j.get("machine"))
 
 
 if __name__ == "__main__":

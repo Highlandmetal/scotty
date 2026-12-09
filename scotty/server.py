@@ -87,16 +87,19 @@ def drop_study(design_path: str, assembly_dir: str = "", heights_m: list[float] 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (start)", read_only_hint=False, destructive_hint=False))
 def airflow(design_path: str, speed_ms: float, forward: list[float] | None = None, up: list[float] | None = None,
             alpha_deg: float = 0, beta_deg: float = 0, leave_out: list[str] | None = None, mesh: str = "normal",
-            iterations: int = 600, cores: int = 0, moment_about_mm: list[float] | None = None) -> dict:
+            iterations: int = 600, cores: int = 0, moment_about_mm: list[float] | None = None, where: str = "") -> dict:
     """Start an airflow run on the design in OpenFOAM (steady RANS, k-omega SST, snappyHexMesh) on this machine: the
     parts' meshes (or boxes) at their pos, flying along forward ([1, 0, 0] by default; up [0, 0, 1]) at speed_ms,
     alpha_deg nose up and beta_deg nose left of the flight path. leave_out: part ids not in the air (props, for
     top-speed drag). mesh: coarse, normal or fine; each run is first done one level coarser as the mesh check.
     Returns a run_dir at once: the run takes minutes for a small part, an hour or so for a drone. Then call
-    airflow_status. Needs OpenFOAM installed (it says how if not)."""
+    airflow_status. Where it runs follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or
+    rented overrides them): this computer on the cores that keep it under their CPU limit (70 % unless they set it),
+    or a machine Highland rents, paid from their simulation credit, when too few are free. Needs OpenFOAM installed
+    for local runs (it says how if not)."""
     return cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
                           beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations, cores=cores or None,
-                          moment_about_mm=moment_about_mm))
+                          moment_about_mm=moment_about_mm, where=where or None))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True))
