@@ -89,7 +89,7 @@ Tried and dropped, from `whoop/sim/README.md`:
 **Runner-up: SU2 (v8.6).**
 - **Why:** it is built for compressible external aero (density-based solvers, SA/SST verified against NASA's turbulence-model cases) and has an adjoint for shape optimisation.
 - **Licence:** LGPL-2.1.
-- **Platforms:** prebuilt binaries for Linux, macOS and Windows (per its README; not tried). Python wrapper.
+- **Platforms:** release zips for Linux x86-64 (OpenMP, static), Windows x86-64 (OpenMP) and macOS (x86-64 only and serial: it runs under Rosetta on Apple silicon). No Linux ARM build. Python wrapper.
 - **GPU:** CUDA only for the linear solver. Users call it experimental and currently slower than the CPU. CPU only in practice.
 - **Use it for:** a second opinion on the jet's compressible runs. It would avoid OpenFOAM's negative-temperature trouble.
 
@@ -312,7 +312,7 @@ What to wire into Scotty first, given the products:
 4. **CFD with the rental pipeline** (OpenFOAM local + rented; Vast offer search, owner-confirmed cost cap and watchdog, from `film/gpu/`).
    - This is the first sim that needs rented machines, so the billing at cost + 40% gets built here.
    - The spear's `cfd.py` and `cfd_remote.sh` are the proven template.
-   - Add SU2 after this for the jet's compressible runs.
+   - SU2 for the compressible runs: done as `airflow_compressible` (Euler on a gmsh mesh plus a flat-plate friction estimate; SU2's own release build, fetched on first use).
 5. **Flight and control** (ArduPilot SITL harness + Python 6-DOF; JSBSim for the jet). Highland's Scout harness is complete; the work is making it generic.
    - Done for multirotors: `flight_margins` (0.18, the rate loops' margins and start gains) and `flight_sim` (0.19, the real firmware in wind, rc_loss and motor_out).
    - 0.20: the pack (equivalent circuit, cold, self-heating) in every case and a battery case to the failsafe.
@@ -330,7 +330,7 @@ What to wire into Scotty first, given the products:
 ## Not verified
 
 - Install sizes and the run times marked (est) for OpenCourant, LES noise and conjugate CFD. None of these was run.
-- SU2's current macOS binaries and conda-forge platforms.
+- SU2 on conda-forge (the tool uses SU2's own release zips instead).
 - A native Windows CalculiX binary.
 - Published NAFEMS results for CalculiX.
 - OpenCourant on macOS, and its `hm_reader` terms.

@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cells, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, supply
+from . import antenna, cells, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, su2, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -109,6 +109,36 @@ def airflow_status(run_dir: str) -> dict:
     whether it settled, y+, the change from the coarser mesh, findings (not settled, mesh unsettled, air inside the skin, compressible
     needed) and notes."""
     return cfd.status(run_dir)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Compressible airflow (start)", read_only_hint=False, destructive_hint=False))
+def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_deg: float = 0, beta_deg: float = 0,
+                         forward: list[float] | None = None, up: list[float] | None = None,
+                         leave_out: list[str] | None = None, mesh: str = "normal", airflow_run: str = "",
+                         iterations: int = 1000, cores: int = 0, moment_about_mm: list[float] | None = None,
+                         where: str = "") -> dict:
+    """Start a compressible airflow run (Mach 0.3 and up; airflow is the tool below that) in SU2: the Euler equations
+    on a gmsh tetrahedral mesh of the parts' meshes (or boxes) at their pos, in standard air at alt_m, flying along
+    forward ([1, 0, 0]; up [0, 0, 1]) at mach, alpha_deg nose up and beta_deg nose left of the path, plus each part's
+    turbulent flat-plate skin friction on its wetted area (an estimate, named so). Sees compressibility, supersonic
+    pockets and shocks; misses separated drag behind blunt parts (airflow has it: give its run_dir as airflow_run to
+    compare). Each part's skin must be closed and apart from the others (parts inside another's skin drop out).
+    leave_out: part ids not in the air. mesh: coarse, normal or fine; each run is first done one level coarser as the
+    mesh check. The first run fetches SU2's release build (about 20 MB) and gmsh. Returns a run_dir at once (minutes
+    for a part, up to an hour for a fine mesh on a laptop); then call airflow_compressible_status. Where it runs
+    follows the user's settings at highlandmetal.ca/dashboard#sims, as airflow does."""
+    return su2.start(dict(design=design_path, mach=mach, alt_m=alt_m, alpha_deg=alpha_deg, beta_deg=beta_deg,
+                          forward=forward, up=up, leave_out=leave_out, mesh=mesh, airflow_run=airflow_run or None,
+                          iterations=iterations, cores=cores or None, moment_about_mm=moment_about_mm, where=where or None))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Compressible airflow (status and result)", read_only_hint=True))
+def airflow_compressible_status(run_dir: str) -> dict:
+    """How far a compressible airflow run has got (stage, iteration, drag coefficient so far), then its result: drag
+    (pressure from SU2 plus the friction estimate), lift, side force, CdA, moments about the centre of mass, each
+    part's drag, the highest Mach on the surface, convergence, the change from the coarser mesh, the ratio to the
+    airflow run if one was given, findings (shock, not settled, mesh unsettled) and notes."""
+    return su2.status(run_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flight control margins", read_only_hint=True))

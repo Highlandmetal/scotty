@@ -49,6 +49,7 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 | Ducts: what one saves, how the thrust splits | `ducted_rotor` (DuctAPE); its gap is zero, so it is the best a duct can do: weigh the duct's grams against it, and take most of the gain back if the real gap passes 1 % of the diameter | whoop |
 | Wings | XFOIL or NeuralFoil polars | Scout, whoop |
 | Drag, lift and the moments that trim it | `airflow` (OpenFOAM on this machine), then `airflow_status`: the design as flown (props left out for top-speed drag, `forward` and `up` given), the normal mesh, then fine if the coarser-mesh check moved more than 5 %; read the drag as its mean with the swing it reports; seams into a closed skin are sealed for the run (the report names the parts inside); above Mach 0.3 it reads low | speed quad, speed jet |
+| Drag above Mach 0.3, and whether a shock forms | `airflow_compressible` (SU2 Euler on a gmsh mesh), then `airflow_compressible_status`: at the Mach and altitude it flies, props left out; its friction is a flat-plate estimate and it misses separated drag behind blunt parts, so give the `airflow` run as `airflow_run` and read the ratio; a `shock` finding means round or thin what the air speeds up over; fine mesh if the coarser-mesh check moved more than 5 % | sphere, NACA 0012 (synthetic) |
 
 ## Drops
 

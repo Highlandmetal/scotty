@@ -596,7 +596,7 @@ def report(job, fine, rough):
     if mach > 0.3:
         out["findings"].append(dict(code="compressible_needed", level="function", where="airflow", msg=(
             f"Mach {mach:.2f}: incompressible pressure forces read low (Prandtl-Glauert x{1 / math.sqrt(1 - min(mach, 0.95) ** 2):.3f}; "
-            "Highland measured x1.163 at Mach 0.49). A compressible run is needed above about 0.3")))
+            "Highland measured x1.163 at Mach 0.49). Above about 0.3 run airflow_compressible too, with this run as its airflow_run")))
     inside = {}                                                          # parts the air should not reach
     for p, dg, lf in fine["parts"]:
         a = np.array(job["boxes"][p])
