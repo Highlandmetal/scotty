@@ -319,7 +319,7 @@ What to wire into Scotty first, given the products:
    - 0.21: the hand throw (ArduCopter's Throw mode).
    - `fixed_wing` (0.24): static margin, trim and the five modes (AeroSandbox VLM + AeroBuildup), checked in JSBSim.
    - Still to do: ArduPlane SITL closed loop on that model.
-6. **Thermal network** (0.22: `heat_check`), **battery** (PyBaMM), **antennas** (openEMS) **and magnets** (Magpylib; 0.23: `compass_field`). Each is cheap and laptop-sized. They matter most for the Scout's sealed carbon box and its own boards.
+6. **Thermal network** (0.22: `heat_check`), **battery** (PyBaMM), **antennas** (openEMS; 0.25: `antenna_check`, built on the machine, local or rented) **and magnets** (Magpylib; 0.23: `compass_field`). Each is cheap and laptop-sized. They matter most for the Scout's sealed carbon box and its own boards.
 7. **Specialist tools, as each product reaches them:**
    - jet flutter (package `flutter_ff.py`);
    - turbojet cycle, combustion and rotor (pyCycle, Cantera, ROSS);

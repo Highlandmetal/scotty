@@ -70,6 +70,13 @@ It runs on your own machine. Your design files never leave it.
   at each compass as vectors, with [Magpylib](https://github.com/magpylib/magpylib) (BSD-2): the offset calibration
   takes out against ArduPilot's limit, what swings in flight and the heading error it causes. Checked against a disc
   magnet's closed form, the dipole far off, and check_design's own Biot-Savart. Seconds; the first run fetches Magpylib.
+- **Antennas** (`antenna_check`, `antenna_status`): each radio's antenna as a wire dipole, alone in free space and
+  then installed in the design's carbon, metal and plastic with the other antennas terminated, in
+  [openEMS](https://openems.de) (FDTD, GPL-3): what the body costs it at the horizon and over the sky, a blind side,
+  the detuning, and how much reaches each other antenna. Checked: a free half-wave dipole at 73-77 ohm and 2.17 dBi
+  (theory 2.15), and the same dipole sealed in a 1 mm carbon box flagged at over 100 dB down. Seconds for a free
+  dipole, minutes to an hour installed; `python -m scotty.antenna setup` builds openEMS here, or it runs on a
+  rented machine.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
 - **Ducted rotor** (`ducted_rotor`): the same blades inside a duct, hovering, with

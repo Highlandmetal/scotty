@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
+from . import antenna, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -194,6 +194,29 @@ def compass_field(design_path: str, earth_ut: float = 50, inclination_deg: float
     for where it flies. check_design's compass check is the quick worst-case version. The first run fetches Magpylib
     (through uv); then a second."""
     return magnets.run(dict(design=design_path, earth_ut=earth_ut, inclination_deg=inclination_deg))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Antennas in the body (start)", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: float = 1e4, cores: int = 0, where: str = "") -> dict:
+    """Start an antenna run in openEMS (FDTD): each radio part's antenna block {freq_MHz, at [x, y, z] mm (its pos
+    if not given), axis x|y|z, length_mm (a half wave if not given)} becomes a wire dipole, run alone in free space and
+    then installed among the design's parts with the other antennas terminated. Materials from each part's material
+    (carbon a lossy conductor of sigma S/m, metals and bought parts conductors, plastics lossy dielectrics; a part's
+    rf overrides: pec, carbon, air, {eps_r, tan_d} or {sigma}). antennas: the ids to excite (all by default). Returns a
+    run_dir at once; then antenna_status. Seconds for a small free dipole, minutes to an hour installed. Where it runs
+    follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or rented overrides them); with
+    no openEMS here it goes to a rented machine, paid from their simulation credit (python -m scotty.antenna setup
+    builds openEMS here)."""
+    return antenna.start(dict(design=design_path, antennas=antennas, sigma=sigma, cores=cores or None, where=where or None))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Antennas (status and result)", read_only_hint=True))
+def antenna_status(run_dir: str) -> dict:
+    """How far an antenna run has got, then per antenna, free space against installed: resonance, match (S11, input
+    impedance), radiation efficiency, realised gain at the horizon (mean and its worst direction) and over the sky,
+    coupling into each other antenna (S21), and findings (horizon loss, a blind side, detuned, coupling) and notes."""
+    return antenna.status(run_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))

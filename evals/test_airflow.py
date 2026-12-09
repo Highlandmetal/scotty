@@ -82,6 +82,7 @@ def test_where_a_run_goes(monkeypatch):
     account["settings"]["place"] = {"airflow": "rented"}
     assert cfd.place({"cores": 8})[0] == "rented"
     assert cfd.place({"cores": 8, "where": "local"})[:2] == ("local", 7)
+    assert cfd.place({"cores": 8}, "antenna")[:2] == ("local", 7)         # each kind has its own setting
 
 
 def leaky_box(gap):

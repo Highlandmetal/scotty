@@ -201,9 +201,9 @@ def cavities(tris_by_part, closed=0.95):
     return [[round(float(x), 6) for x in p] for p in out[:8]]
 
 
-def place(spec):
+def place(spec, kind="airflow"):
     """Where a run goes and on how many cores: (local | rented, cores, why). The user's settings come from their Highland
-    account (max_local_cpu_pct, place.airflow), else 70 % and auto. Local runs take only the cores that keep the
+    account (max_local_cpu_pct, place.<kind>), else 70 % and auto. Local runs take only the cores that keep the
     computer under the limit, counting what is already busy (the load average); auto sends the run out when fewer than
     half the cores it wants are free and there is credit for it."""
     s, credit = dict(max_local_cpu_pct=70, place={}), None
@@ -213,14 +213,14 @@ def place(spec):
         s, credit = o["settings"], o["credit_cents"]
     except Exception:                                                    # not signed in, or offline: the defaults
         pass
-    pref = spec.get("where") or s["place"].get("airflow") or "auto"
+    pref = spec.get("where") or s["place"].get(kind) or "auto"
     n = os.cpu_count() or 2
     busy = busy_cores(n)
     free = int(s["max_local_cpu_pct"] / 100 * n - busy)
     want = int(spec.get("cores") or default_cores())
     limit = f"{s['max_local_cpu_pct']} % of {n} cores with {busy:.1f} busy leaves {max(free, 0)}"
     if pref == "rented":
-        return "rented", None, "settings: airflow runs on a rented machine"
+        return "rented", None, f"settings: {kind} runs on a rented machine"
     if pref == "auto" and free < max(2, want // 2):
         if credit:
             return "rented", None, f"{limit}: a rented machine"
@@ -248,7 +248,7 @@ def busy_cores(n):
     return os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
 
 
-def send_out(run, job):
+def send_out(run, job, kind="airflow", name=None):
     """The case to Highland, and a rented machine for it (Highland bills the user's credit at cost + 40 %)."""
     import io
     import tarfile
@@ -260,7 +260,7 @@ def send_out(run, job):
     data = buf.getvalue()
     site = Site()
     try:
-        j = site.call("POST", "/api/portal/sim-start", dict(kind="airflow", name=Path(job["design"]).parent.name + f" {job['speed_ms']} m/s",
+        j = site.call("POST", "/api/portal/sim-start", dict(kind=kind, name=name or Path(job["design"]).parent.name + f" {job['speed_ms']} m/s",
                                                              size=len(data)))
         site.put(j["upload"]["url"], j["upload"]["headers"], data)
         g = site.call("POST", "/api/portal/sim-go", dict(id=j["id"], token=j["token"], cores=32, ram_gb=64))
