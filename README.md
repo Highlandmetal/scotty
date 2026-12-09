@@ -55,6 +55,13 @@ It runs on your own machine. Your design files never leave it.
   octocopter flies on, as ArduPilot's own motor-failure test expects. About a minute for all three cases; the first
   run fetches ArduPilot's own build on Linux (7 MB) or builds it on a Mac (1.4 GB, a few minutes). macOS and Linux
   (Windows: WSL).
+- **Fixed wing** (`fixed_wing`): a plane's static margin, stall and top speed, trim (alpha, elevator, thrust) at each
+  speed, and its five modes against MIL-F-8785C level 1, from the placed parts and its surfaces given as sections:
+  AeroSandbox's vortex lattice (with the wing's downwash on the tail) and AeroBuildup on NeuralFoil polars, then
+  [JSBSim](https://github.com/JSBSim-Team/jsbsim) (LGPL) flies the same numbers. Checked: a textbook trainer's
+  neutral point within 2 % of the chord of the hand formula; through an elevator doublet and a sideslip JSBSim's
+  pitch, roll and yaw rates follow the linear model within 7 % (RMS) and its phugoid period within 2 %. Seconds; the
+  first run fetches about 100 MB.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
 - **Ducted rotor** (`ducted_rotor`): the same blades inside a duct, hovering, with

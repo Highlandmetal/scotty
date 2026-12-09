@@ -35,6 +35,7 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 | Heat in sealed bays | a lumped thermal network | Scout, speed jet |
 | A latch or fit with print tolerances | worst case and root-sum-square (`stacks` in the design), then Monte Carlo | Scout |
 | Rate-loop gains before the first hover | `flight_margins` with the drone's ArduPilot params: fix any axis under 45 deg / 8 dB from its start gains, then autotune; give the mix if a Lua script sets it | Scout, speed quad |
+| A plane's stability and trim | `fixed_wing` with its surfaces as sections and a fuselage if it has one: static margin 5-15 %, trims at every speed within the elevator's travel, no unstable mode; then the autopilot's tuning in flight | trainer (synthetic) |
 | Flight code against the airframe | `flight_sim` (ArduPilot SITL, the real firmware) with the drone's params: wind and gusts at the wind it must fly in, rc_loss, motor_out, battery with `flight.pack` (also cold: `temp_c`), and throw for a hand-launched drone (its slowest, flattest throw); `cda_m2` from `airflow` if you have it; fix what `flight_margins` finds first | Scout, whoop |
 | Props: hover power, rpm, a first noise number | `rotor_hover` (NeuralFoil polars, blade element momentum); add 10–20 % to its power; the bench mic for noise | Scout, whoop |
 | Ducts: what one saves, how the thrust splits | `ducted_rotor` (DuctAPE); its gap is zero, so it is the best a duct can do: weigh the duct's grams against it, and take most of the gain back if the real gap passes 1 % of the diameter | whoop |
