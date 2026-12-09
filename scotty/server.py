@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
+from . import antenna, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -149,10 +149,11 @@ def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flight sim (status and result)", read_only_hint=True))
 def flight_sim_status(run_dir: str) -> dict:
-    """How far a flight_sim run has got (building ArduPilot, or each case's sim time and mode), then its result: per
-    case how far it wandered holding, tilt, throttle and time the motors spent pinned, speed into the wind, the modes
-    after the radio was lost and where it landed, what a motor out did, any crash, findings and notes. Each case's
-    log.csv (50 Hz) is in the run folder."""
+    """How far a flight_sim or plane_sim run has got (building ArduPilot, or each case's sim time and mode), then its
+    result: per case how far it wandered holding, tilt, throttle and time the motors spent pinned, speed into the wind,
+    the modes after the radio was lost and where it landed, what a motor out did, any crash, findings and notes (a
+    plane: the launch, the loiter's circle and height, the circuit's cross-track, stall time). Each case's log.csv
+    (50 Hz) is in the run folder."""
     return flight_sim.status(run_dir)
 
 
@@ -169,6 +170,29 @@ def fixed_wing(design_path: str, assembly_dir: str = "", flight: dict | None = N
     ...], cda_m2 (other drag), elevator_max_deg (20). speeds_ms: 1.3 and 1.8 x stall and 0.9 x top speed if not given.
     The first run fetches AeroSandbox and JSBSim (about 100 MB, through uv); then seconds."""
     return fixed_wing.run(dict(design=design_path, assembly_dir=assembly_dir, flight=flight, speeds_ms=speeds_ms))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Plane sim on ArduPlane (start)", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+def plane_sim(design_path: str, assembly_dir: str = "", params_path: str = "", flight: dict | None = None,
+              wind_ms: float = 5, turbulence: str = "light", wind_from_deg: float = 0, cases: list[str] | None = None,
+              hold_s: float = 120, launch_ms: float = 0, launch_deg: float = 10) -> dict:
+    """ArduPlane's real firmware (4.7.3 SITL) flying the plane fixed_wing models (same "flight" block: surfaces,
+    thrust_N, fuselage), in JSBSim, after assemble_in_blender. Optionally per surface aileron {chord_frac 0.25, span
+    [0.55, 0.95] of the half span, max_deg 20} on the wing and rudder {chord_frac, max_deg 25} on the fin;
+    airspeed_sensor true if it has one; pack {series, parallel (1), capacity_mah (a cell's), cell li-ion|lipo|lihv,
+    full_W (battery power at full throttle), r_cell_mohm, temp_c (25), charge (1), avionics_W (3)}. Every case is
+    thrown by hand (launch_ms, 1.25 x stall if 0, launch_deg nose up) in TAKEOFF mode and climbs to 50 m: takeoff
+    (then loiters hold_s in calm air), wind (the same in wind_ms from wind_from_deg with Dryden turbulence
+    none|light|moderate|severe), rc_loss (radio lost after the climb: the failsafe should RTL and circle home), mission
+    (AUTO: a hand-launched NAV_TAKEOFF and a rectangular circuit twice) and, with a pack, battery (loiter until the
+    battery failsafe acts). Airspeeds, TRIM_THROTTLE, PTCH_TRIM_DEG, TECS and takeoff params come from the model under
+    params_path (the plane's own ArduPilot params; outputs, airspeed and the flight controller's own sensors left out).
+    Returns a run_dir at once; then call flight_sim_status. A minute or two for the four cases, the battery case
+    longer; the first run fetches ArduPilot's own build on Linux (7 MB) or builds it on a Mac. macOS and Linux."""
+    return plane_sim.start(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight,
+                                wind_ms=wind_ms, turbulence=turbulence, wind_from_deg=wind_from_deg, cases=cases,
+                                hold_s=hold_s, launch_ms=launch_ms, launch_deg=launch_deg))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flutter of wings and tails", read_only_hint=True))
