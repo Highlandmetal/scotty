@@ -117,15 +117,17 @@ def start(spec: dict) -> dict:
     run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
     (run / "geometry").mkdir(parents=True, exist_ok=True)
     lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
+    case_tris = {}
     for name, (_, tris) in shapes.items():
         t = (tris - np.array(about, float)) @ M.T / 1000                  # metres, in the case's axes, about the moment centre
         lo, hi = np.minimum(lo, t.reshape(-1, 3).min(0)), np.maximum(hi, t.reshape(-1, 3).max(0))
         write_stl(run / "geometry" / f"{name}.stl", t)
+        case_tris[name] = t
     where, cores, why = place(spec)
     job = dict(spec, design=str(design.resolve()), mesh=level, openfoam=of, cores=int(cores), lo=lo.tolist(), hi=hi.tolist(),
                parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(),
                boxes={pid: [t.reshape(-1, 3).min(0).tolist(), t.reshape(-1, 3).max(0).tolist()] for pid, t in shapes.values()}, forward=f.tolist(), up=u.tolist(),
-               right=r.tolist(), moment_about_mm=[round(float(x), 2) for x in about],
+               right=r.tolist(), cavities=cavities(case_tris), moment_about_mm=[round(float(x), 2) for x in about],
                moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
                iterations=int(spec.get("iterations") or 600), started=time.time())
     (run / "job.json").write_text(json.dumps(job, indent=1))
@@ -140,6 +142,63 @@ def start(spec: dict) -> dict:
                                preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
     (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
     return {**out, "cores": int(cores)}
+
+
+def winding(p, tris):
+    """How many times the closed surface tris wraps point p (1 inside, 0 outside; robust to small gaps), whichever
+    way its triangles wind (STL files come both ways)."""
+    import numpy as np
+    a, b, c = (tris[:, i] - p for i in range(3))
+    la, lb, lc = (np.linalg.norm(x, axis=1) for x in (a, b, c))
+    num = np.einsum("ij,ij->i", a, np.cross(b, c))
+    den = la * lb * lc + np.einsum("ij,ij->i", a, b) * lc + np.einsum("ij,ij->i", b, c) * la + np.einsum("ij,ij->i", c, a) * lb
+    return abs(float(np.arctan2(num, den).sum() / (2 * np.pi)))
+
+
+def ray_hits(p, d, tris):
+    """Does the ray from p along d cross any triangle (Moller-Trumbore)?"""
+    import numpy as np
+    e1, e2 = tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
+    h = np.cross(d, e2)
+    det = np.einsum("ij,ij->i", e1, h)
+    ok = np.abs(det) > 1e-18
+    inv = np.where(ok, 1 / np.where(ok, det, 1), 0)
+    s = p - tris[:, 0]
+    u = np.einsum("ij,ij->i", s, h) * inv
+    q = np.cross(s, e1)
+    v = (q @ d) * inv
+    t = np.einsum("ij,ij->i", e2, q) * inv
+    return bool((ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)).any())
+
+
+def cavities(tris_by_part, closed=0.95):
+    """Points in the air a skin closes in (around each part that sits inside another's box), for snappyHexMesh's leak
+    closure: the outside air may not reach them, so a seam in the skin is sealed instead of letting the air in. A point
+    counts when it is in no part's material and at least `closed` of 200 rays from it meet the skin (the parts not
+    inside the host's box): a seam lets a few out, an opening many, and an opening is left open. Metres, case axes."""
+    import numpy as np
+    k = np.arange(200) + 0.5                                             # evenly over the sphere (Fibonacci)
+    z, th = 1 - 2 * k / 200, math.pi * (1 + 5 ** 0.5) * k
+    rays = np.stack([np.sqrt(1 - z * z) * np.cos(th), np.sqrt(1 - z * z) * np.sin(th), z], 1)
+    box = {n: (t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0)) for n, t in tris_by_part.items()}
+    out = []
+    for q, (qa, qb) in box.items():
+        hosts = [n for n, (a, b) in box.items() if n != q and (a < qa).all() and (qb < b).all()]
+        if not hosts:
+            continue
+        ha, hb = min((box[n] for n in hosts), key=lambda ab: np.prod(ab[1] - ab[0]))
+        skin = [t for n, t in tris_by_part.items() if not ((ha < box[n][0]).all() and (box[n][1] < hb).all())]
+        skin = np.concatenate(skin) if skin else np.zeros((0, 3, 3))
+        mid, pts = (qa + qb) / 2, []
+        for i, (face, wall) in ((i, fw) for i in range(3) for fw in ((qa[i], ha[i]), (qb[i], hb[i]))):
+            p = mid.copy()
+            p[i] = (face + wall) / 2                                     # halfway from the part to the host's wall
+            if not any(winding(p, t) > 0.5 for t in tris_by_part.values()):
+                pts.append(p)
+        # the air all round the part must be closed in: one side under an opening and the skin is open, not leaky
+        if pts and all(np.mean([ray_hits(p, d, skin) for d in rays]) >= closed for p in pts):
+            out.append(pts[0])
+    return [[round(float(x), 6) for x in p] for p in out[:8]]
 
 
 def place(spec):
@@ -261,6 +320,9 @@ boundary
             f"max ({hi[0] + 1.5 * L:.6g} {hi[1] + 2 * m:.6g} {hi[2] + 2 * m:.6g});")
     mid = f"min ({lo[0] - L:.6g} {lo[1] - L:.6g} {lo[2] - L:.6g}); max ({hi[0] + 3 * L:.6g} {hi[1] + L:.6g} {hi[2] + L:.6g});"
     inside = (a[0] + 0.5137 * dx, a[1] + 0.7231 * dx, a[2] + 0.6173 * dx)   # in the air, off every face
+    cav = job.get("cavities") or []                                      # the air a skin closes in: gaps to it are sealed
+    leak = ("    locationsOutsideMesh (" + " ".join("(%.6g %.6g %.6g)" % tuple(p) for p in cav) + ");\n"
+            "    useLeakClosure true;\n") if cav else ""
     foam(case / "system/snappyHexMeshDict", f"""castellatedMesh true;
 snap true;
 addLayers true;
@@ -291,7 +353,7 @@ castellatedMeshControls
         box_mid {{ mode inside; levels ((1e15 2)); }}
     }}
     locationInMesh ({inside[0]:.6g} {inside[1]:.6g} {inside[2]:.6g});
-    allowFreeStandingZoneFaces true;
+{leak}    allowFreeStandingZoneFaces true;
 }}
 snapControls
 {{
@@ -547,6 +609,11 @@ def report(job, fine, rough):
             "has gaps the mesh sees (seams, holes, parts that don't meet), and they open wider on a finer mesh. Close "
             "them for the airflow run (a sealed outer skin, or leave_out what sits inside once the skin is closed), "
             "or read this drag as the leaky shape's")))
+    if job.get("cavities"):
+        felt = {p for p, _, _ in fine["parts"]}
+        sealed = sorted(set(job["parts"].values()) - felt)
+        out["notes"].append("the air the skin closes in was kept out (snappyHexMesh leak closure seals seams and gaps into it)"
+                            + (f": {', '.join(sealed)} sit in that sealed air and carry no force" if sealed else ""))
     # blockage: the frontal extent against the slip-walled box's section
     span = hi - lo
     out["blockage_pct"] = round(float(span[1] * span[2] / ((span[1] + 2 * SIDE * L) * (span[2] + 2 * SIDE * L)) * 100), 2)

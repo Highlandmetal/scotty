@@ -82,3 +82,47 @@ def test_where_a_run_goes(monkeypatch):
     account["settings"]["place"] = {"airflow": "rented"}
     assert cfd.place({"cores": 8})[0] == "rented"
     assert cfd.place({"cores": 8, "where": "local"})[:2] == ("local", 7)
+
+
+def leaky_box(gap):
+    """A 200 mm box with 10 mm walls as six plates, its lid `gap` mm short of the front wall; an 80 mm core inside."""
+    from scotty.drop_sim import box_tris
+    o, t = 100, 10
+    plates = [((-o, -o, -o), (o, o, -o + t)), ((-o, -o, o - t), (o - gap, o, o)), ((-o, -o, -o + t), (-o + t, o, o - t)),
+              ((o - t, -o, -o + t), (o, o, o - t)), ((-o + t, -o, -o + t), (o - t, -o + t, o - t)),
+              ((-o + t, o - t, -o + t), (o - t, o, o - t))]
+    skin = np.concatenate([box_tris(np.array(a, float), np.array(b, float)) for a, b in plates])
+    return skin, box_tris(np.array([-40.0] * 3), np.array([40.0] * 3))
+
+
+def test_the_air_a_skin_closes_in_is_found_and_an_opening_is_left_open():
+    """Leak closure needs a point in the air between the skin and what it holds: found for a sealed box and for one
+    whose lid leaves a 12 mm seam, never for a lid open 120 mm (that air is outside, and sealing it changes the shape),
+    and never in a part's material."""
+    for gap, found in ((0, True), (12, True), (120, False)):
+        skin, core = leaky_box(gap)
+        c = cfd.cavities({"p_skin": skin / 1000, "p_core": core / 1000})
+        assert bool(c) is found, (gap, c)
+        for p in c:
+            assert cfd.winding(np.array(p), skin / 1000) < 0.5 and cfd.winding(np.array(p), core / 1000) < 0.5
+    skin, core = leaky_box(0)
+    assert abs(cfd.winding(np.zeros(3), core / 1000) - 1) < 1e-6        # the core's middle is in its material
+    assert cfd.cavities({"p_core": core / 1000}) == []                    # nothing inside anything: no leak closure
+
+
+@pytest.mark.skipif(not cfd.openfoam(), reason="OpenFOAM is not installed")
+def test_a_seam_in_the_skin_is_sealed_for_the_run(tmp_path):
+    """The 200 mm box whose lid leaves a 12 mm seam, at 20 m/s: leak closure keeps the air out of it, so the core inside
+    is no surface of the mesh and carries nothing, and the note says so. Drag 9.09 N sealed, 9.17 N leaking (Mac)."""
+    skin, _ = leaky_box(12)
+    cfd.write_stl(tmp_path / "skin.stl", skin)
+    (tmp_path / "d.json").write_text(json.dumps(dict(name="leaky", parts=[dict(id="skin", mesh="skin.stl"), dict(id="core", box=[80, 80, 80])])))
+    r = cfd.start(dict(design=str(tmp_path / "d.json"), speed_ms=20, mesh="coarse", where="local", run_dir=str(tmp_path / "run")))
+    assert "error" not in r, r
+    t0 = time.time()
+    while "drag_N" not in (s := cfd.status(r["run_dir"])) and "error" not in s and time.time() - t0 < 3600:
+        time.sleep(5)
+    assert "error" not in s, s
+    assert [p["part"] for p in s["parts"]] == ["skin"], s["parts"]
+    assert any("core sit in that sealed air" in n for n in s["notes"]), s["notes"]
+    assert 8.0 < s["drag_N"] < 10.5, s["drag_N"]
