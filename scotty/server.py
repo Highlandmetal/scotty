@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cells, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
+from . import antenna, cells, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, rotordyn, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -238,6 +238,24 @@ def compass_field(design_path: str, earth_ut: float = 50, inclination_deg: float
     for where it flies. check_design's compass check is the quick worst-case version. The first run fetches Magpylib
     (through uv); then a second."""
     return magnets.run(dict(design=design_path, earth_ut=earth_ut, inclination_deg=inclination_deg))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Rotor dynamics on its bearings", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+def rotor_dynamics(design_path: str, rotor: dict | None = None, speeds_rpm: list[float] | None = None, plot: str = "") -> dict:
+    """Critical speeds of a spinning shaft on its bearings, in ROSS (Petrobras, Apache-2.0): a turbojet's spool, a motor
+    shaft, a long prop shaft. Reads the design's rotor block, or rotor: shaft [{L_mm, od_mm, id_mm, material (a name
+    such as steel or Ti-6Al-4V, or {E_GPa, density, nu})}] end to end; discs [{at_mm, mass_kg, Ip, Id} (kg m2), or
+    {part}: the part's mass_g with its inertia from its mesh or box, placed along axis from origin_mm]; bearings
+    [{at_mm, kxx, kyy, cxx, cyy, kxy, kyx} (N/m, N s/m), or {at_mm, type: ball | roller | rigid} (estimated: ball
+    2e7 N/m)]; speeds_rpm [idle, max]. Returns each critical speed up to 1.5 x top speed, forward and backward whirl,
+    its mode shape in words, log decrement and amplification, and its separation margin against what API 684 asks
+    (0-16 % below the range, 10-26 % above, by amplification); the natural frequencies at rest; the response to an ISO
+    1940 G2.5 unbalance at each disc and bearing; findings: a forward critical inside the range (safety if lightly
+    damped, log dec under 0.1), a margin too small (improve), an unstable whirl (safety). plot: a path for the Campbell
+    diagram as SVG. Checked on a Jeffcott rotor (sqrt(k/m) within 0.2 %), a pinned shaft against beam theory and
+    Friswell's Example 5.9.5. The first run fetches ROSS (through uv, with Python 3.12); then about ten seconds."""
+    return rotordyn.run(dict(design=design_path, rotor=rotor, speeds_rpm=speeds_rpm, plot=plot or None))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Antennas in the body (start)", read_only_hint=False, destructive_hint=False,

@@ -82,6 +82,12 @@ It runs on your own machine. Your design files never leave it.
   the cut-off, usable mAh, peak cell temperature and the sag, then the same load through flight_sim's own pack model
   and how far apart they are. Checked: Chen2020's LG M50 at 1C, 4.99 Ah against its rated 5.0 (5.13 at 0.1C), and the
   cold taking 27 % at -20 C at 0.5C. About 5 s; the first run fetches PyBaMM (about 330 MB installed).
+- **Rotor dynamics** (`rotor_dynamics`): a spinning shaft on its bearings (a turbojet spool, a motor shaft, a long
+  prop shaft) in [ROSS](https://github.com/petrobras/ross) (Apache-2.0): its critical speeds, forward and backward
+  whirl, each mode shape in words, the Campbell diagram, the log decrement, each critical's separation margin against
+  API 684 and the response to an ISO 1940 G2.5 unbalance. Checked: a Jeffcott rotor's critical within 0.2 % of
+  sqrt(k/m) and its unbalance response within 1 % of the closed form, a pinned shaft within 1 % of beam theory, and
+  Friswell's Example 5.9.5 within 0.1 % of ROSS's documented 834 and 2891 rpm. Seconds; the first run fetches ROSS.
 - **Field at the compass** (`compass_field`): the magnets (by their real shape and direction), steel and currents
   at each compass as vectors, with [Magpylib](https://github.com/magpylib/magpylib) (BSD-2): the offset calibration
   takes out against ArduPilot's limit, what swings in flight and the heading error it causes. Checked against a disc
