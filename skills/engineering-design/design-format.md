@@ -60,6 +60,7 @@ clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off 
 | `step` | parts with the same step go in together, as a sub-assembly: they don't block each other's way in |
 | `ratings`, `worst` | each rating (`volts`, `amps`, `rpm`, `temp_c`...: a number, or `{"max", "peak", "source", "verified"}`) and the worst the part sees (`{"value", "source"}`): full-charge volts, accelerating amps, dive rpm. Within 5 % is no margin; `"verified": false` is reported until confirmed |
 | `at` | the part's centre (mm), for the compass check |
+| `magnet` | a magnet's shape for `compass_field`: `{shape: disc [diameter, height] / block [x, y, z] / ring [outer, inner, height], dim_mm, Br_T (1.4 N52), axis (its north)}` |
 | `magnet_am2`, `steel`, `moves` | a magnet's moment (A m2: Br x volume / mu0, about 0.04 for a 5 x 2 mm N52 disc), a part in magnetic steel, and whether it moves in flight (a folding arm's pin or magnet) |
 | `mesh` or `box`, `pos` | an STL in assembly coordinates (or a list of them, one per shell, for a bought part made of
 several bodies), or a stand-in box size; optional offset. A sealed hollow inside a part is its own shell with its faces pointing in, as CAD exports it: Scotty keeps it hollow |

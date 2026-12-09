@@ -59,6 +59,10 @@ It runs on your own machine. Your design files never leave it.
   of the parts, the air in each sealed bay, the joints and the air outside, from the design: which part runs out of
   margin first and what a pad, screws, a vent or a fan would buy. Checked against hand sums for one part in still air,
   a board in a sealed box, a motor in its prop wash and the sun on a skin. Under a second, no install.
+- **Field at the compass** (`compass_field`): the magnets (by their real shape and direction), steel and currents
+  at each compass as vectors, with [Magpylib](https://github.com/magpylib/magpylib) (BSD-2): the offset calibration
+  takes out against ArduPilot's limit, what swings in flight and the heading error it causes. Checked against a disc
+  magnet's closed form, the dipole far off, and check_design's own Biot-Savart. Seconds; the first run fetches Magpylib.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
 - **Ducted rotor** (`ducted_rotor`): the same blades inside a duct, hovering, with

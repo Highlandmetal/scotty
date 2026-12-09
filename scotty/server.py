@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import cfd, checks, drop, drop_sim, fea, flight, flight_sim, heat, highland, kicad, machining, papers, quotes, rotor, spice, supply
+from . import cfd, checks, drop, drop_sim, fea, flight, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -167,6 +167,18 @@ def heat_check(design_path: str, assembly_dir: str = "", phases: list[dict] | No
     part within 10 C of its limit what doubling each link out of it buys. Uses the assembly's places if it has been
     assembled. Under a second; the films are estimates for a thermocouple to settle."""
     return heat.run(dict(design=design_path, assembly_dir=assembly_dir, phases=phases))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Field at the compass", read_only_hint=True, open_world_hint=True))
+def compass_field(design_path: str, earth_ut: float = 50, inclination_deg: float = 67) -> dict:
+    """The magnetic field at each compass (a device with compass: true and its at, mm) from the design's magnets, steel
+    and currents, as vectors with Magpylib: magnets by their real shape (part.magnet {shape disc|block|ring, dim_mm,
+    Br_T, axis}) or magnet_am2, steel parts magnetised by the Earth's field, each lead's amps along its pts. Splits the
+    fixed offset (calibrated out, up to ArduPilot's 180 uT) from what swings in flight (currents and parts that move:
+    30 % of the Earth's field allowed) and gives the heading error the swing causes. Give earth_ut and inclination_deg
+    for where it flies. check_design's compass check is the quick worst-case version. The first run fetches Magpylib
+    (through uv); then a second."""
+    return magnets.run(dict(design=design_path, earth_ut=earth_ut, inclination_deg=inclination_deg))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))
