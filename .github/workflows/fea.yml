@@ -1,5 +1,5 @@
-# Stress, vibration and drops on every platform: the first run fetches gmsh, CalculiX and MuJoCo the way a user's does.
-name: stress, vibration and drops
+# Stress, vibration, drops and flight margins on every platform: the first run fetches gmsh, CalculiX and MuJoCo the way a user's does.
+name: stress, vibration, drops and flight
 on:
   push:
   pull_request:
@@ -17,4 +17,4 @@ jobs:
       - name: gmsh's libraries (Linux)
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libglu1-mesa libxcursor1 libxft2 libxinerama1 libgl1
-      - run: uv run pytest -q evals/test_fea.py evals/test_drop_study.py
+      - run: uv run pytest -q evals/test_fea.py evals/test_drop_study.py evals/test_flight.py

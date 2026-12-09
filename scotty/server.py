@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import cfd, checks, drop, drop_sim, fea, highland, kicad, machining, papers, quotes, rotor, spice, supply
+from . import cfd, checks, drop, drop_sim, fea, flight, highland, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -109,6 +109,19 @@ def airflow_status(run_dir: str) -> dict:
     whether it settled, y+, the change from the coarser mesh, findings (not settled, mesh unsettled, air inside the skin, compressible
     needed) and notes."""
     return cfd.status(run_dir)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Flight control margins", read_only_hint=True))
+def flight_margins(design_path: str, assembly_dir: str = "", params_path: str = "", flight: dict | None = None) -> dict:
+    """A multirotor's rate loops as ArduPilot flies them, after assemble_in_blender: mass, centre of mass and inertia
+    from the placed parts, each rotor's roll, pitch and yaw factor, its hover thrust and throttle, and per axis the
+    crossover, phase margin and gain margin of the gains in params_path (an ArduPilot .parm or .param; ArduCopter's
+    defaults where it sets nothing), with start gains that meet 45 deg and 8 dB. The design's "flight" block (or the
+    flight argument, which overrides it): forward and up (design axes), rotors [{part or at_mm, spin cw|ccw seen from
+    above, thrust_N at full throttle and a full pack}] in ArduPilot's motor order, and optionally mix {roll, pitch,
+    yaw} for a frame scripted in Lua, kq_m (torque per thrust, 0.016), lag_s (the motor's, 0.045), rotor_inertia_kgm2
+    and rpm_hover. A linear model to start the first hover from; an autotune and the log decide. Under a second."""
+    return flight.run(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))

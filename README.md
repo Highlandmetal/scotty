@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.17)
+## What it does (version 0.18)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -40,6 +40,11 @@ It runs on your own machine. Your design files never leave it.
   runs on a machine Highland rents, paid from your prepaid credit. Incompressible, so above Mach 0.3 it says the
   pressure forces read low.
 - **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.
+- **Flight control margins** (`flight_margins`): a multirotor's rate loops as ArduPilot flies them, from the placed
+  parts and the rotors (where, which way they spin, their thrust): the motor mix, each rotor's hover throttle, and per
+  axis the phase and gain margins of your ArduPilot parameters (or the firmware's defaults), with start gains that
+  meet 45 deg and 8 dB. Checked: it reads the Scout's stock gains unstable in roll (-49 deg), as its own study did
+  before the real firmware showed the oscillation in SITL. Under a second, no install.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
 - **Ducted rotor** (`ducted_rotor`): the same blades inside a duct, hovering, with
