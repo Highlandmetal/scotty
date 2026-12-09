@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import cfd, checks, drop, drop_sim, fea, flight, flight_sim, highland, kicad, machining, papers, quotes, rotor, spice, supply
+from . import cfd, checks, drop, drop_sim, fea, flight, flight_sim, heat, highland, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -154,6 +154,19 @@ def flight_sim_status(run_dir: str) -> dict:
     after the radio was lost and where it landed, what a motor out did, any crash, findings and notes. Each case's
     log.csv (50 Hz) is in the run folder."""
     return flight_sim.status(run_dir)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True))
+def heat_check(design_path: str, assembly_dir: str = "", phases: list[dict] | None = None) -> dict:
+    """Every part's temperature over a mission, as a lumped heat network: each part with mass a node, the air in each
+    enclosure (a part whose box holds others: a skin, a case) a node, joined by the held_by joints (W_K, or by how:
+    screw, bond, solder...), the air films inside the bays and outside (radiation plus convection at the phase's
+    airspeed, or the part's thermal.air_ms), vents, a fan, and the sun. Parts give heat_W (W, or {phase: W}); limits
+    come from ratings.temp_c or thermal.limit_c. phases: [{name, minutes, airspeed_ms, ambient_c (20), sun}] (default
+    20 minutes in still air). Returns each part's peak, when, its steady temperature and margin, the bays, and for any
+    part within 10 C of its limit what doubling each link out of it buys. Uses the assembly's places if it has been
+    assembled. Under a second; the films are estimates for a thermocouple to settle."""
+    return heat.run(dict(design=design_path, assembly_dir=assembly_dir, phases=phases))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))

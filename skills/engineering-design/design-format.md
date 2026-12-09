@@ -51,9 +51,10 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `features` | what the part provides, matched against `requirements.must_keep` |
 | `held_by` | list of `{to, how, count}`; `how` is screw, bond, press, clip, strap, solder, tape. A joint holds both its parts, so list it on either one; every part must join back to the `root` part. Add `clearance_mm` for a
 clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off its surface (the paste fills it). Add
-`strength_n` for the drop estimate |
+`strength_n` for the drop estimate, `W_K` for the heat it carries (a thermal pad: its W/K) |
 | `fastener` | true for screws and the like, which need no `held_by` |
 | `into` | for a drawn fastener: the parts it must pass into |
+| `heat_W`, `thermal` | the heat a part makes (W: one number, or `{phase name: W}`), and for `heat_check`: `limit_c` (when `ratings.temp_c` has none), `cp_J_kgK`, `air_ms` (the air it sits in: a motor's prop wash), `absorptance` (0.9), and on an enclosure `fan` (stirred inside) or `vent_m2` |
 | `hot_c` | the part's hottest surface in service (an engine, a nozzle, a motor at full load) |
 | `approach` | the way the part comes in from, as a direction (`[1, 0, 0]`: from +x). The assembly sweeps it in and names what blocks it |
 | `step` | parts with the same step go in together, as a sub-assembly: they don't block each other's way in |

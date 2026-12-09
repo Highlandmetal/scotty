@@ -55,6 +55,10 @@ It runs on your own machine. Your design files never leave it.
   octocopter flies on, as ArduPilot's own motor-failure test expects. About a minute for all three cases; the first
   run fetches ArduPilot's own build on Linux (7 MB) or builds it on a Mac (1.4 GB, a few minutes). macOS and Linux
   (Windows: WSL).
+- **Heat** (`heat_check`): every part's temperature over a mission (ground, hover, cruise, in the sun), as a network
+  of the parts, the air in each sealed bay, the joints and the air outside, from the design: which part runs out of
+  margin first and what a pad, screws, a vent or a fan would buy. Checked against hand sums for one part in still air,
+  a board in a sealed box, a motor in its prop wash and the sun on a skin. Under a second, no install.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
 - **Ducted rotor** (`ducted_rotor`): the same blades inside a duct, hovering, with
