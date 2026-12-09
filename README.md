@@ -39,6 +39,17 @@ It runs on your own machine. Your design files never leave it.
   stays under your CPU limit (70 % unless you set another in your Highland account) and, past it or when you ask,
   runs on a machine Highland rents, paid from your prepaid credit. Incompressible, so above Mach 0.3 it says the
   pressure forces read low.
+- **Compressible airflow** (`airflow_compressible`, `airflow_compressible_status`): drag, lift, side force and the
+  moments from Mach 0.3 up, at an altitude, with the highest Mach on the surface and a finding where a shock forms, from
+  [SU2](https://su2code.github.io) (LGPL-2.1): the Euler equations on a gmsh tetrahedral mesh of the parts, plus each
+  part's turbulent flat-plate skin friction, named as an estimate. It follows the drag's rise with Mach (compressibility,
+  supersonic pockets, wave drag) but not separated drag behind blunt parts, so give it your `airflow` run to compare.
+  Checked: NACA 0012 at Mach 0.8 and 1.25° reads CL 0.362 and CD 0.02276 against the published 0.353 and 0.02275; a
+  sphere stays subsonic at Mach 0.5 and forms a shock at 0.65, either side of its published critical Mach of 0.562,
+  with its stagnation pressure 4 % under the exact one on the coarse mesh and 1 % under on the fine one. Each run is
+  first done on a coarser mesh, like airflow, and runs locally or on a rented machine the same way. About a minute
+  for a small part on a laptop, longer for a drone. The first run fetches SU2's own release build (18-26 MB; the Mac
+  build is Intel-only, so Apple silicon runs it under Rosetta, on one core) and gmsh.
 - **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.
 - **Flight control margins** (`flight_margins`): a multirotor's rate loops as ArduPilot flies them, from the placed
   parts and the rotors (where, which way they spin, their thrust): the motor mix, each rotor's hover throttle, and per
@@ -158,7 +169,7 @@ It runs on your own machine. Your design files never leave it.
 It has learnt from four real designs: a sub-250 g cinewhoop, a turbojet speed drone, a folding throw drone and a
 472 km/h electric speed quad.
 
-Not in this version yet: drops with the parts' own flex, compressible airflow, tool paths for CNC machines,
+Not in this version yet: drops with the parts' own flex, tool paths for CNC machines,
 and a library of papers to search by meaning. Those are next.
 
 ## Install
@@ -182,7 +193,7 @@ The skills are plain `SKILL.md` folders under `skills/`; copy them to wherever y
 
 If Blender is not found, set `SCOTTY_BLENDER` to the full path of the Blender program.
 
-On Linux, the stress tools' mesher (gmsh) needs a few system libraries: `sudo apt-get install libglu1-mesa libxcursor1
+On Linux, the stress and compressible airflow tools' mesher (gmsh) needs a few system libraries: `sudo apt-get install libglu1-mesa libxcursor1
 libxft2 libxinerama1 libgl1`.
 
 ## How a design is described
