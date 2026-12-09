@@ -70,6 +70,12 @@ It runs on your own machine. Your design files never leave it.
   of the parts, the air in each sealed bay, the joints and the air outside, from the design: which part runs out of
   margin first and what a pad, screws, a vent or a fan would buy. Checked against hand sums for one part in still air,
   a board in a sealed box, a motor in its prop wash and the sun on a skin. Under a second, no install.
+- **Rotor dynamics** (`rotor_dynamics`): a spinning shaft on its bearings (a turbojet spool, a motor shaft, a long
+  prop shaft) in [ROSS](https://github.com/petrobras/ross) (Apache-2.0): its critical speeds, forward and backward
+  whirl, each mode shape in words, the Campbell diagram, the log decrement, each critical's separation margin against
+  API 684 and the response to an ISO 1940 G2.5 unbalance. Checked: a Jeffcott rotor's critical within 0.2 % of
+  sqrt(k/m) and its unbalance response within 1 % of the closed form, a pinned shaft within 1 % of beam theory, and
+  Friswell's Example 5.9.5 within 0.1 % of ROSS's documented 834 and 2891 rpm. Seconds; the first run fetches ROSS.
 - **Field at the compass** (`compass_field`): the magnets (by their real shape and direction), steel and currents
   at each compass as vectors, with [Magpylib](https://github.com/magpylib/magpylib) (BSD-2): the offset calibration
   takes out against ArduPilot's limit, what swings in flight and the heading error it causes. Checked against a disc

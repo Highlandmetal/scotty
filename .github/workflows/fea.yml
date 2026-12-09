@@ -20,4 +20,4 @@ jobs:
       - name: ArduPilot's SITL (Linux, ArduPilot's own build, as a user's first flight_sim fetches it; the real-firmware test then runs)
         if: runner.os == 'Linux'
         run: uv run python -c "import pathlib, shutil, tempfile; from scotty.flight_sim import build; print(build(pathlib.Path(tempfile.mkdtemp()), shutil.which('uv')))"
-      - run: uv run pytest -q evals/test_fea.py evals/test_drop_study.py evals/test_flight.py evals/test_flight_sim.py evals/test_heat.py evals/test_magnets.py evals/test_fixed_wing.py evals/test_flutter.py
+      - run: uv run pytest -q evals/test_fea.py evals/test_drop_study.py evals/test_flight.py evals/test_flight_sim.py evals/test_heat.py evals/test_magnets.py evals/test_fixed_wing.py evals/test_flutter.py evals/test_rotor_dynamics.py
