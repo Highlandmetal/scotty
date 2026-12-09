@@ -128,7 +128,7 @@ def flight_margins(design_path: str, assembly_dir: str = "", params_path: str = 
                                       open_world_hint=True))
 def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", flight: dict | None = None,
                wind_ms: float = 5, turbulence: str = "light", wind_from_deg: float = 0, cases: list[str] | None = None,
-               lua: list[str] | None = None, hold_s: float = 60) -> dict:
+               lua: list[str] | None = None, hold_s: float = 60, throw_ms: float = 6, throw_deg: float = 45) -> dict:
     """ArduCopter's real firmware (4.7.3 SITL) flying a multirotor built from the design, after assemble_in_blender and
     with the same "flight" block as flight_margins (rotors in ArduPilot's motor order; it says if they aren't), plus
     optionally cda_m2 [forward, side, vertical] from airflow, and pack {series, parallel (1), capacity_mah (a cell's),
@@ -137,13 +137,14 @@ def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", 
     them. Cases, run at once: wind (hold position hold_s in wind_ms from wind_from_deg with Dryden turbulence
     none|light|moderate|severe, then full stick into the wind), rc_loss (radio lost 60 m out: the failsafe should bring
     it home and land), motor_out (output 1 stops) and, with a pack, battery (hover in the wind until the battery
-    failsafe acts: flight time, where it lands, charge left; a few minutes). params_path: the
+    failsafe acts: flight time, where it lands, charge left; a few minutes); throw, only when asked (held 1.5 m up in
+    Throw mode, thrown at throw_ms, throw_deg up: when it caught itself and how low it got). params_path: the
     drone's ArduPilot params (its own sensors, ports and radio are left out); lua: scripts for a scripted frame.
     Returns a run_dir at once; then call flight_sim_status. About a minute for all three; the first run fetches
     ArduPilot's own build on Linux (7 MB) or builds it on a Mac (1.4 GB, a few minutes). macOS and Linux (Windows: WSL)."""
     return flight_sim.start(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight,
                                  wind_ms=wind_ms, turbulence=turbulence, wind_from_deg=wind_from_deg, cases=cases, lua=lua,
-                                 hold_s=hold_s))
+                                 hold_s=hold_s, throw_ms=throw_ms, throw_deg=throw_deg))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flight sim (status and result)", read_only_hint=True))

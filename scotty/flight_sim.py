@@ -42,7 +42,7 @@ ROOT = CACHE / "flight"
 PKGS = ["pymavlink==2.4.50", "numpy"]
 BUILD_PKGS = ["empy==3.3.4", "pexpect", "future", "pymavlink==2.4.50", "dronecan", "lxml"]       # waf's own needs
 G = 9.80665
-CASES = ("wind", "rc_loss", "motor_out", "battery")                     # battery: with flight.pack only
+CASES = ("wind", "rc_loss", "motor_out", "battery", "throw")            # battery: with flight.pack; throw: asked for
 W20 = {"none": 0.0, "light": 15.0, "moderate": 30.0, "severe": 45.0}    # knots at 20 ft (MIL-F-8785C)
 HOME = "-35.363262,149.165237,584,0"                                      # ArduPilot's own SITL field, facing north
 # AP_MotorsMatrix.cpp (4.7.3), FRAME_TYPE 1 (X): FRAME_CLASS, and each output's angle (deg right of forward) and spin
@@ -122,7 +122,7 @@ def plan(spec: dict) -> dict:
     if not asm.is_file():
         return {"error": f"no assembly at {asm}: run assemble_in_blender first"}
     fl0 = dict((json.loads(design.read_text()).get("flight") or {}), **(spec.get("flight") or {}))
-    cases = spec.get("cases") or [c for c in CASES if c != "battery" or fl0.get("pack")]
+    cases = spec.get("cases") or [c for c in CASES if c != "throw" and (c != "battery" or fl0.get("pack"))]
     if bad := [c for c in cases if c not in CASES]:
         return {"error": f"cases: {bad}? Each one of {', '.join(CASES)}"}
     if "battery" in cases and not fl0.get("pack"):
@@ -225,6 +225,7 @@ def plan(spec: dict) -> dict:
                  "FLTMODE_CH,5\n" + "".join(f"FLTMODE{i},5\n" for i in range(1, 7)) + ("SCR_ENABLE,1\n" if lua else "")))
     job = dict(design=str(design), params=str(params) if params else None, cases=cases, wind_ms=wind, turbulence=turb,
                wind_from_deg=float(spec.get("wind_from_deg", 0.0)), hold_s=float(spec.get("hold_s", 60.0)),
+               throw_ms=float(spec.get("throw_ms", 6.0)), throw_deg=float(spec.get("throw_deg", 45.0)),
                lua=[str(p) for p in lua],
                model=dict(mass=md["mass"], inertia=md["inertia"].tolist(), kq=md["kq"], tau=md["tau"],
                           j_rotor=md.get("j_rotor"), rpm_hover=md.get("rpm_hover"),
@@ -412,6 +413,7 @@ class Body:
         self.T = np.zeros(len(self.r))
         self.sf = np.array([0.0, 0.0, -G])
         self.on_ground, self.flying, self.crash, self.dead = True, False, None, None
+        self.held = None                                                  # t -> (pos, vel, acc) NED while in the hand
         pk = job.get("pack")
         self.pack = Pack(pk) if pk else None
         self.volt, self.amps, self.mah = (pk["v_full"] if pk else 0.0), 0.0, 0.0
@@ -441,6 +443,13 @@ class Body:
         self.sf = F / self.m
         acc = R @ self.sf + np.array([0.0, 0.0, G])
         alpha = np.linalg.solve(self.I, M - np.cross(self.om, self.I @ self.om))
+        if self.held:                                                     # the hand moves it, level, whatever the motors do
+            self.pos, self.vel, acc = (np.array(x, float) for x in self.held(self.t))
+            self.q, self.om = np.array(level_q(euler(self.q)[2])), np.zeros(3)
+            self.sf = quat_to_R(self.q).T @ (acc - np.array([0.0, 0.0, G]))
+            self.on_ground = False
+            self.t += dt
+            return
         self.vel = self.vel + acc * dt
         self.pos = self.pos + self.vel * dt
         self.om = self.om + alpha * dt
@@ -496,7 +505,7 @@ def free_instance():
 
 class Sitl:
     """arducopter --model JSON in the case's folder, stepped lockstep by Body on UDP; MAVLink on TCP for modes and arming."""
-    MODES = dict(STABILIZE=0, ALT_HOLD=2, LOITER=5, RTL=6, LAND=9)
+    MODES = dict(STABILIZE=0, ALT_HOLD=2, LOITER=5, RTL=6, LAND=9, THROW=18)
 
     def __init__(self, folder, tree, files, body, lua):
         from pymavlink import mavutil
@@ -638,6 +647,8 @@ def _fly(args):
     n = len(b.r)
     s = Sitl(folder, tree, files, b, job["lua"])
     out = dict(case=case)
+    if case == "throw":
+        return _throw(s, b, job, out)
     t_hold = t_mark = None
     try:
         if not s.arm_in("LOITER"):
@@ -736,6 +747,50 @@ def _fly(args):
     return out
 
 
+def _throw(s, b, job, out):
+    """Held level 1.5 m up, armed in Throw (motors off), pushed over 0.12 s to throw_ms at throw_deg up, let go."""
+    import numpy as np
+    p0, z3 = np.array([0.0, 0.0, -1.5]), np.zeros(3)
+    b.held = lambda t: (p0, z3, z3)
+    t_rel = None
+    try:
+        if not s.arm_in("THROW"):
+            out["error"] = "did not arm in Throw: " + "; ".join(m for _, m in s.texts if "Arm" in m)[-600:]
+            return out
+        s.rc[2] = 1500
+        t0, push = s.b.t + 2.0, 0.12
+        el = math.radians(job["throw_deg"])
+        dirn = np.array([math.cos(el), 0.0, -math.sin(el)])
+        a = job["throw_ms"] / push
+
+        def hand(t):
+            tau = min(max(t - t0, 0.0), push)
+            return p0 + 0.5 * a * tau * tau * dirn, a * tau * dirn, (a * dirn if t0 <= t < t0 + push else z3)
+        b.held = hand
+        s.wait(t0 + push)
+        b.held, b.flying, t_rel = None, True, s.b.t
+        s.wait(t_rel + 10.0, until=lambda x: x.b.crash or (not x.armed and x.b.on_ground))
+        out.update(mode_end={v: k for k, v in Sitl.MODES.items()}.get(s.mode, s.mode), armed_end=s.armed)
+    except RuntimeError as e:
+        out["error"] = str(e)
+    finally:
+        log = s.close()
+        out["texts"] = [(t, m) for t, m in s.texts if any(k in m for k in ("hrow", "uprighted", "height", "rash", "Disarm"))][:20]
+        out["log"] = str(s.dir / "log.csv")
+    out["crash"] = b.crash
+    if t_rel is None or not len(log["t"]):
+        return out
+    m = log["t"] >= t_rel
+    agl, T = -log["d"][m], sum(log[f"T{i + 1}"][m] for i in range(len(b.r)))
+    when = lambda key: next((round(t - t_rel, 2) for t, txt in s.texts if key in txt and t >= t_rel - 0.5), None)  # noqa: E731
+    up = log["t"][m][T > 0.5 * b.m * G]
+    out["throw"] = dict(speed_ms=job["throw_ms"], angle_deg=job["throw_deg"], detected_s=when("throw detected"),
+                        half_thrust_s=round(float(up[0] - t_rel), 2) if len(up) else None, uprighted_s=when("uprighted"),
+                        height_held_s=when("height achieved"), apex_m=round(float(agl.max()), 2), min_m=round(float(agl.min()), 2),
+                        end_m=round(float(agl[-1]), 2), tilt_max_deg=round(float(np.hypot(log["roll"][m], log["pitch"][m]).max()), 1))
+    return out
+
+
 def report(job, outs):
     n = len(job["model"]["rotors"])
     by = {o["case"]: o for o in outs}
@@ -790,6 +845,17 @@ def report(job, outs):
             find.append(dict(code="battery_away", level="improve", where="battery", msg=(
                 f"the battery failsafe landed it {bt['dist_end_m']} m from home (modes {bt['modes']}): BATT_FS_LOW_ACT 2 "
                 "returns it first")))
+    if (o := by.get("throw")) and not o.get("error") and (th := o.get("throw")):
+        if o.get("crash") or th["detected_s"] is None or th["end_m"] < 0.3:
+            find.append(dict(code="throw_failed", level="safety", where="throw", msg=(
+                f"thrown at {th['speed_ms']:g} m/s, {th['angle_deg']:g} deg up from 1.5 m: "
+                + ("Throw mode never saw the throw (it needs over 5 m/s, or a fall, while climbing)" if th["detected_s"] is None
+                   else f"detected at {th['detected_s']} s, motors at half the weight at {th['half_thrust_s']} s, lowest "
+                        f"{th['min_m']} m") + (f", it hit the ground {o['crash']}" if o.get("crash") else ""))))
+        elif th["min_m"] < 0.5:
+            find.append(dict(code="throw_low", level="improve", where="throw", msg=(
+                f"thrown at {th['speed_ms']:g} m/s it dropped to {th['min_m']} m before it caught itself (motors at half the "
+                f"weight {th['half_thrust_s']} s after release): throw harder or higher, or shorten MOT_SPOOL_TIME")))
     notes = [f"ArduCopter {AP_TAG} SITL, the real firmware, with the user's params less a flight controller's own "
              f"sensors, ports and radio ({len(job['left_out'])} left out); thrust to weight {job['thrust_to_weight']}, "
              f"MOT_THST_HOVER {job['hover_throttle']}; drag from {job['cda_from']}",

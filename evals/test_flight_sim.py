@@ -127,3 +127,23 @@ def test_the_firmware_flies_a_quad_through_every_case(tmp_path):
     assert 0.05 < bt["charge_left"] < 0.3, bt
     assert res["findings"] == [] and any("three motors" in n for n in res["notes"]), res
     assert json.loads((tmp_path / "run" / "result.json").read_text())["findings"] == []
+
+
+@pytest.mark.skipif(os.name == "nt" or not S.built(), reason="needs ArduPilot's SITL built (the first flight_sim builds it)")
+def test_throw_mode_catches_a_good_throw_and_not_a_lob(tmp_path):
+    """ArduCopter's Throw mode: 6 m/s at 45 deg from 1.5 m is caught well above the ground; 4 m/s at 30 deg is seen but
+    falls too far for the motors to spool up in time (Highland's Scout found the same floor)."""
+    runs = {v: S.start(dict(design=quad(tmp_path), cases=["throw"], throw_ms=v, throw_deg=d, run_dir=str(tmp_path / f"t{v}")))
+            for v, d in ((6, 45), (4, 30))}
+    t0, res = time.time(), {}
+    while len(res) < 2:
+        for v, r in runs.items():
+            if v not in res and "findings" in (x := S.status(r["run_dir"])):
+                res[v] = x
+            assert "error" not in x and time.time() - t0 < 600, x
+        time.sleep(3)
+    good, lob = res[6]["cases"][0], res[4]["cases"][0]
+    assert good["crash"] is None and good["throw"]["min_m"] > 1.0 and good["throw"]["height_held_s"], good
+    assert any("throw detected" in m for _, m in good["texts"]) and res[6]["findings"] == []
+    assert lob["crash"] and [f["code"] for f in res[4]["findings"]] == ["throw_failed"], res[4]
+

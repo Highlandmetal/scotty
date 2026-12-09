@@ -48,7 +48,7 @@ It runs on your own machine. Your design files never leave it.
 - **Flight sim** (`flight_sim`): ArduCopter's real firmware (4.7.3, SITL) flying a 6-DOF model of the design: holding
   position in wind and Dryden gusts, full stick into the wind, a lost radio (does the failsafe bring it home?), a
   motor out and, given the pack, hovering until the battery failsafe acts (flight time, charge left, where it lands;
-  the pack sags, drains and feels the cold). Reports how far it wandered, tilt, motors pinned, speed into the wind,
+  the pack sags, drains and feels the cold), and a hand throw in Throw mode when asked. Reports how far it wandered, tilt, motors pinned, speed into the wind,
   where it landed and any crash. ArduPilot's default battery settings never act: it says so, with the values to set. Your
   own ArduPilot params fly it, less the flight controller's sensors, ports and radio. Checked: a quad holds within
   0.2 m in 5 m/s and lands 0.1 m from home on a lost radio; with one motor out a quad and a hex X come down and an
