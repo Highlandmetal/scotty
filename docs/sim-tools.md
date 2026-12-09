@@ -156,8 +156,8 @@ Tried and dropped, from `whoop/sim/README.md`:
 **Upgrade for parts where the crush decides** (TPU feet, printed latches, the pack's cradle): **OpenCourant**.
 - **What:** the community fork of OpenRadioss, a true explicit FEA with decades of industrial use as Radioss.
 - **Licence:** AGPL-3; see [traps](#licences-what-is-safe-and-the-traps).
-- **Platforms:** Linux x86-64 and arm64, and Windows. On a Mac it runs only in its Linux container (unverified on macOS). Input is a text deck: the Radioss starter and engine files.
-- **Run time:** about 10–60 min a drop case on a rented 32–64-vCPU host, about $0.10–1 billed (est, not run).
+- **Platforms (checked 9 Dec 2026):** OpenCourant's own releases (latest `latest-20261011`) are Linux x86-64, Linux arm64 and Windows x86-64 zips, plus Apptainer images and a `ghcr.io/opencourant/opencourant` container. No macOS build, and none can be made: the closed `hm_reader` the Starter needs ships for those three only. A Mac runs it only in a Linux VM or container (Scotty's tests ran the linux64 build in an Ubuntu VM under Rosetta). Building from source: Linux (gfortran) or Windows (Intel oneAPI); its CI builds a Starter in about 3 min and an Engine in 4–8 min on Linux, 13–30 min on Windows. Input is a text deck: the Radioss starter and engine files.
+- **Run time (measured 9 Dec 2026, `crush_check`, 4 threads of an M1 Max running the linux64 build under Rosetta):** 8–70 s for a small part of 2,700–3,600 10-node tetrahedra, about 2 min for 37,000. A rented machine adds its boot; at Vast's prices that is cents a run (est).
 - **GPU:** no.
 - **Validation:** inherited from Radioss. I found no published open drop test against experiment (unverified).
 
@@ -285,7 +285,7 @@ Avoid NASA ANOPP2 and PSU-WOPWOP as dependencies. Their distribution is restrict
 2. **OpenRadioss is gone. OpenCourant is the live fork.**
    - Siemens removed the OpenRadioss repository on 1 Oct 2026 and redirects to Simcenter Radioss.
    - The fork, OpenCourant, keeps AGPL-3. AGPL adds one duty: if Highland modifies it and users reach it over a network, Highland must offer them the modified source. Run it unmodified.
-   - It also ships a closed `hm_reader` input-reader binary, recovered from a community copy. Its redistribution terms are unverified, so check them before Highland puts it on a rented image.
+   - It also ships a closed `hm_reader` input-reader binary (and the H3D result writer), Altair's v82 build recovered from a community copy. Their notice (`extlib/LICENSES/hm_reader_license.txt`) reads in full: "Altair Engineering Inc. grants to third parties limited permission to use HMR solely in connection with OpenRadioss software", as is, no warranty. It grants use only, not redistribution, and names OpenRadioss, not OpenCourant (the fork's README calls itself OpenRadioss' continuation and redistributes it on that basis). So `crush_check` never copies it: each machine fetches OpenCourant's own release zip from GitHub at run time (sha256 pinned), and Highland's rented image must do the same rather than bake it in.
 3. **FEMM (Aladdin Free Public License).**
    - Running it is unrestricted.
    - A company may not distribute it with anything paid. So no FEMM on Highland's rented images; let the user install it.
@@ -324,16 +324,16 @@ What to wire into Scotty first, given the products:
    - flutter (0.26: `flutter_check`, one surface clamped at its root; the jet's free-free coupling through the body is still to package);
    - rotor critical speeds, Campbell, stability and unbalance response (ROSS; `rotor_dynamics`, on any shaft and its bearings);
    - turbojet cycle and combustion (0.27: `turbojet_cycle`, pyCycle + Cantera);
-   - OpenCourant for printed-part crush;
+   - printed-part crush (`crush_check`, OpenCourant explicit FEA on x86-64 Linux, local or rented);
    - resolved LES noise with FW-H, rented, once the bench says which tone to chase.
 
 ## Not verified
 
-- Install sizes and the run times marked (est) for OpenCourant, LES noise and conjugate CFD. None of these was run.
+- Install sizes and the run times marked (est) for LES noise and conjugate CFD. None of these was run.
 - SU2 on conda-forge (the tool uses SU2's own release zips instead).
 - A native Windows CalculiX binary.
 - Published NAFEMS results for CalculiX.
-- OpenCourant on macOS, and its `hm_reader` terms.
+- Whether `hm_reader`'s "solely in connection with OpenRadioss software" covers the OpenCourant fork (its wording names OpenRadioss only).
 - Palace's far-field output.
 - NASTRAN-95's flutter module.
 - PSU-WOPWOP and ANOPP2 terms.
