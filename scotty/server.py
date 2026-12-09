@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
+from . import antenna, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -182,6 +182,21 @@ def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float 
     (safety), under 1.2 x the dive speed (function; dive = 1.4 x v_max_ms unless v_dive_ms) and torsion under 1.5 x
     bending. Under a second."""
     return flutter.run(dict(design=design_path, flight=flight, v_max_ms=v_max_ms or None, v_dive_ms=v_dive_ms or None, rho=rho))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Turbojet cycle and flame", read_only_hint=True, open_world_hint=True))
+def turbojet_cycle(design_path: str = "", engine: dict | None = None) -> dict:
+    """A turbojet's cycle in pyCycle (NASA's, checked against NPSS) and its combustor in Cantera. The engine block (the
+    design's "engine", or the engine argument over it): thrust_N and PR (the compressor's pressure ratio) at the design
+    point, and optionally T4_K (turbine inlet, 1173), eta_c (0.75), eta_t (0.82), rpm, burner_dP (0.06), eta_b (0.95),
+    inlet_recovery (0.98), nozzle_Cv (0.98), nozzle (convergent or cd), alt_m / mach / dT_C of the design point,
+    T4_max_K (1223), egt_max_C, and points [{name, thrust_N or thrust_frac, alt_m, mach, dT_C (over ISA)}] off-design.
+    Returns each point's airflow, fuel (g/s and ml/min), TSFC, rpm, pressures and temperatures (T3, T4, EGT), jet speed
+    and surge margin; the combustor's equivalence ratio, its equilibrium exit against the cycle's T4 and the primary
+    zone's flame at stoichiometric. Flags a hot turbine and overspeed (safety), EGT and surge margin (function) and
+    points the generic maps can't reach (low power: off NASA's axial map). The first run fetches pyCycle, OpenMDAO
+    and Cantera (about 150 MB, through uv); then seconds a point."""
+    return turbojet.run(dict(design=design_path or None, engine=engine))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True))

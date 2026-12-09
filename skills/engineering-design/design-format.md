@@ -61,6 +61,7 @@ clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off 
 | `ratings`, `worst` | each rating (`volts`, `amps`, `rpm`, `temp_c`...: a number, or `{"max", "peak", "source", "verified"}`) and the worst the part sees (`{"value", "source"}`): full-charge volts, accelerating amps, dive rpm. Within 5 % is no margin; `"verified": false` is reported until confirmed |
 | `at` | the part's centre (mm), for the compass check |
 | `magnet` | a magnet's shape for `compass_field`: `{shape: disc [diameter, height] / block [x, y, z] / ring [outer, inner, height], dim_mm, Br_T (1.4 N52), axis (its north)}` |
+| `engine` (top level) | a turbojet for `turbojet_cycle`: `{thrust_N, PR, T4_K, eta_c, eta_t, rpm, ..., points: [{name, thrust_N or thrust_frac, alt_m, mach, dT_C}]}` |
 | `antenna` | a radio's antenna for `antenna_check`: `{freq_MHz, at [x, y, z] mm (default pos), axis x/y/z, length_mm (a half wave)}` |
 | `rf` | what a part is to radio waves when its `material` doesn't say: `pec`, `carbon`, `air`, `{eps_r, tan_d}` or `{sigma}` (S/m) |
 | `magnet_am2`, `steel`, `moves` | a magnet's moment (A m2: Br x volume / mu0, about 0.04 for a 5 x 2 mm N52 disc), a part in magnetic steel, and whether it moves in flight (a folding arm's pin or magnet) |

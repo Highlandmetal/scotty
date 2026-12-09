@@ -66,6 +66,12 @@ It runs on your own machine. Your design files never leave it.
   its stiffness (EI and GJ, or the bending and torsion frequencies a tap test or `stress_and_modes` gives), mass and
   where its elastic axis and centre of mass sit: Theodorsen strip theory and the V-g method, Highland's speed-jet
   method. Checked on the Goland wing: 138.7 against the published 137 m/s. Under a second, no install.
+- **Turbojet cycle** (`turbojet_cycle`): a turbojet's airflow, fuel, TSFC, rpm and temperatures at its design point
+  and off it (part power, a hot day, altitude, flight speed) in [pyCycle](https://github.com/OpenMDAO/pyCycle)
+  (NASA, Apache-2.0), and the combustor's flame in [Cantera](https://cantera.org) (BSD-3): a hot turbine, overspeed,
+  EGT and surge margin flagged. Checked: pyCycle's own NPSS-checked turbojet benchmark through Scotty's cycle to
+  0.1 % (airflow, fuel-air ratio, TSFC, T3, off-design rpm), Cantera's exit within 1.5 % of the cycle's T4. Seconds;
+  the first run fetches about 150 MB.
 - **Heat** (`heat_check`): every part's temperature over a mission (ground, hover, cruise, in the sun), as a network
   of the parts, the air in each sealed bay, the joints and the air outside, from the design: which part runs out of
   margin first and what a pad, screws, a vent or a fan would buy. Checked against hand sums for one part in still air,
