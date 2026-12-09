@@ -246,7 +246,8 @@ def status(run_dir: str) -> dict:
     if stage.get("stage") == "failed":
         return {"error": stage.get("error"), "run_dir": str(run)}
     try:
-        os.kill(st["pid"], 0)
+        from .cfd import running
+        running(st["pid"])
     except OSError:
         log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
         return {"error": f"the run stopped at '{stage.get('stage', 'starting')}' without a result", "log": log, "run_dir": str(run)}

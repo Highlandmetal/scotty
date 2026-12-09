@@ -1,6 +1,6 @@
 {
   "name": "scotty",
-  "version": "0.30.0",
+  "version": "0.30.1",
   "description": "Engineering agent: design checks, piece-by-piece Blender assembly, and skills for designing things that can really be built",
   "license": "Apache-2.0",
   "author": {

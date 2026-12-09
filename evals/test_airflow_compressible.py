@@ -128,7 +128,8 @@ def test_a_sphere_either_side_of_its_critical_mach(tmp_path):
     assert lo["top_surface_mach"] < 1 < hi["top_surface_mach"], (lo, hi)
     assert "shock" not in {f["code"] for f in lo["findings"]} and "shock" in {f["code"] for f in hi["findings"]}
     assert abs(cdp[0]) < 0.02 and cdp[1] > cdp[0] + 0.01, cdp
-    assert abs(lo["lift_N"]) < 0.1 * lo["drag_N"] and abs(lo["side_N"]) < 0.1 * lo["drag_N"], lo
+    qa = lo["air"]["q_Pa"] * area                                          # a coarse mesh is not quite round: 1 % of q·A
+    assert abs(lo["lift_N"]) < 0.01 * qa and abs(lo["side_N"]) < 0.01 * qa, lo
     assert [p["part"] for p in lo["parts"]] == ["ball"] and any("battery" in n for n in lo["notes"]), lo
     assert abs(lo["parts"][0]["wetted_m2"] / (4 * area) - 1) < 0.01, lo["parts"]
     assert lo["vs_airflow"]["ratio"] == round(lo["cda_m2"] / 0.0037, 3), lo["vs_airflow"]

@@ -270,6 +270,23 @@ def send_out(run, job, kind="airflow", name=None):
     return dict(job_id=j["id"], cap_cents=j["cap_cents"], machine=g["job"].get("machine"))
 
 
+def running(pid):
+    """Raise OSError unless process pid is still running. os.kill(pid, 0) checks this on Unix, but on Windows signal 0 is
+    CTRL_C_EVENT and goes to the caller's whole console."""
+    if os.name != "nt":
+        return os.kill(pid, 0)
+    import ctypes
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x1000, False, pid)                                # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        raise OSError(f"no process {pid}")
+    code = ctypes.c_ulong()
+    ok = k.GetExitCodeProcess(h, ctypes.byref(code))
+    k.CloseHandle(h)
+    if not ok or code.value != 259:                                      # STILL_ACTIVE
+        raise OSError(f"process {pid} has ended")
+
+
 def default_cores():
     try:                                                                 # Apple: the performance cores only
         return int(subprocess.run(["sysctl", "-n", "hw.perflevel0.physicalcpu"], capture_output=True, text=True).stdout)
@@ -662,7 +679,7 @@ def status(run_dir: str) -> dict:
         return {"error": st.get("error"), "run_dir": str(run)}
     alive = True
     try:
-        os.kill(st["pid"], 0)
+        running(st["pid"])
     except (OSError, KeyError):
         alive = False
     if not alive and st.get("stage") != "done":
