@@ -131,9 +131,13 @@ def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", 
                lua: list[str] | None = None, hold_s: float = 60) -> dict:
     """ArduCopter's real firmware (4.7.3 SITL) flying a multirotor built from the design, after assemble_in_blender and
     with the same "flight" block as flight_margins (rotors in ArduPilot's motor order; it says if they aren't), plus
-    optionally cda_m2 [forward, side, vertical] from airflow. Cases, run at once: wind (hold position hold_s in wind_ms
-    from wind_from_deg with Dryden turbulence none|light|moderate|severe, then full stick into the wind), rc_loss
-    (radio lost 60 m out: the failsafe should bring it home and land) and motor_out (output 1 stops). params_path: the
+    optionally cda_m2 [forward, side, vertical] from airflow, and pack {series, parallel (1), capacity_mah (a cell's),
+    cell li-ion|lipo|lihv, hover_W (battery power at hover) or prop_mm, r_cell_mohm, temp_c (25), charge (1, at
+    takeoff), avionics_W (5)}: with a pack every case flies on its sagging volts and ArduPilot's battery monitor reads
+    them. Cases, run at once: wind (hold position hold_s in wind_ms from wind_from_deg with Dryden turbulence
+    none|light|moderate|severe, then full stick into the wind), rc_loss (radio lost 60 m out: the failsafe should bring
+    it home and land), motor_out (output 1 stops) and, with a pack, battery (hover in the wind until the battery
+    failsafe acts: flight time, where it lands, charge left; a few minutes). params_path: the
     drone's ArduPilot params (its own sensors, ports and radio are left out); lua: scripts for a scripted frame.
     Returns a run_dir at once; then call flight_sim_status. About a minute for all three; the first run fetches
     ArduPilot's own build on Linux (7 MB) or builds it on a Mac (1.4 GB, a few minutes). macOS and Linux (Windows: WSL)."""

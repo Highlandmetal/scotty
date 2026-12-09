@@ -46,8 +46,10 @@ It runs on your own machine. Your design files never leave it.
   meet 45 deg and 8 dB. Checked: it reads the Scout's stock gains unstable in roll (-49 deg), as its own study did
   before the real firmware showed the oscillation in SITL. Under a second, no install.
 - **Flight sim** (`flight_sim`): ArduCopter's real firmware (4.7.3, SITL) flying a 6-DOF model of the design: holding
-  position in wind and Dryden gusts, full stick into the wind, a lost radio (does the failsafe bring it home?) and a
-  motor out. Reports how far it wandered, tilt, motors pinned, speed into the wind, where it landed and any crash. Your
+  position in wind and Dryden gusts, full stick into the wind, a lost radio (does the failsafe bring it home?), a
+  motor out and, given the pack, hovering until the battery failsafe acts (flight time, charge left, where it lands;
+  the pack sags, drains and feels the cold). Reports how far it wandered, tilt, motors pinned, speed into the wind,
+  where it landed and any crash. ArduPilot's default battery settings never act: it says so, with the values to set. Your
   own ArduPilot params fly it, less the flight controller's sensors, ports and radio. Checked: a quad holds within
   0.2 m in 5 m/s and lands 0.1 m from home on a lost radio; with one motor out a quad and a hex X come down and an
   octocopter flies on, as ArduPilot's own motor-failure test expects. About a minute for all three cases; the first

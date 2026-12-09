@@ -42,7 +42,7 @@ ROOT = CACHE / "flight"
 PKGS = ["pymavlink==2.4.50", "numpy"]
 BUILD_PKGS = ["empy==3.3.4", "pexpect", "future", "pymavlink==2.4.50", "dronecan", "lxml"]       # waf's own needs
 G = 9.80665
-CASES = ("wind", "rc_loss", "motor_out")
+CASES = ("wind", "rc_loss", "motor_out", "battery")                     # battery: with flight.pack only
 W20 = {"none": 0.0, "light": 15.0, "moderate": 30.0, "severe": 45.0}    # knots at 20 ft (MIL-F-8785C)
 HOME = "-35.363262,149.165237,584,0"                                      # ArduPilot's own SITL field, facing north
 # AP_MotorsMatrix.cpp (4.7.3), FRAME_TYPE 1 (X): FRAME_CLASS, and each output's angle (deg right of forward) and spin
@@ -50,8 +50,16 @@ FRAMES = {4: (1, [(45, "ccw"), (-135, "ccw"), (-45, "cw"), (135, "cw")]),
           6: (2, [(90, "cw"), (-90, "ccw"), (-30, "cw"), (150, "ccw"), (30, "ccw"), (-150, "cw")]),
           8: (3, [(22.5, "cw"), (-157.5, "cw"), (67.5, "ccw"), (157.5, "ccw"), (-22.5, "ccw"), (-112.5, "ccw"),
                   (-67.5, "cw"), (112.5, "cw")])}
+# the pack: open-circuit volts a cell against charge (est: generic high-power 21700 Li-ion, Highland's Scout P60B; LiPo
+# and LiHV from typical discharge curves) and the resistance a cell has for each Ah when none is given (est, 25 C)
+OCV_SOC = (0.0, 0.02, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00)
+OCV = {"li-ion": (2.80, 3.10, 3.28, 3.40, 3.49, 3.56, 3.62, 3.68, 3.76, 3.85, 3.95, 4.06, 4.18),
+       "lipo": (3.27, 3.45, 3.61, 3.69, 3.73, 3.77, 3.79, 3.82, 3.87, 3.93, 4.00, 4.09, 4.20),
+       "lihv": (3.30, 3.48, 3.65, 3.74, 3.79, 3.84, 3.87, 3.91, 3.97, 4.04, 4.12, 4.22, 4.35)}
+R_AH = {"li-ion": 0.077, "lipo": 0.012, "lihv": 0.012}                 # ohm Ah: P60B 12.8 mOhm at 6 Ah; a 1300 mAh LiPo ~9
 # a real flight controller's params name its own sensors, ports and radio: SITL has its own, so those are left out
-DROP = re.compile(r"^(INS_(?!GYRO_FILTER|ACCEL_FILTER|HNTCH|HNTC2)|COMPASS_|GPS|SERIAL|CAN_|BRD_|BATT|RNGFND|PRX|BARO|"
+DROP = re.compile(r"^(INS_(?!GYRO_FILTER|ACCEL_FILTER|HNTCH|HNTC2)|COMPASS_|GPS|SERIAL|CAN_|BRD_|RNGFND|PRX|BARO|"
+                  r"BATT[2-9]|BATT_(MONITOR|VOLT_PIN|CURR_PIN|VOLT_MULT|AMP_PERVLT|AMP_OFFSET|SERIAL_NUM|I2C|BUS|SHUNT)|"
                   r"EK2_|AHRS_ORIENT|SIM_|STAT_|LOG_|NTF_|OSD|RC\d|RCMAP_|FLTMODE|SR\d|MNT|CAM|TERRAIN|FORMAT_VERSION)")
 
 
@@ -113,9 +121,12 @@ def plan(spec: dict) -> dict:
         return {"error": f"no design file at {design}"}
     if not asm.is_file():
         return {"error": f"no assembly at {asm}: run assemble_in_blender first"}
-    cases = spec.get("cases") or list(CASES)
+    fl0 = dict((json.loads(design.read_text()).get("flight") or {}), **(spec.get("flight") or {}))
+    cases = spec.get("cases") or [c for c in CASES if c != "battery" or fl0.get("pack")]
     if bad := [c for c in cases if c not in CASES]:
         return {"error": f"cases: {bad}? Each one of {', '.join(CASES)}"}
+    if "battery" in cases and not fl0.get("pack"):
+        return {"error": "the battery case needs flight.pack: {series, capacity_mah, cell li-ion|lipo|lihv, hover_W or prop_mm}"}
     turb = spec.get("turbulence") or "light"
     if turb not in W20:
         return {"error": f"turbulence: one of {', '.join(W20)}"}
@@ -177,13 +188,40 @@ def plan(spec: dict) -> dict:
         hi = np.max([p["hi"] for p in a["parts"].values() if "hi" in p], 0)
         e = np.abs(md["R"]) @ (hi - lo) / 1000                            # the box's forward, right, down extents (m)
         cda, cda_from = [float(e[1] * e[2]), float(e[0] * e[2]), float(e[0] * e[1])], "the assembly's box at Cd 1 (est, high)"
+    pack = None
+    if pk := fl.get("pack"):
+        cell = pk.get("cell", "lipo")
+        if cell not in OCV or not pk.get("series") or not pk.get("capacity_mah"):
+            return {"error": "flight.pack: series (cells in series), capacity_mah (a cell's) and cell (li-ion, lipo or lihv)"}
+        par, cap = int(pk.get("parallel", 1)), float(pk["capacity_mah"]) / 1000
+        av = float(pk.get("avionics_W", 5.0))
+        if pk.get("hover_W"):                                             # battery power at hover, all of it (rotor_hover / bench)
+            kw = (float(pk["hover_W"]) - av) / float((T ** 1.5).sum())
+            kw_from = f"hover_W {pk['hover_W']}"
+        elif pk.get("prop_mm"):                                           # momentum theory, figure of merit 0.55, motor and ESC 0.8
+            area = math.pi * (float(pk["prop_mm"]) / 2000) ** 2
+            kw, kw_from = 1 / (0.55 * 0.8 * math.sqrt(2 * 1.225 * area)), f"prop_mm {pk['prop_mm']} at FM 0.55, motor 0.8 (est)"
+        else:
+            return {"error": "flight.pack: hover_W (battery power at hover) or prop_mm (to estimate it)"}
+        if kw <= 0:
+            return {"error": "flight.pack.hover_W is less than avionics_W"}
+        if not 0.05 <= float(pk.get("charge", 1.0)) <= 1:
+            return {"error": "flight.pack.charge: the share it takes off with, 0.05 to 1"}
+        pack = dict(cell=cell, series=int(pk["series"]), parallel=par, ah=cap, temp_c=float(pk.get("temp_c", 25.0)),
+                    charge=float(pk.get("charge", 1.0)),
+                    r_cell=float(pk["r_cell_mohm"]) / 1000 if pk.get("r_cell_mohm") else R_AH[cell] / cap,
+                    r_from="given" if pk.get("r_cell_mohm") else "est from the chemistry and capacity",
+                    cell_g=float(pk.get("cell_g", 70.0 if cell == "li-ion" else 25.0 * cap)), avionics_W=av, k_w=kw, k_w_from=kw_from,
+                    v_full=int(pk["series"]) * OCV[cell][-1])
+        if "BATT_CAPACITY" not in given:
+            given["BATT_CAPACITY"] = round(par * cap * 1000)
     kept = {k: v for k, v in given.items() if not DROP.match(k)}
     parm = dict(
         defaults=(f"FRAME_CLASS,{fc}\nFRAME_TYPE,{ft}\nMOT_THST_HOVER,{hover:.3f}\n"            # before the user's: theirs win
                   "# undo copter.parm's SITL yaw tune: the firmware's defaults where the params set nothing\n"
                   "ATC_RAT_YAW_P,0.18\nATC_RAT_YAW_I,0.018\n"),
         user="".join(f"{k},{v:.10g}\n" for k, v in kept.items()),
-        overlay=("BATT_MONITOR,0\nRNGFND1_TYPE,0\nPRX1_TYPE,0\nMOT_PWM_TYPE,0\nMOT_PWM_MIN,1000\nMOT_PWM_MAX,2000\n"  # SITL
+        overlay=(f"BATT_MONITOR,{4 if pack else 0}\nRNGFND1_TYPE,0\nPRX1_TYPE,0\nMOT_PWM_TYPE,0\nMOT_PWM_MIN,1000\nMOT_PWM_MAX,2000\n"  # SITL
                  "FLTMODE_CH,5\n" + "".join(f"FLTMODE{i},5\n" for i in range(1, 7)) + ("SCR_ENABLE,1\n" if lua else "")))
     job = dict(design=str(design), params=str(params) if params else None, cases=cases, wind_ms=wind, turbulence=turb,
                wind_from_deg=float(spec.get("wind_from_deg", 0.0)), hold_s=float(spec.get("hold_s", 60.0)),
@@ -192,7 +230,7 @@ def plan(spec: dict) -> dict:
                           j_rotor=md.get("j_rotor"), rpm_hover=md.get("rpm_hover"),
                           rotors=[dict(at=r["at"].tolist(), spin=r["spin"], thrust=r["thrust"], name=r["name"]) for r in md["rotors"]]),
                outputs=outputs, expo=expo, hover_throttle=round(hover, 3), cda_m2=cda, cda_from=cda_from,
-               thrust_to_weight=round(tw, 2), frame=[fc, ft], left_out=sorted(set(given) - set(kept)))
+               thrust_to_weight=round(tw, 2), frame=[fc, ft], left_out=sorted(set(given) - set(kept)), pack=pack)
     return dict(job=job, parm=parm)
 
 
@@ -326,6 +364,35 @@ def wind_fn(mean, level, from_deg, seed=1):
     return fn
 
 
+class Pack:
+    """The battery as one RC equivalent circuit a cell (Highland's Scout S11): open-circuit volts against charge, R0 and
+    an RC pair (62 / 38 %, 15 s, est), resistance x4 at -20 C (Arrhenius) and up at low charge, less charge reachable when
+    cold (75 % at -20 C), and its own heat warming it (est: 0.95 J/g K, 0.5 W/K to the air)."""
+    def __init__(self, p):
+        self.p, self.soc, self.v1, self.temp = p, p.get("charge", 1.0), 0.0, p["temp_c"]
+        self.ea = math.log(4.0) / (1 / 253.15 - 1 / 298.15)
+
+    def r(self):
+        f_t = math.exp(self.ea * (1 / (self.temp + 273.15) - 1 / 298.15))
+        return self.p["r_cell"] * f_t * (1 + 0.8 * max(0.0, (0.2 - self.soc) / 0.2))
+
+    def ocv(self):
+        import numpy as np
+        k = float(np.interp(self.temp, [-20.0, -10.0, 0.0, 25.0], [0.75, 0.875, 0.95, 1.0]))
+        return float(np.interp(max(0.0, 1 - (1 - self.soc) / k), OCV_SOC, OCV[self.p["cell"]]))
+
+    def voltage(self, amps, dt):
+        """The pack's volts at this current (A, + out), stepping its charge, RC pair and heat by dt."""
+        p, i = self.p, amps / self.p["parallel"]
+        r = self.r()
+        v = p["series"] * (self.ocv() - 0.62 * r * i - self.v1)
+        self.v1 += dt * (0.38 * r * i - self.v1) / 15.0
+        self.soc = max(0.0, self.soc - amps * dt / 3600.0 / (p["parallel"] * p["ah"]))
+        cells = p["series"] * p["parallel"]
+        self.temp += dt * (cells * (0.62 * r * i * i + self.v1 ** 2 / (0.38 * r)) - 0.5 * (self.temp - p["temp_c"])) / (cells * p["cell_g"] * 0.95)
+        return max(v, 0.0)
+
+
 class Body:
     """The design as a rigid body in FRD (forward, right, down) about its centre of mass, NED world, SI units."""
     def __init__(self, job, wind):
@@ -345,13 +412,17 @@ class Body:
         self.T = np.zeros(len(self.r))
         self.sf = np.array([0.0, 0.0, -G])
         self.on_ground, self.flying, self.crash, self.dead = True, False, None, None
+        pk = job.get("pack")
+        self.pack = Pack(pk) if pk else None
+        self.volt, self.amps, self.mah = (pk["v_full"] if pk else 0.0), 0.0, 0.0
 
     def step(self, pwm, dt):
         import numpy as np
         R = quat_to_R(self.q)
         v_b = R.T @ (self.vel - self.wind(self.t))
         d = np.clip((np.array([pwm[i] for i in self.out], float) - 1000.0) / 1000.0, 0.0, 1.0)
-        target = np.sqrt(self.tmax * ((1 - self.e) * d + self.e * d * d))
+        sag = (self.volt / self.pack.p["v_full"]) ** 2 if self.pack else 1.0   # thrust_N is at a full pack: V^2
+        target = np.sqrt(self.tmax * sag * ((1 - self.e) * d + self.e * d * d))
         if self.dead is not None:
             target[self.dead] = 0.0
         w0 = self.w.copy()
@@ -362,6 +433,11 @@ class Body:
         F, M = Fi.sum(0), np.cross(self.r, Fi).sum(0)
         M[2] += (self.spin * (self.kq * self.T + self.jw * (self.w - w0) / dt)).sum()
         F += -0.5 * self.rho * np.linalg.norm(v_b) * self.cda * v_b
+        if self.pack:
+            pk = self.pack.p
+            self.amps = (pk["k_w"] * float((self.T ** 1.5).sum()) + pk["avionics_W"]) / max(self.volt, 1.0)
+            self.volt = self.pack.voltage(self.amps, dt)
+            self.mah += self.amps * dt / 3.6
         self.sf = F / self.m
         acc = R @ self.sf + np.array([0.0, 0.0, G])
         alpha = np.linalg.solve(self.I, M - np.cross(self.om, self.I @ self.om))
@@ -396,6 +472,8 @@ class Body:
     def json(self, rc):
         out = dict(timestamp=round(self.t, 6), imu=dict(gyro=self.om.tolist(), accel_body=self.sf.tolist()),
                    position=self.pos.tolist(), velocity=self.vel.tolist(), quaternion=self.q.tolist())
+        if self.pack:
+            out["battery"] = dict(voltage=round(self.volt, 3), current=round(self.amps, 3))
         if rc is not None:
             out["rc"] = {f"rc_{i + 1}": int(v) for i, v in enumerate(rc)}
         return (json.dumps(out, separators=(",", ":")) + "\n").encode()
@@ -474,7 +552,7 @@ class Sitl:
                 r, p, y = euler(b.q)
                 self.log.append([b.t, *b.pos, *b.vel, math.degrees(r), math.degrees(p), math.degrees(y),
                                  *[math.degrees(x) for x in b.om], *b.wind(b.t), -1 if self.mode is None else self.mode,
-                                 int(self.armed), *b.T, *[pwm[i] for i in b.out]])
+                                 int(self.armed), b.volt, b.amps, b.mah, *b.T, *[pwm[i] for i in b.out]])
 
     def command(self, cmd, *p):
         with self.lock:
@@ -532,7 +610,7 @@ class Sitl:
         self.sock.close()
         self.out.close()
         n = len(self.b.r)
-        cols = ("t n e d vn ve vd roll pitch yaw p q r wn we wd mode armed".split() + [f"T{i + 1}" for i in range(n)]
+        cols = ("t n e d vn ve vd roll pitch yaw p q r wn we wd mode armed volt amps mah".split() + [f"T{i + 1}" for i in range(n)]
                 + [f"pwm{i + 1}" for i in range(n)])
         arr = np.array(self.log) if self.log else np.zeros((0, len(cols)))
         np.savetxt(self.dir / "log.csv", arr, delimiter=",", header=",".join(cols), comments="", fmt="%.5g")
@@ -587,6 +665,11 @@ def _fly(args):
             s.wait(s.b.t + 1.0)                                           # the centred stick reaches the firmware first
             t_mark, s.rc_lost = s.b.t, True
             s.wait(t_mark + 150.0, until=lambda x: x.b.crash or (not x.armed and x.b.on_ground))
+        elif case == "battery":
+            t_mark = s.b.t                                                # hold in the wind until the failsafe lands it
+            s.wait(t_mark + 3600.0, until=lambda x: x.b.crash or (not x.armed and x.b.on_ground) or x.b.pack.soc <= 0,
+                   wall=3600)
+            s.wait(s.b.t + 60.0, until=lambda x: x.b.crash or (not x.armed and x.b.on_ground))
         else:
             t_mark = s.b.t
             b.dead = 0                                                    # output 1's motor stops
@@ -596,7 +679,7 @@ def _fly(args):
         out["error"] = str(e)
     finally:
         log = s.close()
-        keys = ("ailsafe", "Radio", "rash", "otor", "Land", "RTL", "Disarm", "Thrust", "Yaw", "imbalance")
+        keys = ("ailsafe", "Radio", "rash", "otor", "Land", "RTL", "Disarm", "Thrust", "Yaw", "imbalance", "attery")
         out["texts"] = [(t, m) for t, m in s.texts if any(k in m for k in keys)][:20]
         out["log"] = str(folder / "log.csv")
     out["crash"] = b.crash
@@ -613,13 +696,16 @@ def _fly(args):
                            pos_rms_m=round(float(np.sqrt((pos ** 2).mean())), 2),
                            alt_err_max_m=round(float(np.abs(log["d"][h] - log["d"][h][0]).max()), 2),
                            tilt_max_deg=round(float(tilt[h].max()), 1), tilt_mean_deg=round(float(tilt[h].mean()), 1),
-                           throttle_mean=round(float((pw[:, h].mean() - 1000) / 1000), 3), saturated_frac=sat(h))
+                           throttle_mean=round(float((pw[:, h].mean() - 1000) / 1000), 3), saturated_frac=sat(h),
+                           **(dict(amps_mean=round(float(log["amps"][h].mean()), 1)) if b.pack else {}))
         f = (log["t"] >= t_mark + 8.0) & (log["t"] < t_mark + 25.0)
         if f.any():
             out["forward"] = dict(ground_speed_ms=round(float(log["vn"][f].mean()), 2),
                                   airspeed_ms=round(float((log["vn"][f] - log["wn"][f]).mean()), 2),
                                   tilt_mean_deg=round(float(tilt[f].mean()), 1), tilt_max_deg=round(float(tilt[f].max()), 1),
-                                  alt_drop_m=round(float((log["d"][f] - log["d"][h][0]).max()), 2), saturated_frac=sat(f))
+                                  alt_drop_m=round(float((log["d"][f] - log["d"][h][0]).max()), 2), saturated_frac=sat(f),
+                                  **(dict(amps_max=round(float(log["amps"][f].max()), 1),
+                                          volt_min=round(float(log["volt"][f].min()), 2)) if b.pack else {}))
     elif case == "rc_loss" and t_mark:
         a = log["t"] >= t_mark
         far = np.hypot(log["n"][a], log["e"][a])
@@ -627,6 +713,20 @@ def _fly(args):
                                  modes=sorted({{v: k for k, v in Sitl.MODES.items()}.get(int(m), int(m)) for m in log["mode"][a]}, key=str),
                                  landed=bool(b.on_ground and not s.armed and not b.crash),
                                  t_to_land_s=round(b.t - t_mark, 1) if b.on_ground and not s.armed else None)
+    elif case == "battery" and t_mark:
+        a = log["t"] >= t_mark
+        bt = [(t, m) for t, m in s.texts if "attery" in m]
+        low = next((t for t, m in bt if "low" in m.lower()), None)
+        crit = next((t for t, m in bt if "critical" in m.lower()), None)
+        out["battery"] = dict(minutes_to_low=round((low - t_mark) / 60, 1) if low else None,
+                              minutes_to_critical=round((crit - t_mark) / 60, 1) if crit else None,
+                              minutes_flown=round((b.t - t_mark) / 60, 1),
+                              modes=sorted({{v: k for k, v in Sitl.MODES.items()}.get(int(m), int(m)) for m in log["mode"][a]}, key=str),
+                              landed=bool(b.on_ground and not s.armed and not b.crash),
+                              dist_end_m=round(float(np.hypot(log["n"][-1], log["e"][-1])), 1),
+                              charge_left=round(b.pack.soc, 3), mah_used=round(b.mah), volt_end=round(b.volt, 2),
+                              cell_v_min=round(float(log["volt"][a].min()) / b.pack.p["series"], 2),
+                              pack_temp_end_c=round(b.pack.temp, 1))
     elif case == "motor_out" and t_mark:
         a = log["t"] >= t_mark
         out["after_motor_out"] = dict(yaw_rate_max_dps=round(float(np.abs(log["r"][a]).max())), tilt_max_deg=round(float(tilt[a].max()), 1),
@@ -670,11 +770,34 @@ def report(job, outs):
             + (f": with {n} rotors it should fly on {n - 1}" if n >= 8 else
                ": ArduPilot only expects an octocopter to ride out a motor; a coaxial or octo layout, or motors canted "
                "a few degrees for yaw, would"))))
+    if (o := by.get("battery")) and not o.get("error") and (bt := o.get("battery")):
+        pk = job["pack"]
+        if o.get("crash") or not bt["landed"]:
+            find.append(dict(code="battery_down", level="safety", where="battery", msg=(
+                f"hovering until the pack ran down it {'came down hard ' + str(o['crash']) if o.get('crash') else 'was still in the air'} "
+                f"after {bt['minutes_flown']} min with {bt['charge_left']:.0%} left; the battery failsafe "
+                + ("never fired" if bt["minutes_to_low"] is None else f"fired at {bt['minutes_to_low']} min, modes {bt['modes']}")
+                + f": set BATT_LOW_VOLT (about 3.7 V a cell: {3.7 * pk['series']:.1f}) or BATT_LOW_MAH (80 % of "
+                f"{round(pk['parallel'] * pk['ah'] * 1000)}), BATT_FS_LOW_ACT 2 (RTL) and BATT_FS_CRT_ACT 1 (Land)"
+                + (f". It took off at {pk['charge']:.0%}: ArduPilot counts mAh from a full pack, so BATT_LOW_MAH alone "
+                   "misses a part-charged one; the volts catch it" if pk.get("charge", 1) < 1 else ""))))
+        elif bt["charge_left"] < 0.1:
+            find.append(dict(code="battery_thin", level="improve", where="battery", msg=(
+                f"the failsafe landed it with {bt['charge_left']:.0%} left after {bt['minutes_flown']} min (cells down to "
+                f"{bt['cell_v_min']} V): raise BATT_LOW_VOLT to about 3.7 V a cell ({3.7 * pk['series']:.1f}), or set BATT_LOW_MAH "
+                f"to {round(0.8 * pk['parallel'] * pk['ah'] * 1000)}, to come home with 15-20 %")))
+        if bt["dist_end_m"] > 5 and bt["landed"]:
+            find.append(dict(code="battery_away", level="improve", where="battery", msg=(
+                f"the battery failsafe landed it {bt['dist_end_m']} m from home (modes {bt['modes']}): BATT_FS_LOW_ACT 2 "
+                "returns it first")))
     notes = [f"ArduCopter {AP_TAG} SITL, the real firmware, with the user's params less a flight controller's own "
              f"sensors, ports and radio ({len(job['left_out'])} left out); thrust to weight {job['thrust_to_weight']}, "
              f"MOT_THST_HOVER {job['hover_throttle']}; drag from {job['cda_from']}",
-             "est: the pack holds full voltage and there is no battery failsafe; the ground is flat with no tip-over; "
-             "GPS, compass and baro are SITL's own (clean)"]
+             ("est: " + (f"the pack is an equivalent circuit ({job['pack']['series']}S{job['pack']['parallel']}P "
+                         f"{job['pack']['cell']}, {job['pack']['ah'] * 1000:g} mAh a cell, resistance {job['pack']['r_from']}, power "
+                         f"from {job['pack']['k_w_from']}, at {job['pack']['temp_c']:g} C); " if job.get("pack") else
+                         "no flight.pack: the pack holds full voltage and there is no battery failsafe; ")
+              + "the ground is flat with no tip-over; GPS, compass and baro are SITL's own (clean)")]
     if n == 4 and "motor_out" in by:
         notes.append("a quad can't fly on three motors: motor_out shows how it comes down, not whether it survives")
     return dict(cases=outs, findings=find, notes=notes, frame=job["frame"], wind=dict(ms=job["wind_ms"], turbulence=job["turbulence"],

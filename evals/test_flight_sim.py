@@ -12,8 +12,8 @@ from scotty import flight_sim as S
 from test_flight import quad
 
 
-def body(tmp_path, wind=None, **kw):
-    p = S.plan(dict(design=quad(tmp_path, **kw)))
+def body(tmp_path, wind=None, pack=None, **kw):
+    p = S.plan(dict(design=quad(tmp_path, **kw), flight=dict(pack=pack) if pack else None))
     assert "error" not in p, p
     b = S.Body(p["job"], wind or (lambda t: np.zeros(3)))
     b.pos[2], b.on_ground = -10.0, False                                  # 10 m up, the rotors at hover speed
@@ -79,11 +79,38 @@ def test_what_it_checks_before_flying(tmp_path):
     assert "turbulence" in S.plan(dict(design=quad(tmp_path), turbulence="gale"))["error"]
 
 
+PACK = dict(series=4, capacity_mah=1300, cell="lipo", prop_mm=127)
+
+
+def test_the_pack_sags_drains_and_feels_the_cold(tmp_path):
+    """4S 1300 mAh LiPo: 16.8 V full; 1.3 A for an hour empties it; a cold pack sags more under the same current."""
+    p = S.plan(dict(design=quad(tmp_path), flight=dict(pack=PACK)))["job"]["pack"]
+    assert p["v_full"] == 16.8 and "BATT_CAPACITY" not in p
+    warm, cold = S.Pack(p), S.Pack(dict(p, temp_c=-20.0))
+    assert abs(warm.voltage(0.0, 0.0) - 16.8) < 1e-9
+    assert warm.voltage(20.0, 0.0) < 16.8 - 20 * 0.62 * p["r_cell"] * 4 + 1e-9
+    assert abs(cold.r() / warm.r() - 4) < 1e-6 and cold.voltage(20.0, 0.0) < warm.voltage(20.0, 0.0)
+    for _ in range(3599):
+        warm.voltage(1.3, 1.0)
+    assert 0 < warm.soc < 0.002 and warm.temp > 25.0
+    b, job = body(tmp_path, pack=PACK)
+    fly(b, [1000 + 1000 * job["hover_throttle"]] * 4 + [1000] * 12, 1.0)
+    assert 60 < b.volt * b.amps < 90 and b.volt < 16.8, (b.volt, b.amps)  # 4 x 17.6 W + 5 W: momentum theory, FM 0.55, 0.8
+    assert "BATT_MONITOR,4" in S.plan(dict(design=quad(tmp_path), flight=dict(pack=PACK)))["parm"]["overlay"]
+    assert "BATT_CAPACITY,1300" in S.plan(dict(design=quad(tmp_path), flight=dict(pack=PACK)))["parm"]["user"]
+    assert "needs flight.pack" in S.plan(dict(design=quad(tmp_path), cases=["battery"]))["error"]
+    assert "hover_W" in S.plan(dict(design=quad(tmp_path), flight=dict(pack=dict(series=4, capacity_mah=1300))))["error"]
+
+
 @pytest.mark.skipif(os.name == "nt" or not S.built(), reason="needs ArduPilot's SITL built (the first flight_sim builds it)")
 def test_the_firmware_flies_a_quad_through_every_case(tmp_path):
     """ArduCopter 4.7.3 itself: holds within a metre in 5 m/s and light gusts, flies into the wind at Loiter's speed,
-    returns and lands on a lost radio, and comes down on three motors (a quad can't fly on three)."""
-    r = S.start(dict(design=quad(tmp_path), run_dir=str(tmp_path / "run"), hold_s=30))
+    returns and lands on a lost radio, comes down on three motors (a quad can't fly on three), and on a pack taking off
+    at 40 % its battery failsafe (3.7 V a cell) brings it home with charge left."""
+    fs = tmp_path / "fs.parm"
+    fs.write_text("BATT_LOW_VOLT,14.8\nBATT_CRT_VOLT,14.0\nBATT_FS_LOW_ACT,2\nBATT_FS_CRT_ACT,1\n")
+    r = S.start(dict(design=quad(tmp_path), run_dir=str(tmp_path / "run"), hold_s=30, params_path=str(fs),
+                     flight=dict(pack=dict(PACK, charge=0.4))))
     assert r.get("status") == "started", r
     t0 = time.time()
     while "cases" not in (res := S.status(r["run_dir"])) or "findings" not in res:
@@ -95,5 +122,8 @@ def test_the_firmware_flies_a_quad_through_every_case(tmp_path):
     a = c["rc_loss"]["after_loss"]
     assert "RTL" in a["modes"] and a["landed"] and a["dist_end_m"] < 2, a
     assert c["motor_out"]["crash"], c["motor_out"]
+    bt = c["battery"]["battery"]                                          # 3.7 V a cell: home with some left
+    assert bt["minutes_to_low"] and "RTL" in bt["modes"] and bt["landed"] and bt["dist_end_m"] < 2, bt
+    assert 0.05 < bt["charge_left"] < 0.3, bt
     assert res["findings"] == [] and any("three motors" in n for n in res["notes"]), res
     assert json.loads((tmp_path / "run" / "result.json").read_text())["findings"] == []
