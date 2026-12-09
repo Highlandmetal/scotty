@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cells, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, supply
+from . import antenna, cells, cfd, checks, crush, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -82,6 +82,33 @@ def drop_study(design_path: str, assembly_dir: str = "", heights_m: list[float] 
     twice every stiffness. The first run fetches MuJoCo (through uv); a run of 26 takes about 15 s."""
     return drop_sim.run(dict(design=design_path, assembly_dir=assembly_dir, heights_m=heights_m, grounds=grounds,
                              attitudes=attitudes))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Crush of a printed part (start)", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+def crush_check(design_path: str, part: str, impact: dict | None = None, material: str = "",
+                material_overrides: dict | None = None, crush_limit_mm: float = 0, mesh_mm: float = 0, where: str = "") -> dict:
+    """Start an explicit FEA crush of one printed part (its mesh STL) in OpenCourant, the live fork of OpenRadioss:
+    10-node tetrahedra of an elastic-plastic plastic that cracks (PLA, PETG, ASA, TPU or nylon, from the part's material
+    or material; material_overrides {E_MPa, nu, density, yield_MPa, tangent_MPa, fail_strain} over the table's),
+    hitting a rigid floor or a 2 mm kerb. impact: {speed_ms (else from requirements.drop.height_m), onto flat|edge,
+    direction (the way the part moves as it hits, [0, 0, -1]), mass_kg (the mass behind it, riding on the part's back
+    as a rigid carriage; else the whole design's)}. crush_limit_mm (or part.drop.crush_limit_mm) flags a crush past it.
+    Returns a run_dir at once (seconds to minutes); then call crush_status. Runs here on x86-64 Linux (the first run
+    fetches OpenCourant, 84 MB); on macOS and Windows it goes to a machine Highland rents, paid from the user's
+    simulation credit (where: auto, local or rented)."""
+    return crush.start(dict(design=design_path, part=part, impact=impact, material=material or None,
+                            material_overrides=material_overrides, crush_limit_mm=crush_limit_mm or None,
+                            mesh_mm=mesh_mm or None, where=where or None))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Crush of a printed part (status and result)", read_only_hint=True))
+def crush_status(run_dir: str) -> dict:
+    """How far a crush run has got, then its result: peak and mean force, contact time, crush (mm), energy in,
+    plastic, absorbed and given back (J) with the energy balance, the force against crush, the worst plastic strain,
+    the elements that broke (cracked), k_n_mm to give drop_study as the part's drop.k_n_mm, findings (part_cracks:
+    function, or safety when the part holds a battery or a prop; crushes_too_far: improve) and notes."""
+    return crush.status(run_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (start)", read_only_hint=False, destructive_hint=False))

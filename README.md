@@ -29,6 +29,17 @@ It runs on your own machine. Your design files never leave it.
   Checked: a flat hit against v√(Km) (within 0.2 %), an edge hit that turns and slides against the hand answer with
   friction (within 0.6 %), and turf giving way at its yield (within 0.1 %). One rigid body: the parts' own flex is left
   out. 26 drops take about 15 seconds.
+- **Crush of a printed part** (`crush_check`, `crush_status`): one printed part (a TPU foot, a latch, a pack's cradle)
+  hitting a rigid floor or a kerb with the design's mass behind it, in explicit FEA with
+  [OpenCourant](https://github.com/OpenCourant/OpenCourant) (the live AGPL-3 fork of OpenRadioss, run unmodified and
+  fetched from its own release on the first run): 10-node tetrahedra of an elastic-plastic PLA, PETG, ASA, TPU or
+  nylon that cracks past its failure strain. It gives the peak force, the crush, the energy taken and given back, the
+  worst plastic strain, whether it cracked, and the stiffness to give `drop_study` in place of a guessed
+  `drop.k_n_mm`. Checked: a bar hitting a wall end on presses ρcvA (within 4 %) for 2L/c (within 2 %), a perfectly
+  plastic block squashes as the closed form says (within 2 %), energy in against out within 1.5 %, and a PLA rod at
+  60 m/s cracks. The failure strains are estimates. It runs on x86-64 Linux only (OpenCourant's closed input reader
+  has no macOS build), so on a Mac or Windows it goes to a machine Highland rents. Seconds to a minute for a small
+  part.
 - **Airflow** (`airflow`, `airflow_status`): the design's drag, lift, side force and the moments about its centre of
   mass at a speed and attitude, with each part's share of the drag, from [OpenFOAM](https://www.openfoam.com) (GPL,
   your own install) on your machine: steady RANS with the k-ω SST model on a snappyHexMesh mesh of the parts as drawn.
