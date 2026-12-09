@@ -62,6 +62,14 @@ It runs on your own machine. Your design files never leave it.
   neutral point within 2 % of the chord of the hand formula; through an elevator doublet and a sideslip JSBSim's
   pitch, roll and yaw rates follow the linear model within 7 % (RMS) and its phugoid period within 2 %. Seconds; the
   first run fetches about 100 MB.
+- **Plane sim** (`plane_sim`): ArduPlane's real firmware (4.7.3, SITL) flying the plane `fixed_wing` models, in JSBSim:
+  a hand launch and climb to a loiter, the same in wind and Dryden gusts, a lost radio (does the failsafe bring it
+  home?), an AUTO circuit and, given the pack, loitering until the battery failsafe acts. Reports the launch (lowest
+  point, climb, alpha), how well it holds its loiter circle and height, cross-track round the circuit, where it ends up
+  after the radio is lost, any stall or crash. Airspeeds, trim throttle and pitch, and the TECS and takeoff params
+  come from the model, under your own params. Checked: a 2 m trainer thrown at 1.25 x stall loiters within 4 m of its
+  circle and 1 m of its height, circles 1 m from home after a lost radio and holds a 300 x 200 m circuit within 7 m
+  (RMS); a soft nose-down lob stalls and crashes. A minute or two for the four cases. macOS and Linux (Windows: WSL).
 - **Flutter** (`flutter_check`): each wing, tailplane and fin panel's flutter speed against 1.2 x the dive speed, from
   its stiffness (EI and GJ, or the bending and torsion frequencies a tap test or `stress_and_modes` gives), mass and
   where its elastic axis and centre of mass sit: Theodorsen strip theory and the V-g method, Highland's speed-jet

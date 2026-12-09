@@ -33,6 +33,28 @@ N_LBF, M_FT = 4.4482216, 0.3048
 def run(spec: dict) -> dict:
     """The fixed_wing tool: check the design and its flight block here, then the aerodynamics and JSBSim under uv."""
     import numpy as np
+    job = job_of(spec)
+    if "error" in job:
+        return job
+    cg, R = np.array(job.pop("cg")), np.array(job.pop("R"))
+    uv = shutil.which("uv")
+    if not uv:
+        return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches AeroSandbox and JSBSim)"}
+    r = subprocess.run([uv, "run", "--no-project", "--quiet"] + [x for p in PKGS for x in ("--with", p)]
+                       + ["python", "-I", __file__], input=json.dumps(job), capture_output=True, text=True, timeout=900)
+    lines = r.stdout.strip().splitlines()
+    if r.returncode or not lines or not lines[-1].startswith("{"):
+        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
+    res = json.loads(lines[-1])
+    res.update(mass_kg=round(job["mass"], 3), cg_mm=np.round(cg * 1000, 1).tolist())
+    if "neutral_point_aft_of_cg_mm" in res.get("static", {}):              # back to the design's axes
+        res["static"]["neutral_point_mm"] = np.round(cg * 1000 + R[0] * -res["static"]["neutral_point_aft_of_cg_mm"], 1).tolist()
+    return res
+
+
+def job_of(spec: dict) -> dict:
+    """The design's mass, inertia and surfaces in AeroSandbox's axes about the centre of mass (cg and R: the design's)."""
+    import numpy as np
     from . import flight
     design = Path(spec["design"]).resolve()
     asm = Path(spec.get("assembly_dir") or design.parent / "assembly") / "assembly.json"
@@ -80,19 +102,7 @@ def run(spec: dict) -> dict:
     job = dict(mass=m, inertia=inertia.tolist(), surfaces=out, fuselage=fus, thrust=float(fl["thrust_N"]),
                cda=float(fl.get("cda_m2", 0.0)), speeds=spec.get("speeds_ms") or fl.get("speeds_ms"),
                elevator_max_deg=float(fl.get("elevator_max_deg", 20.0)), jsbsim=spec.get("jsbsim", True))
-    uv = shutil.which("uv")
-    if not uv:
-        return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches AeroSandbox and JSBSim)"}
-    r = subprocess.run([uv, "run", "--no-project", "--quiet"] + [x for p in PKGS for x in ("--with", p)]
-                       + ["python", "-I", __file__], input=json.dumps(job), capture_output=True, text=True, timeout=900)
-    lines = r.stdout.strip().splitlines()
-    if r.returncode or not lines or not lines[-1].startswith("{"):
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    res = json.loads(lines[-1])
-    res.update(mass_kg=round(m, 3), cg_mm=np.round(cg * 1000, 1).tolist())
-    if "neutral_point_aft_of_cg_mm" in res.get("static", {}):              # back to the design's axes
-        res["static"]["neutral_point_mm"] = np.round(cg * 1000 + R[0] * -res["static"]["neutral_point_aft_of_cg_mm"], 1).tolist()
-    return res
+    return dict(job, cg=np.asarray(cg).tolist(), R=np.asarray(R).tolist())
 
 
 # ---------------------------------------------------------------------------------------- below: run under uv only
@@ -275,6 +285,8 @@ def jsbsim_xml(job, D, ref, pol):
     def coef(*terms):
         return "<sum>" + "".join(v(t) if isinstance(t, float) else "<product>" + "".join(p(x) for x in t[1:]) + v(t[0])
                                  + "</product>" for t in terms) + "</sum>"
+    ext = lambda *ts: tuple((D[k], x) for k, x in ts if k in D)          # noqa: E731  plane_sim's ailerons and rudder
+    cl = f"<min>{p('aero/cl')}{v(D['CLmax'])}</min>" if "CLmax" in D else p("aero/cl")  # plane_sim: no more lift past the stall
     rows = "\n".join(f"{a:.6g} {b_:.6g}" for a, b_ in zip(pol["cl"], pol["cd"]))
     qs = p("aero/qbar-psf") + p("metrics/Sw-sqft")
     return f"""<?xml version="1.0"?>
@@ -300,20 +312,22 @@ def jsbsim_xml(job, D, ref, pol):
  <aerodynamics>
   <function name="aero/cl">{coef(D['CL0'], (D['CLa'], 'aero/alpha-rad'), (D['CLq'], 'aero/ci2vel', 'velocities/q-aero-rad_sec'),
                                   (D['CLad'], 'aero/ci2vel', 'aero/alphadot-rad_sec'), (D['CLde'], 'fcs/elevator-pos-rad'))}</function>
-  <axis name="LIFT"><function name="aero/force/lift"><product>{qs}{p('aero/cl')}</product></function></axis>
+  <axis name="LIFT"><function name="aero/force/lift"><product>{qs}{cl}</product></function></axis>
   <axis name="DRAG"><function name="aero/force/drag"><product>{qs}<table><independentVar>aero/cl</independentVar>
    <tableData>
 {rows}
    </tableData></table></product></function></axis>
   <axis name="SIDE"><function name="aero/force/side"><product>{qs}{coef((D['CYb'], 'aero/beta-rad'),
-     (D['CYp'], 'aero/bi2vel', 'velocities/p-aero-rad_sec'), (D['CYr'], 'aero/bi2vel', 'velocities/r-aero-rad_sec'))}</product></function></axis>
+     (D['CYp'], 'aero/bi2vel', 'velocities/p-aero-rad_sec'), (D['CYr'], 'aero/bi2vel', 'velocities/r-aero-rad_sec'), *ext(("CYdr", "fcs/rudder-pos-rad")))}</product></function></axis>
   <axis name="ROLL"><function name="aero/moment/roll"><product>{qs}{p('metrics/bw-ft')}{coef((D['Clb'], 'aero/beta-rad'),
-     (D['Clp'], 'aero/bi2vel', 'velocities/p-aero-rad_sec'), (D['Clr'], 'aero/bi2vel', 'velocities/r-aero-rad_sec'))}</product></function></axis>
+     (D['Clp'], 'aero/bi2vel', 'velocities/p-aero-rad_sec'), (D['Clr'], 'aero/bi2vel', 'velocities/r-aero-rad_sec'),
+     *ext(("Clda", "fcs/left-aileron-pos-rad"), ("Cldr", "fcs/rudder-pos-rad")))}</product></function></axis>
   <axis name="PITCH"><function name="aero/moment/pitch"><product>{qs}{p('metrics/cbarw-ft')}{coef(D['Cm0'], (D['Cma'], 'aero/alpha-rad'),
      (D['Cmq'], 'aero/ci2vel', 'velocities/q-aero-rad_sec'), (D['Cmad'], 'aero/ci2vel', 'aero/alphadot-rad_sec'),
      (D['Cmde'], 'fcs/elevator-pos-rad'))}</product></function></axis>
   <axis name="YAW"><function name="aero/moment/yaw"><product>{qs}{p('metrics/bw-ft')}{coef((D['Cnb'], 'aero/beta-rad'),
-     (D['Cnp'], 'aero/bi2vel', 'velocities/p-aero-rad_sec'), (D['Cnr'], 'aero/bi2vel', 'velocities/r-aero-rad_sec'))}</product></function></axis>
+     (D['Cnp'], 'aero/bi2vel', 'velocities/p-aero-rad_sec'), (D['Cnr'], 'aero/bi2vel', 'velocities/r-aero-rad_sec'),
+     *ext(("Cnda", "fcs/left-aileron-pos-rad"), ("Cndr", "fcs/rudder-pos-rad")))}</product></function></axis>
  </aerodynamics>
 </fdm_config>
 """

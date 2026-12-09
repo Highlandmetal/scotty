@@ -35,7 +35,7 @@ from pathlib import Path
 AP_TAG = "Copter-4.7.3"
 AP_REPO = "https://github.com/ArduPilot/ardupilot.git"
 # ArduPilot's own build of the same release for Linux x86-64 (7 MB): no clone or compile there
-PREBUILT = f"https://firmware.ardupilot.org/Copter/stable-{AP_TAG.split('-')[1]}/SITL_x86_64_linux_gnu/arducopter"
+PREBUILT = "https://firmware.ardupilot.org/{V}/stable-{ver}/SITL_x86_64_linux_gnu/ardu{v}"                # V Copter or Plane
 COPTER_PARM = f"https://raw.githubusercontent.com/ArduPilot/ardupilot/{AP_TAG}/Tools/autotest/default_params/copter.parm"
 CACHE = Path.home() / ".cache" / "scotty"
 ROOT = CACHE / "flight"
@@ -68,9 +68,9 @@ def trees():
     return [Path(env)] if env else [CACHE / "ardupilot", Path.home() / "ardupilot", Path.home() / "src" / "ardupilot"]
 
 
-def built():
-    """An ArduPilot tree with a SITL arducopter built in it, or None."""
-    return next((t for t in trees() if (t / "build" / "sitl" / "bin" / "arducopter").is_file()), None)
+def built(vehicle="copter"):
+    """An ArduPilot tree with a SITL arducopter (or arduplane) built in it, or None."""
+    return next((t for t in trees() if (t / "build" / "sitl" / "bin" / f"ardu{vehicle}").is_file()), None)
 
 
 def prebuilt_here():
@@ -259,10 +259,11 @@ def status(run_dir: str) -> dict:
 
 
 # ---------------------------------------------------------------------------------------- below: the worker, under uv
-def build(run, uv):
-    """ArduPilot's SITL copter, once (kept in ~/.cache/scotty/ardupilot): on Linux x86-64 ArduPilot's own build of
-    AP_TAG, elsewhere (or if that fails) a clone at AP_TAG built here."""
-    tree = Path(os.environ.get("SCOTTY_ARDUPILOT") or CACHE / "ardupilot")
+def build(run, uv, vehicle="copter"):
+    """ArduPilot's SITL copter (or plane: the same release, Plane-4.7.3 is Copter-4.7.3's commit), once (kept in
+    ~/.cache/scotty/ardupilot): on Linux x86-64 ArduPilot's own build of AP_TAG, elsewhere (or if that fails) a clone at
+    AP_TAG built here."""
+    tree = Path(os.environ.get("SCOTTY_ARDUPILOT") or built() or CACHE / "ardupilot")    # a plane joins the copter's tree
     with open(run / "build.log", "w") as log:
         def sh(*cmd, cwd=None, check=True):
             log.write("$ " + " ".join(map(str, cmd)) + "\n")
@@ -272,10 +273,11 @@ def build(run, uv):
                 raise RuntimeError(f"building ArduPilot failed at: {' '.join(map(str, cmd[:6]))} (see {run / 'build.log'})")
             return ok
         if prebuilt_here() and not (tree / "wscript").is_file():
-            b, p = tree / "build" / "sitl" / "bin" / "arducopter", tree / "Tools" / "autotest" / "default_params" / "copter.parm"
+            b, p = tree / "build" / "sitl" / "bin" / f"ardu{vehicle}", tree / "Tools" / "autotest" / "default_params" / "copter.parm"
             b.parent.mkdir(parents=True, exist_ok=True)
             p.parent.mkdir(parents=True, exist_ok=True)
-            if sh("curl", "-fsSL", "-o", b, PREBUILT, check=False) and sh("curl", "-fsSL", "-o", p, COPTER_PARM, check=False):
+            url = PREBUILT.format(V=vehicle.title(), v=vehicle, ver=AP_TAG.split("-")[1])
+            if sh("curl", "-fsSL", "-o", b, url, check=False) and (vehicle != "copter" or sh("curl", "-fsSL", "-o", p, COPTER_PARM, check=False)):
                 b.chmod(0o755)
                 if sh(b, "--help", check=False):                         # it runs on this Linux
                     return tree
@@ -293,7 +295,7 @@ def build(run, uv):
                                        "#else\nclass PACKED AP_FWVersion {\n#endif", 1))
         py = [uv, "run", "--no-project", "--quiet"] + [a for p in BUILD_PKGS for a in ("--with", p)] + ["python"]
         sh(*py, "waf", "configure", "--board", "sitl", cwd=tree)
-        sh(*py, "waf", "copter", cwd=tree)
+        sh(*py, "waf", vehicle, cwd=tree)
     return tree
 
 
@@ -478,6 +480,17 @@ class Body:
     def tilt(self):
         return math.degrees(math.acos(max(-1.0, min(1.0, quat_to_R(self.q)[2, 2]))))
 
+    def row(self, pwm, mode, armed):
+        """One 50 Hz line of the log, as cols() names it."""
+        r, p, y = euler(self.q)
+        return [self.t, *self.pos, *self.vel, math.degrees(r), math.degrees(p), math.degrees(y), *[math.degrees(x) for x in self.om],
+                *self.wind(self.t), mode, armed, self.volt, self.amps, self.mah, *self.T, *[pwm[i] for i in self.out]]
+
+    def cols(self):
+        n = len(self.r)
+        return "t n e d vn ve vd roll pitch yaw p q r wn we wd mode armed volt amps mah".split() + [f"T{i + 1}" for i in range(n)] + [
+            f"pwm{i + 1}" for i in range(n)]
+
     def json(self, rc):
         out = dict(timestamp=round(self.t, 6), imu=dict(gyro=self.om.tolist(), accel_body=self.sf.tolist()),
                    position=self.pos.tolist(), velocity=self.vel.tolist(), quaternion=self.q.tolist())
@@ -506,6 +519,7 @@ def free_instance():
 class Sitl:
     """arducopter --model JSON in the case's folder, stepped lockstep by Body on UDP; MAVLink on TCP for modes and arming."""
     MODES = dict(STABILIZE=0, ALT_HOLD=2, LOITER=5, RTL=6, LAND=9, THROW=18)
+    BIN = "arducopter"
 
     def __init__(self, folder, tree, files, body, lua):
         from pymavlink import mavutil
@@ -519,8 +533,8 @@ class Sitl:
         self.rc_lost, self.events, self.log, self.texts = False, [], [], []
         self.mode, self.armed, self.stop = None, False, False
         self.lock = threading.Lock()
-        self.out = open(folder / "arducopter.log", "w")
-        self.proc = subprocess.Popen([str(tree / "build" / "sitl" / "bin" / "arducopter"), "--model", "JSON", "--speedup", "100",
+        self.out = open(folder / f"{self.BIN}.log", "w")
+        self.proc = subprocess.Popen([str(tree / "build" / "sitl" / "bin" / self.BIN), "--model", "JSON", "--speedup", "100",
                                       "--defaults", ",".join(map(str, files)), "--home", HOME, "--wipe", "-I", str(self.inst)],
                                      cwd=folder, stdout=self.out, stderr=subprocess.STDOUT)
         self.mav = None
@@ -557,11 +571,7 @@ class Sitl:
             self.sock.sendto(reply, addr)
             n += 1
             if n % 20 == 0:                                               # 50 Hz
-                b = self.b
-                r, p, y = euler(b.q)
-                self.log.append([b.t, *b.pos, *b.vel, math.degrees(r), math.degrees(p), math.degrees(y),
-                                 *[math.degrees(x) for x in b.om], *b.wind(b.t), -1 if self.mode is None else self.mode,
-                                 int(self.armed), b.volt, b.amps, b.mah, *b.T, *[pwm[i] for i in b.out]])
+                self.log.append(self.b.row(pwm, -1 if self.mode is None else self.mode, int(self.armed)))
 
     def command(self, cmd, *p):
         with self.lock:
@@ -588,7 +598,7 @@ class Sitl:
             if until and until(self):
                 return True
             if self.proc.poll() is not None:
-                raise RuntimeError(f"SITL exited (see {self.dir / 'arducopter.log'})")
+                raise RuntimeError(f"SITL exited (see {self.dir / (self.BIN + '.log')})")
             if time.time() - t0 > wall:
                 raise RuntimeError(f"no progress: sim time {self.b.t:.1f} s after {wall} s")
             k += 1
@@ -618,9 +628,7 @@ class Sitl:
         self.th.join(2)
         self.sock.close()
         self.out.close()
-        n = len(self.b.r)
-        cols = ("t n e d vn ve vd roll pitch yaw p q r wn we wd mode armed volt amps mah".split() + [f"T{i + 1}" for i in range(n)]
-                + [f"pwm{i + 1}" for i in range(n)])
+        cols = self.b.cols()
         arr = np.array(self.log) if self.log else np.zeros((0, len(cols)))
         np.savetxt(self.dir / "log.csv", arr, delimiter=",", header=",".join(cols), comments="", fmt="%.5g")
         return {c: arr[:, i] for i, c in enumerate(cols)}
