@@ -253,7 +253,8 @@ def plane_sim(design_path: str, assembly_dir: str = "", params_path: str = "", f
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flutter of wings and tails", read_only_hint=True))
-def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float = 0, v_dive_ms: float = 0, rho: float = 1.225) -> dict:
+def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float = 0, v_dive_ms: float = 0, rho: float = 1.225,
+                  free: bool = False, assembly_dir: str = "") -> dict:
     """The flutter speed of each lifting surface in the design's flight block (fixed_wing's sections) that has a
     structure block: {EI_Nm2 and GJ_Nm2 (one number or [root, tip]), or f_bend_Hz and f_tors_Hz (from stress_and_modes
     or a tap test on the tip: EI and GJ are fitted to them); mass_kg (one side's panel) or mass_kg_m; ea_frac (elastic
@@ -261,8 +262,12 @@ def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float 
     {k_flap_Nm_rad, k_pitch_Nm_rad} for a panel on a joint}. A beam clamped at its root, Theodorsen strip theory and
     the V-g method (checked on the Goland wing: 138.7 against the published 137 m/s). Flags flutter under top speed
     (safety), under 1.2 x the dive speed (function; dive = 1.4 x v_max_ms unless v_dive_ms) and torsion under 1.5 x
-    bending. Under a second."""
-    return flutter.run(dict(design=design_path, flight=flight, v_max_ms=v_max_ms or None, v_dive_ms=v_dive_ms or None, rho=rho))
+    bending. free: the whole plane free in the air as well (needs the assembly for its mass and inertia): the wings
+    bend and twist on a body that heaves, pitches and rolls, the tails without a structure block riding it, in the time domain
+    with Jones's lags (on the Goland wing 137.8 against 137 m/s); finds body-freedom flutter and a growing still root (divergence, or
+    the plane statically unstable). Under a second."""
+    return flutter.run(dict(design=design_path, flight=flight, v_max_ms=v_max_ms or None, v_dive_ms=v_dive_ms or None, rho=rho,
+                            free=free, assembly_dir=assembly_dir))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Turbojet cycle and flame", read_only_hint=True, open_world_hint=True))

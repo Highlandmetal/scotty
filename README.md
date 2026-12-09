@@ -95,7 +95,10 @@ It runs on your own machine. Your design files never leave it.
 - **Flutter** (`flutter_check`): each wing, tailplane and fin panel's flutter speed against 1.2 x the dive speed, from
   its stiffness (EI and GJ, or the bending and torsion frequencies a tap test or `stress_and_modes` gives), mass and
   where its elastic axis and centre of mass sit: Theodorsen strip theory and the V-g method, Highland's speed-jet
-  method. Checked on the Goland wing: 138.7 against the published 137 m/s. Under a second, no install.
+  method. Checked on the Goland wing: 138.7 against the published 137 m/s. With `free`, the whole plane free in the air
+  as well: the wings bend and twist on a body that heaves, pitches and rolls, the tails riding it (a time-domain
+  model, Theodorsen through R.T. Jones's lags: 137.8 on Goland), which finds a flying wing's body-freedom flutter and a
+  plane that is statically unstable. Under a second, no install.
 - **Turbojet cycle** (`turbojet_cycle`): a turbojet's airflow, fuel, TSFC, rpm and temperatures at its design point
   and off it (part power, a hot day, altitude, flight speed) in [pyCycle](https://github.com/OpenMDAO/pyCycle)
   (NASA, Apache-2.0), and the combustor's flame in [Cantera](https://cantera.org) (BSD-3): a hot turbine, overspeed,

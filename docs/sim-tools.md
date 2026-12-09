@@ -321,7 +321,7 @@ What to wire into Scotty first, given the products:
    - `plane_sim`: ArduPlane SITL closed loop on that model (JSBSim inside flight_sim's lockstep loop): hand launch, loiter in wind, rc_loss, an AUTO circuit and the battery failsafe.
 6. **Thermal network** (0.22: `heat_check`), **battery** (PyBaMM; `battery_cells`), **antennas** (openEMS; 0.25: `antenna_check`, built on the machine, local or rented) **and magnets** (Magpylib; 0.23: `compass_field`). Each is cheap and laptop-sized. They matter most for the Scout's sealed carbon box and its own boards.
 7. **Specialist tools, as each product reaches them:**
-   - flutter (0.26: `flutter_check`, one surface clamped at its root; the jet's free-free coupling through the body is still to package);
+   - flutter (0.26: `flutter_check`, each surface clamped at its root; 0.31: `free`, the whole plane free in heave, pitch and roll, the body itself rigid);
    - rotor critical speeds, Campbell, stability and unbalance response (ROSS; `rotor_dynamics`, on any shaft and its bearings);
    - turbojet cycle and combustion (0.27: `turbojet_cycle`, pyCycle + Cantera);
    - printed-part crush (`crush_check`, OpenCourant explicit FEA on x86-64 Linux, local or rented);
