@@ -70,6 +70,12 @@ It runs on your own machine. Your design files never leave it.
   of the parts, the air in each sealed bay, the joints and the air outside, from the design: which part runs out of
   margin first and what a pad, screws, a vent or a fan would buy. Checked against hand sums for one part in still air,
   a board in a sealed box, a motor in its prop wash and the sun on a skin. Under a second, no install.
+- **Battery cells** (`battery_cells`): the pack through [PyBaMM](https://github.com/pybamm-team/PyBaMM) (BSD-3),
+  a cell model from published measured parameters (the LG M50T 21700 for Li-ion; a Kokam high-power pouch stands in
+  for LiPo, which has no published set), at 25, 0 and -20 C with its own heating: volts over the flight, minutes to
+  the cut-off, usable mAh, peak cell temperature and the sag, then the same load through flight_sim's own pack model
+  and how far apart they are. Checked: Chen2020's LG M50 at 1C, 4.99 Ah against its rated 5.0 (5.13 at 0.1C), and the
+  cold taking 27 % at -20 C at 0.5C. About 5 s; the first run fetches PyBaMM (about 330 MB installed).
 - **Field at the compass** (`compass_field`): the magnets (by their real shape and direction), steel and currents
   at each compass as vectors, with [Magpylib](https://github.com/magpylib/magpylib) (BSD-2): the offset calibration
   takes out against ArduPilot's limit, what swings in flight and the heading error it causes. Checked against a disc

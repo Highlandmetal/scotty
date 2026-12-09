@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
+from . import antenna, cells, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -195,6 +195,22 @@ def heat_check(design_path: str, assembly_dir: str = "", phases: list[dict] | No
     part within 10 C of its limit what doubling each link out of it buys. Uses the assembly's places if it has been
     assembled. Under a second; the films are estimates for a thermocouple to settle."""
     return heat.run(dict(design=design_path, assembly_dir=assembly_dir, phases=phases))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Battery cells in the cold", read_only_hint=True, open_world_hint=True))
+def battery_cells(design_path: str, profile: list[list[float]] | None = None, ambient_c: list[float] | None = None,
+                  required_min: float = 0) -> dict:
+    """The design's pack (flight.pack: series, parallel, capacity_mah a cell, cell li-ion|lipo|lihv; cutoff_v, charge)
+    through PyBaMM's SPMe with a lumped thermal model, as the closest published cell (li-ion: O'Regan 2022's LG M50T
+    21700; lipo and lihv: Ecker 2015's Kokam high-power pouch, as no RC LiPo or LiHV has a published set) at the same
+    C-rate, at each ambient_c (25, 0, -20). Load: profile [[t_s, amps], ...] for the whole pack (held at its last
+    current after its end), else a hover at flight.pack.hover_W. Returns per ambient the cell volts and temperature
+    over time, minutes to the cut-off (3.3 V li-ion, 3.5 lipo), usable mAh, peak cell temperature and the sag at the
+    start, then the same load through flight_sim's own Pack and how far apart they are. Flags cells over 60 C
+    (safety), under required_min (or requirements.flight_min; function) and Pack off PyBaMM by over 10 % in minutes
+    (improve). Checked: Chen2020's LG M50 at 1C, 4.99 Ah against the rated 5.0. The first run fetches PyBaMM (through
+    uv); then about 5 s."""
+    return cells.run(dict(design=design_path, profile=profile, ambient_c=ambient_c, required_min=required_min or None))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Field at the compass", read_only_hint=True, open_world_hint=True))
