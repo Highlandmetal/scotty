@@ -52,7 +52,7 @@ def run(spec: dict) -> dict:
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches pyCycle and Cantera)"}
-    cmd = [uv, "run", "--no-project", "--quiet"] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
+    cmd = [uv, "run", "--no-project", "--quiet", "--python", "3.12"] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
     r = subprocess.run(cmd, input=json.dumps(eng), capture_output=True, text=True, timeout=900)
     out = r.stdout.strip().splitlines()
     if r.returncode or not out or not out[-1].startswith("{"):
