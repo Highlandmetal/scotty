@@ -14,7 +14,8 @@ showed the stock roll gains' limit cycle and flew the radio-loss return home. Th
 - the ground: flat, no bounce or tip-over (shortcut)
 - the pack: full voltage throughout, no battery failsafe (shortcut: until a pack model joins)
 start() writes the run folder and starts this file's worker under uv (pymavlink). The first run builds ArduPilot
-Copter-4.7.3's SITL into ~/.cache/scotty/ardupilot (1.4 GB; 2-3 minutes on a fast line and machine). status() reads the run.
+Copter-4.7.3's SITL into ~/.cache/scotty/ardupilot: on Linux x86-64 ArduPilot's own build (7 MB), elsewhere a clone
+built here (1.4 GB; 2-3 minutes on a fast line and machine). status() reads the run.
 """
 from __future__ import annotations
 
@@ -33,6 +34,9 @@ from pathlib import Path
 
 AP_TAG = "Copter-4.7.3"
 AP_REPO = "https://github.com/ArduPilot/ardupilot.git"
+# ArduPilot's own build of the same release for Linux x86-64 (7 MB): no clone or compile there
+PREBUILT = f"https://firmware.ardupilot.org/Copter/stable-{AP_TAG.split('-')[1]}/SITL_x86_64_linux_gnu/arducopter"
+COPTER_PARM = f"https://raw.githubusercontent.com/ArduPilot/ardupilot/{AP_TAG}/Tools/autotest/default_params/copter.parm"
 CACHE = Path.home() / ".cache" / "scotty"
 ROOT = CACHE / "flight"
 PKGS = ["pymavlink==2.4.50", "numpy"]
@@ -61,13 +65,18 @@ def built():
     return next((t for t in trees() if (t / "build" / "sitl" / "bin" / "arducopter").is_file()), None)
 
 
+def prebuilt_here():
+    import platform
+    return sys.platform.startswith("linux") and platform.machine() in ("x86_64", "AMD64") and bool(shutil.which("curl"))
+
+
 def start(spec: dict) -> dict:
     if os.name == "nt":
         return {"error": "flight_sim needs macOS or Linux: ArduPilot's SITL doesn't build on Windows itself (run Scotty in WSL)"}
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches pymavlink and ArduPilot's build tools)"}
-    if not built() and not shutil.which("git"):
+    if not built() and not prebuilt_here() and not shutil.which("git"):
         return {"error": "git is needed to fetch ArduPilot (the first run builds it)"}
     p = plan(spec)
     if "error" in p:
@@ -88,7 +97,9 @@ def start(spec: dict) -> dict:
     tree = built()
     return dict(run_dir=str(run), status="started", cases=job["cases"], rotors=len(job["outputs"]),
                 thrust_to_weight=job["thrust_to_weight"], hover_throttle=job["hover_throttle"],
-                ardupilot=str(tree) if tree else f"not built yet: this run builds {AP_TAG} first (1.4 GB, a few minutes)",
+                ardupilot=str(tree) if tree else (f"not here yet: this run fetches ArduPilot's own {AP_TAG} build first (7 MB)"
+                                                  if prebuilt_here() else
+                                                  f"not built yet: this run builds {AP_TAG} first (1.4 GB, a few minutes)"),
                 next="flight_sim_status with this run_dir: the three cases take a minute or two together")
 
 
@@ -210,14 +221,26 @@ def status(run_dir: str) -> dict:
 
 # ---------------------------------------------------------------------------------------- below: the worker, under uv
 def build(run, uv):
-    """Clone ArduPilot at AP_TAG and build its SITL copter (once; kept in ~/.cache/scotty/ardupilot)."""
+    """ArduPilot's SITL copter, once (kept in ~/.cache/scotty/ardupilot): on Linux x86-64 ArduPilot's own build of
+    AP_TAG, elsewhere (or if that fails) a clone at AP_TAG built here."""
     tree = Path(os.environ.get("SCOTTY_ARDUPILOT") or CACHE / "ardupilot")
     with open(run / "build.log", "w") as log:
-        def sh(*cmd, cwd=None):
+        def sh(*cmd, cwd=None, check=True):
             log.write("$ " + " ".join(map(str, cmd)) + "\n")
             log.flush()
-            if subprocess.run(list(map(str, cmd)), cwd=cwd, stdout=log, stderr=subprocess.STDOUT).returncode:
+            ok = not subprocess.run(list(map(str, cmd)), cwd=cwd, stdout=log, stderr=subprocess.STDOUT).returncode
+            if check and not ok:
                 raise RuntimeError(f"building ArduPilot failed at: {' '.join(map(str, cmd[:6]))} (see {run / 'build.log'})")
+            return ok
+        if prebuilt_here() and not (tree / "wscript").is_file():
+            b, p = tree / "build" / "sitl" / "bin" / "arducopter", tree / "Tools" / "autotest" / "default_params" / "copter.parm"
+            b.parent.mkdir(parents=True, exist_ok=True)
+            p.parent.mkdir(parents=True, exist_ok=True)
+            if sh("curl", "-fsSL", "-o", b, PREBUILT, check=False) and sh("curl", "-fsSL", "-o", p, COPTER_PARM, check=False):
+                b.chmod(0o755)
+                if sh(b, "--help", check=False):                         # it runs on this Linux
+                    return tree
+            b.unlink(missing_ok=True)
         if not (tree / "wscript").is_file():
             if tree == CACHE / "ardupilot":
                 shutil.rmtree(tree, ignore_errors=True)                   # a half-finished clone of our own

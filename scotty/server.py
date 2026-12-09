@@ -135,8 +135,8 @@ def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", 
     from wind_from_deg with Dryden turbulence none|light|moderate|severe, then full stick into the wind), rc_loss
     (radio lost 60 m out: the failsafe should bring it home and land) and motor_out (output 1 stops). params_path: the
     drone's ArduPilot params (its own sensors, ports and radio are left out); lua: scripts for a scripted frame.
-    Returns a run_dir at once; then call flight_sim_status. About a minute for all three; the first run builds
-    ArduPilot (1.4 GB, a few minutes). macOS and Linux (Windows: WSL)."""
+    Returns a run_dir at once; then call flight_sim_status. About a minute for all three; the first run fetches
+    ArduPilot's own build on Linux (7 MB) or builds it on a Mac (1.4 GB, a few minutes). macOS and Linux (Windows: WSL)."""
     return flight_sim.start(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight,
                                  wind_ms=wind_ms, turbulence=turbulence, wind_from_deg=wind_from_deg, cases=cases, lua=lua,
                                  hold_s=hold_s))

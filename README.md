@@ -51,7 +51,8 @@ It runs on your own machine. Your design files never leave it.
   own ArduPilot params fly it, less the flight controller's sensors, ports and radio. Checked: a quad holds within
   0.2 m in 5 m/s and lands 0.1 m from home on a lost radio; with one motor out a quad and a hex X come down and an
   octocopter flies on, as ArduPilot's own motor-failure test expects. About a minute for all three cases; the first
-  run builds ArduPilot (1.4 GB, a few minutes). macOS and Linux (Windows: WSL).
+  run fetches ArduPilot's own build on Linux (7 MB) or builds it on a Mac (1.4 GB, a few minutes). macOS and Linux
+  (Windows: WSL).
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
 - **Ducted rotor** (`ducted_rotor`): the same blades inside a duct, hovering, with
