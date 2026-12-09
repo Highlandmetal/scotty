@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
+from . import antenna, cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flutter, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -169,6 +169,19 @@ def fixed_wing(design_path: str, assembly_dir: str = "", flight: dict | None = N
     ...], cda_m2 (other drag), elevator_max_deg (20). speeds_ms: 1.3 and 1.8 x stall and 0.9 x top speed if not given.
     The first run fetches AeroSandbox and JSBSim (about 100 MB, through uv); then seconds."""
     return fixed_wing.run(dict(design=design_path, assembly_dir=assembly_dir, flight=flight, speeds_ms=speeds_ms))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Flutter of wings and tails", read_only_hint=True))
+def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float = 0, v_dive_ms: float = 0, rho: float = 1.225) -> dict:
+    """The flutter speed of each lifting surface in the design's flight block (fixed_wing's sections) that has a
+    structure block: {EI_Nm2 and GJ_Nm2 (one number or [root, tip]), or f_bend_Hz and f_tors_Hz (from stress_and_modes
+    or a tap test on the tip: EI and GJ are fitted to them); mass_kg (one side's panel) or mass_kg_m; ea_frac (elastic
+    axis, 0.35 of the chord), cg_frac (0.40), r_cg_frac (radius of gyration about the centre of mass, 0.25 chords); root
+    {k_flap_Nm_rad, k_pitch_Nm_rad} for a panel on a joint}. A beam clamped at its root, Theodorsen strip theory and
+    the V-g method (checked on the Goland wing: 138.7 against the published 137 m/s). Flags flutter under top speed
+    (safety), under 1.2 x the dive speed (function; dive = 1.4 x v_max_ms unless v_dive_ms) and torsion under 1.5 x
+    bending. Under a second."""
+    return flutter.run(dict(design=design_path, flight=flight, v_max_ms=v_max_ms or None, v_dive_ms=v_dive_ms or None, rho=rho))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True))

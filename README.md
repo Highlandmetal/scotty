@@ -62,6 +62,10 @@ It runs on your own machine. Your design files never leave it.
   neutral point within 2 % of the chord of the hand formula; through an elevator doublet and a sideslip JSBSim's
   pitch, roll and yaw rates follow the linear model within 7 % (RMS) and its phugoid period within 2 %. Seconds; the
   first run fetches about 100 MB.
+- **Flutter** (`flutter_check`): each wing, tailplane and fin panel's flutter speed against 1.2 x the dive speed, from
+  its stiffness (EI and GJ, or the bending and torsion frequencies a tap test or `stress_and_modes` gives), mass and
+  where its elastic axis and centre of mass sit: Theodorsen strip theory and the V-g method, Highland's speed-jet
+  method. Checked on the Goland wing: 138.7 against the published 137 m/s. Under a second, no install.
 - **Heat** (`heat_check`): every part's temperature over a mission (ground, hover, cruise, in the sun), as a network
   of the parts, the air in each sealed bay, the joints and the air outside, from the design: which part runs out of
   margin first and what a pad, screws, a vent or a fan would buy. Checked against hand sums for one part in still air,

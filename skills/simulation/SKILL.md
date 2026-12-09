@@ -35,6 +35,7 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 | Heat in sealed bays | a lumped thermal network | Scout, speed jet |
 | A latch or fit with print tolerances | worst case and root-sum-square (`stacks` in the design), then Monte Carlo | Scout |
 | Rate-loop gains before the first hover | `flight_margins` with the drone's ArduPilot params: fix any axis under 45 deg / 8 dB from its start gains, then autotune; give the mix if a Lua script sets it | Scout, speed quad |
+| Will the wing or tail flutter | `flutter_check` with each surface's structure (a tap test's bending and torsion frequencies are enough): flutter over 1.2 x the dive speed, torsion at twice bending; then a ground vibration test | Goland wing |
 | A plane's stability and trim | `fixed_wing` with its surfaces as sections and a fuselage if it has one: static margin 5-15 %, trims at every speed within the elevator's travel, no unstable mode; then the autopilot's tuning in flight | trainer (synthetic) |
 | Will it overheat (sealed bays, ESC, boards, pack, sun) | `heat_check` with each part's `heat_W` per phase and its `ratings.temp_c`; take its biggest lever, then a thermocouple in the first hover | Scout |
 | Will the radios reach (carbon body, several radios) | `antenna_check` with each radio's `antenna` block: under 1.5 dB lost at the horizon, no blind side, under -20 dB between radios; then a range test | Scout |
