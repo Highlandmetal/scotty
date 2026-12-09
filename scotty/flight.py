@@ -42,10 +42,10 @@ def read_params(path):
     return out
 
 
-def model(design, asm, flight=None):
-    """Mass, centre of mass, inertia (body axes: forward, right, down) and the rotors about the centre of mass."""
+def mass_props(design, asm, fl):
+    """Mass, centre of mass (design axes, m), R (design axes to forward, right, down) and the inertia in those body
+    axes, from the placed parts, each a box of its size at its centroid."""
     import numpy as np
-    fl = dict(design.get("flight") or {}, **(flight or {}))
     parts = {p["id"]: p for p in design.get("parts", [])}
     where = asm["parts"]
     ids = [i for i in where if parts.get(i, {}).get("mass_g")]
@@ -67,6 +67,15 @@ def model(design, asm, flight=None):
     if abs(f @ u) > 1e-6:
         raise ValueError("flight.forward and flight.up must be square to each other")
     R = np.array([f, np.cross(f, u), -u])                                # design axes to forward, right, down
+    return m, cg, R, R @ inertia @ R.T
+
+
+def model(design, asm, flight=None):
+    """Mass, centre of mass, inertia (body axes: forward, right, down) and the rotors about the centre of mass."""
+    import numpy as np
+    fl = dict(design.get("flight") or {}, **(flight or {}))
+    m, cg, R, inertia = mass_props(design, asm, fl)
+    where = asm["parts"]
     rotors = []
     for k, ro in enumerate(fl.get("rotors") or []):
         if ro.get("part"):
@@ -88,7 +97,7 @@ def model(design, asm, flight=None):
     given = fl.get("mix")
     if given and not all(len(given.get(a, [])) == len(rotors) for a in AXES):
         raise ValueError("flight.mix: roll, pitch and yaw, one factor per rotor in the rotors' order")
-    return dict(mass=m, cg=cg, R=R, inertia=R @ inertia @ R.T, rotors=rotors, mix=given, kq=float(fl.get("kq_m", 0.016)),
+    return dict(mass=m, cg=cg, R=R, inertia=inertia, rotors=rotors, mix=given, kq=float(fl.get("kq_m", 0.016)),
                 tau=float(fl.get("lag_s", 0.045)), j_rotor=fl.get("rotor_inertia_kgm2"), rpm_hover=fl.get("rpm_hover"))
 
 

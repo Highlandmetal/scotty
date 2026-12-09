@@ -317,7 +317,8 @@ What to wire into Scotty first, given the products:
    - Done for multirotors: `flight_margins` (0.18, the rate loops' margins and start gains) and `flight_sim` (0.19, the real firmware in wind, rc_loss and motor_out).
    - 0.20: the pack (equivalent circuit, cold, self-heating) in every case and a battery case to the failsafe.
    - 0.21: the hand throw (ArduCopter's Throw mode).
-   - Still to do: JSBSim for the jet.
+   - `fixed_wing` (0.24): static margin, trim and the five modes (AeroSandbox VLM + AeroBuildup), checked in JSBSim.
+   - Still to do: ArduPlane SITL closed loop on that model.
 6. **Thermal network** (0.22: `heat_check`), **battery** (PyBaMM), **antennas** (openEMS) **and magnets** (Magpylib; 0.23: `compass_field`). Each is cheap and laptop-sized. They matter most for the Scout's sealed carbon box and its own boards.
 7. **Specialist tools, as each product reaches them:**
    - jet flutter (package `flutter_ff.py`);

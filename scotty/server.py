@@ -10,7 +10,7 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import cfd, checks, drop, drop_sim, fea, flight, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
+from . import cfd, checks, drop, drop_sim, fea, fixed_wing, flight, flight_sim, heat, highland, magnets, kicad, machining, papers, quotes, rotor, spice, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -154,6 +154,21 @@ def flight_sim_status(run_dir: str) -> dict:
     after the radio was lost and where it landed, what a motor out did, any crash, findings and notes. Each case's
     log.csv (50 Hz) is in the run folder."""
     return flight_sim.status(run_dir)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Fixed-wing stability and trim", read_only_hint=True, open_world_hint=True))
+def fixed_wing(design_path: str, assembly_dir: str = "", flight: dict | None = None, speeds_ms: list[float] | None = None) -> dict:
+    """A plane's static margin, stall, trim (alpha, elevator, thrust) at each speed and its modes (short period,
+    phugoid, dutch roll, roll, spiral) against MIL-F-8785C level 1, after assemble_in_blender: mass, centre of mass and
+    inertia from the placed parts, the aerodynamics from AeroSandbox (vortex lattice for stability, AeroBuildup on
+    NeuralFoil for drag and stall), then JSBSim flies the same numbers (held at trim, an elevator doublet, a sideslip)
+    against the linear model. The design's "flight" block (or the flight argument): forward and up, surfaces [{name,
+    sections: [[x, y, z, chord_mm, twist_deg], ...] leading edges root to tip in design mm (one half of a symmetric
+    surface), airfoil (naca2412 for the first, naca0012 after), elevator: {chord_frac} on the tailplane or a flying
+    wing's elevons, symmetric (guessed)}] with the wing first, thrust_N, and optionally fuselage [[x, y, z, radius_mm],
+    ...], cda_m2 (other drag), elevator_max_deg (20). speeds_ms: 1.3 and 1.8 x stall and 0.9 x top speed if not given.
+    The first run fetches AeroSandbox and JSBSim (about 100 MB, through uv); then seconds."""
+    return fixed_wing.run(dict(design=design_path, assembly_dir=assembly_dir, flight=flight, speeds_ms=speeds_ms))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True))
