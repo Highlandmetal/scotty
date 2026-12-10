@@ -242,11 +242,11 @@ def plan(spec: dict) -> dict:
 def status(run_dir: str) -> dict:
     run = Path(run_dir)
     if (run / "result.json").is_file():
-        return json.loads((run / "result.json").read_text())
+        return get(run / "result.json")
     if not (run / "status.json").is_file():
         return {"error": f"no flight sim at {run}"}
-    st = json.loads((run / "status.json").read_text())
-    stage = json.loads((run / "stage.json").read_text()) if (run / "stage.json").is_file() else {}
+    st = get(run / "status.json")
+    stage = get(run / "stage.json") if (run / "stage.json").is_file() else {}
     if stage.get("stage") == "failed":
         return {"error": stage.get("error"), "run_dir": str(run)}
     try:
@@ -259,7 +259,7 @@ def status(run_dir: str) -> dict:
     out = dict(run_dir=str(run), stage=stage.get("stage", "starting"), minutes=round((time.time() - job["started"]) / 60, 1))
     if (run / "build.log").is_file() and out["stage"] == "building ArduPilot":
         out["build_log"] = (run / "build.log").read_text(errors="ignore")[-400:]
-    out["cases"] = {c: json.loads((run / c / "progress.json").read_text()) for c in job["cases"] if (run / c / "progress.json").is_file()}
+    out["cases"] = {c: get(run / c / "progress.json") for c in job["cases"] if (run / c / "progress.json").is_file()}
     return out
 
 
@@ -315,11 +315,27 @@ def build(run, uv, vehicle="copter"):
     return tree
 
 
+def _busy(f, tries=50):
+    """Windows won't swap or open a file another thread has open for a moment (PermissionError): wait for it, up to 1 s."""
+    for i in range(tries):
+        try:
+            return f()
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.02)
+
+
 def put(path, text):
     """Write a file status() may be reading right now: whole or not at all (a half-written JSON read as empty failed CI)."""
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text)
-    os.replace(tmp, path)
+    _busy(lambda: os.replace(tmp, path))
+
+
+def get(path):
+    """Read a JSON file put() may be swapping in right now."""
+    return json.loads(_busy(path.read_text))
 
 
 def stage(run, **kw):
