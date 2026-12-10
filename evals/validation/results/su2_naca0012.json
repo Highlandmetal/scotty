@@ -1,0 +1,135 @@
+{
+ "case": "su2_naca0012",
+ "rows": [
+  {
+   "quantity": "subsonic M0.5 2.0 deg: CL",
+   "published": 0.2864086,
+   "scotty": 0.27558,
+   "error_pct": -3.78
+  },
+  {
+   "quantity": "subsonic M0.5 2.0 deg: CD",
+   "published": 4.66427e-06,
+   "scotty": 7.3e-05,
+   "error_pct": null
+  },
+  {
+   "quantity": "transonic M0.8 1.25 deg: CL",
+   "published": 0.352914,
+   "scotty": 0.3823,
+   "error_pct": 8.33
+  },
+  {
+   "quantity": "transonic M0.8 1.25 deg: CD",
+   "published": 0.02274636,
+   "scotty": 0.024224,
+   "error_pct": 6.5
+  }
+ ],
+ "runtime_s": 2948.2,
+ "commit": "6cd31fe",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "levels": [
+  {
+   "case": "subsonic",
+   "size_factor": 2,
+   "far_chords": 100,
+   "cells": 10352,
+   "iterations": 134,
+   "rms_rho": -7.28,
+   "cl": 0.27525,
+   "cd": -9.6e-05,
+   "seconds": 5.5
+  },
+  {
+   "case": "subsonic",
+   "size_factor": 1,
+   "far_chords": 100,
+   "cells": 36830,
+   "iterations": 183,
+   "rms_rho": -7.65,
+   "cl": 0.27577,
+   "cd": 4.6e-05,
+   "seconds": 28.2
+  },
+  {
+   "case": "subsonic",
+   "size_factor": 0.5,
+   "far_chords": 100,
+   "cells": 143640,
+   "iterations": 454,
+   "rms_rho": -8.12,
+   "cl": 0.2896,
+   "cd": 9.2e-05,
+   "seconds": 238.3
+  },
+  {
+   "case": "subsonic",
+   "size_factor": 0.35,
+   "far_chords": 100,
+   "cells": 290929,
+   "iterations": 1975,
+   "rms_rho": -8.36,
+   "cl": 0.27558,
+   "cd": 7.3e-05,
+   "seconds": 1568.1
+  },
+  {
+   "case": "subsonic",
+   "size_factor": 0.5,
+   "far_chords": 1000,
+   "cells": 157542,
+   "iterations": 454,
+   "rms_rho": -8.05,
+   "cl": 0.296,
+   "cd": -2.4e-05,
+   "seconds": 259.3
+  },
+  {
+   "case": "transonic",
+   "size_factor": 2,
+   "far_chords": 100,
+   "cells": 10304,
+   "iterations": 170,
+   "rms_rho": -7.06,
+   "cl": 0.38648,
+   "cd": 0.023153,
+   "seconds": 6.2
+  },
+  {
+   "case": "transonic",
+   "size_factor": 1,
+   "far_chords": 100,
+   "cells": 36906,
+   "iterations": 279,
+   "rms_rho": -7.41,
+   "cl": 0.36168,
+   "cd": 0.022755,
+   "seconds": 38.1
+  },
+  {
+   "case": "transonic",
+   "size_factor": 0.5,
+   "far_chords": 100,
+   "cells": 143588,
+   "iterations": 674,
+   "rms_rho": -7.87,
+   "cl": 0.3823,
+   "cd": 0.024224,
+   "seconds": 337.7
+  },
+  {
+   "case": "transonic",
+   "size_factor": 0.5,
+   "far_chords": 1000,
+   "cells": 157602,
+   "iterations": 871,
+   "rms_rho": -7.83,
+   "cl": 0.3636,
+   "cd": 0.023119,
+   "seconds": 466.7
+  }
+ ],
+ "su2": "SU2 8.6.0 (macos64) at /Users/clayhowatt/.cache/scotty/su2/8.6.0/SU2_CFD"
+}

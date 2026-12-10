@@ -12,10 +12,16 @@
    "published": 3.0,
    "scotty": 3.053,
    "error_pct": 1.77
+  },
+  {
+   "quantity": "Kt on the default mesh (one run, as a user gets it)",
+   "published": 3.032,
+   "scotty": 2.96,
+   "error_pct": -2.38
   }
  ],
- "runtime_s": 126.3,
- "commit": "8de0579",
+ "runtime_s": 92.7,
+ "commit": "6cd31fe",
  "machine": "Darwin arm64",
  "date": "2026-12-09",
  "levels": [
@@ -31,7 +37,7 @@
     0.0
    ],
    "peak_von_mises_MPa": 27.67,
-   "seconds": 1.0
+   "seconds": 0.7
   },
   {
    "mesh_mm": 2.67,
@@ -45,7 +51,7 @@
     0.0
    ],
    "peak_von_mises_MPa": 28.48,
-   "seconds": 2.0
+   "seconds": 1.1
   },
   {
    "mesh_mm": 1.78,
@@ -59,7 +65,7 @@
     0.0
    ],
    "peak_von_mises_MPa": 30.54,
-   "seconds": 3.7
+   "seconds": 2.4
   },
   {
    "mesh_mm": 1.19,
@@ -73,7 +79,7 @@
     0.0
    ],
    "peak_von_mises_MPa": 30.63,
-   "seconds": 7.3
+   "seconds": 5.4
   },
   {
    "mesh_mm": 0.79,
@@ -87,7 +93,7 @@
     0.0
    ],
    "peak_von_mises_MPa": 30.54,
-   "seconds": 18.2
+   "seconds": 13.5
   },
   {
    "mesh_mm": 0.53,
@@ -101,7 +107,18 @@
     0.0
    ],
    "peak_von_mises_MPa": 30.52,
-   "seconds": 93.9
+   "seconds": 68.6
   }
- ]
+ ],
+ "default_mesh": {
+  "mesh_mm": 3.727,
+  "kt_mid_plane": 2.96,
+  "mesh_check": {
+   "coarse_mm": 5.59,
+   "change_pct": {
+    "peak_away": 0.5,
+    "deflection": 0.0
+   }
+  }
+ }
 }
