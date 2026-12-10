@@ -42,6 +42,8 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `root` | the part everything else is held to (default: the first part) |
 | `qty`, `mass_g`, `price` | count, and mass and price of one |
 | `cad` | made parts: the STEP or IGES file `check_machining` reads (a mesh has no faces or holes to measure) |
+| `script`, `params` | made parts `build_cad` wrote: the build123d script and the params it was last run with |
+| `tolerance_class` | the general tolerance `make_drawing` puts in the title block (else `requirements.tolerance_class`, else `ISO 2768-mK`) |
 | `quotes`, `price_from` | made parts: machine shops' quotes (`add_shop_quote`: shop, city, region, country, quoted_on, currency, qty, unit_price, lead_days, material, process, finish), and which one set `price` |
 | `maker`, `url`, `checked` | bought parts: who makes it, where to buy it, the date the price and stock were checked |
 | `maker_group` | the maker's parent and brands, for `screen_makers`: `["Wingtech"]` for Nexperia. Write full names ("Maxim Integrated", not "Maxim"): a bare first name matches every listed Maxim |
@@ -116,7 +118,9 @@ that no circuit carries is reported with what its leads reach instead.
   that move) is checked against 30 % of the Earth's field (`requirements.compass_limit_ut`, default 15 uT); fixed
   magnets against the 180 uT offset a calibration accepts. Fixed steel calibrates out.
 - `stacks` are the fits that must lock, seat or clear. Each dimension has `nom`, `tol` (±) and `sign` (+1 if it adds
-  to the gap, -1 if it takes away); the stack has `min` and/or `max`:
+  to the gap, -1 if it takes away); the stack has `min` and/or `max`. A dimension's `part` (a part id) ties it to
+  that part's drawing: `make_drawing` takes the tightest `tol` named for the part as its flatness and (doubled, as a
+  diametral zone) its hole position tolerance:
 
 ```json
 "stacks": [{"id": "latch_seat", "what": "the pin's seat over the servo's target",

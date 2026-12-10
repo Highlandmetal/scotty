@@ -31,6 +31,15 @@ It runs on your own machine. Your design files never leave it.
   material or density. An IGES of bare surfaces is sewn into solids. Solids that will not mesh are reported, not
   dropped quietly. Then fill in what holds each part and run the checks and the assembly. Uses gmsh (GPL, fetched by
   uv on the first run). Checked: boxes and a cylinder within 1 % of their volumes, from files in mm, metres and inches.
+- **CAD from a script** (`build_cad`): the agent writes a [build123d](https://github.com/gumyr/build123d) script
+  (Apache-2.0, fetched by uv on the first run) that sets `parts = {id: shape}` and reads its sizes from `params`;
+  Scotty runs it on your computer in a separate process with a time limit, no network and no writes outside its output
+  folder, and writes each part's STEP and STL and its entry in design.json (volume, material, mass). Change a size by
+  running it again with `params`. See [docs/cad.md](docs/cad.md) for what fences the script on each system.
+- **Drawings** (`make_drawing`): a part's STEP as a dimensioned A3 drawing (SVG, PDF, PNG): three views with hidden
+  lines and an iso view, baseline sizes, hole callouts, datums A, B, C, flatness and hole position frames, and a title
+  block with the ISO 2768 class. The GD&T is a starting point for an engineer to check; one part a sheet, no assembly
+  drawings yet.
 - **Drop estimate** (`drop_estimate`): the assembled design dropped on its 26 faces, edges and corners as a rigid body:
   peak forces, each part's peak g, and the safety factor of every joint that gives its strength.
 - **Drop study** (`drop_study`): the same drops run in time with [MuJoCo](https://mujoco.org) (Apache-2.0, fetched by
