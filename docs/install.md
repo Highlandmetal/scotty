@@ -57,7 +57,12 @@ yourself only. Questions only appear in interactive sessions; under `claude -p` 
 
 ## Claude Desktop
 
-Settings > Developer > Edit Config opens `claude_desktop_config.json`:
+The easy way: download [scotty.mcpb](https://highlandmetal.ca/downloads/scotty.mcpb) and double-click it (or drag it
+into Claude Desktop, or Settings > Extensions > Advanced settings > Install Extension). Claude Desktop installs Python
+and Scotty's packages itself through uv. Build it from this repo with `uv run mcpb/build.py` (it writes
+`dist/scotty.mcpb`).
+
+Or by hand: Settings > Developer > Edit Config opens `claude_desktop_config.json`:
 - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
 - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
 
@@ -208,8 +213,11 @@ offer a hosted address yet, so use one of the tools above.
 You only need this to send parts for a quote, or to use your simulation settings and credit:
 
 1. Run `uvx --from git+https://github.com/Highlandmetal/scotty@v0.35.1 scotty login` in a terminal, or ask your AI
-   to sign you in to Highland.
-2. Type the 6-digit code from the email into the terminal, or into your AI tool's form. If your tool has no form,
-   give the code to the AI.
-3. Check it with `highland_account`. The session lasts up to 30 days and is kept in `~/.config/scotty/highland-cookies.txt`, and only
-   you can read that file.
+   for something that needs your account: either way your browser opens Highland's "Connect Scotty on this computer?"
+   page.
+2. Click **Approve** (sign in with the emailed code first if you aren't signed in to the site). The page says Scotty
+   is connected and you can close the tab; Scotty finishes by itself. Without a browser (SSH), `scotty login` asks for
+   the emailed code instead (`scotty login --code` forces it).
+3. Check it with `scotty whoami` or `highland_account`. The connection lasts while Scotty uses it at least every 30
+   days, shows in Settings' Connected apps (revoke it there, or with `scotty logout`), and is kept in
+   `~/.config/scotty/highland-token.json`, which only you can read.

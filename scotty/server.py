@@ -821,7 +821,8 @@ def highland_sign_in(email: str, code: str = "",
     """Sign in to highlandmetal.ca, to send quotes and use the user's simulation settings and credit. Call it with the
     user's email: the site emails them a 6-digit code, and where the host can ask the user, Scotty asks them for it
     itself (it never passes through you). Otherwise call again with the code the user gives you. Never guess a code.
-    The user can also run `scotty login` in a terminal."""
+    Tools that need the account open the browser sign-in themselves (Approve on highlandmetal.ca); this emailed code
+    is for computers without a browser. The user can also run `scotty login` in a terminal."""
     try:
         if typed is None or (typed.action == "accept" and typed.data is None):
             return highland.sign_in(email, code)
@@ -860,8 +861,8 @@ def highland_account() -> dict:
 def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: str = "standard", send_token: str = "") -> dict:
     """Send machined parts to Highland for a machinist's firm price, uploading their files, as the site's dashboard
     does. Only after the user has seen highland_price's answer for these same parts and said to send it: pass the
-    send_token that answer gave (a changed file, quantity or option needs a new price). Needs
-    highland_sign_in first. Returns the quote's ref and its page. No payment is taken here: the machinist confirms the
+    send_token that answer gave (a changed file, quantity or option needs a new price). Not signed in: Scotty opens the
+    browser sign-in itself. Returns the quote's ref and its page. No payment is taken here: the machinist confirms the
     price within a business day and the customer pays from that page. Refuses if the user has an unsent quote on the
     site, so it is never overwritten."""
     try:
@@ -928,13 +929,9 @@ def main():
     if sys.argv[1:2] == ["prefetch"]:
         from .offline import prefetch
         sys.exit(prefetch(sys.argv[2:]))
-    if sys.argv[1:2] == ["login"]:                     # the code is typed in this terminal, never in a chat
-        try:
-            r = highland.login(sys.argv[2] if len(sys.argv) > 2 else None)
-        except (OSError, highland.SiteError) as e:
-            r = dict(error=str(e))
-        print(json.dumps(r, indent=1))
-        sys.exit(0 if r.get("signed_in") else 1)
+    if sys.argv[1:2] in (["login"], ["logout"], ["whoami"]):   # Approve in the browser; or the emailed code, typed here
+        from .login import cli
+        sys.exit(cli(sys.argv[1], sys.argv[2:]))
     if sys.argv[1:2] == ["host"]:                      # the hosted server for ChatGPT and claude.ai (docs/hosted.md)
         from .hosted import serve
         sys.exit(serve())

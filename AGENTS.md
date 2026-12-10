@@ -15,8 +15,9 @@ Follow the skills in `skills/`: `engineering-design` for every design, `blender-
 - Report after every revision: the scorecard, the findings, what changed, what is not checked.
 
 Highland (highlandmetal.ca):
-- Sign in with `highland_sign_in`. Where your host can ask the user, Scotty asks for the code itself; otherwise ask
-  the user for it. Never guess a code. The user can also run `scotty login` in a terminal.
+- A tool that needs the account opens the browser sign-in itself: the user clicks Approve on highlandmetal.ca, then
+  asks again. Without a browser (SSH), sign in with `highland_sign_in`: where your host can ask the user, Scotty asks
+  for the code itself; otherwise ask the user for it. Never guess a code. The user can also run `scotty login`.
 - `highland_account` shows who is signed in, the simulation credit, and where each kind of sim runs.
 - A rented machine costs the user money. It runs only when their dashboard setting is Rented, or when Scotty asks
   them and they say yes. Your `where: rented` alone never rents. Pass it only after the user has said they want a

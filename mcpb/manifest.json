@@ -1,0 +1,30 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/dist/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "scotty",
+  "display_name": "Scotty",
+  "version": "0.35.1",
+  "description": "Engineering agent: design checks, piece-by-piece Blender assembly, sims, and Highland's instant machining price",
+  "long_description": "Scotty checks designs lead by lead, builds them part by part in Blender, runs airflow, stress, drop, heat, antenna and flight sims on your computer (or on a machine Highland rents, only when you say so), and prices machined parts with Highland's own quote engine. Everything runs on your computer and is free. For your Highland account (sending quotes, rented sims), Scotty opens your browser: click Approve on highlandmetal.ca and it carries on.",
+  "author": { "name": "Highland", "url": "https://highlandmetal.ca" },
+  "homepage": "https://highlandmetal.ca/scotty",
+  "documentation": "https://github.com/Highlandmetal/scotty#readme",
+  "support": "https://github.com/Highlandmetal/scotty/issues",
+  "repository": { "type": "git", "url": "https://github.com/Highlandmetal/scotty" },
+  "license": "Apache-2.0",
+  "keywords": ["engineering", "cad", "simulation", "blender", "machining"],
+  "server": {
+    "type": "uv",
+    "entry_point": "server/main.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "server/main.py"]
+    }
+  },
+  "tools_generated": true,
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "python": ">=3.10" }
+  },
+  "privacy_policies": ["https://highlandmetal.ca/privacy"]
+}
