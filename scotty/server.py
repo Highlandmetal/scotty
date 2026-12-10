@@ -610,6 +610,30 @@ def fatigue_check(parts: list[dict], spectrum: list[dict] | None = None, vibrati
     return fatigue.check(parts, spectrum, vibration, reliability, life_hours_required)
 
 
+@mcp.tool(annotations=ToolAnnotations(title="FMEA table", read_only_hint=True))
+@recorded
+def fmea(design_path: str, results: list[dict | str] | None = None) -> dict:
+    """A design FMEA from what is known: one row per check finding (check_design run now, plus the findings of any
+    results given: other tools' results or their run records' paths) and one per part no finding names (a made part
+    breaking, a bought part failing, screws backing out), each with failure mode, effect, cause, severity, occurrence
+    and detection (1-10), RPN and action, ranked by RPN. The scores are suggestions for the engineer to edit: edits go
+    in design.json under fmea: {row id: {S, O, D, action}} and are kept."""
+    from . import audit
+    return audit.fmea(design_path, results)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Requirements against their proof", read_only_hint=True))
+@recorded
+def requirements_report(design_path: str, records_dir: str = "") -> dict:
+    """Each requirement in design.json (must_keep features one by one, mass_limit_g, cost_limit, cg_mm, drop,
+    compass_limit_ut, max_free_span_mm, hot_clear_mm, and any other) against the run record that proves it: pass,
+    fail or unproven, with the tool and the record's file name. Only a record of this exact design.json (same sha256)
+    counts; check_design is run now when it has none. records_dir: where the records are (default: the design's
+    records folder, or SCOTTY_RECORDS)."""
+    from . import audit
+    return audit.requirements_report(design_path, records_dir)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))
 def screen_makers(design_path: str, refresh: bool = False) -> dict:
     """Screen every bought part's maker (and its maker_group: parent, brands) against the US, Canadian, EU and UK

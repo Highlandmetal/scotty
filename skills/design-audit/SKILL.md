@@ -41,12 +41,16 @@ Run this after every revision without being asked. Change nothing during an audi
    - Every moving part has a hard stop at each end of its travel. Check which way the loads push it: past the stop or
      back. Sweep its travel for what it hits (the quad's wings reached the props past 103 degrees).
    - A lock or latch needs a positive hold: preload, not friction alone.
+   - Anything that vibrates or flexes every flight (arms, mounts, clips, props' hubs) gets a fatigue check, not only a
+     static one: `fatigue_check` on its `stress_and_modes` result, with the hours from `vibration_check`'s orders.
 8. **Claims.** Each headline number from one run, and claims that share a resource checked together: a sprint that
    uses the whole pack and a range that uses the whole pack are not both true. The README, the parts list and the code
    give the same numbers, or the stale one is a finding.
 9. **For fast or heavy things:** the energy at top speed against an injury (about 80 J), what the failsafe does (a
    self-levelling failsafe zooms a tail-sitter hundreds of metres), and the flying rules at its mass.
 10. **Requirements.** Read the sheet again. Is every `must_keep` still there? Is it still for the right user?
+    Run `requirements_report`: each requirement against the record that proves it. Unproven is not a pass; say which
+    run would prove it.
 
 ## The simplify pass
 
@@ -59,6 +63,18 @@ For each of these, give the three best changes with what each saves and what it 
 - one part doing two jobs.
 
 State the trade plainly: grams, cost, part count, performance lost. Never trade away a required feature.
+
+## FMEA
+
+After the checks, run `fmea` with the results the audit produced (their run records' paths): one row per finding and
+one per part nothing has checked, each with its failure mode, effect, cause, severity (S), occurrence (O), detection
+(D) and RPN = S x O x D, ranked. The scores are a first guess from the finding's level, not a judgement:
+
+- Read every row with S 8 or more first, whatever its RPN: a rare way to hurt someone outranks a common nuisance.
+- Change any score you can argue better, and say why in the action. Edits go in `design.json` under `fmea`
+  (`{"servo:screws_loosen": {"D": 2, "action": "Loctite 243, torque stripe"}}`) so the next run keeps them.
+- A part no result names gets a high D on purpose: nothing has looked. The fix is a check, not a lower number.
+- Put the top rows in the report under the heading their finding belongs to, with their RPN.
 
 ## The report
 
