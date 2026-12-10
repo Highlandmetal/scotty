@@ -210,7 +210,8 @@ You need [uv](https://docs.astral.sh/uv/) and, for the assembly step, [Blender](
 **Claude Code** (terminal, VS Code extension, desktop app):
 
 ```sh
-claude plugin install scotty --marketplace Highlandmetal/scotty
+claude plugin marketplace add Highlandmetal/scotty
+claude plugin install scotty@highland
 ```
 
 **Any other tool that takes an MCP server** (Claude Desktop, Codex, VS Code with Copilot, Cursor, Gemini CLI, the

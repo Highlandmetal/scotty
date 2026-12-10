@@ -25,7 +25,8 @@ can't ask, sign in with `scotty login` in a terminal, and set rented runs to **R
 The plugin brings the skills and agents too:
 
 ```sh
-claude plugin install scotty --marketplace Highlandmetal/scotty
+claude plugin marketplace add Highlandmetal/scotty
+claude plugin install scotty@highland
 ```
 
 Or just the server, for one project (`.mcp.json`, shared with the repo):
