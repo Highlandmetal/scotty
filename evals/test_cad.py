@@ -1,0 +1,146 @@
+"""build_cad and make_drawing on a bracket written here: an L of 8 mm plate with four Ø6.6 holes. Never a real user's
+CAD. The first run makes ~/.cache/scotty/cad with uv (build123d, matplotlib)."""
+import json
+import math
+import shutil
+import time
+import xml.etree.ElementTree as ET
+
+import pytest
+
+from scotty import server
+from scotty.drop_sim import read_stl
+
+pytestmark = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")
+
+BRACKET = """
+from build123d import *
+w = params.get("width", 80)
+d, t, hole = 50, 8, 6.6
+with BuildPart() as bracket:
+    Box(w, d, t, align=(Align.MIN, Align.MIN, Align.MIN))
+    with Locations((0, d - t, 0)):
+        Box(w, t, 40, align=(Align.MIN, Align.MIN, Align.MIN))
+    with Locations((w / 2, (d - t) / 2, t)):
+        with GridLocations(w - 24, d - t - 20, 2, 2):
+            Hole(hole / 2)
+parts = {"bracket": bracket}
+"""
+
+
+def volume(w):
+    return w * 50 * 8 + w * 8 * 32 - 4 * math.pi * 3.3 ** 2 * 8
+
+
+def script(tmp_path, text, name="part.py"):
+    p = tmp_path / name
+    p.write_text(text)
+    return str(p)
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    tmp = tmp_path_factory.mktemp("cad")
+    out = tmp / "bracket"
+    r = server.build_cad(script(tmp, BRACKET, "bracket.py"), str(out), material="6061-T6")
+    return tmp, out, r
+
+
+def test_build_writes_step_stl_and_design(built):
+    _, out, r = built
+    assert "error" not in r, r
+    p = r["parts"][0]
+    assert p["id"] == "bracket" and p["volume_mm3"] == pytest.approx(volume(80), rel=1e-6)
+    assert p["box_mm"] == [[0, 0, 0], [80, 50, 40]]
+    assert p["mass_g"] == pytest.approx(volume(80) * 2700e-6, rel=1e-4)
+    step = (out / "cad" / "bracket.step").read_text()
+    assert step.startswith("ISO-10303-21") and "MANIFOLD_SOLID_BREP" in step
+    t = read_stl(out / "stl" / "bracket.stl")
+    import numpy as np
+    assert np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6 == pytest.approx(volume(80), rel=0.01)
+    d = json.loads((out / "design.json").read_text())
+    assert {"id": "bracket", "cad": "cad/bracket.step", "mesh": "stl/bracket.stl", "material": "6061-T6",
+            "mass_g": p["mass_g"]}.items() <= d["parts"][0].items()
+
+
+def test_params_edit_the_part_in_place(built):
+    tmp, out, _ = built
+    d = json.loads((out / "design.json").read_text())
+    d["parts"][0]["held_by"] = [{"to": "frame", "how": "screw", "count": 4}]       # the agent's own fields stay
+    (out / "design.json").write_text(json.dumps(d))
+    r = server.build_cad(str(tmp / "bracket.py"), str(out), params={"width": 100})
+    assert "error" not in r, r
+    assert r["parts"][0]["volume_mm3"] == pytest.approx(volume(100), rel=1e-6)
+    d = json.loads((out / "design.json").read_text())
+    assert len(d["parts"]) == 1
+    p = d["parts"][0]
+    assert p["params"] == {"width": 100} and p["held_by"][0]["count"] == 4
+    assert p["material"] == "6061-T6" and p["mass_g"] == pytest.approx(volume(100) * 2700e-6, rel=1e-4)
+    server.build_cad(str(tmp / "bracket.py"), str(out))                             # back to 80 for the drawing
+
+
+def test_drawing_has_views_dims_datums_and_frames(built):
+    _, out, _ = built
+    r = server.make_drawing(str(out / "cad" / "bracket.step"), str(out / "design.json"))
+    assert "error" not in r, r
+    for ext in ("svg", "pdf", "png"):
+        assert (out / "drawings" / f"bracket.{ext}").stat().st_size > 1000
+    assert (out / "drawings" / "bracket.pdf").read_bytes().startswith(b"%PDF")
+    root = ET.parse(out / "drawings" / "bracket.svg").getroot()
+    ids = [g.get("id") or "" for g in root.iter("{http://www.w3.org/2000/svg}g")]
+    text = lambda gid: "".join(next(g for g in root.iter("{http://www.w3.org/2000/svg}g") if g.get("id") == gid).itertext()).strip()
+    for v in ("front", "top", "right", "iso"):
+        assert any(i.startswith(f"visible-{v}-") for i in ids), v
+    assert any(i.startswith("hidden-front-") for i in ids)            # the holes, dashed, in the front view
+    dims = [text(i) for i in ids if i.startswith("dim-")]
+    assert len(dims) >= 8 and {"80", "50", "40", "8", "12", "68"} <= set(dims), dims
+    assert {i for i in ids if i.startswith("datum-")} == {"datum-A", "datum-B", "datum-C"}
+    assert [text(i) for i in ids if i.startswith("hole-")] == ["4× Ø6.6 THRU"]
+    fcf = {i.split("-")[1]: text(i) for i in ids if i.startswith("fcf-")}
+    assert fcf == {"position": "Ø0.6", "flatness": "0.2"}            # ISO 2768-mK: ±0.3 at 80 mm; K flatness 0.2
+    assert r["datums"][0]["normal"] == [0, 0, -1] and r["datums"][0]["name"] == "A"     # the base's underside
+    assert text("title-material") == "6061-T6" and text("title-tolerance") == "ISO 2768-mK"
+
+
+def test_drawing_takes_tolerances_from_the_stacks(built, tmp_path):
+    _, out, _ = built
+    d = json.loads((out / "design.json").read_text())
+    d["stacks"] = [{"id": "bolt_fit", "dims": [{"name": "hole spacing", "part": "bracket", "nom": 56, "tol": 0.05},
+                                               {"name": "frame spacing", "part": "frame", "nom": 56, "tol": 0.01}], "max": 0.4}]
+    (tmp_path / "design.json").write_text(json.dumps(d))
+    r = server.make_drawing(str(out / "cad" / "bracket.step"), str(tmp_path / "design.json"), out_dir=str(tmp_path))
+    assert {f["kind"]: f["tol_mm"] for f in r["fcfs"]} == {"position": 0.1, "flatness": 0.05}
+
+
+def test_a_bad_script_says_its_line(tmp_path):
+    r = server.build_cad(script(tmp_path, "from build123d import *\n\nb = Box(10, 10)\nparts = {'b': b}\n"))
+    assert r["line"] == 3 and r["code"] == "b = Box(10, 10)" and "TypeError" in r["error"]
+    r = server.build_cad(script(tmp_path, "x = (\n", "syntax.py"))
+    assert "SyntaxError" in r["error"] and r["line"] == 1
+    r = server.build_cad(script(tmp_path, "from build123d import *\nb = Box(1, 1, 1)\n", "noparts.py"))
+    assert "parts = {id: shape}" in r["error"]
+
+
+def test_a_script_past_its_time_is_stopped(tmp_path):
+    t0 = time.time()
+    r = server.build_cad(script(tmp_path, "import time\ntime.sleep(600)\n"), timeout_s=20)
+    assert "ran past 20 s" in r["error"] and time.time() - t0 < 60
+
+
+def test_no_network(tmp_path):
+    r = server.build_cad(script(tmp_path, "import socket\nsocket.create_connection(('example.com', 80), timeout=5)\n"))
+    assert "PermissionError" in r["error"] and r["line"] == 2
+
+
+def test_no_writes_outside_the_output_folder(tmp_path):
+    bad = tmp_path / "outside.txt"
+    for code in (f"open({str(bad)!r}, 'w').write('x')", f"import pathlib\npathlib.Path({str(bad)!r}).write_text('x')",
+                 f"import os\nos.close(os.open({str(bad)!r}, os.O_CREAT | os.O_WRONLY))",
+                 "import subprocess\nsubprocess.run(['touch', " + repr(str(bad)) + "])"):
+        r = server.build_cad(script(tmp_path, code), str(tmp_path / "out"))
+        assert "PermissionError" in r["error"], (code, r)
+        assert not bad.exists()
+    # inside it is fine
+    r = server.build_cad(script(tmp_path, "open('note.txt', 'w').write('x')\nfrom build123d import Box\n"
+                                          "parts = {'b': Box(1, 2, 3)}\n"), str(tmp_path / "out"))
+    assert "error" not in r and (tmp_path / "out" / "note.txt").exists()

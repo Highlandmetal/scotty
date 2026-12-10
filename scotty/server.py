@@ -529,6 +529,44 @@ def import_step(step: str, out_dir: str = "", material: str | float | dict | Non
     return step_import.run(step, out_dir, material)
 
 
+from . import cad  # noqa: E402 (here, with its tools, so the tools other branches add merge cleanly)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Build or edit CAD from a build123d script", read_only_hint=False,
+                                      destructive_hint=False, open_world_hint=False))
+@recorded
+def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, material: str | float | dict | None = None,
+              timeout_s: float = 120, memory_mb: int = 4096) -> dict:
+    """Make or change parts from a build123d script: CODE YOU WRITE, run on this computer. Write a .py that sets
+    parts = {id: shape} (a build123d Part, Solid or BuildPart each) and reads every size it may change from params
+    (w = params.get("width", 80)). Each part goes to out_dir/cad/<id>.step and stl/<id>.stl, and into out_dir/design.json
+    (id, cad, mesh, volume, material and mass_g from the volume; fields already there, like held_by, are kept).
+    Edit: call again with params={"width": 100}: only those values change, the script stays as written.
+    out_dir: the folder written (beside the script, named for it, if left out). material: 6061-T6, 7075-T6, Ti-6Al-4V,
+    304 stainless, PLA, PETG, or a density in kg/m3, for every part; or {part id: one, "*": the rest}; else a part keeps
+    the material design.json gives it. The script runs in a separate process, cwd out_dir, stopped after timeout_s;
+    sockets, starting programs, ctypes and writes outside out_dir are refused (a Python audit hook; on macOS
+    sandbox-exec too, on Linux unshare -rn and a memory cap of memory_mb). Returns each part's volume, bounding box and
+    mass, or the error with the script's line. The first run fetches build123d (through uv)."""
+    return cad.build(script_path, out_dir, params, material, timeout_s, memory_mb)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Make a part's drawing", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=False))
+@recorded
+def make_drawing(step: str, design_path: str = "", part: str = "", out_dir: str = "") -> dict:
+    """A dimensioned 2D drawing of one part's STEP for the machinist: A3, third angle, front, top and right views
+    (hidden lines dashed) and an iso view; baseline sizes from the datums to each flat face, hole callouts (count, Ø,
+    THRU or depth), datum features A, B, C on the largest flat faces square to each other, flatness on A, position at
+    MMC on each hole pattern with basic sizes locating it, and a title block (part, material, mass, mm, scale,
+    tolerance class). SVG, PDF and PNG in out_dir (the design's drawings/ folder if left out). design_path and part (its
+    id; the STEP's name if left out) give the title block and tolerances: the part's or requirements' tolerance_class
+    (ISO 2768-mK by default), and the tightest tol of the design's stacks dims that name this part ("part": id), else
+    the general tolerance. Look at the PNG before sending it. The GD&T is a starting point an engineer checks; no
+    assembly drawings yet."""
+    return cad.draw(step, design_path, part, out_dir)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="A part's faces", read_only_hint=True, open_world_hint=True))
 @recorded
 def part_faces(step: str) -> dict:
