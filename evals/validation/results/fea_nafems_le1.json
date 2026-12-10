@@ -1,0 +1,45 @@
+{
+ "case": "fea_nafems_le1",
+ "rows": [
+  {
+   "quantity": "sigma_yy at D (MPa)",
+   "published": 92.7,
+   "scotty": 92.73,
+   "error_pct": 0.03
+  }
+ ],
+ "runtime_s": 35.2,
+ "commit": "8de0579",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "levels": [
+  {
+   "mesh_mm": 100.0,
+   "nodes": 9210,
+   "elements": 4467,
+   "syy_D": 91.93,
+   "seconds": 1.5
+  },
+  {
+   "mesh_mm": 66.7,
+   "nodes": 19408,
+   "elements": 9539,
+   "syy_D": 92.58,
+   "seconds": 2.8
+  },
+  {
+   "mesh_mm": 44.4,
+   "nodes": 43423,
+   "elements": 21761,
+   "syy_D": 92.76,
+   "seconds": 7.1
+  },
+  {
+   "mesh_mm": 29.6,
+   "nodes": 118560,
+   "elements": 65571,
+   "syy_D": 92.73,
+   "seconds": 23.6
+  }
+ ]
+}

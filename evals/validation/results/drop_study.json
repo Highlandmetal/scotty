@@ -1,0 +1,27 @@
+{
+ "case": "drop_study",
+ "rows": [
+  {
+   "quantity": "flat hit, peak force (N)",
+   "published": 7411.9,
+   "scotty": 7421,
+   "error_pct": 0.12
+  },
+  {
+   "quantity": "edge hit that turns and slides, peak force (N)",
+   "published": 3816.5,
+   "scotty": 3795,
+   "error_pct": -0.56
+  },
+  {
+   "quantity": "slab on turf, peak force (N)",
+   "published": 3000.0,
+   "scotty": 3001,
+   "error_pct": 0.03
+  }
+ ],
+ "runtime_s": 31.5,
+ "commit": "b4d783e",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09"
+}

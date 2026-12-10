@@ -1,0 +1,66 @@
+{
+ "case": "airflow_sphere",
+ "rows": [
+  {
+   "quantity": "Cd (finest mesh)",
+   "published": 0.47,
+   "scotty": 0.2499,
+   "error_pct": -46.83
+  }
+ ],
+ "runtime_s": 4368.7,
+ "commit": "dd32f38",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "levels": [
+  {
+   "level": "coarse/check",
+   "cells": 44984,
+   "cd": 0.1803,
+   "iterations": 600,
+   "drag_spread_pct": 15.51
+  },
+  {
+   "level": "coarse/asked",
+   "cells": 92069,
+   "cd": 0.1999,
+   "iterations": 600,
+   "drag_spread_pct": 10.28,
+   "minutes": 2.4,
+   "y_plus": {
+    "min": 1.8,
+    "max": 32.8,
+    "average": 21.5
+   },
+   "settled": {
+    "iterations": 600,
+    "drag_spread_pct": 10.28
+   }
+  },
+  {
+   "level": "fine/check",
+   "cells": 382224,
+   "cd": 0.2332,
+   "iterations": 600,
+   "drag_spread_pct": 20.41
+  },
+  {
+   "level": "fine/asked",
+   "cells": 2110313,
+   "cd": 0.2499,
+   "iterations": 600,
+   "drag_spread_pct": 5.41,
+   "minutes": 70.4,
+   "y_plus": {
+    "min": 0.2,
+    "max": 9.4,
+    "average": 6.0
+   },
+   "settled": {
+    "iterations": 600,
+    "drag_spread_pct": 5.41
+   }
+  }
+ ],
+ "re": 133333
+}

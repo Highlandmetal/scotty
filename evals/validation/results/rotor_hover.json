@@ -1,0 +1,99 @@
+{
+ "case": "rotor_hover",
+ "rows": [
+  {
+   "quantity": "APC 10x5 at 3093 rpm: CT",
+   "published": 0.0937,
+   "scotty": 0.0921,
+   "error_pct": -1.71
+  },
+  {
+   "quantity": "APC 10x5 at 3093 rpm: CP",
+   "published": 0.0371,
+   "scotty": 0.0351,
+   "error_pct": -5.39
+  },
+  {
+   "quantity": "APC 10x5 at 5025 rpm: CT",
+   "published": 0.0964,
+   "scotty": 0.0995,
+   "error_pct": 3.22
+  },
+  {
+   "quantity": "APC 10x5 at 5025 rpm: CP",
+   "published": 0.0369,
+   "scotty": 0.0346,
+   "error_pct": -6.23
+  },
+  {
+   "quantity": "APC 10x5 at 6708 rpm: CT",
+   "published": 0.0994,
+   "scotty": 0.1021,
+   "error_pct": 2.72
+  },
+  {
+   "quantity": "APC 10x5 at 6708 rpm: CP",
+   "published": 0.0379,
+   "scotty": 0.0344,
+   "error_pct": -9.23
+  },
+  {
+   "quantity": "DA4002 5x3.75 at 3060 rpm: CT",
+   "published": 0.1225,
+   "scotty": 0.1082,
+   "error_pct": -11.67
+  },
+  {
+   "quantity": "DA4002 5x3.75 at 3060 rpm: CP",
+   "published": 0.0934,
+   "scotty": 0.0761,
+   "error_pct": -18.52
+  },
+  {
+   "quantity": "DA4002 5x3.75 at 4967 rpm: CT",
+   "published": 0.1248,
+   "scotty": 0.1198,
+   "error_pct": -4.01
+  },
+  {
+   "quantity": "DA4002 5x3.75 at 4967 rpm: CP",
+   "published": 0.0905,
+   "scotty": 0.0745,
+   "error_pct": -17.68
+  },
+  {
+   "quantity": "DA4002 5x3.75 at 6913 rpm: CT",
+   "published": 0.1296,
+   "scotty": 0.1324,
+   "error_pct": 2.16
+  },
+  {
+   "quantity": "DA4002 5x3.75 at 6913 rpm: CP",
+   "published": 0.0893,
+   "scotty": 0.0736,
+   "error_pct": -17.58
+  },
+  {
+   "quantity": "BPM figure 12a: largest deviation over 51 points (dB)",
+   "published": 0,
+   "scotty": 0.52,
+   "error_pct": null
+  },
+  {
+   "quantity": "BPM figure 45a: largest deviation over 48 points (dB)",
+   "published": 0,
+   "scotty": 0.95,
+   "error_pct": null
+  },
+  {
+   "quantity": "BPM figure 54a: largest deviation over 12 points (dB)",
+   "published": 0,
+   "scotty": 0.94,
+   "error_pct": null
+  }
+ ],
+ "runtime_s": 3.7,
+ "commit": "dd32f38",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09"
+}

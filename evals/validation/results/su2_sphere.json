@@ -1,0 +1,65 @@
+{
+ "case": "su2_sphere",
+ "rows": [
+  {
+   "quantity": "stagnation pressure coefficient",
+   "published": 1.0641,
+   "scotty": 1.0509,
+   "error_pct": -1.24
+  },
+  {
+   "quantity": "pressure drag coefficient (exact: 0)",
+   "published": 0,
+   "scotty": -0.00467,
+   "error_pct": null
+  }
+ ],
+ "runtime_s": 2407.2,
+ "commit": "dd32f38",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "levels": [
+  {
+   "level": "coarse/check",
+   "cells": 52044,
+   "cp0": 1.024,
+   "pressure_cd": 0.0133,
+   "top_surface_mach": 0.774,
+   "iterations": 52
+  },
+  {
+   "level": "coarse/asked",
+   "cells": 81284,
+   "cp0": 1.0298,
+   "pressure_cd": 0.00393,
+   "top_surface_mach": 0.802,
+   "iterations": 425,
+   "minutes": 5.5,
+   "findings": [
+    "not_settled",
+    "mesh_unsettled"
+   ]
+  },
+  {
+   "level": "fine/check",
+   "cells": 139101,
+   "cp0": 1.0374,
+   "pressure_cd": -0.00198,
+   "top_surface_mach": 0.806,
+   "iterations": 483
+  },
+  {
+   "level": "fine/asked",
+   "cells": 259846,
+   "cp0": 1.0509,
+   "pressure_cd": -0.00467,
+   "top_surface_mach": 0.821,
+   "iterations": 785,
+   "minutes": 34.6,
+   "findings": [
+    "not_settled",
+    "mesh_unsettled"
+   ]
+  }
+ ]
+}

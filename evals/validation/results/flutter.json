@@ -1,0 +1,115 @@
+{
+ "case": "flutter",
+ "rows": [
+  {
+   "quantity": "Goland: flutter speed (m/s)",
+   "published": 137.0,
+   "scotty": 138.7,
+   "error_pct": 1.24
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 4, Mach 0.338: flutter speed (m/s)",
+   "published": 116.9,
+   "scotty": 92.7,
+   "error_pct": -20.67
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 4, Mach 0.338: flutter frequency (Hz)",
+   "published": 21.88,
+   "scotty": 21.44,
+   "error_pct": -2.03
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 3, Mach 0.499: flutter speed (m/s)",
+   "published": 172.5,
+   "scotty": 138.6,
+   "error_pct": -19.63
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 3, Mach 0.499: flutter frequency (Hz)",
+   "published": 20.39,
+   "scotty": 20.02,
+   "error_pct": -1.8
+  }
+ ],
+ "runtime_s": 1.0,
+ "commit": "61e271e",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "goland": {
+  "flutter_ms": 138.7,
+  "flutter_Hz": 10.71,
+  "bend_Hz": 7.88,
+  "torsion_Hz": 12.99,
+  "span_m": 6.096,
+  "mass_kg": 217.688,
+  "EI_root_Nm2": 9770000.0,
+  "GJ_root_Nm2": 987000.0,
+  "fitted_to_frequencies": []
+ },
+ "goland_strips": [
+  {
+   "strips": 21,
+   "flutter_ms": 138.64,
+   "flutter_hz": 10.7
+  },
+  {
+   "strips": 61,
+   "flutter_ms": 138.71,
+   "flutter_hz": 10.71
+  },
+  {
+   "strips": 181,
+   "flutter_ms": 138.72,
+   "flutter_hz": 10.71
+  }
+ ],
+ "agard": [
+  {
+   "model": 4,
+   "mach": 0.338,
+   "rho": 1.139,
+   "measured_ms": 116.9,
+   "measured_hz": 21.88,
+   "scotty": {
+    "flutter_ms": 92.7,
+    "flutter_Hz": 21.44,
+    "bend_Hz": 9.8,
+    "torsion_Hz": 39.07,
+    "span_m": 1.112,
+    "mass_kg": 1.772,
+    "EI_root_Nm2": 815.9524,
+    "GJ_root_Nm2": 621.9888,
+    "fitted_to_frequencies": [
+     "EI",
+     "GJ"
+    ]
+   }
+  },
+  {
+   "model": 3,
+   "mach": 0.499,
+   "rho": 0.4278,
+   "measured_ms": 172.5,
+   "measured_hz": 20.39,
+   "scotty": {
+    "flutter_ms": 138.6,
+    "flutter_Hz": 20.02,
+    "bend_Hz": 9.6,
+    "torsion_Hz": 38.09,
+    "span_m": 1.112,
+    "mass_kg": 1.863,
+    "EI_root_Nm2": 823.0305,
+    "GJ_root_Nm2": 621.4103,
+    "fitted_to_frequencies": [
+     "EI",
+     "GJ"
+    ]
+   }
+  }
+ ],
+ "section": {
+  "cg_frac": 0.4467,
+  "r_cg_frac": 0.2284
+ }
+}

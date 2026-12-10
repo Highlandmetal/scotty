@@ -1,0 +1,36 @@
+{
+ "case": "ducted_rotor",
+ "rows": [
+  {
+   "quantity": "blades' share of the thrust",
+   "published": 0.4677,
+   "scotty": 0.4697,
+   "error_pct": 0.44
+  },
+  {
+   "quantity": "power against the same blades open (ideal 1/sqrt(2 sigma); real open rotors lose more)",
+   "published": 0.684,
+   "scotty": 0.605,
+   "error_pct": null
+  }
+ ],
+ "runtime_s": 159.1,
+ "commit": "efadae6",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "hover": {
+  "rpm": 3860,
+  "thrust_g": 1500.1,
+  "shaft_W": 106.53,
+  "rotor_g": 704.6,
+  "duct_g": 758.7,
+  "hub_g": 36.7,
+  "converged": true,
+  "fm": 1.227,
+  "open_rotor": {
+   "rpm": 4334,
+   "shaft_W": 176.13
+  },
+  "power_vs_open": 0.605
+ }
+}

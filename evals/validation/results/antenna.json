@@ -1,0 +1,134 @@
+{
+ "case": "antenna",
+ "rows": [
+  {
+   "quantity": "915 MHz: directivity (dBi)",
+   "published": 2.15,
+   "scotty": 2.159,
+   "error_pct": null,
+   "difference_dB": 0.01
+  },
+  {
+   "quantity": "915 MHz: input resistance at half a wavelength (ohm)",
+   "published": 73.1,
+   "scotty": 75.6,
+   "error_pct": 3.42
+  },
+  {
+   "quantity": "915 MHz: resonance (MHz), expected a few % below",
+   "published": 915,
+   "scotty": 901.7,
+   "error_pct": null,
+   "shift_pct": -1.45
+  },
+  {
+   "quantity": "2400 MHz: directivity (dBi)",
+   "published": 2.15,
+   "scotty": 2.167,
+   "error_pct": null,
+   "difference_dB": 0.02
+  },
+  {
+   "quantity": "2400 MHz: input resistance at half a wavelength (ohm)",
+   "published": 73.1,
+   "scotty": 77.4,
+   "error_pct": 5.88
+  },
+  {
+   "quantity": "2400 MHz: resonance (MHz), expected a few % below",
+   "published": 2400,
+   "scotty": 2350.0,
+   "error_pct": null,
+   "shift_pct": -2.08
+  },
+  {
+   "quantity": "5800 MHz: directivity (dBi)",
+   "published": 2.15,
+   "scotty": 2.168,
+   "error_pct": null,
+   "difference_dB": 0.02
+  },
+  {
+   "quantity": "5800 MHz: input resistance at half a wavelength (ohm)",
+   "published": 73.1,
+   "scotty": 77.4,
+   "error_pct": 5.88
+  },
+  {
+   "quantity": "5800 MHz: resonance (MHz), expected a few % below",
+   "published": 5800,
+   "scotty": 5678.5,
+   "error_pct": null,
+   "shift_pct": -2.09
+  }
+ ],
+ "runtime_s": 46.6,
+ "commit": "efadae6",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "runs": [
+  {
+   "freq_MHz": 915,
+   "cells": 58870,
+   "run_s": 7,
+   "f_res_MHz": 901.7,
+   "best_match_MHz": 902.2,
+   "s11_dB": -26.19,
+   "Zin_ohm": [
+    75.6,
+    6.8
+   ],
+   "eta_rad": 0.998,
+   "eta_tot": 0.996,
+   "Dmax_dBi": 2.159,
+   "horizon_dBi": 2.046,
+   "horizon_worst_dBi": 2.031,
+   "worst_at_deg": 220.0,
+   "sky_dBi": 0.107,
+   "coupling_dB": {},
+   "seconds": 22.2
+  },
+  {
+   "freq_MHz": 2400,
+   "cells": 42891,
+   "run_s": 3,
+   "f_res_MHz": 2350.0,
+   "best_match_MHz": 2349.6,
+   "s11_dB": -22.91,
+   "Zin_ohm": [
+    77.4,
+    9.9
+   ],
+   "eta_rad": 0.999,
+   "eta_tot": 0.994,
+   "Dmax_dBi": 2.167,
+   "horizon_dBi": 2.044,
+   "horizon_worst_dBi": 2.029,
+   "worst_at_deg": 130.0,
+   "sky_dBi": 0.096,
+   "coupling_dB": {},
+   "seconds": 12.2
+  },
+  {
+   "freq_MHz": 5800,
+   "cells": 42050,
+   "run_s": 1,
+   "f_res_MHz": 5678.5,
+   "best_match_MHz": 5678.2,
+   "s11_dB": -22.87,
+   "Zin_ohm": [
+    77.4,
+    9.9
+   ],
+   "eta_rad": 0.999,
+   "eta_tot": 0.994,
+   "Dmax_dBi": 2.168,
+   "horizon_dBi": 2.047,
+   "horizon_worst_dBi": 2.032,
+   "worst_at_deg": 40.0,
+   "sky_dBi": 0.099,
+   "coupling_dB": {},
+   "seconds": 12.2
+  }
+ ]
+}
