@@ -11,12 +11,12 @@ the proof that the numbers are right, support, and tools built for them.
 | Their parts are STEP files from CATIA, NX, SolidWorks | `import_step`: a STEP assembly becomes a design file plus meshes | Started |
 | Controlled data can't leave the building (ITAR, Controlled Goods, nuclear export rules) | Offline mode: fetch every solver once, then a switch that refuses any network call | Started |
 | Results need to be evidence | A run record beside every result: inputs, file hashes, Scotty and solver versions, settings | Started |
-| Company IT won't install Blender | The sims lay out the parts in numpy when there is no Blender assembly; Blender stays for pictures and build checks | Started |
+| Company IT won't install Blender | Blender stays: it runs headless on a virtual machine. Hosted users: ours (a rented `assemble` job). Controlled work: the customer's own VM, with Blender's portable Linux build in the offline bundle | Started |
 | Nuclear needs neutronics, thermal-hydraulics, shielding, seismic | OpenMC and friends, only after one or two nuclear firms say they would pay | Waiting on buyer calls |
 
 ## Phases
 
-1. **Ready to show (this work).** The five fixes above, merged and tested on Linux, Mac and Windows.
+1. **Ready to show (this work).** The fixes above, merged and tested on Linux, Mac and Windows.
    - Exit: a fresh offline install runs a STEP assembly through stress, airflow and flutter, and every result has a run
      record.
    - Exit: `docs/validation.md` covers every tool.
