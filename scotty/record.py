@@ -17,7 +17,7 @@ from importlib import metadata
 from pathlib import Path
 
 PINS = ("PKGS", "BUILD_PKGS", "VERSION", "AP_TAG", "OC_TAG", "OPENEMS_REF", "NEURALFOIL", "JULIACALL", "DUCTAPE",
-        "JULIA", "OCCT", "PY", "GMSH", "KERNELS")
+        "JULIA", "OCCT", "PY", "GMSH", "KERNELS", "AP_COMMIT", "SHA", "AP_SHA", "OC_SHA")
 NOTE = "Scotty's results support an engineer's decision; they do not replace one."
 
 

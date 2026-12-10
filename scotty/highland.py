@@ -13,7 +13,6 @@ import http.cookiejar
 import json
 import os
 import subprocess
-import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -70,10 +69,12 @@ class Site:
             return r.status
 
 
-def fetch(url):
+def fetch(url, limit=None):
+    """The body, or None when it is over limit bytes."""
     req = urllib.request.Request(url, headers={"User-Agent": AGENT})
     with urllib.request.urlopen(req, timeout=60) as r:
-        return r.read()
+        data = r.read() if limit is None else r.read(limit + 1)
+    return None if limit is not None and len(data) > limit else data
 
 
 def engine():
@@ -81,8 +82,8 @@ def engine():
     local = os.environ.get("SCOTTY_SITE_DIR")
     if local:
         return Path(local) / "quote-engine.js"
-    f = Path(tempfile.gettempdir()) / "scotty_site" / "quote-engine.js"
-    f.parent.mkdir(exist_ok=True)
+    f = Path.home() / ".cache" / "scotty" / "site" / "quote-engine.js"    # the user's own folder, not a shared temp one
+    f.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     f.write_bytes(fetch(SITE + "/quote-engine.js"))
     return f
 

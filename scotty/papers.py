@@ -21,7 +21,6 @@ import http.client
 import json
 import os
 import re
-import tempfile
 import time
 import urllib.error
 import urllib.parse
@@ -43,7 +42,7 @@ GAP = {"arxiv.org": 3.0, "api.semanticscholar.org": 1.1, "api.openalex.org": 0.1
 MAX_BYTES = 80_000_000
 MIN_WORDS = 800            # less is an abstract page, a cover sheet or a failed conversion
 MAX_WORDS = 8000           # one answer; longer papers are read a section at a time
-CACHE = Path(tempfile.gettempdir()) / "scotty_papers"
+CACHE = Path.home() / ".cache" / "scotty" / "papers"   # the user's own folder, not a shared temp one
 
 ARXIV_URL = re.compile(r"arxiv\.org/(?:abs|pdf|html)/(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?/\d{7})", re.I)
 ARXIV_DOI = re.compile(r"^10\.48550/arxiv\.(.+)$", re.I)
@@ -71,6 +70,31 @@ class Answer(NamedTuple):
 _last: dict[str, float] = {}
 
 
+def public(url) -> bool:
+    """http(s) to an address on the public internet: a paper link may not reach this machine, the local network or a
+    cloud's metadata address."""
+    import ipaddress
+    import socket
+    u = urllib.parse.urlsplit(url)
+    if u.scheme not in ("http", "https") or not u.hostname:
+        return False
+    try:
+        return all(ipaddress.ip_address(a[4][0].split("%")[0]).is_global for a in socket.getaddrinfo(u.hostname, None))
+    except (OSError, ValueError):
+        return False
+
+
+class PublicOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not public(newurl):
+            raise urllib.error.URLError(f"a redirect to {newurl} was refused: not a public address")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def opener():
+    return urllib.request.build_opener(PublicOnly)
+
+
 def get(url, params=None, headers=None, tries=3):
     """One GET, gently: a gap per host and a short backoff on 429 and 5xx. None when the host can't be reached."""
     import truststore                                  # the system's certificates, as quotes.py does
@@ -78,6 +102,8 @@ def get(url, params=None, headers=None, tries=3):
     if params:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode({k: v for k, v in params.items() if v is not None})
     host = urllib.parse.urlsplit(url).hostname or ""
+    if not public(url):
+        return None
     key = next((d for d in GAP if host == d or host.endswith("." + d)), host)
     for attempt in range(tries):
         wait = _last.get(key, -1e9) + GAP.get(key, 1.0) - time.monotonic()
@@ -85,7 +111,7 @@ def get(url, params=None, headers=None, tries=3):
             time.sleep(wait)
         req = urllib.request.Request(url, headers={"User-Agent": AGENT, **(headers or {})})
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
+            with opener().open(req, timeout=60) as r:
                 return Answer(r.status, r.headers.get("Content-Type", ""), r.read(MAX_BYTES), r.url)
         except urllib.error.HTTPError as e:
             if (e.code != 429 and e.code < 500) or attempt == tries - 1:
@@ -597,7 +623,7 @@ def read(paper, section=""):
     if not doc:
         doc = full_text(paper)
         if doc["md"] and doc["source"] != "file":           # a file on this computer is read again each time
-            CACHE.mkdir(mode=0o700, exist_ok=True)
+            CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
             key.write_text(json.dumps(doc))
     if not doc["md"]:
         return dict(error="No free full text could be read. If the user has the PDF (from a library, the publisher or "

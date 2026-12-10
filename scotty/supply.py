@@ -16,7 +16,7 @@ import csv
 import json
 import re
 import sys
-import tempfile
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -30,17 +30,19 @@ LISTS = {
     "uk": "https://sanctionslist.fcdo.gov.uk/docs/UK-Sanctions-List.csv",
 }
 KNOWN = ("DJI", "US Entity List")      # a party known to be listed: if it isn't found, a list's format changed
-CACHE = Path(tempfile.gettempdir()) / "scotty_lists"
+CACHE = Path.home() / ".cache" / "scotty" / "lists"   # the user's own folder: a shared temp folder could be planted
+MAX_AGE_DAYS = 7                                       # lists change weekly; older ones are fetched again
 
 
 def fetch(cache=CACHE, refresh=False):
     import truststore                                  # the system's certificates: Canada's site sends no intermediate
     truststore.inject_into_ssl()
-    cache.mkdir(parents=True, exist_ok=True)
+    cache.mkdir(parents=True, exist_ok=True, mode=0o700)
     paths = {}
     for k, url in LISTS.items():
         p = cache / k
-        if refresh or not p.exists() or p.stat().st_size < 100_000:
+        old = p.exists() and time.time() - p.stat().st_mtime > MAX_AGE_DAYS * 86400
+        if refresh or old or not p.exists() or p.stat().st_size < 100_000:
             req = urllib.request.Request(url, headers={"User-Agent": "scotty-list-screen"})
             with urllib.request.urlopen(req, timeout=180) as r:
                 p.write_bytes(r.read())
@@ -114,6 +116,7 @@ def screen_design(path, refresh=False):
                                                               for h in hs[:25]])
                         for mk, hs in hits.items() if hs},
                 clean=sorted(mk for mk, hs in hits.items() if not hs),
+                lists_age_days={k: round((time.time() - Path(p).stat().st_mtime) / 86400, 1) for k, p in fetch().items()},
                 not_covered="the US DoD 1260H list, the FCC Covered List, the UFLPA Entity List: check by hand; "
                             "and who owns each maker (give parts a maker_group)")
 

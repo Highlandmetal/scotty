@@ -11,13 +11,15 @@ from test_blender import box_stl, needs_blender
 
 @pytest.fixture
 def offline_on(monkeypatch):
-    saved = socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex
+    saved = socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex, socket.gethostbyname, socket.gethostbyname_ex, socket.socket.sendto, urllib.request.getproxies
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:3128")
     monkeypatch.setenv("SCOTTY_OFFLINE", "1")
     for k in offline.ENV:
         monkeypatch.delenv(k, raising=False)
     offline.guard()
     yield
-    socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex = saved
+    (socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex, socket.gethostbyname, socket.gethostbyname_ex,
+     socket.socket.sendto, urllib.request.getproxies) = saved
     del socket._scotty_offline
 
 
@@ -26,6 +28,11 @@ def test_offline_refuses_the_network_and_keeps_localhost(offline_on):
         urllib.request.urlopen("https://example.com", timeout=5)
     import os
     assert os.environ["UV_OFFLINE"] == "1" and os.environ["JULIA_PKG_OFFLINE"] == "true"
+    assert "HTTPS_PROXY" not in os.environ and urllib.request.getproxies() == {}     # no way out through a local proxy
+    with pytest.raises(OSError, match="offline"):
+        socket.gethostbyname("example.com")
+    with pytest.raises(OSError, match="offline"):
+        socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("8.8.8.8", 53))
     srv = socket.socket()
     srv.bind(("127.0.0.1", 0))
     srv.listen(1)
@@ -98,6 +105,9 @@ def test_mesh_outside_the_design_is_not_sent(tmp_path, monkeypatch):
     (tmp_path / "d" / "design.json").write_text(json.dumps(dict(parts=[dict(id="a", mesh="../a.stl")])))
     monkeypatch.setattr(assemble, "where", lambda pref: ("rented", "settings"))
     assert "outside" in server.assemble_in_blender(str(tmp_path / "d" / "design.json"))["error"]
+    (tmp_path / "d" / "link.stl").symlink_to(tmp_path / "a.stl")        # a link planted in the folder isn't followed out
+    (tmp_path / "d" / "design.json").write_text(json.dumps(dict(parts=[dict(id="a", mesh="link.stl")])))
+    assert "a link" in server.assemble_in_blender(str(tmp_path / "d" / "design.json"))["error"]
 
 
 @needs_blender

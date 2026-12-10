@@ -30,10 +30,14 @@ Copy the Scotty folder and those folders to the same paths on the offline machin
 `SCOTTY_OFFLINE=1` in its environment (in your MCP client's server settings, or the shell that starts it).
 
 With the switch on:
-- Scotty opens no connection off the machine, and looks up no names (only localhost, which the flight sims use).
+- Scotty's own Python opens no connection off the machine (TCP or UDP), looks up no names, and ignores proxies (only
+  localhost, which the flight sims use).
 - uv, npm and Julia run in their own offline modes.
 - A tool whose solver was not fetched answers with what is missing and how to fetch it.
 - Tools that need Highland or the internet (prices, quotes, shop finder, paper search) answer with an error.
+
+What the switch does not do: the solvers Scotty starts as separate programs (gmsh, CalculiX, SU2, OpenFOAM, Blender,
+Julia...) are not watched by it. They make no network calls in normal use, but only a closed network guarantees it.
 
 ## Blender
 

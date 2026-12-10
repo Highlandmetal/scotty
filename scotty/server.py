@@ -46,7 +46,7 @@ def check_board(pcb_path: str) -> dict:
     return kicad.board_fill(pcb_path)
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Run a circuit in ngspice", read_only_hint=True))
+@mcp.tool(annotations=ToolAnnotations(title="Run a circuit in ngspice", read_only_hint=False, destructive_hint=False))
 @recorded
 def run_spice(netlist_path: str) -> dict:
     """Run a SPICE netlist (.cir) in ngspice in batch mode and return every .meas result it declares, any errors, and

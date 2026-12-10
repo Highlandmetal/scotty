@@ -1,8 +1,9 @@
 """Offline: `scotty prefetch` fetches every solver once on a connected machine; then SCOTTY_OFFLINE=1 makes Scotty refuse
 every network call (only this machine's own addresses), and uv, npm and Julia use only what is already fetched.
 
-For controlled data the real guarantee is the network itself (a machine with no route out); this switch makes sure
-Scotty never tries, and says what is missing instead of hanging. See docs/offline.md.
+For controlled data the real guarantee is the network itself (a machine with no route out). This switch covers Scotty's
+own Python (sockets, name lookups, UDP, proxies) and puts uv, npm and Julia in their offline modes; the solvers Scotty
+starts as separate programs are not watched by it, which is why the network has to be closed too. See docs/offline.md.
 """
 from __future__ import annotations
 
@@ -17,7 +18,8 @@ import tempfile
 from pathlib import Path
 
 ENV = dict(UV_OFFLINE="1", npm_config_offline="true", JULIA_PKG_OFFLINE="true", PYTHON_JULIAPKG_OFFLINE="yes",
-           GIT_TERMINAL_PROMPT="0")
+           GIT_TERMINAL_PROMPT="0", NO_PROXY="*", no_proxy="*")
+PROXIES = ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "FTP_PROXY", "http_proxy", "https_proxy", "all_proxy", "ftp_proxy")
 
 
 def on() -> bool:
@@ -43,8 +45,13 @@ def guard():
     """In offline mode: the child programs' own offline switches, and no socket off this machine from this process."""
     if not on() or getattr(socket, "_scotty_offline", False):
         return
+    for k in PROXIES:                                  # a proxy on localhost would carry traffic out
+        os.environ.pop(k, None)
     os.environ.update(ENV)
+    import urllib.request
+    urllib.request.getproxies = dict                   # nor the system's proxy settings (macOS)
     gai, connect, connect_ex = socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex
+    byname, byname_ex, sendto = socket.gethostbyname, socket.gethostbyname_ex, socket.socket.sendto
 
     def refuse(host):
         raise OSError(f"Scotty is offline (SCOTTY_OFFLINE): no network call to {host}")
@@ -57,6 +64,15 @@ def guard():
             refuse(addr[0])
 
     socket.getaddrinfo = getaddrinfo
+    socket.gethostbyname = lambda host: byname(host) if local(host) else refuse(host)
+    socket.gethostbyname_ex = lambda host: byname_ex(host) if local(host) else refuse(host)
+
+    def send_to(self, data, *a):
+        addr = a[-1]
+        if self.family in (socket.AF_INET, socket.AF_INET6) and not local(addr[0]):
+            refuse(addr[0])
+        return sendto(self, data, *a)
+    socket.socket.sendto = send_to
     socket.socket.connect = lambda self, addr: (check(self, addr), connect(self, addr))[1]
     socket.socket.connect_ex = lambda self, addr: (check(self, addr), connect_ex(self, addr))[1]
     socket._scotty_offline = True

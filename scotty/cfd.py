@@ -695,6 +695,9 @@ def status(run_dir: str) -> dict:
     return out
 
 
+RESULT_MAX = 200 * 10**6                      # the site takes results up to this size
+
+
 def rented_status(run):
     """A rented run: its job at Highland, and once done its result fetched into the run folder."""
     import io
@@ -707,7 +710,12 @@ def rented_status(run):
         return {"error": f"rented machine: {e}", "run_dir": str(run)}
     j = o["job"]
     if j["status"] == "done" and j.get("result_url"):
-        with tarfile.open(fileobj=io.BytesIO(fetch(j["result_url"])), mode="r:gz") as t:
+        if not str(j["result_url"]).startswith("https://"):
+            return {"error": "rented machine: the result's address is not https", "run_dir": str(run)}
+        data = fetch(j["result_url"], limit=RESULT_MAX)
+        if data is None:
+            return {"error": f"rented machine: the result is over {RESULT_MAX // 10**6} MB", "run_dir": str(run)}
+        with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t:
             for m in t.getmembers():                                     # files only, and only inside the run folder
                 to = (run / m.name).resolve()
                 if m.isfile() and to.is_relative_to(run.resolve()):

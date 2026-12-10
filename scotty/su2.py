@@ -31,6 +31,9 @@ if __package__:                                         # not when gmsh's side r
     from . import cfd
 
 VERSION = "8.6.0"
+SHA = {"macos64": "8f3c0abb25de7d11107920935a258475746500808f22949b6c234d1f27833e8a",      # the release zips' sha256,
+       "linux64-omp": "b306dcb7e76caec54e376542916aae14a32abd6c2f6fa8b871ec10ffe80b41ac",  # as Scotty was checked on
+       "win64-omp": "4bc28b656def415b4d22c8274af2473dd719aa5ebfa6bc1c95c08b1bac26508c"}
 HOME = Path.home() / ".cache" / "scotty" / "su2"
 ROOT = Path.home() / ".cache" / "scotty" / "airflow_compressible"
 GMSH = ["gmsh==4.15.2", "numpy"]
@@ -66,7 +69,11 @@ def su2_cfd() -> tuple[str | None, str]:
         from .highland import fetch
         url = f"https://github.com/su2code/SU2/releases/download/v{VERSION}/SU2_v{VERSION}_{b[0]}.zip"
         try:
-            with zipfile.ZipFile(io.BytesIO(fetch(url))) as z:
+            import hashlib
+            data = fetch(url)
+            if hashlib.sha256(data).hexdigest() != SHA[b[0]]:
+                return None, f"{url} is not the release Scotty was checked on (its sha256 differs)"
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
                 exe.parent.mkdir(parents=True, exist_ok=True)
                 exe.write_bytes(z.read(b[1]))
                 (exe.parent / "LICENSE").write_text("SU2 is LGPL-2.1: https://github.com/su2code/SU2/blob/master/LICENSE.md\n")

@@ -33,10 +33,14 @@ import time
 from pathlib import Path
 
 AP_TAG = "Copter-4.7.3"
+AP_COMMIT = "d9c5097c3d8333435712ffed86bca8ce00c4bb46"                 # the tag's commit: a moved tag is refused
 AP_REPO = "https://github.com/ArduPilot/ardupilot.git"
 # ArduPilot's own build of the same release for Linux x86-64 (7 MB): no clone or compile there
 PREBUILT = "https://firmware.ardupilot.org/{V}/stable-{ver}/SITL_x86_64_linux_gnu/ardu{v}"                # V Copter or Plane
 COPTER_PARM = f"https://raw.githubusercontent.com/ArduPilot/ardupilot/{AP_TAG}/Tools/autotest/default_params/copter.parm"
+AP_SHA = {"arducopter": "0cab7ddc9e9f1ef7f7c88138fcf925824fb952eb15e4f69cd6c8ef9210e25bf0",            # sha256 of what Scotty was
+          "arduplane": "4f8f4e3f7273f9157beb7d480637934f5f18681da2c9b0dfcbf2881e8e233009",             # checked on, 9 Dec 2026
+          "copter.parm": "5e01345b45d1c6190b28bece5638bbdd4cf1cce35e05bbbf480ab24d2b51aa0e"}
 CACHE = Path.home() / ".cache" / "scotty"
 ROOT = CACHE / "flight"
 PKGS = ["pymavlink==2.4.50", "numpy"]
@@ -281,6 +285,11 @@ def build(run, uv, vehicle="copter"):
             p.parent.mkdir(parents=True, exist_ok=True)
             url = PREBUILT.format(V=vehicle.title(), v=vehicle, ver=AP_TAG.split("-")[1])
             if sh("curl", "-fsSL", "-o", b, url, check=False) and (vehicle != "copter" or sh("curl", "-fsSL", "-o", p, COPTER_PARM, check=False)):
+                import hashlib
+                for f in [b] + ([p] if vehicle == "copter" else []):
+                    if hashlib.sha256(f.read_bytes()).hexdigest() != AP_SHA[f.name]:
+                        f.unlink()
+                        raise RuntimeError(f"{f.name} from ArduPilot is not the build Scotty was checked on (its sha256 differs)")
                 b.chmod(0o755)
                 if sh(b, "--help", check=False):                         # it runs on this Linux
                     return tree
@@ -290,6 +299,10 @@ def build(run, uv, vehicle="copter"):
                 shutil.rmtree(tree, ignore_errors=True)                   # a half-finished clone of our own
             tree.parent.mkdir(parents=True, exist_ok=True)
             sh("git", "clone", "--depth", "1", "--branch", AP_TAG, "--recurse-submodules", "--shallow-submodules", AP_REPO, tree)
+            head = subprocess.run(["git", "-C", str(tree), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+            if head != AP_COMMIT:
+                shutil.rmtree(tree, ignore_errors=True)
+                raise RuntimeError(f"ArduPilot's {AP_TAG} is now {head[:12]}, not the commit Scotty was checked on ({AP_COMMIT[:12]})")
         if sys.platform == "darwin":                                     # macOS's linker rejects the packed struct's pointers
             h = tree / "libraries" / "AP_Common" / "AP_FWVersion.h"
             s = h.read_text()

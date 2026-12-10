@@ -117,8 +117,8 @@ def start(design, out, render=True, where_=""):
     d = json.loads(design.read_text())
     for f in files_of(d):
         src, to = (design.parent / f).resolve(), (geo / f).resolve()
-        if not to.is_relative_to(geo.resolve()):
-            return dict(error=f"the mesh {f} is outside the design's folder: move it in to send it out")
+        if not to.is_relative_to(geo.resolve()) or not src.is_relative_to(design.parent.resolve()) or (design.parent / f).is_symlink():
+            return dict(error=f"the mesh {f} is outside the design's folder or a link: put the file itself in to send it out")
         to.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, to)
     shutil.copyfile(design, geo / "design.json")

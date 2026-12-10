@@ -1,5 +1,6 @@
 """Finding and reading papers, against made-up answers from OpenAlex, Semantic Scholar, Unpaywall, arXiv and a
 repository: no network. The papers and people are made up."""
+from types import SimpleNamespace
 import io
 import json
 import urllib.error
@@ -104,6 +105,8 @@ def web(monkeypatch, tmp_path):
         fake = Fake(routes)
         fake.slept = slept
         monkeypatch.setattr(papers.urllib.request, "urlopen", fake)
+        monkeypatch.setattr(papers, "opener", lambda: SimpleNamespace(open=fake))
+        monkeypatch.setattr(papers, "public", lambda u: u.startswith(("http://", "https://")))     # no DNS in tests
         return fake
     return install
 
@@ -248,3 +251,10 @@ def test_nothing_free_says_what_was_tried(web):
                                                                                 "https://arxiv.org/pdf/2401.99999"]
     with pytest.raises(papers.PaperError, match="search_papers"):
         papers.read("a paper about lattices")
+
+
+def test_only_public_addresses():
+    from scotty.papers import get, public
+    for u in ("http://127.0.0.1:8080/x", "http://169.254.169.254/latest/meta-data", "http://10.0.0.5/", "file:///etc/passwd",
+              "http://localhost/x", "ftp://example.com/x"):
+        assert not public(u) and get(u, tries=1) is None, u
