@@ -4,14 +4,14 @@
   {
    "quantity": "Kt at the hole, mid-plane (gross stress)",
    "published": 3.032,
-   "scotty": 3.053,
-   "error_pct": 0.69
+   "scotty": 3.057,
+   "error_pct": 0.82
   },
   {
    "quantity": "Kt against Kirsch's infinite plate",
    "published": 3.0,
-   "scotty": 3.053,
-   "error_pct": 1.77
+   "scotty": 3.057,
+   "error_pct": 1.9
   },
   {
    "quantity": "Kt on the default mesh (one run, as a user gets it)",
@@ -20,71 +20,71 @@
    "error_pct": -2.38
   }
  ],
- "runtime_s": 92.7,
- "commit": "6cd31fe",
+ "runtime_s": 140.2,
+ "commit": "21cb713",
  "machine": "Darwin arm64",
- "date": "2026-12-09",
+ "date": "2026-12-10",
  "levels": [
   {
    "mesh_mm": 4.0,
-   "nodes": 4944,
-   "elements": 2373,
-   "kt_mid_plane": 2.873,
-   "kt_face": 2.642,
+   "nodes": 4997,
+   "elements": 2406,
+   "kt_mid_plane": 2.877,
+   "kt_face": 2.639,
    "probe_at": [
     0.0,
     5.0,
     0.0
    ],
-   "peak_von_mises_MPa": 27.67,
-   "seconds": 0.7
+   "peak_von_mises_MPa": 27.7,
+   "seconds": 0.8
   },
   {
    "mesh_mm": 2.67,
-   "nodes": 10870,
-   "elements": 5315,
-   "kt_mid_plane": 2.882,
-   "kt_face": 2.743,
+   "nodes": 11020,
+   "elements": 5378,
+   "kt_mid_plane": 2.959,
+   "kt_face": 2.906,
    "probe_at": [
     0.0,
     5.0,
     0.0
    ],
-   "peak_von_mises_MPa": 28.48,
-   "seconds": 1.1
+   "peak_von_mises_MPa": 30.52,
+   "seconds": 1.6
   },
   {
    "mesh_mm": 1.78,
-   "nodes": 25058,
-   "elements": 12364,
-   "kt_mid_plane": 3.0,
-   "kt_face": 2.939,
+   "nodes": 25224,
+   "elements": 12430,
+   "kt_mid_plane": 3.01,
+   "kt_face": 2.945,
    "probe_at": [
     0.0,
     5.0,
     0.0
    ],
-   "peak_von_mises_MPa": 30.54,
-   "seconds": 2.4
+   "peak_von_mises_MPa": 30.64,
+   "seconds": 3.5
   },
   {
    "mesh_mm": 1.19,
-   "nodes": 53170,
-   "elements": 26340,
-   "kt_mid_plane": 3.025,
-   "kt_face": 2.972,
+   "nodes": 53710,
+   "elements": 26607,
+   "kt_mid_plane": 3.037,
+   "kt_face": 2.98,
    "probe_at": [
     0.0,
     5.0,
     0.0
    ],
-   "peak_von_mises_MPa": 30.63,
-   "seconds": 5.4
+   "peak_von_mises_MPa": 30.5,
+   "seconds": 7.8
   },
   {
    "mesh_mm": 0.79,
-   "nodes": 118970,
-   "elements": 59645,
+   "nodes": 120683,
+   "elements": 60484,
    "kt_mid_plane": 3.05,
    "kt_face": 2.989,
    "probe_at": [
@@ -92,22 +92,22 @@
     5.0,
     0.0
    ],
-   "peak_von_mises_MPa": 30.54,
-   "seconds": 13.5
+   "peak_von_mises_MPa": 30.48,
+   "seconds": 20.8
   },
   {
    "mesh_mm": 0.53,
-   "nodes": 343611,
-   "elements": 193108,
-   "kt_mid_plane": 3.053,
-   "kt_face": 2.994,
+   "nodes": 350931,
+   "elements": 197357,
+   "kt_mid_plane": 3.057,
+   "kt_face": 2.996,
    "probe_at": [
     0.0,
     5.0,
     0.0
    ],
    "peak_von_mises_MPa": 30.52,
-   "seconds": 68.6
+   "seconds": 104.2
   }
  ],
  "default_mesh": {
@@ -116,8 +116,18 @@
   "mesh_check": {
    "coarse_mm": 5.59,
    "change_pct": {
-    "peak_away": 0.5,
+    "peak_away": 7.4,
     "deflection": 0.0
+   },
+   "extrapolated": {
+    "peak_away": {
+     "extrapolated": 30.758,
+     "band_pct": 16.5
+    },
+    "deflection": {
+     "extrapolated": 0.0049,
+     "band_pct": 0.0
+    }
    }
   }
  }

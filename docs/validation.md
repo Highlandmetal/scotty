@@ -72,7 +72,7 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
 | same: bending stress at mid-span | Mc/I | 30.0 MPa | 29.97 MPa | -0.1 % | 29.99, 29.89, 29.67, 29.97: within 1.1 % at every size (read at the nearest node) | | |
 | same: first bending and first sideways mode | Euler-Bernoulli, (1.8751²/2π)√(EI/ρAL⁴) (Blevins, Formulas for Natural Frequency and Mode Shape, 1979) | 204.0, 408.0 Hz | 204.8, 406.4 Hz | +0.4, -0.4 % | 205.3, 205.1, 204.9, 204.8 Hz: falling steadily | | |
 | NAFEMS LE1, elliptic membrane: σyy at D | NAFEMS, The Standard NAFEMS Benchmarks, rev. 3, 1990, LE1 | 92.7 MPa (unverified) | 92.73 MPa | +0.03 % | 100, 66.7, 44.4, 29.6 mm: 91.93, 92.58, 92.76, 92.73 MPa: settled by 44 mm | 35 s | `uv run python evals/validation/fea_nafems_le1.py` |
-| Plate with a central hole in tension, d/W 0.1, 2 mm thick: peak stress / gross stress at the hole (mid-plane) | Heywood's finite-width formula, Kt_net = 2 + (1 - d/W)³, as quoted in Peterson's Stress Concentration Factors (Pilkey & Pilkey, 3rd ed. 2008); Kirsch (1898) gives 3.0 in an infinite plate | 3.032 (unverified) | 3.053 | +0.7 % | 4.0, 2.67, 1.78, 1.19, 0.79, 0.53 mm: 2.873, 2.882, 3.000, 3.025, 3.050, 3.053: settled at 0.79 mm | 2 min | `uv run python evals/validation/fea_plate_hole.py` |
+| Plate with a central hole in tension, d/W 0.1, 2 mm thick: peak stress / gross stress at the hole (mid-plane) | Heywood's finite-width formula, Kt_net = 2 + (1 - d/W)³, as quoted in Peterson's Stress Concentration Factors (Pilkey & Pilkey, 3rd ed. 2008); Kirsch (1898) gives 3.0 in an infinite plate | 3.032 (unverified) | 3.057 | +0.8 % | 4.0, 2.67, 1.78, 1.19, 0.79, 0.53 mm: 2.877, 2.959, 3.010, 3.037, 3.050, 3.057: settled at 0.79 mm (re-run 10 Dec 2026 with curvature sizing scaled to the mesh; was 2.873, 2.882, 3.000, 3.025, 3.050, 3.053) | 2 min | `uv run python evals/validation/fea_plate_hole.py` |
 | Thick cylinder, bore 50, outside 100 mm, 100 MPa inside, plane strain: hoop stress at the bore | Lamé, p(b² + a²)/(b² - a²) (Timoshenko & Goodier, Theory of Elasticity, 3rd ed. 1970, sec. 33) | 166.67 MPa | 166.69 MPa | +0.01 % | 10, 6.67, 4.44, 2.96 mm: 172.0, 167.4, 167.1, 166.7 MPa: falling to the exact value | 6 s | `uv run python evals/validation/fea_lame.py` |
 | same: hoop stress outside, radial stress at the bore, bore growth | Lamé | 66.67 MPa, -100 MPa, 0.0454 mm | 66.66, -99.95 MPa, 0.0454 mm | -0.01, -0.05, +0.01 % | all three settled by 4.44 mm | | |
 
@@ -83,13 +83,13 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
   the Poisson contraction there and stiffens the root a little; beam theory has no such effect. A real bolted root is
   softer than either.
 - **A hole on the default mesh reads low; the mesh check now says so.** Run as a user would (no `mesh_mm`), the
-  plate's mesh is 3.7 mm and the hole's peak reads 2.96 (2.4 % under the settled 3.05). Until 10 Dec 2026 the mesh
+  plate's mesh is 3.7 mm and the hole's peak reads 2.96 (2.4 % under the settled 3.05-3.06). Until 10 Dec 2026 the mesh
   check compared it with a mesh 1.5 times coarser and reported the peak moved only 0.5 %, because gmsh sized the
   elements round a hole by its curvature (12 to a circle) on both meshes. The curvature setting now scales with the
   mesh size (8 to a circle on the coarser mesh, more below the default size), so the check reads 7.4 %, and each
   checked quantity gets a Richardson value from the two meshes (order 2 assumed) with Roache's grid convergence index
-  as its band (safety factor 3): here 3.08 ± 16.5 %, which holds the settled 3.05 (re-run 10 Dec 2026, default mesh
-  only; the six-size study above was not re-run). For a peak at a hole or fillet, still give `mesh_mm` at a quarter of
+  as its band (safety factor 3): here 3.08 ± 16.5 %, which holds the settled 3.05 (re-run 10 Dec 2026 with the
+  six-size study above). For a peak at a hole or fillet, still give `mesh_mm` at a quarter of
   the hole's radius or less.
 - **Kt is 0.7 % over the 2D handbook value at the mid-plane and 1.3 % under it on the faces.** That is real 3D
   behaviour in a plate of finite thickness (the mid-plane is more constrained), not an error: the handbook value is
