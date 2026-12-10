@@ -2,8 +2,9 @@
 
 price(): each STEP or IGES is read on this computer and priced with the site's own pricing (its quote-engine.js and
 price list, fetched from the site each time; no customer data goes out). Nothing is sent.
-sign_in(): the site emails a 6-digit code; the user gives it back. The session is kept in Scotty's config folder,
-readable only by this user, for the site's 30 days.
+Signing in: `scotty login` approves Scotty in the browser (login.py); its token goes with every call to the site.
+sign_in(), for machines without a browser: the site emails a 6-digit code; the user gives it back. The session is kept
+in Scotty's config folder, readable only by this user, for the site's 30 days.
 send(): what the site's dashboard does: a draft, each model uploaded to it, then the request. A machinist confirms the
 price within a business day; the customer pays from the quote's page, never here.
 """
@@ -69,9 +70,22 @@ class Site:
         self.http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
 
     def call(self, method, path, body=None):
+        """The site's answer; with the browser sign-in's token when there is one (refreshed once if the site refuses it)."""
+        from . import login
+        token = login.access(self.base)
+        try:
+            return self.send(method, path, body, token)
+        except SiteError as e:
+            if e.status != 401 or not token or not (token := login.access(self.base, force=True)):
+                raise
+            return self.send(method, path, body, token)
+
+    def send(self, method, path, body, token=None):
         # The site's origin check guards browsers against other sites' forms; this client is the user's own.
-        req = urllib.request.Request(self.base + path, method=method, data=None if body is None else json.dumps(body).encode(),
-                                     headers={"Origin": self.base, "Content-Type": "application/json", "User-Agent": AGENT})
+        headers = {"Origin": self.base, "Content-Type": "application/json", "User-Agent": AGENT}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        req = urllib.request.Request(self.base + path, method=method, data=None if body is None else json.dumps(body).encode(), headers=headers)
         try:
             with self.http.open(req, timeout=60) as r:
                 out = json.loads(r.read() or b"{}")
@@ -201,23 +215,35 @@ def session_expires(site):
     return datetime.datetime.fromtimestamp(max(ends), datetime.timezone.utc).isoformat(timespec="minutes") if ends else None
 
 
-def account(site=None):
+def signed_in_now():
+    """Not signed in, and a tool needs the account: the browser sign-in (login.from_tool). (True, None) once signed in;
+    else (False, what to tell the user)."""
+    from . import login
+    return login.from_tool()
+
+
+def account(site=None, ask=True):
     """Who is signed in, the simulation credit and settings, and when the session ends: from the site's own /api/auth/me
-    and /api/portal/sims."""
+    and /api/portal/sims. Not signed in: the browser sign-in first (ask)."""
+    from . import login
     site = site or Site()
     try:
         me = site.call("GET", "/api/auth/me")
     except SiteError as e:
-        if e.status == 401:
-            return dict(signed_in=False, note=f"{SIGN_IN_NOTE}: highland_sign_in, or scotty login in a terminal")
-        raise
+        if e.status != 401:
+            raise
+        ok, note = signed_in_now() if ask else (False, f"{SIGN_IN_NOTE}: scotty login in a terminal, or highland_sign_in")
+        if not ok:
+            return dict(signed_in=False, note=note)
+        me = site.call("GET", "/api/auth/me")
     o = site.call("GET", "/api/portal/sims")
     st = o.get("settings", {})
     return dict(signed_in=True, email=me.get("email"), credit_cad=o.get("credit_cents", 0) / 100, currency=o.get("currency", "CAD"),
                 max_local_cpu_pct=st.get("max_local_cpu_pct"), place={k["kind"]: st.get("place", {}).get(k["kind"], "auto")
                                                                      for k in o.get("kinds", [])} or st.get("place", {}),
                 can_rent=o.get("rented", []), job_cap_cad=st.get("job_cap_cents", 500) / 100,
-                session_expires_utc=session_expires(site), settings_page=f"https://{DASHBOARD}")
+                signed_in_with="browser" if login.access(site.base) else "emailed code",
+                session_expires_utc=None if login.load() else session_expires(site), settings_page=f"https://{DASHBOARD}")
 
 
 # ------------------------------------------------------------------------------- one tool call, and rented machines
@@ -270,8 +296,13 @@ def may_rent(kind):
     setting for the kind is Rented, or it is Ask me and the user says yes when Scotty asks them (through the host, not
     the model). The tool's where: rented alone never spends; This computer never rents."""
     o = sims_settings()
+    if o is None and (CALL.get() or {}).get("signed_in") is False:
+        ok, note = signed_in_now()
+        o = sims_settings() if ok else None
+        if o is None:
+            return note or "Not signed in to highlandmetal.ca: sign in, then ask again.", None
     if o is None:
-        return "Not signed in to highlandmetal.ca: sign in (highland_sign_in, or scotty login) to rent a machine.", None
+        return "Not signed in to highlandmetal.ca: sign in (scotty login, or highland_sign_in) to rent a machine.", None
     st = o.get("settings", {})
     place, cap = st.get("place", {}).get(kind, "auto"), int(st.get("job_cap_cents") or 500)
     if place == "rented":
@@ -287,7 +318,9 @@ def may_rent(kind):
 
 def sign_out(site=None):
     """Ends the session at the site when it can, and deletes this computer's copy either way."""
+    from . import login
     site = site or Site()
+    login.logout()
     try:
         site.call("POST", "/api/auth/logout", {})
     except (OSError, SiteError):
@@ -316,8 +349,11 @@ def send(parts, tolerance="standard", lead="standard", site=None):
     site = site or Site()
     try:
         me = site.call("GET", "/api/portal/data")
-    except SiteError:
-        raise SiteError("Not signed in to highlandmetal.ca: sign in first.") from None
+    except SiteError as e:
+        ok, note = signed_in_now() if e.status == 401 else (False, None)
+        if not ok:
+            raise SiteError(note or "Not signed in to highlandmetal.ca: sign in first.") from None
+        me = site.call("GET", "/api/portal/data")
     if me.get("draft"):
         raise SiteError(f"There is an unsent quote on {SITE}/quote already. Send or discard it there first, so it isn't overwritten.")
     priced = price(parts, tolerance, lead)

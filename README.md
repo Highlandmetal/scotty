@@ -228,10 +228,10 @@ tools that read one.
 **Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
 
 1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.35.1 scotty login`),
-   or ask your AI to sign you in to Highland.
-2. Type the 6-digit code from the email into the terminal, or into the form your AI tool shows. If your tool has no
-   form, give the code to the AI.
-3. Ask for `highland_account` to check who you are signed in as, your credit, and where each sim runs.
+   or just ask your AI for something that needs your account: your browser opens Highland's page.
+2. Click **Approve** (sign in with the emailed code first if you aren't). The page says you can close the tab, and
+   Scotty carries on. On a computer without a browser (SSH), `scotty login` asks for the emailed code instead.
+3. `scotty whoami` says who Scotty is signed in as; `scotty logout` signs it out. Or ask for `highland_account` to check who you are signed in as, your credit, and where each sim runs.
 
 A rented machine is never started just because the AI asks for one. Your setting for that kind of sim must be
 Rented, or Scotty asks you and you say yes, with the most the job may cost shown.
