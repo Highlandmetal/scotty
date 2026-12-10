@@ -77,7 +77,7 @@ def start(spec: dict) -> dict:
     cmd = [uv, "run", "--no-project", "--quiet"] + [a for k in PKGS for a in ("--with", k)] + ["python", "-I", __file__, str(run)]
     with open(run / "worker.log", "w") as log:
         pid = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True, stdin=subprocess.DEVNULL).pid
-    (run / "status.json").write_text(json.dumps(dict(pid=pid, stage="starting")))
+    FS.put(run / "status.json", json.dumps(dict(pid=pid, stage="starting")))
     tree = FS.built("plane")
     return dict(run_dir=str(run), status="started", cases=job["cases"],
                 ardupilot=str(tree) if tree else (f"not here yet: this run fetches ArduPilot's own {AP_TAG} build first (7 MB)"
@@ -253,6 +253,7 @@ class Plane:
                      ("ic/u-fps", uvw[0]), ("ic/v-fps", uvw[1]), ("ic/w-fps", uvw[2])):
             f[k] = float(x)
         f.run_ic()
+        self.ne0 = self.pos[:2].copy()                                   # where it left the hand: JSBSim's start
         return f
 
     def step(self, pwm, dt):
@@ -285,11 +286,12 @@ class Plane:
             f["external_reactions/thrust/magnitude"] = self.job["thrust"] * self.thr * sag / N_LBF
             f.run()
             v = np.array([f["velocities/v-north-fps"], f["velocities/v-east-fps"], f["velocities/v-down-fps"]]) * M_FT
-            acc, self.vel = (v - self.vel) / dt, v                       # the IMU feels this, against ArduPilot's own g
-            self.pos = self.pos + v * dt
+            self.vel = v                                                  # JSBSim's own position and specific force (its eye at the CG)
+            self.pos = np.array([self.ne0[0] + f["position/from-start-neu-n-ft"] * M_FT, self.ne0[1] + f["position/from-start-neu-e-ft"] * M_FT,
+                                 -f["position/h-agl-ft"] * M_FT])
             self.q = np.array(q_of(f["attitude/phi-rad"], f["attitude/theta-rad"], f["attitude/psi-rad"]))
             self.om = np.array([f["velocities/p-rad_sec"], f["velocities/q-rad_sec"], f["velocities/r-rad_sec"]])
-            self.sf = FS.quat_to_R(self.q).T @ (acc - g)
+            self.sf = np.array([f[f"accelerations/a-pilot-{k}-ft_sec2"] for k in "xyz"]) * M_FT
             self.airspeed, self.alpha, self.cl = f["velocities/vt-fps"] * M_FT, f["aero/alpha-rad"], f["aero/cl"]
             if self.pos[2] >= 0.0:
                 r, p, _ = FS.euler(self.q)
@@ -467,9 +469,12 @@ def _fly(args):
     if case == "battery" and t_mark:
         k = a
         low = next((t for t, m in s.texts if "attery" in m and t >= t_rel), None)
+        pk = b.pack.p                                                     # the charge when the failsafe sent it home, not after
+        at_low = pk.get("charge", 1.0) - float(log["mah"][log["t"] >= low][0]) / (1000 * pk["parallel"] * pk["ah"]) if low else b.pack.soc
         out["battery"] = dict(minutes_to_low=round((low - t_rel) / 60, 1) if low else None, minutes_flown=round((b.t - t_rel) / 60, 1),
                               modes=sorted({NAMES.get(int(m), int(m)) for m in log["mode"][k]}, key=str),
-                              dist_end_m=round(float(np.hypot(log["n"][-1], log["e"][-1]))), charge_left=round(b.pack.soc, 3),
+                              dist_end_m=round(float(np.hypot(log["n"][-1], log["e"][-1]))), charge_left=round(max(at_low, 0.0), 3),
+                              charge_end=round(b.pack.soc, 3),
                               mah_used=round(b.mah), cell_v_min=round(float(log["volt"][k].min()) / b.pack.p["series"], 2),
                               amps_mean=round(float(log["amps"][k].mean()), 1))
     return out
@@ -566,7 +571,7 @@ def worker(run):
             outs = list(ex.map(fly, [(str(run), str(tree), c) for c in job["cases"]]))
         res = report(job, mdl, outs)
         res.update(run_dir=str(run), minutes=round((time.time() - job["started"]) / 60, 1))
-        (run / "result.json").write_text(json.dumps(res, indent=1, default=float))
+        FS.put(run / "result.json", json.dumps(res, indent=1, default=float))
         FS.stage(run, stage="done")
     except Exception as e:                                               # the status tool reports it
         FS.stage(run, stage="failed", error=f"{type(e).__name__}: {e}")

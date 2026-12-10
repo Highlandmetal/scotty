@@ -147,3 +147,27 @@ def test_throw_mode_catches_a_good_throw_and_not_a_lob(tmp_path):
     assert any("throw detected" in m for _, m in good["texts"]) and res[6]["findings"] == []
     assert lob["crash"] and [f["code"] for f in res[4]["findings"]] == ["throw_failed"], res[4]
 
+
+
+def test_status_never_reads_a_half_written_progress_file(tmp_path):
+    """CI read progress.json mid-write (JSONDecodeError): the worker now writes it whole or not at all."""
+    import threading
+    (tmp_path / "c").mkdir()
+    (tmp_path / "job.json").write_text(json.dumps(dict(cases=["c"], started=time.time())))
+    S.put(tmp_path / "status.json", json.dumps(dict(pid=os.getpid(), stage="starting")))
+    stop = threading.Event()
+
+    def write():
+        k = 0
+        while not stop.is_set():
+            S.put(tmp_path / "c" / "progress.json", json.dumps(dict(sim_s=k, pad="x" * 20000)))
+            k += 1
+    t = threading.Thread(target=write)
+    t.start()
+    try:
+        for _ in range(300):
+            assert "error" not in S.status(str(tmp_path))
+    finally:
+        stop.set()
+        t.join()
+    assert not list(tmp_path.rglob("*.tmp"))

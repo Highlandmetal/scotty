@@ -9,8 +9,9 @@
    at 50 % chord (its 43.15 deg sweep in figure 1 puts it there); the centre of mass and radius of gyration are the
    65A004 section's own (the models were homogeneous laminated mahogany). Mass and uncoupled frequencies from table I,
    the flutter points from table II: model 4 at Mach 0.338 (the lowest tested, so the closest to the tool's
-   incompressible air) and model 3 at Mach 0.499. The tool takes strips square to the beam at the full airspeed, with
-   no credit for sweep, so it should read low here; this case measures how low.
+   incompressible air) and model 3 at Mach 0.499. x is forward (the tool's default), so the tip's leading edge sits
+   at -x: swept back. The tool's strips are normal to the elastic axis with the sweep terms and Prandtl-Glauert at
+   the tunnel's speed of sound (V / Mach); the Goland wing is run incompressible, as published.
 """
 import json
 import math
@@ -50,9 +51,9 @@ def section():
     return xc, math.sqrt(trap([(x - xc) ** 2 * z for x, z in zip(X, Z)], X) / a)
 
 
-def run(tmp, surf, rho):
+def run(tmp, surf, rho, sound=0.0):
     (tmp / "d.json").write_text(json.dumps(dict(flight=dict(surfaces=[surf]))))
-    r = server.flutter_check(str(tmp / "d.json"), rho=rho)
+    r = server.flutter_check(str(tmp / "d.json"), rho=rho, sound_ms=sound)
     assert "error" not in r, r
     return r["surfaces"][surf["name"]]
 
@@ -72,10 +73,10 @@ def main():
     le_tip = span * math.tan(math.radians(45)) + 0.25 * (cr - ct)
     agard = []
     for c in AGARD:
-        surf = dict(name=f"agard_model_{c['model']}", sections=[[0, 0, 0, cr, 0], [le_tip, span, 0, ct, 0]],
+        surf = dict(name=f"agard_model_{c['model']}", sections=[[0, 0, 0, cr, 0], [-le_tip, span, 0, ct, 0]],
                     structure=dict(f_bend_Hz=c["f_h"], f_tors_Hz=c["f_a"], mass_kg=c["mass"] * SLUG, ea_frac=0.50,
                                    cg_frac=round(cg, 4), r_cg_frac=round(rg, 4)))
-        r = run(tmp, surf, c["rho"] * SLUG_FT3)
+        r = run(tmp, surf, c["rho"] * SLUG_FT3, c["v"] * FT / c["mach"])
         v = c["v"] * FT
         agard.append(dict(model=c["model"], mach=c["mach"], rho=round(c["rho"] * SLUG_FT3, 4), measured_ms=round(v, 1),
                           measured_hz=round(c["w"] / (2 * math.pi), 2), scotty=r))

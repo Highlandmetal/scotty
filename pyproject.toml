@@ -26,3 +26,5 @@ packages = ["scotty"]
 
 [tool.pytest.ini_options]
 testpaths = ["evals"]
+markers = ["nightly: a costly validation golden (OpenFOAM, SU2, openEMS or over 30 s): pytest -m nightly"]
+addopts = "-m 'not nightly'"

@@ -412,7 +412,7 @@ def main():
         for f in gmsh.model.mesh.field.list():
             gmsh.model.mesh.field.remove(f)
         gmsh.option.setNumber("Mesh.MeshSizeMax", h)
-        gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 12)
+        gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", max(6, round(12 * size / 30 / h)))   # 12 a circle at the default size, finer with h, so the check sees holes refine too
         gmsh.option.setNumber("Mesh.ElementOrder", 2)
         gmsh.option.setNumber("Mesh.HighOrderOptimize", 2)                  # curved edges can turn an element inside out
         if bolts:                                                            # finer at each bolt, for the seats under it
@@ -794,18 +794,22 @@ def main():
         notes.append(f"{out['loose_modes']} mode(s) left out: a part turning or sliding where only friction would hold it "
                      "(contact here has none), as a part on a single bolt turns about it")
     if coarse:
-        def change(key):
+        ch, gci = {}, {}
+
+        def change(k, key):
             a, b = key(coarse), key(out)
-            return round(100 * (b - a) / a, 1) if a else None
-        ch = {}
+            if a:                                                            # Richardson: sizes 1.5 apart, order 2 assumed (10-node tets);
+                ch[k] = round(100 * (b - a) / a, 1)                          # Roache's grid convergence index, safety factor 3 for two meshes
+                gci[k] = dict(extrapolated=round(b + (b - a) / (1.5 ** 2 - 1), 4),
+                              band_pct=round(300 * abs((b - a) / b) / (1.5 ** 2 - 1), 1) if b else None)
         if "peak_MPa" in out:
-            ch.update(peak_away=change(lambda r: r["peak_away_MPa"]["von_mises"]),
-                      deflection=change(lambda r: r["max_deflection_mm"]["value"]))
+            change("peak_away", lambda r: r["peak_away_MPa"]["von_mises"])
+            change("deflection", lambda r: r["max_deflection_mm"]["value"])
         if out.get("bolts"):
-            ch["bolt_force"] = change(lambda r: max(b["force_N"] for b in r["bolts"]))
+            change("bolt_force", lambda r: max(b["force_N"] for b in r["bolts"]))
         if out.get("modes"):
-            ch["first_mode"] = change(lambda r: r["modes"][0]["hz"])
-        out["mesh_check"] = dict(coarse_mm=coarse["mesh_mm"], change_pct=ch)
+            change("first_mode", lambda r: r["modes"][0]["hz"])
+        out["mesh_check"] = dict(coarse_mm=coarse["mesh_mm"], change_pct=ch, extrapolated=gci)
         if abs(ch.get("peak_away") or 0) > 10:
             notes.append(f"the peak stress moved {ch['peak_away']} % on the finer mesh: it sits at a sharp inside corner or "
                          "on a small loaded face, where stress has no settled value. Model the real fillet, or read probes "

@@ -31,26 +31,26 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | stress_and_modes | Cantilever first bending mode | 204.0 Hz | 204.8 Hz | +0.4 % | verification |
 | stress_and_modes | NAFEMS LE1, σyy at D | 92.7 MPa (unverified) | 92.73 MPa | +0.03 % | benchmark |
 | stress_and_modes | Plate with a hole, Kt (d/W 0.1) | 3.032 (unverified) | 3.053 | +0.7 % | verification |
-| stress_and_modes | Plate with a hole, Kt on the default mesh | 3.032 (unverified) | 2.96 | **-2.4 %**, and the mesh check reads 0.5 % | verification |
+| stress_and_modes | Plate with a hole, Kt on the default mesh | 3.032 (unverified) | 2.96; extrapolated 3.08 ± 16.5 % | **-2.4 %**; extrapolated +1.4 %; the mesh check now reads 7.4 % (was 0.5 %) | verification |
 | stress_and_modes | Lamé cylinder, hoop stress at the bore | 166.67 MPa | 166.69 MPa | +0.01 % | verification |
-| flutter_check | Goland wing, flutter speed | 137 m/s (unverified) | 138.7 m/s | +1.2 % | benchmark |
-| flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 92.7 m/s | **-20.7 %** | validation |
-| flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 138.6 m/s | **-19.6 %** | validation |
+| flutter_check | Goland wing, flutter speed | 137 m/s (unverified) | 137.3 m/s | +0.2 % (was +1.2 %) | benchmark |
+| flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 95.0 m/s | **-18.7 %** (was -20.7 %) | validation |
+| flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 137.3 m/s | **-20.4 %** (was -19.6 %) | validation |
 | airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.045 | -0.5 % | validation |
 | airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250 | **-47 %**, not mesh-settled | validation |
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.5, 2°, CL | 0.2864 | 0.2756 | -3.8 % (-3.9 to +3.4 % across meshes) | benchmark |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.8, 1.25°, CL / CD | 0.3529 / 0.02275 | 0.3823 / 0.02422 | **+8.3 %** / +6.5 % | benchmark |
-| rotor_hover | APC 10x5, CT (3 rpm) | 0.094-0.099 | | -1.7 to +3.2 % | validation |
-| rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | **-5.4 to -9.2 %** | validation |
-| rotor_hover | DA4002 5x3.75, CT / CP (3 rpm) | | | CT -11.7 to +2.2 %, **CP -17.6 to -18.5 %** | validation |
+| rotor_hover | APC 10x5, CT (3 rpm) | 0.094-0.099 | | **-9.3 to -3.0 %** (was -1.7 to +3.2 %) | validation |
+| rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | -4.8 to +4.6 % (was -5.4 to -9.2 %; fitted here) | calibration |
+| rotor_hover | DA4002 5x3.75, CT / CP (3 rpm), held out | | | **CT -23.4 to -9.0 %** (was -11.7 to +2.2 %), CP -8.0 to -2.4 % (was -17.6 to -18.5 %) | validation |
 | rotor_hover (noise) | BPM airfoil self-noise, 3 figures | measured spectra | | within 0.95 dB | validation |
 | ducted_rotor | Blades' share of thrust | 0.468 | 0.470 | +0.4 % | verification (ideal theory) |
 | rotor_dynamics | Jeffcott critical speed | 2374 rpm | 2370 rpm | -0.2 % | verification |
 | rotor_dynamics | Friswell Ex. 5.9.5, first two modes | 834.3 / 2890.7 rpm (unverified) | 834.6 / 2890.8 rpm | +0.03 / 0.00 % | benchmark |
 | turbojet_cycle | pyCycle's turbojet benchmark, 9 quantities | pyCycle regression values | | within 0.005 % | code-to-code |
-| heat_check | Network against its own hand sums (3) | | | within 0.1 % | verification |
-| heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 33.3 K | **+25 % / -19 %** | correlation |
+| heat_check | Network against hand sums (2) | | | within 0.05 % | verification |
+| heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 % / +0.1 % (was +25 % / -19 %) | correlation |
 | battery_cells | LG M50T at 0.2C, capacity | 5.0 Ah (unverified) | 4.86 Ah | -2.8 % | maker's rating |
 | compass_field | Disc magnet on its axis | 8130.5 µT | 8130.5 µT | 0.0 % | verification |
 | drop_study | Flat, edge and turf hits | closed forms | | within 0.6 % | verification |
@@ -72,7 +72,7 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
 | same: bending stress at mid-span | Mc/I | 30.0 MPa | 29.97 MPa | -0.1 % | 29.99, 29.89, 29.67, 29.97: within 1.1 % at every size (read at the nearest node) | | |
 | same: first bending and first sideways mode | Euler-Bernoulli, (1.8751²/2π)√(EI/ρAL⁴) (Blevins, Formulas for Natural Frequency and Mode Shape, 1979) | 204.0, 408.0 Hz | 204.8, 406.4 Hz | +0.4, -0.4 % | 205.3, 205.1, 204.9, 204.8 Hz: falling steadily | | |
 | NAFEMS LE1, elliptic membrane: σyy at D | NAFEMS, The Standard NAFEMS Benchmarks, rev. 3, 1990, LE1 | 92.7 MPa (unverified) | 92.73 MPa | +0.03 % | 100, 66.7, 44.4, 29.6 mm: 91.93, 92.58, 92.76, 92.73 MPa: settled by 44 mm | 35 s | `uv run python evals/validation/fea_nafems_le1.py` |
-| Plate with a central hole in tension, d/W 0.1, 2 mm thick: peak stress / gross stress at the hole (mid-plane) | Heywood's finite-width formula, Kt_net = 2 + (1 - d/W)³, as quoted in Peterson's Stress Concentration Factors (Pilkey & Pilkey, 3rd ed. 2008); Kirsch (1898) gives 3.0 in an infinite plate | 3.032 (unverified) | 3.053 | +0.7 % | 4.0, 2.67, 1.78, 1.19, 0.79, 0.53 mm: 2.873, 2.882, 3.000, 3.025, 3.050, 3.053: settled at 0.79 mm | 2 min | `uv run python evals/validation/fea_plate_hole.py` |
+| Plate with a central hole in tension, d/W 0.1, 2 mm thick: peak stress / gross stress at the hole (mid-plane) | Heywood's finite-width formula, Kt_net = 2 + (1 - d/W)³, as quoted in Peterson's Stress Concentration Factors (Pilkey & Pilkey, 3rd ed. 2008); Kirsch (1898) gives 3.0 in an infinite plate | 3.032 (unverified) | 3.057 | +0.8 % | 4.0, 2.67, 1.78, 1.19, 0.79, 0.53 mm: 2.877, 2.959, 3.010, 3.037, 3.050, 3.057: settled at 0.79 mm (re-run 10 Dec 2026 with curvature sizing scaled to the mesh; was 2.873, 2.882, 3.000, 3.025, 3.050, 3.053) | 2 min | `uv run python evals/validation/fea_plate_hole.py` |
 | Thick cylinder, bore 50, outside 100 mm, 100 MPa inside, plane strain: hoop stress at the bore | Lamé, p(b² + a²)/(b² - a²) (Timoshenko & Goodier, Theory of Elasticity, 3rd ed. 1970, sec. 33) | 166.67 MPa | 166.69 MPa | +0.01 % | 10, 6.67, 4.44, 2.96 mm: 172.0, 167.4, 167.1, 166.7 MPa: falling to the exact value | 6 s | `uv run python evals/validation/fea_lame.py` |
 | same: hoop stress outside, radial stress at the bore, bore growth | Lamé | 66.67 MPa, -100 MPa, 0.0454 mm | 66.66, -99.95 MPa, 0.0454 mm | -0.01, -0.05, +0.01 % | all three settled by 4.44 mm | | |
 
@@ -82,13 +82,15 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
   That is the model being more exact than the formula: the solid's root is held on its whole face, which also stops
   the Poisson contraction there and stiffens the root a little; beam theory has no such effect. A real bolted root is
   softer than either.
-- **A hole on the default mesh reads low, and the built-in mesh check does not catch it.** Run as a user would (no
-  `mesh_mm`), the plate's mesh is 3.7 mm and the hole's peak reads 2.96 (2.4 % under the settled 3.05); the tool's
-  mesh check compares it with a mesh 1.5 times coarser and reports the peak moved only 0.5 %, because gmsh sizes the
-  elements round a hole by its curvature (12 to a circle) on both meshes, so both are equally coarse there. At 4 mm
-  and coarser the peak reads 2.87 (6 % low). For a peak at a hole or fillet, give `mesh_mm` at a quarter of the
-  hole's radius or less, or read the stress from two runs at different `mesh_mm`. This is a limit of the mesh check,
-  recorded here for a future fix (refine the curvature setting with the size), not changed in this work.
+- **A hole on the default mesh reads low; the mesh check now says so.** Run as a user would (no `mesh_mm`), the
+  plate's mesh is 3.7 mm and the hole's peak reads 2.96 (2.4 % under the settled 3.05-3.06). Until 10 Dec 2026 the mesh
+  check compared it with a mesh 1.5 times coarser and reported the peak moved only 0.5 %, because gmsh sized the
+  elements round a hole by its curvature (12 to a circle) on both meshes. The curvature setting now scales with the
+  mesh size (8 to a circle on the coarser mesh, more below the default size), so the check reads 7.4 %, and each
+  checked quantity gets a Richardson value from the two meshes (order 2 assumed) with Roache's grid convergence index
+  as its band (safety factor 3): here 3.08 ± 16.5 %, which holds the settled 3.05 (re-run 10 Dec 2026 with the
+  six-size study above). For a peak at a hole or fillet, still give `mesh_mm` at a quarter of
+  the hole's radius or less.
 - **Kt is 0.7 % over the 2D handbook value at the mid-plane and 1.3 % under it on the faces.** That is real 3D
   behaviour in a plate of finite thickness (the mid-plane is more constrained), not an error: the handbook value is
   for plane stress.
@@ -97,13 +99,13 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
 - Not covered: nonlinear material, large deflection, contact with friction, buckling. The tool does none of them and
   says so in its notes.
 
-## flutter_check (Theodorsen strip theory, V-g)
+## flutter_check (Theodorsen strip theory with sweep, V-g)
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| Goland wing, clamped, ρ 1.02 kg/m³: flutter speed | Goland, J. Appl. Mech. 12, 1945, as re-solved since (e.g. Patil, Hodges & Cesnik) | 137 m/s (unverified) | 138.7 m/s, 10.7 Hz | +1.2 % | 21, 61, 181 strips: 138.64, 138.71, 138.72 m/s: settled (the tool uses 61) | 1 s (all cases) | `uv run python evals/validation/flutter.py` |
-| AGARD 445.6, 2.5 ft weakened model 4 in air, Mach 0.338 | Yates, NASA TM-100492, 1987, tables I and II (its appendix is NASA TN D-1616, 1963). Confirmed from the NTRS scan | 116.9 m/s, 21.9 Hz | 92.7 m/s, 21.4 Hz | **-20.7 %**, -2.0 % | 61 strips | | |
-| AGARD 445.6, weakened model 3 in air, Mach 0.499 | same | 172.5 m/s, 20.4 Hz | 138.6 m/s, 20.0 Hz | **-19.6 %**, -1.8 % | 61 strips | | |
+| Goland wing, clamped, ρ 1.02 kg/m³: flutter speed | Goland, J. Appl. Mech. 12, 1945, as re-solved since (e.g. Patil, Hodges & Cesnik) | 137 m/s (unverified) | 137.3 m/s, 10.9 Hz | +0.2 % | 21, 61, 181 strips: settled to 0.1 % (the tool uses 61) | 12 s (all cases) | `uv run python evals/validation/flutter.py` |
+| AGARD 445.6, 2.5 ft weakened model 4 in air, Mach 0.338 | Yates, NASA TM-100492, 1987, tables I and II (its appendix is NASA TN D-1616, 1963). Confirmed from the NTRS scan | 116.9 m/s, 21.9 Hz | 95.0 m/s, 20.9 Hz | **-18.7 %**, -4.5 % | 61 strips | | |
+| AGARD 445.6, weakened model 3 in air, Mach 0.499 | same | 172.5 m/s, 20.4 Hz | 137.3 m/s, 17.8 Hz | **-20.4 %**, -12.9 % | 61 strips | | |
 
 AGARD 445.6 inputs, all from the report: panel span 2.5 ft, root chord 1.833 ft, tip 1.208 ft, 45° quarter-chord
 sweep (figure 1); panel mass and the measured first bending (f_h1) and uncoupled torsion (f_α) frequencies of each
@@ -113,17 +115,26 @@ NACA 65A004 section's own, from its ordinates (TM-100492 table I), as the models
 
 ### Where it is off and why
 
-- **On a 45° swept wing it reads the flutter speed about 20 % low.** The tool lays its strips square to the beam
-  along the leading edge and gives them the full airspeed with no credit for sweep (its docstring says so), and its
-  beam is the leading edge's length (1.11 m here), not the 0.76 m span, so more lifting strip sees the full dynamic
-  pressure than really does. Both push the answer low, which is the safe side for a go/no-go margin, but a 20 %
-  under-read on a swept surface can make a sound design look unsafe. The frequency at flutter is within 2 %, so the
-  mode that flutters is the right one.
-- It is incompressible: at Mach 0.5 and above it ignores compressibility, which on this wing lowers the true flutter
-  speed toward the transonic dip. The Mach 0.338 point is the fairest test; the error is the same size at 0.499.
-- On the unswept Goland wing it is within 1.2 %: use it with confidence there, and with a sweep allowance on swept
-  surfaces until a sweep-corrected strip model (Barmby, Cunningham & Garrick, NACA Rep. 1014) is added.
+Re-run 10 Dec 2026 after the sweep and compressibility work: strips normal to the elastic axis at V cos(sweep), the
+bending slope's angle of attack tan(sweep) h' (Barmby, Cunningham & Garrick, NACA Rep. 1014; the smaller terms in the
+twist rate are left out), Prandtl-Glauert on the circulatory terms at the flutter point's Mach number (the tunnel's
+speed of sound, V / Mach), the exact Theodorsen function (Hankel functions) in place of R.T. Jones's approximation, each
+V-g root followed over k and its g = 0 crossing interpolated, and Legendre shape functions. The beam now runs along the
+elastic axis (1.044 m here), not the leading edge (1.11 m).
+
+- **On a 45° swept wing it still reads the flutter speed about 19-20 % low.** The sweep correction did not close the
+  gap, and it is worth knowing why. The normal-speed part alone takes model 4 from 97 to 123 m/s (+5 %, on the unsafe
+  side); the bending-slope term, which a swept-back wing really has (bending up washes the tip out), stiffens the
+  bending mode toward torsion and brings it back to 95 m/s. What is left is most likely strip theory's own limit: it
+  gives every strip its full two-dimensional lift up to the tip, where a real swept tip carries far less, and the
+  tip's lift is what drives this flutter. A lifting-surface method (doublet lattice) is the fix; it is not in the
+  tool. The error is on the safe side for a go/no-go margin, but it can make a sound swept design look unsafe.
+- The flutter frequency is now 4.5 % low at Mach 0.338 and 13 % low at 0.499 (it was 2 %): the matched Mach number
+  pulls the coalescence lower. Prandtl-Glauert changes the speed by under 1 % at these Mach numbers.
+- On the unswept Goland wing it is within 0.2 % (run incompressible, as published).
 - No structural damping is modelled (Yates suggests 0.02); that makes it slightly conservative too.
+- `free: true` (the whole plane) takes the normal speed on swept strips but not the bending-slope term, and keeps
+  Jones's lags (it needs them as states).
 
 ## airflow (OpenFOAM steady RANS, k-ω SST, snappyHexMesh)
 
@@ -180,23 +191,32 @@ builds, because the tool's entry point meshes 3D bodies only. The airfoil has th
 
 ## rotor_hover (blade-element momentum on NeuralFoil polars; BPM broadband noise)
 
+Re-run 10 Dec 2026 with swirl (the tangential induction), Prandtl's hub loss, Prandtl-Glauert on each element's lift,
+and NeuralFoil's profile drag x 1.6, that factor fitted to the APC 10x5's three measured powers (so its CP row is a
+calibration, not a test); the DA4002 was held out of the fit. Before: thrust within 4 % on the APC, power 5-18 % low.
+
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| APC Thin Electric 10x5, static, 3093 / 5025 / 6708 rpm: CT | UIUC Propeller Data Site (Brandt & Selig, AIAA 2011-1255), apce_10x5 geometry and static_pg0819 | 0.0937 / 0.0964 / 0.0994 | 0.0921 / 0.0995 / 0.1021 | -1.7 / +3.2 / +2.7 % | the measured stations, the model's own elements | 4 s (all) | `uv run python evals/validation/rotor_hover.py` |
-| same: CP | same | 0.0371 / 0.0369 / 0.0379 | 0.0351 / 0.0346 / 0.0344 | **-5.4 / -6.2 / -9.2 %** | | | |
-| DA4002 5x3.75 (printed), 3060 / 4967 / 6913 rpm: CT | UIUC, volume 2, da4002_5x3.75 geometry and static_1121md | 0.1225 / 0.1248 / 0.1296 | 0.1082 / 0.1198 / 0.1324 | -11.7 / -4.0 / +2.2 % | | | |
-| same: CP | same | 0.0934 / 0.0905 / 0.0893 | 0.0761 / 0.0745 / 0.0736 | **-18.5 / -17.7 / -17.6 %** | | | |
+| APC Thin Electric 10x5, static, 3093 / 5025 / 6708 rpm: CT | UIUC Propeller Data Site (Brandt & Selig, AIAA 2011-1255), apce_10x5 geometry and static_pg0819 | 0.0937 / 0.0964 / 0.0994 | | -9.3 / -3.3 / -3.0 % (was -1.7 / +3.2 / +2.7 %) | the measured stations, the model's own elements | 4 s (all) | `uv run python evals/validation/rotor_hover.py` |
+| same: CP (the drag factor is fitted to these) | same | 0.0371 / 0.0369 / 0.0379 | | +4.6 / -0.5 / -4.8 % (was -5.4 / -6.2 / -9.2 %) | | | |
+| DA4002 5x3.75 (printed), 3060 / 4967 / 6913 rpm: CT, held out | UIUC, volume 2, da4002_5x3.75 geometry and static_1121md | 0.1225 / 0.1248 / 0.1296 | | **-23.4 / -15.9 / -9.0 %** (was -11.7 / -4.0 / +2.2 %) | | | |
+| same: CP, held out | same | 0.0934 / 0.0905 / 0.0893 | | -2.4 / -4.3 / -8.0 % (was -18.5 / -17.7 / -17.6 %) | | | |
 | BPM airfoil self-noise, figures 12a (tripped), 45a and 54a (untripped): largest deviation over each figure's 1/3-octave points | Brooks, Pope & Marcolini, NASA RP-1218, 1989, as digitized in AcousticAnalogies.jl's test data | measured spectra | 0.52, 0.95, 0.94 dB | | | | |
 
 ### Where it is off and why
 
-- **Power reads low: 5-9 % on the APC, 18 % on the printed DA4002.** Neither prop states its airfoil, so Clark-Y is
-  assumed; a printed blade's rough surface, thick trailing edge and real section raise its drag well above a smooth
-  Clark-Y's. Blade-element momentum also leaves out the hub, the root's 3D flow and swirl losses past the simple
-  tip-loss factor. Size the motor and pack on power with at least a 10 % allowance, 20 % for a printed prop, or from
-  a bench test.
-- Thrust is within 4 % on the APC; the DA4002 at its lowest rpm (Re about 30,000 at the blade) reads 12 % low, where
-  the polars are least certain.
+- **Power is now close (within 5 % on the APC it was fitted to, 2-8 % low on the held-out printed prop), but thrust
+  got worse: 3-9 % low on the APC, 9-23 % low on the DA4002.** Swirl is real and takes 5-8 % off the thrust at a
+  given rpm, mostly on the inner blade, where the sections run at 15-20° and stall in these polars. Real rotating
+  blades hold their lift well past that (stall delay from rotation), which the model does not have; that is the most
+  likely reason the measured thrust is higher. The error is on the safe side for sizing: the model needs more rpm
+  and so more power for a given thrust. Without swirl the thrust matched better (within 4 % on the APC) but for a
+  reason the physics does not support; it was kept out.
+- The drag factor (1.6) stands for what a smooth Clark-Y at these Reynolds numbers leaves out: the real, unstated
+  airfoils, surface roughness and thick trailing edges. It rests on one prop; two props are all the measured
+  geometry in the repository. UIUC's site has many more (free with a citation), not fetched here.
+- Hub loss changed the answer by under 0.2 %; Prandtl-Glauert added about 1 % to thrust at these tip Mach numbers
+  (0.12-0.26).
 - The noise model matches the measured airfoil spectra within 1 dB. It is an isolated rotor's noise: tones from an arm,
   a duct or another rotor, often louder on a small drone, are not modelled.
 
@@ -248,20 +268,26 @@ builds, because the tool's entry point meshes 3D bodies only. The airfoil has th
 
 ## heat_check (a lumped network)
 
+Re-run 10 Dec 2026: the outside films are now Churchill & Chu on a part's sides and the plate correlations on its
+top and bottom at its own temperature difference, mixed with the forced film by cubes, plus radiation εσ(T⁴ - T∞⁴)
+(thermal.emissivity, 0.9 unless given), re-evaluated as the temperatures move. It was one still-air film, 6 W/m²K
+radiation + 4 convection, for every part.
+
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| 5 W in a 50 mm cube in still air, steady | Hand sum of the tool's own film, 20 + 5 / (10 W/m²K x 0.015 m²) | 53.33 °C | 53.3 °C | -0.1 % (of the rise) | one node a part | under 1 s (all) | `uv run python evals/validation/heat.py` |
-| 3 W board in a sealed 100 mm box | Three films in series | 108.95 °C | 108.9 °C | -0.05 % | | | |
-| 10 W motor in an 8 m/s prop wash | Film 6 + 3.9√(V/L) | 54.17 °C | 54.2 °C | +0.1 % | | | |
-| The same cube's rise over the air, from correlations | Churchill & Chu (Int. J. Heat Mass Transfer 18, 1975) on the sides, the upper/lower-surface plate correlations on top and bottom (Incropera, Fundamentals of Heat and Mass Transfer, ch. 9), radiation at ε 0.9 and 0.1 | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 33.3 K | **+25 %, -19 %** | | | |
+| 3 W board in a sealed 100 mm box | Two 10 W/m²K inside films in series with the skin's outside films (the hand sum, `surface()` in evals/test_heat.py, written out from Incropera apart from the tool) | 109.45 °C | 109.4 °C | -0.05 % | one node a part | under 1 s (all) | `uv run python evals/validation/heat.py` |
+| 10 W motor in an 8 m/s prop wash | Forced 3.9√(V/L) and natural mixed by cubes, radiation at ε 0.9 | 54.09 °C | 54.1 °C | +0.04 % | | | |
+| 5 W in a 50 mm cube in still air: its rise over the air | Churchill & Chu (Int. J. Heat Mass Transfer 18, 1975) on the sides, the upper/lower-surface plate correlations on top and bottom (Incropera, Fundamentals of Heat and Mass Transfer, ch. 9), radiation at ε 0.9 and 0.1 | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 %, +0.1 % (was +25 %, -19 %) | | | |
 
 ### Where it is off and why
 
-- The network solves what it is given (within 0.1 %). Its weakness is its inputs: one still-air film (6 W/m²K
-  convection + 4 radiation) for every part. Against the correlations for a 50 mm cube it runs **25 % hot for a painted
-  or anodised part** (real radiation is about 6 W/m²K, not 4), which is safe, and **19 % cold for bare, shiny metal**
-  (radiation under 1 W/m²K), which is not. For a bare-metal part near its limit, add margin or set its film. A
-  thermocouple settles it; no measured case was run here.
+- The film now follows the correlations, so the old 25 % hot (painted) / 19 % cold (bare metal) error on a still-air
+  part is gone, provided its emissivity is given (thermal.emissivity: about 0.1 for bare aluminium, 0.9 painted or
+  anodised). This agreement is with the correlations the tool now uses, not a measurement: the correlations
+  themselves scatter about ±10-20 % on real parts, and a part's box is its shape here. A thermocouple settles it; no
+  measured case was run.
+- "What cools it" is now each link doubled in the settled state of the peak's phase, scaled by how far the peak got
+  toward that state (est), instead of the whole mission re-run per link.
 
 ## battery_cells (PyBaMM SPMe, lumped thermal)
 
@@ -295,15 +321,19 @@ builds, because the tool's entry point meshes 3D bodies only. The airfoil has th
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| 700 g box flat on a rigid floor from 2 m, 2000 N/mm | v√(Km) for an undamped spring contact (Goldsmith, Impact, 1960) | 7412 N | 7421 N | +0.1 % | MuJoCo's time step as the tool sets it | 32 s (all) | `uv run python evals/validation/drop_study.py` |
+| 700 g box flat on a rigid floor from 2 m, 2000 N/mm | v√(Km) for an undamped spring contact (Goldsmith, Impact, 1960) | 7412 N | 7421 N | +0.1 % | MuJoCo's time step as the tool sets it | 27 s (all; re-run 10 Dec 2026) | `uv run python evals/validation/drop_study.py` |
 | 1 kg bar on its edge at 45°, sliding through the hit | √(1 + µ²) v √(K m_eff), m_eff from the inverse inertia at the contact (Stronge, Impact Mechanics, 2000) | 3816 N | 3795 N | -0.6 % | | | |
 | 5 kg slab on turf yielding at 0.5 MPa | yield x face area | 3000 N | 3001 N | 0.0 % | | | |
+| 1 kg bar 60° up on its lower edge, damped (ζ 0.2), sliding | a spring-damper on the sliding contact's mass, damper 2ζ√(K m_eff) with m_eff the mass the contact point feels (`evals/test_drop_study.py`) | 3888 N | within 1.5 % | (was -3.0 %: the damper used the whole mass) | | | `uv run pytest -q evals/test_drop_study.py -k damping` |
 
 ### Where it is off and why
 
 - The solver and contact law are right. The answer rests on the contact stiffness the user gives (`drop.k_n_mm`):
   the tool reruns the worst hits at half and twice it because that is the real uncertainty. A drop test, or
   `crush_check` on the part, settles it. The body is rigid: the parts' own flex is left out.
+- Since 10 Dec 2026 each case stops once the body has left the ground and no point would reach it again inside the
+  60 ms window, the cases run on all cores, and the contacts are worked out for all parts at once: a three-part
+  design's 26 drops (and the six stiffness reruns) took 3.3 s against 12.6 s, with the same forces to 0.1 %.
 
 ## fixed_wing (AeroSandbox vortex lattice, JSBSim)
 

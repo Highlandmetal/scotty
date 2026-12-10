@@ -8,10 +8,10 @@
    "error_pct": 0.03
   }
  ],
- "runtime_s": 35.2,
- "commit": "8de0579",
+ "runtime_s": 36.2,
+ "commit": "21cb713",
  "machine": "Darwin arm64",
- "date": "2026-12-09",
+ "date": "2026-12-10",
  "levels": [
   {
    "mesh_mm": 100.0,
@@ -25,21 +25,21 @@
    "nodes": 19408,
    "elements": 9539,
    "syy_D": 92.58,
-   "seconds": 2.8
+   "seconds": 2.9
   },
   {
    "mesh_mm": 44.4,
    "nodes": 43423,
    "elements": 21761,
    "syy_D": 92.76,
-   "seconds": 7.1
+   "seconds": 6.2
   },
   {
    "mesh_mm": 29.6,
    "nodes": 118560,
    "elements": 65571,
    "syy_D": 92.73,
-   "seconds": 23.6
+   "seconds": 25.5
   }
  ]
 }

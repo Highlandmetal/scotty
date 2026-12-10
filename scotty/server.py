@@ -168,22 +168,28 @@ def crush_status(run_dir: str) -> dict:
 @recorded
 def airflow(design_path: str, speed_ms: float, forward: list[float] | None = None, up: list[float] | None = None,
             alpha_deg: float = 0, beta_deg: float = 0, leave_out: list[str] | None = None, mesh: str = "normal",
-            iterations: int = 600, cores: int = 0, moment_about_mm: list[float] | None = None, where: str = "",
+            iterations: int = 1000, cores: int = 0, moment_about_mm: list[float] | None = None, where: str = "",
+            transition: bool = False, fresh: bool = False,
             rented: Annotated[Answer, Resolve(RENT["airflow"])] = None) -> dict:
     """Start an airflow run on the design in OpenFOAM (steady RANS, k-omega SST, snappyHexMesh) on this machine: the
     parts' meshes (or boxes) at their pos, flying along forward ([1, 0, 0] by default; up [0, 0, 1]) at speed_ms,
     alpha_deg nose up and beta_deg nose left of the flight path. leave_out: part ids not in the air (props, for
-    top-speed drag). mesh: coarse, normal or fine; each run is first done one level coarser as the mesh check.
+    top-speed drag). mesh: coarse, normal or fine; each run is first done one level coarser as the mesh check, and
+    the finer starts from its answer. iterations: the most a steady run takes (it stops once the drag settles; a drag
+    still swinging goes on in time and is averaged). transition: Langtry-Menter transition on a wall resolved to y+ 1,
+    for smooth round bodies (a ball, a canopy) at low Reynolds number; more cells and slower. An exact repeat (same
+    arguments, files, Scotty and solver versions) answers from the stored result at once; fresh: true runs it again.
     Returns a run_dir at once: the run takes minutes for a small part, an hour or so for a drone. Then call
     airflow_status. Where it runs follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or
     rented overrides them): this computer on the cores that keep it under their CPU limit (70 % unless they set it),
     or a machine Highland rents, paid from their simulation credit, when too few are free. Needs OpenFOAM installed
-    for local runs (it says how if not).
+    for local runs (it says how if not). An exact repeat answers from the stored result at once; fresh: true runs it again.
     A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
     alone spends nothing."""
     return sim(rented, lambda: cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
                                            beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations,
-                                           cores=cores or None, moment_about_mm=moment_about_mm, where=where or None)))
+                                           cores=cores or None, moment_about_mm=moment_about_mm, where=where or None,
+                                           transition=transition)))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True))
@@ -202,7 +208,8 @@ def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_
                          forward: list[float] | None = None, up: list[float] | None = None,
                          leave_out: list[str] | None = None, mesh: str = "normal", airflow_run: str = "",
                          iterations: int = 1000, cores: int = 0, moment_about_mm: list[float] | None = None,
-                         where: str = "", rented: Annotated[Answer, Resolve(RENT["airflow_compressible"])] = None) -> dict:
+                         where: str = "", fresh: bool = False,
+                         rented: Annotated[Answer, Resolve(RENT["airflow_compressible"])] = None) -> dict:
     """Start a compressible airflow run (Mach 0.3 and up; airflow is the tool below that) in SU2: the Euler equations
     on a gmsh tetrahedral mesh of the parts' meshes (or boxes) at their pos, in standard air at alt_m, flying along
     forward ([1, 0, 0]; up [0, 0, 1]) at mach, alpha_deg nose up and beta_deg nose left of the path, plus each part's
@@ -212,7 +219,8 @@ def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_
     leave_out: part ids not in the air. mesh: coarse, normal or fine; each run is first done one level coarser as the
     mesh check. The first run fetches SU2's release build (about 20 MB) and gmsh. Returns a run_dir at once (minutes
     for a part, up to an hour for a fine mesh on a laptop); then call airflow_compressible_status. Where it runs
-    follows the user's settings at highlandmetal.ca/dashboard#sims, as airflow does.
+    follows the user's settings at highlandmetal.ca/dashboard#sims, as airflow does. An exact repeat answers from the
+    stored result at once; fresh: true runs it again.
     A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
     alone spends nothing."""
     return sim(rented, lambda: su2.start(dict(design=design_path, mach=mach, alt_m=alt_m, alpha_deg=alpha_deg, beta_deg=beta_deg,
@@ -323,20 +331,22 @@ def plane_sim(design_path: str, assembly_dir: str = "", params_path: str = "", f
 @mcp.tool(annotations=ToolAnnotations(title="Flutter of wings and tails", read_only_hint=True))
 @recorded
 def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float = 0, v_dive_ms: float = 0, rho: float = 1.225,
-                  free: bool = False, assembly_dir: str = "") -> dict:
+                  free: bool = False, assembly_dir: str = "", sound_ms: float = 340.3) -> dict:
     """The flutter speed of each lifting surface in the design's flight block (fixed_wing's sections) that has a
     structure block: {EI_Nm2 and GJ_Nm2 (one number or [root, tip]), or f_bend_Hz and f_tors_Hz (from stress_and_modes
     or a tap test on the tip: EI and GJ are fitted to them); mass_kg (one side's panel) or mass_kg_m; ea_frac (elastic
     axis, 0.35 of the chord), cg_frac (0.40), r_cg_frac (radius of gyration about the centre of mass, 0.25 chords); root
-    {k_flap_Nm_rad, k_pitch_Nm_rad} for a panel on a joint}. A beam clamped at its root, Theodorsen strip theory and
-    the V-g method (checked on the Goland wing: 138.7 against the published 137 m/s). Flags flutter under top speed
+    {k_flap_Nm_rad, k_pitch_Nm_rad} for a panel on a joint}. A beam clamped at its root, Theodorsen strip theory with
+    sweep (strips normal to the elastic axis, flight.forward sets which way is aft) and Prandtl-Glauert at the flutter
+    point's Mach number (sound_ms, 0 for incompressible), the V-g method (Goland wing 137.3 against the published 137
+    m/s; AGARD 445.6 see docs/validation.md). Flags flutter under top speed
     (safety), under 1.2 x the dive speed (function; dive = 1.4 x v_max_ms unless v_dive_ms) and torsion under 1.5 x
     bending. free: the whole plane free in the air as well (needs the assembly for its mass and inertia): the wings
     bend and twist on a body that heaves, pitches and rolls, the tails without a structure block riding it, in the time domain
     with Jones's lags (on the Goland wing 137.8 against 137 m/s); finds body-freedom flutter and a growing still root (divergence, or
     the plane statically unstable). Under a second."""
     return flutter.run(dict(design=design_path, flight=flight, v_max_ms=v_max_ms or None, v_dive_ms=v_dive_ms or None, rho=rho,
-                            free=free, assembly_dir=assembly_dir))
+                            free=free, assembly_dir=assembly_dir, sound_ms=sound_ms))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Turbojet cycle and flame", read_only_hint=True, open_world_hint=True))
@@ -441,7 +451,7 @@ def robot_check(design_path: str, robot: dict | None = None) -> dict:
                                       open_world_hint=True))
 @recorded
 def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: float = 1e4, cores: int = 0, where: str = "",
-                  rented: Annotated[Answer, Resolve(RENT["antenna"])] = None) -> dict:
+                  fresh: bool = False, rented: Annotated[Answer, Resolve(RENT["antenna"])] = None) -> dict:
     """Start an antenna run in openEMS (FDTD): each radio part's antenna block {freq_MHz, at [x, y, z] mm (its pos
     if not given), axis x|y|z, length_mm (a half wave if not given)} becomes a wire dipole, run alone in free space and
     then installed among the design's parts with the other antennas terminated. Materials from each part's material
@@ -450,7 +460,7 @@ def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: fl
     run_dir at once; then antenna_status. Seconds for a small free dipole, minutes to an hour installed. Where it runs
     follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or rented overrides them); with
     no openEMS here it goes to a rented machine, paid from their simulation credit (python -m scotty.antenna setup
-    builds openEMS here).
+    builds openEMS here). An exact repeat answers from the stored result at once; fresh: true runs it again.
     A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
     alone spends nothing."""
     return sim(rented, lambda: antenna.start(dict(design=design_path, antennas=antennas, sigma=sigma, cores=cores or None,
@@ -534,7 +544,7 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
                      loads: list[dict] | None = None, accel_g: list[float] | None = None, masses: list[dict] | None = None,
                      modes: int = 6, mesh_mm: float | None = None, mesh_check: bool = True,
                      probes: list[list[float]] | None = None, bolts: list[dict] | None = None,
-                     joints: list[dict] | None = None) -> dict:
+                     joints: list[dict] | None = None, fresh: bool = False) -> dict:
     """A part's or an assembly's stress, deflection and natural frequencies: gmsh meshes its STEP, CalculiX solves
     (linear elastic). material: 6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, PLA, PETG, or {E_GPa, nu, density (kg/m3),
     yield_MPa}; for an assembly one for all, or a list with one a solid in part_faces' order. An assembly's solids are
@@ -557,7 +567,8 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
     the peak away from the held faces (safety_factor uses it), the largest deflection, each mode's frequency and where
     and which way it moves most, and a mesh check (the same run on a coarser mesh: how far the answers moved). The
     first run fetches gmsh and CalculiX (about 100 MB, through uv); a small part then takes seconds, a bolted joint
-    minutes."""
+    minutes. mesh_check also gives each checked value extrapolated from the two meshes with a band (Richardson, GCI).
+    An exact repeat answers from the stored result at once; fresh: true runs it again."""
     return fea.run(dict(step=step, material=material, fixed=fixed, loads=loads, accel_g=accel_g, masses=masses,
                         modes=modes, mesh_mm=mesh_mm, mesh_check=mesh_check, probes=probes, bolts=bolts, joints=joints))
 
@@ -788,6 +799,18 @@ def read_paper(paper: str, section: str = "") -> dict:
         return papers.read(paper, section)
     except (OSError, ValueError, papers.PaperError) as e:
         return dict(error=str(e))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Log a test against a result", read_only_hint=False, destructive_hint=False))
+def log_test(record: str, quantity: str, value: float, unit: str, uncertainty: float = 0, method: str = "") -> dict:
+    """A measurement of something Scotty predicted: record is the run record's path (a result's "record"), quantity
+    the value's dotted path in that result (drag_N, surfaces.wing.flutter_ms, curve.0.ct), value and unit what was
+    measured, uncertainty its +- in the same unit, method how (a tunnel, a tap test, a thrust stand). Kept on this
+    computer in the records folder (tests/, with the record's sha256) and in its calibration.json by tool and regime.
+    With three or more in a regime, later results there carry "calibrated": the measured / predicted ratio applied
+    and its band, beside the raw result and only inside the range of predictions it was fitted over. Nothing is sent."""
+    from .record import log_test as log
+    return log(record, quantity, value, unit, uncertainty, method)
 
 
 def main():

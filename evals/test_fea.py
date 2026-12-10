@@ -34,6 +34,9 @@ def test_a_cantilever_bends_and_rings_as_beam_theory_says():
     assert m2["moves"] == "y" and abs(m2["hz"] / (2 * f1) - 1) < 0.03, r["modes"]
     assert r["peak_MPa"]["on_a_fixed_face"] and r["safety_factor"] > 4, r
     assert abs(r["mesh_check"]["change_pct"]["deflection"]) < 2, r["mesh_check"]
+    ext = r["mesh_check"]["extrapolated"]                                       # Richardson from the two meshes, and its band
+    assert abs(ext["deflection"]["extrapolated"] / tip - 1) < 0.03 and ext["deflection"]["band_pct"] < 5, ext
+    assert abs(ext["first_mode"]["extrapolated"] / f1 - 1) < 0.03, ext
 
 
 @needs_uv

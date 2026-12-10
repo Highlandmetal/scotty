@@ -58,13 +58,16 @@ CASES = [dict(name="subsonic", mach=0.5, alpha=2.0, cl=0.2864086, cd=4.66427e-6,
          dict(name="transonic", mach=0.8, alpha=1.25, cl=0.3529140, cd=0.02274636, runs=[(2, 100), (1, 100), (0.5, 100), (0.5, 1000)])]
 
 
-def main():
+def main(only=None):
+    """only: [(case name, size factor, far chords)] to re-run a few, merged into the saved levels."""
     t0 = time.time()
     exe, note = su2.su2_cfd()
     assert exe, note
     levels, rows = [], []
     for c in CASES:
         for f, R in c["runs"]:
+            if only is not None and (c["name"], f, R) not in only:
+                continue
             t = time.time()
             case = Path(tempfile.mkdtemp(prefix="vv-naca-"))
             (case / "mesh.py").write_text(MESH)

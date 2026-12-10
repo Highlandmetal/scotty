@@ -135,3 +135,74 @@ def test_the_rented_worker_runs_here(tmp_path):
     res = json.loads((tmp_path / "result.json").read_text())
     assert res["cg"]["at"] == pytest.approx([5, 5, 5], abs=0.1)
     assert json.loads((tmp_path / "status.json").read_text())["stage"] == "done"
+
+
+def test_records_are_gitignored_and_only_file_arguments_are_read(tmp_path, monkeypatch):
+    """A records folder Scotty makes keeps itself out of git; a string that only looks like a path (a material, a
+    shop's town) is never opened or hashed: only step, path, *_path and *_dir are."""
+    monkeypatch.delenv("SCOTTY_RECORDS", raising=False)
+    d = tmp_path / "design.json"
+    d.write_text(json.dumps(dict(parts=[])))
+    (tmp_path / "secret.txt").write_text("not an input")
+    server.check_design(str(d))
+    assert (tmp_path / "records" / ".gitignore").read_text() == "*\n"
+    got = record.inputs(dict(design_path=str(d), material=str(tmp_path / "secret.txt"), where=str(tmp_path)))
+    assert set(got) == {str(d.resolve())}
+    assert record.folder(dict(note=str(tmp_path / "secret.txt"))) == Path.home() / ".local" / "share" / "scotty" / "records"
+
+
+def test_an_exact_repeat_answers_from_the_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(record, "CACHE", tmp_path / "cache")
+    monkeypatch.setenv("SCOTTY_RECORDS", str(tmp_path / "r"))
+    step = tmp_path / "part.step"
+    step.write_text("one")
+    calls = []
+
+    def stress_and_modes(step: str, material: str, cores: int = 0, fresh: bool = False) -> dict:
+        calls.append(1)
+        return dict(peak_away_MPa=dict(von_mises=10.0), max_deflection_mm=dict(value=1.0))
+    f = record.recorded(stress_and_modes)
+    first = f(str(step), "6061-T6")
+    again = f(str(step), "6061-T6", cores=4)                                   # how fast is not what
+    assert len(calls) == 1 and "cached" in again and again["peak_away_MPa"] == first["peak_away_MPa"]
+    assert "record" in again and again["record"] != first["record"]          # the cached answer is recorded too
+    f(str(step), "6061-T6", fresh=True)
+    step.write_text("two")                                                    # a changed file is a new run
+    f(str(step), "6061-T6")
+    f(str(step), "PLA")
+    assert len(calls) == 4
+    assert first["uncertainty"]["peak_away_MPa"]["band_pct"][1] > 2           # the measured errors as a band
+
+
+def test_bands_follow_the_regime():
+    from scotty import bands
+    swept = bands.uncertainty("flutter_check", dict(surfaces=dict(w=dict(flutter_ms=100, sweep_deg=43), t=dict(flutter_ms=90, sweep_deg=0))))
+    assert swept["surfaces.w.flutter_ms"]["band_pct"] == [23.0, 25.6] and swept["surfaces.t.flutter_ms"]["band_pct"][1] <= 0
+    assert bands.uncertainty("airflow_compressible_status", dict(drag_N=1, mach=0.8))["lift_N"]["band_pct"][1] < 0
+    assert bands.uncertainty("check_design", dict(findings=[])) == {}
+
+
+def test_logged_tests_calibrate_beside_the_raw_result(tmp_path, monkeypatch):
+    """Three measured drags against airflow's: the fourth result in the same regime carries a corrected band beside
+    its raw drag, which stays as it was; a result outside the fitted range, or in another regime, gets none."""
+    monkeypatch.delenv("SCOTTY_RECORDS", raising=False)
+    run = tmp_path / "run"
+    run.mkdir()
+
+    def airflow_status(run_dir: str, drag: float = 1.0, speed: float = 20) -> dict:
+        return dict(drag_N=drag, speed_ms=speed, cells=100000)
+    f = record.recorded(airflow_status)
+    for drag, measured in ((1.0, 1.2), (2.0, 2.3), (3.0, 3.7)):
+        rec = f(str(run), drag)["record"]
+        assert "calibrated" not in f(str(run), 2.0)
+        r = server.log_test(rec, "drag_N", measured, "N", 0.05, "tunnel")
+        assert "error" not in r, r
+    assert r["points_in_regime"] == 3 and json.loads(open(r["test"]).read())["record_sha256"] == record.sha(Path(rec))
+    out = f(str(run), 2.5)
+    c = out["calibrated"]["drag_N"]
+    assert out["drag_N"] == 2.5 and c["raw"] == 2.5 and c["points"] == 3 and c["band"][0] < c["corrected"] < c["band"][1]
+    assert abs(c["corrected"] / 2.5 - (1.2 + 2.3 / 2 + 3.7 / 3) / 3) < 1e-3
+    assert "calibrated" not in f(str(run), 5.0) and "calibrated" not in f(str(run), 2.5, speed=80)
+    assert record.check(run / "records")["intact"]                            # tests and calibration sit outside the chain
+    assert "error" in server.log_test(rec, "drag_N", 1.0, "lbf", 0, "")       # one unit a quantity
+    assert "error" in server.log_test(rec, "nothing.here", 1.0, "N", 0, "")
