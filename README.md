@@ -249,7 +249,7 @@ claude plugin install scotty@highland
 OpenAI Agents SDK, Google ADK): start it with
 
 ```sh
-uvx --from git+https://github.com/Highlandmetal/scotty@v0.35.1 scotty
+uvx --from git+https://github.com/Highlandmetal/scotty@v0.36.0 scotty
 ```
 
 The exact settings for each tool are in [docs/install.md](docs/install.md). The skills are plain `SKILL.md` folders
@@ -258,7 +258,7 @@ tools that read one.
 
 **Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
 
-1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.35.1 scotty login`),
+1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.36.0 scotty login`),
    or just ask your AI for something that needs your account: your browser opens Highland's page.
 2. Click **Approve** (sign in with the emailed code first if you aren't). The page says you can close the tab, and
    Scotty carries on. On a computer without a browser (SSH), `scotty login` asks for the emailed code instead.
