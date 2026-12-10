@@ -2,7 +2,7 @@
 # its memory, so keep the count at 1 (fly scale count 1). Secrets: fly secrets set SCOTTY_HOST_SECRET=... (the same
 # value as on Vercel) SCOTTY_CONTACT_EMAIL=... (Unpaywall's contact for find_open_pdf).
 app = "highland-scotty"
-primary_region = "yyz"
+primary_region = "iad"   # yyz (Toronto) no longer takes new machines; iad sits beside the site's Vercel functions (iad1)
 
 [env]
   SCOTTY_HOST_URL = "https://scotty.highlandmetal.ca/mcp"
