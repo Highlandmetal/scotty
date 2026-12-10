@@ -42,8 +42,8 @@ def emit(prog: dict, post: str) -> str:
         out.append(cmt(prog["name"]))
     out += [cmt(h) for h in prog.get("header", [])]
     for t in prog["tools"]:
-        out.append(cmt(f"T{t['n']} {t['desc']} - D{t['d']:g} - {t['flutes']} flutes - flutes {t['lcf']:g} - "
-                       f"stick-out {t['stick']:g} - S{t['s']} F{t['f']:g}"))
+        fl = "" if re.search(r"flute|insert", t["desc"], re.I) else f", {t['flutes']} FL"
+        out.append(cmt(f"T{t['n']} {t['desc']}{fl}, FLUTE LEN {t['lcf']:g}, STICK-OUT {t['stick']:g}, S{t['s']} F{t['f']:g}"))
     if fan:
         out += ["G21", "G17 G40 G49 G80 G90 G94", "G91 G28 Z0.", "G90"]
     elif grbl:
