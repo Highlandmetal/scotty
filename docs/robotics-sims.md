@@ -155,6 +155,33 @@ The same two rules as sim-tools.md apply:
    - **CoppeliaSim:** the Edu edition "cannot be used commercially"; Pro and Lite are paid.
    - **MoveIt Pro** (PickNik) is proprietary, unlike MoveIt 2.
 
+### Our own stack instead of Isaac Sim and the non-commercial data (2026-12-09)
+
+Nothing in the plan needs Isaac Sim or AMASS. Everything below is Apache, BSD or GPL, so it can run on Highland's
+rented machines for paying users.
+
+| What Isaac Sim or AMASS gives | Ours | Licence | As good? |
+|---|---|---|---|
+| Physics for RL training | MuJoCo Warp, Newton (Linux Foundation, the engine Isaac Lab 3 now runs on), mjlab, MuJoCo Playground | Apache-2.0 | Yes. It is the same engine: Isaac Lab 3 "kit-less" trains on Newton/MJWarp with no Isaac Sim |
+| Isaac Lab's task library | Isaac Lab 3 kit-less (BSD-3) with Menagerie's robot models, never NVIDIA's USD assets | BSD-3, Apache-2.0 | Yes, minus NVIDIA's asset packs |
+| Camera images for training | MuJoCo Warp's batch renderer | Apache-2.0 | For training, yes. Not photoreal |
+| Photoreal sensors and synthetic data | Blender Cycles headless (already a rented kind) with BlenderProc for labelled images | GPL-2+, GPL-3.0 | Close. Cycles is a path tracer; lidar and radar need our own ray casts (MuJoCo Warp has them) |
+| Human motion for imitation (AMASS, LAFAN1) | 1. Most tasks need none: walking, balance and hand reorientation train from rewards alone (Playground, mjlab). 2. CMU's mocap database. 3. Our own capture library | CMU: "free for all uses", may go in sold products, not resold as data | Smaller than AMASS at first; it grows with every capture, and it's ours |
+
+**Building our own motion library**
+- **Capture.** Two or more phones filming a person, turned into 3D motion with an open pose model. OpenCap (Stanford,
+  Apache-2.0) does the multi-camera part, but its default pose step is OpenPose, which is **non-commercial**: swap in
+  an Apache model (MMPose's RTMPose, or MediaPipe Pose; check each model card's licence). An IMU suit or an optical rig
+  later, if the bench needs more accuracy.
+- **No SMPL.** Retarget the keypoints straight onto each robot's own model with mink (Apache-2.0, inverse kinematics
+  on MuJoCo), so the non-commercial SMPL body model never enters.
+- **Release terms.** Our own captures can be Apache or CC-BY, or kept as Highland's. Get each performer's written
+  consent before any capture.
+- **Customers' data.** Users can bring their own mocap. Scotty retargets it the same way and keeps it on their side.
+
+Still never: Isaac Sim on rented machines (a user may run it on their own RTX card, accepting NVIDIA's terms
+themselves), NVIDIA's USD assets, AMASS, SMPL, LAFAN1, OpenPose.
+
 ## The proposed Scotty tools
 
 Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie can supply it. Each also takes the motor and gearbox data, plus a move, a gait or a task.

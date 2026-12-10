@@ -110,11 +110,31 @@ def write(tool: str, args: dict, out, t0: float) -> str:
                result=out, offline=os.environ.get("SCOTTY_OFFLINE") not in (None, "", "0"), note=NOTE)
     d = folder(args)
     d.mkdir(parents=True, exist_ok=True)
-    p = d / f"{time.strftime('%Y%m%dT%H%M%SZ', when)}-{tool}-{secrets.token_hex(3)}.json"
+    last = sorted(d.glob("*.json"))
+    rec["previous_sha256"] = hashlib.sha256(last[-1].read_bytes()).hexdigest() if last else None   # a chain: see check()
+    now = time.time()                                   # named by when it's written, so names sort in chain order
+    p = d / f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime(now))}.{int(now % 1 * 1e6):06d}Z-{tool}-{secrets.token_hex(3)}.json"
     tmp = p.with_suffix(".part")
-    tmp.write_text(json.dumps(rec, indent=1, default=str))
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:   # only the user reads them
+        f.write(json.dumps(rec, indent=1, default=str))
     tmp.replace(p)
     return str(p)
+
+
+def check(d) -> dict:
+    """A records folder's chain: each record names the one before it by its sha256, so a record changed, deleted or put
+    in afterwards shows here. shortcut: two tools finishing in the same instant can fork the chain; it says so."""
+    recs = sorted(Path(d).expanduser().glob("*.json"))
+    broken = []
+    for a, b in zip(recs, recs[1:]):
+        try:
+            prev = json.loads(b.read_text()).get("previous_sha256")
+        except ValueError:
+            broken.append(f"{b.name}: not a record")
+            continue
+        if prev != hashlib.sha256(a.read_bytes()).hexdigest():
+            broken.append(f"{b.name}: does not follow {a.name}")
+    return dict(folder=str(d), records=len(recs), intact=not broken, broken=broken)
 
 
 def recorded(fn):

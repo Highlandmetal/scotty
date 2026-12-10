@@ -251,9 +251,13 @@ uv run python -m scotty.checks design.json
   another section of it doesn't fetch it again.
 - The tools read the design file you point them at and write pictures next to it, and a run record in `records/`
   beside it (or in `SCOTTY_RECORDS`).
-- A run on a rented machine (airflow, compressible airflow, antennas, assembly: when your settings say rented, or auto
-  and this computer can't) uploads that run's case to Highland: the design file and the meshes it names. Set a kind to
-  local and nothing of it leaves your computer. `SCOTTY_OFFLINE=1` stops every upload.
+- A run goes to a rented machine (airflow, compressible airflow, antennas, assembly) only when your Highland settings
+  say Rented machine for that kind, or you say yes when Scotty asks (`where: rented`). The default, Ask me, never
+  sends anything by itself. A rented run uploads that run's case to Highland: the design file and the meshes it names.
+  It runs on a third-party machine in Canada or the US rented through Vast.ai, destroyed when the run ends. Highland
+  deletes the case once the machine has it, and the result 7 days after the run. Rented results come back marked
+  untrusted, their text cleaned. Don't send export-controlled designs (ITAR, Controlled Goods) to a rented machine.
+  Set a kind to Your computer and nothing of it leaves your computer. `SCOTTY_OFFLINE=1` stops every upload.
 
 ## Contributing
 

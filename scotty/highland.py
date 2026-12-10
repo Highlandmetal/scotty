@@ -9,9 +9,13 @@ price within a business day; the customer pays from the quote's page, never here
 """
 from __future__ import annotations
 
+import functools
+import hashlib
+import hmac
 import http.cookiejar
 import json
 import os
+import secrets
 import subprocess
 import urllib.error
 import urllib.parse
@@ -88,6 +92,24 @@ def engine():
     return f
 
 
+@functools.cache
+def permission_flag():
+    """Node's permission model: --permission from Node 23.5, --experimental-permission before; None before Node 20."""
+    for flag in ("--permission", "--experimental-permission"):
+        if subprocess.run(["node", flag, "-e", "0"], capture_output=True).returncode == 0:
+            return flag
+    return None
+
+
+def sandbox(reads):
+    """The quote engine is the site's code, run here: it may read only the pricer, the reader and the parts, and may not
+    write files, start programs or load addons (Node's vm alone is no sandbox)."""
+    flag = permission_flag()
+    if not flag:
+        raise RuntimeError("Node.js 20 or newer is needed to price parts (it runs the site's pricing locked down): nodejs.org")
+    return [flag, *(f"--allow-fs-read={p}" for p in sorted(map(str, reads)))]
+
+
 def live_prices():
     if os.environ.get("SCOTTY_SITE_DIR"):
         return None
@@ -106,7 +128,8 @@ def price(parts, tolerance="standard", lead="standard"):
     job = dict(js=str(js), wasm=str(wasm), engine=str(engine()), pricing=live_prices(), options=dict(tol=tolerance, lead=lead),
                parts=[dict(path=str(p["path"]), name=Path(p["path"]).name, material=p.get("material", ""), qty=int(p.get("qty") or 1),
                            finish=p.get("finish") or "") for p in parts])
-    r = subprocess.run(["node", str(PRICER)], input=json.dumps(job), capture_output=True, text=True, timeout=900)
+    reads = {PRICER.parent, Path(js).parent, Path(wasm).parent, Path(job["engine"])} | {Path(p["path"]).resolve() for p in parts}
+    r = subprocess.run(["node", *sandbox(reads), str(PRICER)], input=json.dumps(job), capture_output=True, text=True, timeout=900)
     if r.returncode:
         raise RuntimeError(f"not priced: {r.stderr.strip()[-500:]}")
     out = json.loads(r.stdout)
@@ -129,6 +152,31 @@ def sign_in(email, code="", site=None):
         return dict(sent=f"A 6-digit code went to {email}. Ask the user for it, then call again with code.")
     site.call("POST", "/api/auth/verify", dict(code=str(code).strip()))
     return dict(signed_in=email)
+
+
+def sign_out(site=None):
+    """Ends the session at the site when it can, and deletes this computer's copy either way."""
+    site = site or Site()
+    try:
+        site.call("POST", "/api/auth/logout", {})
+    except (OSError, SiteError):
+        pass
+    Path(site.jar.filename).unlink(missing_ok=True)
+    return dict(signed_out=True)
+
+
+def send_token(parts, tolerance="standard", lead="standard"):
+    """What highland_price priced, bound to the files' bytes with a key only this computer has: highland_send_quote
+    sends nothing else, so a changed file, quantity or option has to be priced (and shown) again."""
+    key_f = CONFIG / "send.key"
+    if not key_f.exists():
+        CONFIG.mkdir(parents=True, exist_ok=True)
+        fd = os.open(key_f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "wb") as f:
+            f.write(secrets.token_bytes(32))
+    what = [[hashlib.sha256(Path(p["path"]).read_bytes()).hexdigest(), p.get("material", ""), int(p.get("qty") or 1),
+             p.get("finish") or ""] for p in parts]
+    return hmac.new(key_f.read_bytes(), json.dumps([what, tolerance, lead]).encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def send(parts, tolerance="standard", lead="standard", site=None):

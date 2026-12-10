@@ -1,0 +1,36 @@
+# A release, from a version tag (vX.Y.Z) only: the wheel and source built here, a CycloneDX SBOM of every locked
+# package, and GitHub's signed build provenance (SLSA) for each file, so anyone can check where a file came from:
+#   gh attestation verify scotty-X.Y.Z-py3-none-any.whl --repo Highlandmetal/scotty
+# Rented machines and the plugin run the tag's commit, never main.
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+      - name: The tag is the version
+        run: test "v$(uv version --short)" = "$GITHUB_REF_NAME"
+      - run: uv build
+      - name: SBOM
+        run: |
+          uv export --frozen --no-emit-project --all-extras > requirements.txt
+          uvx --from cyclonedx-bom==9.0.2 cyclonedx-py requirements requirements.txt -o dist/scotty-sbom.cdx.json
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes

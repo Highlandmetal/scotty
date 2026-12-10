@@ -2,6 +2,7 @@
 import json
 import socket
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -69,6 +70,19 @@ def test_run_record(tmp_path, monkeypatch):
     assert (tmp_path / "records").is_dir()
     monkeypatch.setenv("SCOTTY_RECORDS", str(tmp_path / "central"))
     assert server.check_design(str(d))["record"].startswith(str(tmp_path / "central"))
+
+
+def test_records_are_private_and_chained(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCOTTY_RECORDS", str(tmp_path / "r"))
+    d = tmp_path / "design.json"
+    d.write_text(json.dumps(dict(parts=[])))
+    paths = [Path(server.check_design(str(d))["record"]) for _ in range(3)]
+    assert all(oct(p.stat().st_mode & 0o777) == "0o600" for p in paths)
+    assert json.loads(paths[0].read_text())["previous_sha256"] is None
+    assert record.check(tmp_path / "r") == dict(folder=str(tmp_path / "r"), records=3, intact=True, broken=[])
+    paths[1].write_text(paths[1].read_text().replace('"check_design"', '"edited"', 1))   # changed afterwards
+    r = record.check(tmp_path / "r")
+    assert not r["intact"] and paths[2].name in r["broken"][0]
 
 
 def test_still_running_is_not_recorded():

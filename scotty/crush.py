@@ -80,7 +80,7 @@ def oc_arch():
 def start(spec: dict) -> dict:
     import numpy as np
 
-    from .cfd import place, send_out, write_stl
+    from .cfd import ASK, place, send_out, write_stl
     from .drop_sim import read_stl, turn
     design = Path(spec["design"])
     if not design.is_file():
@@ -131,10 +131,10 @@ def start(spec: dict) -> dict:
                safety=any(any(k in f"{i} {parts[i].get('kind', '')} {parts[i].get('name', '')}".lower() for k in SAFETY)
                           for i in held + [p["id"]]),
                size_mm=np.ptp(tris.reshape(-1, 3), 0).round(2).tolist(), started=time.time())
-    if spec.get("where") == "local" and not oc_arch():
+    where, cores, why = place(spec, "crush")
+    if where == "local" and not oc_arch():
         return {"error": "crush_check runs here on x86-64 Linux only (OpenCourant's closed input reader has no macOS "
-                         "build): leave where empty to send it to a rented machine, or run Scotty on Linux"}
-    where, cores, why = ("rented", None, "OpenCourant runs on x86-64 Linux only") if not oc_arch() else place(spec, "crush")
+                         "build): run Scotty on Linux, or " + ASK}
     job["cores"] = int(cores or 0)
     (run / "job.json").write_text(json.dumps(job, indent=1))
     out = dict(run_dir=str(run), status="started", where=where, why=why, material=m["name"], speed_ms=round(v, 2),

@@ -1,0 +1,39 @@
+# Security checks on every push, every pull request and every Monday: CodeQL reads the Python and JavaScript for bugs
+# that become holes, and pip-audit checks every locked package against the public advisories (OSV, PyPA).
+name: security
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  codeql:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [python, javascript-typescript, actions]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+      - uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3  # v4.39.6
+  packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+      - name: Every locked package against the advisories
+        run: |
+          uv export --frozen --no-emit-project --all-extras > requirements.txt
+          uvx pip-audit==2.10.1 --disable-pip --require-hashes -r requirements.txt
+      - name: Loads on every Python Scotty supports (3.10 up); no undefined names
+        run: uvx ruff@0.17.6 check --select E9,F821,F822,F823 --target-version py310 scotty evals

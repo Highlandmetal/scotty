@@ -1,6 +1,7 @@
 """The tool server (MCP, over stdio). Everything here runs on the user's machine and is free."""
 from __future__ import annotations
 
+import hmac
 import json
 import subprocess
 from pathlib import Path
@@ -578,7 +579,8 @@ def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "
         r = highland.price(parts, tolerance, lead)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as e:
         return dict(error=str(e))
-    return dict(currency=r["currency"], live_prices=r["live_prices"], estimate=r["estimate"], parts=r["parts"])
+    return dict(currency=r["currency"], live_prices=r["live_prices"], estimate=r["estimate"], parts=r["parts"],
+                send_token=highland.send_token(parts, tolerance, lead))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Find machine shops", read_only_hint=True, open_world_hint=True))
@@ -602,15 +604,25 @@ def highland_sign_in(email: str, code: str = "") -> dict:
         return dict(error=str(e))
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Sign out of Highland", read_only_hint=False, open_world_hint=True))
+def highland_sign_out() -> dict:
+    """Sign Scotty out of highlandmetal.ca: the session ends at the site and its copy on this computer is deleted."""
+    return highland.sign_out()
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Send parts to Highland for a firm price", read_only_hint=False,
                                       destructive_hint=False, open_world_hint=True))
-def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: str = "standard") -> dict:
+def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: str = "standard", send_token: str = "") -> dict:
     """Send machined parts to Highland for a machinist's firm price, uploading their files, as the site's dashboard
-    does. Only after the user has seen highland_price's answer for these same parts and said to send it. Needs
+    does. Only after the user has seen highland_price's answer for these same parts and said to send it: pass the
+    send_token that answer gave (a changed file, quantity or option needs a new price). Needs
     highland_sign_in first. Returns the quote's ref and its page. No payment is taken here: the machinist confirms the
     price within a business day and the customer pays from that page. Refuses if the user has an unsent quote on the
     site, so it is never overwritten."""
     try:
+        if not hmac.compare_digest(str(send_token), highland.send_token(parts, tolerance, lead)):
+            return dict(error="These parts and options aren't the ones last priced: price them with highland_price, show "
+                              "the user, and send with the send_token it gives once they say yes")
         return highland.send(parts, tolerance, lead)
     except (OSError, ValueError, RuntimeError, highland.SiteError, subprocess.SubprocessError) as e:
         return dict(error=str(e))
@@ -659,6 +671,11 @@ def main():
     if sys.argv[1:2] == ["prefetch"]:
         from .offline import prefetch
         sys.exit(prefetch(sys.argv[2:]))
+    if sys.argv[1:2] == ["check-records"]:
+        from .record import check
+        r = check(sys.argv[2] if len(sys.argv) > 2 else "records")
+        print(json.dumps(r, indent=1))
+        sys.exit(0 if r["intact"] else 1)
     mcp.run()
 
 

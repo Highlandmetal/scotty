@@ -27,19 +27,27 @@ import time
 from pathlib import Path
 
 C0 = 299792458.0
+
+
+def safe(name):
+    """A name fit for a file: letters, digits, _ and - only."""
+    return re.sub(r"[^\w-]", "_", str(name))
+
+
 EPS0 = 8.854187817e-12
 OPENEMS_REF = "13a54ec06eeb4d1e9fde15c253900ea591df006c"   # openEMS-Project, 2026-12-03: openEMS v0.37.0-87, CSXCAD v0.7.0-11
 ROOT = Path.home() / ".cache" / "scotty" / "antenna"
 SETUP = f"""set -e
 if ! command -v git >/dev/null; then apt-get update -qq && apt-get install -y -qq git ca-certificates; fi
-mkdir -p ~/src && cd ~/src
-[ -d openEMS-Project ] || git clone -q https://github.com/thliebig/openEMS-Project.git
-cd openEMS-Project && git fetch -q origin && git checkout -q {OPENEMS_REF} && git submodule update -q --init --recursive
+mkdir -p ~/.cache/scotty && cd ~/.cache/scotty
+[ -d openems-src ] || git clone -q https://github.com/thliebig/openEMS-Project.git openems-src
+cd openems-src && git fetch -q origin && git checkout -q {OPENEMS_REF} && test "$(git rev-parse HEAD)" = {OPENEMS_REF}
+git submodule update -q --init --recursive
 scripts/install_deps.sh --auto --python --disable-gui
 ./update_openEMS.sh ~/opt/openEMS --python --disable-GUI
 """
 INSTALL = ("openEMS is not installed: python -m scotty.antenna setup builds it into ~/opt/openEMS (Linux or macOS, about ten "
-           "minutes), or send the run to a rented machine (where: rented). Windows: run Scotty in WSL.")
+           "minutes). Windows: run Scotty in WSL.")
 DIEL = {"asa": (2.8, 0.01), "abs": (2.8, 0.01), "pla": (2.9, 0.01), "petg": (2.6, 0.01), "tpu": (3.6, 0.05),
         "nylon": (3.2, 0.02), "pa12": (3.0, 0.02), "pc": (2.9, 0.01), "polycarbonate": (2.9, 0.01), "fr4": (4.4, 0.02),
         "glass": (4.8, 0.015), "epp": (1.05, 0.001), "epo": (1.05, 0.001), "foam": (1.05, 0.001), "rubber": (3.0, 0.03)}
@@ -133,7 +141,7 @@ def start(spec: dict) -> dict:
         if bad := set(want) - {a["id"] for a in ants}:
             return {"error": f"antennas: no antenna on {sorted(bad)}"}
     base = design.parent
-    run = Path(spec.get("run_dir") or ROOT / f"{re.sub(r'[^\w-]', '_', str(d.get('name') or design.stem))}-{time.strftime('%Y%m%d-%H%M%S')}")
+    run = Path(spec.get("run_dir") or ROOT / f"{safe(d.get('name') or design.stem)}-{time.strftime('%Y%m%d-%H%M%S')}")
     (run / "geometry").mkdir(parents=True, exist_ok=True)
     parts, left = [], []
     for p in d.get("parts", []):
@@ -152,7 +160,7 @@ def start(spec: dict) -> dict:
             if miss := [x for x in files if not (base / x).is_file()]:
                 return {"error": f"{p['id']}: no mesh {miss}"}
             tris = np.concatenate([read_stl(base / x) for x in files]) + pos
-            q["stl"] = f"geometry/{re.sub(r'[^\w-]', '_', str(p['id']))}.stl"
+            q["stl"] = f"geometry/{safe(p['id'])}.stl"
             write_stl(run / q["stl"], tris)
             q["bb"] = tris.reshape(-1, 3).min(0).tolist() + tris.reshape(-1, 3).max(0).tolist()
         else:
@@ -160,9 +168,10 @@ def start(spec: dict) -> dict:
             q["bb"] = (pos - h).tolist() + (pos + h).tolist()
         parts.append(q)
     py = openems_python()
-    where, cores, why = ("rented", None, "no openEMS on this computer") if not py else place(spec, "antenna")
-    if spec.get("where") == "local" and not py:
-        return {"error": INSTALL}
+    where, cores, why = place(spec, "antenna")
+    if where == "local" and not py:
+        from .cfd import ASK                            # here, not at the top: the worker runs this file as a script
+        return {"error": f"{INSTALL} Or {ASK}."}
     job = dict(design=str(design.resolve()), antennas=ants, excite=spec.get("antennas") or [a["id"] for a in ants], parts=parts,
                left_out=left, sigma=float(spec.get("sigma") or 1e4), cores=int(cores or 0), started=time.time(), limits=LIMITS)
     (run / "job.json").write_text(json.dumps(job, indent=1))
@@ -282,7 +291,7 @@ def far_field(nf2ff, sd, f, Pacc, Pinc):
 def solve(job, run, ex, body, cores):
     import numpy as np
     FDTD, mesh, ports, nf2ff, f0, fc = build(job, run, ex, body)
-    sd = run / "sims" / f"{re.sub(r'[^\w-]', '_', ex)}_{'installed' if body else 'free'}"
+    sd = run / "sims" / f"{safe(ex)}_{'installed' if body else 'free'}"
     sd.mkdir(parents=True, exist_ok=True)
     t = time.time()
     FDTD.Run(str(sd), cleanup=True, verbose=0, numThreads=cores)

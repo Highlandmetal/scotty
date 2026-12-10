@@ -74,18 +74,18 @@ def local(blender, design, out, render=True):
 
 
 def where(pref):
-    """local or rented, and why: the tool's own where, else the user's setting for assemble, else auto (this computer's
-    Blender if there is one, else a rented machine when there is credit for it)."""
-    s, credit = {}, None
+    """local or rented, and why: the tool's own where, else the user's setting for assemble. Auto (Ask me) is this
+    computer: files go out only when the call or the setting says rented."""
+    s = {}
     try:
         from .highland import Site
         o = Site().call("GET", "/api/portal/sims")
-        s, credit = o["settings"].get("place", {}), o["credit_cents"]
+        s = o["settings"].get("place", {})
     except Exception:                                  # not signed in, or offline
         pass
     pref = pref or s.get("assemble") or "auto"
-    if pref == "rented" or (pref == "auto" and not find() and credit):
-        return "rented", f"{'settings' if pref == 'rented' else 'no Blender here'}: Blender on a rented machine (billed from the simulation credit)"
+    if pref == "rented":
+        return "rented", "Blender on a rented machine, as asked (billed from the simulation credit)"
     return "local", "Blender on this computer"
 
 
@@ -104,9 +104,9 @@ def start(design, out, render=True, where_=""):
     if place == "local":
         blender = find()
         if not blender:
+            from .cfd import ASK
             return dict(error="Blender was not found. Install it from blender.org, set SCOTTY_BLENDER to its path, or "
-                              "run it on a rented machine: highlandmetal.ca/dashboard#sims, where assemble runs: rented "
-                              "(it costs compute from your credit)")
+                              + ASK + ". The user can also set assemble to Rented machine at highlandmetal.ca/dashboard#sims")
         return local(blender, design, out, render)
     from .cfd import send_out
     out.mkdir(parents=True, exist_ok=True)

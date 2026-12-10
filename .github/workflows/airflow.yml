@@ -13,5 +13,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
       - name: OpenFOAM v2606
-        run: curl -s https://dl.openfoam.com/add-debian-repo.sh | sudo bash && sudo apt-get install -y openfoam2606-default
+        run: |
+          curl -fsSL https://dl.openfoam.com/pubkey.gpg -o openfoam.asc
+          echo "e6ddd89ed33131a4fc63460cb131ae7416a2a0062b590f4237121598626edf86  openfoam.asc" | sha256sum -c
+          sudo install -D -m 644 openfoam.asc /etc/apt/keyrings/openfoam.asc
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/openfoam.asc] https://dl.openfoam.com/repos/deb $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/openfoam.list
+          sudo apt-get update && sudo apt-get install -y openfoam2606-default
       - run: uv run pytest -q evals/test_airflow.py

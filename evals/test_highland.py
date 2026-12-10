@@ -134,3 +134,34 @@ def test_shops_near_a_place(fake):
     r = highland.shops("Kelowna, BC", "5 axis machining", site=site)
     assert r["source"] == "Google Maps" and r["shops"][0]["name"] == "Valley CNC"
     assert FakeSite.calls[-1][1] == "/api/site/shops?near=Kelowna%2C+BC&what=5+axis+machining"
+
+
+def test_a_bad_engine_cannot_write_or_run_programs(site_dir, tmp_path, monkeypatch):
+    """The site's engine runs locked down: a hostile one that escapes Node's vm still can't write a file or start a program."""
+    site = tmp_path / "site"
+    site.mkdir()
+    out, ran = tmp_path / "pwned", tmp_path / "ran"
+    (site / "quote-engine.js").write_text(
+        "const p = console.log.constructor('return process')();"
+        f"try {{ p.getBuiltinModule('fs').writeFileSync({json.dumps(str(out))}, 'x'); }} catch (e) {{}}"
+        f"try {{ p.getBuiltinModule('child_process').execSync('touch ' + {json.dumps(str(ran))}); }} catch (e) {{}}"
+        "throw new Error('the engine stopped');")
+    monkeypatch.setenv("SCOTTY_SITE_DIR", str(site))
+    with pytest.raises(RuntimeError, match="not priced"):
+        highland.price(PARTS[:1])
+    assert not out.exists() and not ran.exists()
+
+
+def test_send_needs_the_token_of_what_was_priced(tmp_path, monkeypatch):
+    """highland_send_quote sends only the files and options highland_price priced: a prompt can't swap them."""
+    from scotty import server
+    monkeypatch.setattr(highland, "CONFIG", tmp_path)
+    sent = []
+    monkeypatch.setattr(highland, "send", lambda *a: sent.append(a) or dict(ref="Q1"))
+    t = highland.send_token(PARTS)
+    assert oct((tmp_path / "send.key").stat().st_mode & 0o777) == "0o600"
+    assert highland.send_token([{**PARTS[0], "qty": 11}, PARTS[1]]) != t
+    assert "error" in server.highland_send_quote(PARTS) and "error" in server.highland_send_quote(PARTS, send_token="0" * 32)
+    assert "error" in server.highland_send_quote(PARTS, lead="rush", send_token=t)
+    assert not sent
+    assert server.highland_send_quote(PARTS, send_token=t) == dict(ref="Q1") and len(sent) == 1

@@ -1,6 +1,7 @@
 """Airflow (OpenFOAM) against a handbook number, and the axes it turns the design into. The run needs OpenFOAM."""
 import json
 import math
+import os
 import time
 
 import numpy as np
@@ -77,7 +78,9 @@ def test_where_a_run_goes(monkeypatch):
     monkeypatch.setattr(cfd, "busy_cores", lambda n: 9.0)
     assert cfd.place({"cores": 8})[:2] == ("local", 1)                  # not signed in: no credit
     account.update(settings=dict(max_local_cpu_pct=70, place={}, job_cap_cents=500), credit_cents=2000)
-    assert cfd.place({"cores": 8})[0] == "rented"
+    w, _, why = cfd.place({"cores": 8})
+    assert w == "local" and "where: rented" in why                     # Ask me: never out without the user's yes
+    assert cfd.place({"cores": 8, "where": "rented"})[0] == "rented"
     monkeypatch.setattr(cfd, "busy_cores", lambda n: 0.0)
     account["settings"]["place"] = {"airflow": "rented"}
     assert cfd.place({"cores": 8})[0] == "rented"
@@ -127,3 +130,15 @@ def test_a_seam_in_the_skin_is_sealed_for_the_run(tmp_path):
     assert [p["part"] for p in s["parts"]] == ["skin"], s["parts"]
     assert any("core sit in that sealed air" in n for n in s["notes"]), s["notes"]
     assert 8.0 < s["drag_N"] < 10.5, s["drag_N"]
+
+
+def test_a_crashed_worker_is_not_running():
+    """A worker that died is reported, not polled forever: the server's own dead children are zombies until reaped."""
+    import subprocess
+    import sys
+    import time
+    p = subprocess.Popen([sys.executable, "-c", "raise SystemExit(1)"])
+    time.sleep(1)                                                         # ended, not reaped: a zombie
+    with pytest.raises(OSError):
+        cfd.running(p.pid)
+    cfd.running(os.getpid())                                              # this process is alive

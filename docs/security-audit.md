@@ -15,22 +15,24 @@ Severity is rated for the stated bar: buyers in aerospace, defence and nuclear.
 | Finding | Status |
 |---|---|
 | H1 negative cap = free credit | Fixed on Highland `sims-su2` 717bdb4b (capOf, beats refused on `new`, DB checks). **Live on production until deployed**; run the `alter table` lines in `db/sims.sql` |
-| H2 where customer CAD goes | Open: owner's call (rented only when asked? a country filter on Vast? purge `sims/` blobs) |
-| H3 unpinned code on rented machines | Open: needs a commit-SHA `SCOTTY_REF` with a Scotty release, a pinned uv, image digests |
+| H2 where customer CAD goes | Fixed in 0.33 + Highland `sims-su2`: Ask me never sends; rented only by setting or the user's yes; hosts CA/US only, country on the job; case deleted once fetched, result after 7 days; dashboard and README say where files go |
+| H3 unpinned code on rented machines | Fixed on `sims-su2`: Scotty by full commit (a branch is refused), `uv sync --frozen`, uv by sha256, Ubuntu by digest, OpenFOAM's apt key by sha256. Found the OpenFOAM image tag didn't exist; now installed from OpenCFD's signed repo |
 | M1 case replaces Scotty's package | Fixed on `sims-su2` 717bdb4b (extract `run/` only, `python -I`); still runs as root |
-| M2 the host can read the case and forge results | Open (inherent to rented hosts; the H2 decision covers it) |
+| M2 the host can read the case and forge results | Partly: results cleaned to data and marked untrusted (0.33), case URL 30 min and unset after fetch. Reading and forging stay possible on any rented host (threat model) |
 | M3 SU2 and ArduPilot unpinned | Fixed in Scotty 8a5d446 |
-| M4 quote engine fetched and run | Partly: moved out of shared `/tmp` (8a5d446); a pinned or signed engine is open |
+| M4 quote engine fetched and run | Fixed in 0.33: runs under Node's permission model (reads only the pricer and parts; no writes, programs or addons), with a test that a hostile engine can't escape |
 | M5 offline guard leaks | Fixed in 8a5d446 (proxies, name lookups, UDP); docs now say child programs aren't watched |
 | M6 run_spice runs shell commands | Fixed in 8a5d446 |
 | M7 stale lists in shared `/tmp` | Fixed in 8a5d446 |
-| M8 no rate limit on sim-start | Fixed on `sims-su2` 717bdb4b (4 live, 20 an hour); blob purge open |
+| M8 no rate limit on sim-start | Fixed on `sims-su2`: 4 live, 20 an hour; blobs purged |
 | L1 credit race | Narrowed on `sims-su2` 717bdb4b (live caps held against credit) |
-| L2 endJob race | Open |
+| L2 endJob race | Fixed on `sims-su2`: the ledger is written from the row in the database |
 | L3 symlinks uploaded | Fixed in 8a5d446 |
 | L4 result size and scheme | Fixed in 8a5d446 |
 | L5 read_paper fetches anything | Fixed in 8a5d446 |
-| L6 Actions by tag, no permissions | Fixed in 8a5d446 (OpenFOAM's `curl | sudo bash` in CI stays: their official install) |
+| L6 Actions by tag, no permissions | Fixed in 8a5d446; 0.33 also replaces CI's `curl | sudo bash` for OpenFOAM with its key checked by sha256 |
+| Hardening 3, 4, 5, 6, 7 | Fixed in 0.33: openEMS in Scotty's own folder at a checked commit; `highland_sign_out`; send token bound to the priced files; records private and chained (`scotty check-records`); OpenFOAM case path quoted |
+| Checklist 1-7 (Scotty) | SECURITY.md, Dependabot, pinned Actions, CodeQL, pip-audit (0 known), Scorecard, tagged releases with provenance and SBOM: in the repo. Branch protection, private vulnerability reporting and secret scanning are GitHub settings for the owner |
 
 ---
 
