@@ -1,8 +1,9 @@
 """Airflow round a design: steady RANS in OpenFOAM (simpleFoam, k-omega SST with wall functions) on its parts' surfaces,
 meshed by snappyHexMesh. Highland's method for the speed quad and the speed jet (its scripts/fpv/cfd.py), cut to what
-holds for any design. Spalding's wall function (right from y+ 1 up through the log layer, about 300); transition: true for Langtry-Menter's kOmegaSSTLM on
-the wall resolved to y+ about 1 (smooth round bodies at low Reynolds number, where fully turbulent RANS misses the
-laminar separation). The finer run starts from the coarser one's answer (mapFields) and each steady run stops once its
+holds for any design. Spalding's wall function (right from y+ 1 up through the log layer, about 300); transition: true
+for Langtry-Menter's kOmegaSSTLM on the wall resolved to y+ about 1 (laminar separation and skin friction; on a bluff
+round body the steady wake behind the laminar separation closes and the drag reads lower than fully turbulent: see
+docs/validation.md). The finer run starts from the coarser one's answer (mapFields) and each steady run stops once its
 drag settles; a drag still swinging over 5 % goes on in time (pimpleFoam) and is averaged.
 
 The parts (their meshes, or boxes for stand-ins, at pos) are turned so the air comes along +x, then meshed in a box
@@ -723,6 +724,7 @@ def report(job, fine, rough):
               for k, i in (("drag", 0), ("lift", 2))}                 # a lift near nothing: its change against a tenth of the drag
     out = dict(
         speed_ms=U, alpha_deg=job.get("alpha_deg", 0), beta_deg=job.get("beta_deg", 0), mach=round(mach, 3),
+        transition=bool(job.get("transition")),
         cells=fine["cells"], drag_N=round(drag, 3), lift_N=round(float(fc[2]), 3), side_N=round(float(fc[1]), 3),
         cda_m2=round(drag / q, 6), cla_m2=round(float(fc[2]) / q, 6),
         force_design_axes_N=[round(float(x), 3) for x in body_f],
