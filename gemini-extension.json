@@ -1,0 +1,12 @@
+{
+  "name": "scotty",
+  "version": "0.34.0",
+  "description": "Engineering agent: design checks, piece-by-piece Blender assembly, and skills for designing things that can really be built",
+  "mcpServers": {
+    "scotty": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.34.0", "scotty"]
+    }
+  },
+  "contextFileName": "AGENTS.md"
+}
