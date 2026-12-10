@@ -312,15 +312,19 @@ radiation + 4 convection, for every part.
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| 700 g box flat on a rigid floor from 2 m, 2000 N/mm | v√(Km) for an undamped spring contact (Goldsmith, Impact, 1960) | 7412 N | 7421 N | +0.1 % | MuJoCo's time step as the tool sets it | 32 s (all) | `uv run python evals/validation/drop_study.py` |
+| 700 g box flat on a rigid floor from 2 m, 2000 N/mm | v√(Km) for an undamped spring contact (Goldsmith, Impact, 1960) | 7412 N | 7421 N | +0.1 % | MuJoCo's time step as the tool sets it | 27 s (all; re-run 10 Dec 2026) | `uv run python evals/validation/drop_study.py` |
 | 1 kg bar on its edge at 45°, sliding through the hit | √(1 + µ²) v √(K m_eff), m_eff from the inverse inertia at the contact (Stronge, Impact Mechanics, 2000) | 3816 N | 3795 N | -0.6 % | | | |
 | 5 kg slab on turf yielding at 0.5 MPa | yield x face area | 3000 N | 3001 N | 0.0 % | | | |
+| 1 kg bar 60° up on its lower edge, damped (ζ 0.2), sliding | a spring-damper on the sliding contact's mass, damper 2ζ√(K m_eff) with m_eff the mass the contact point feels (`evals/test_drop_study.py`) | 3888 N | within 1.5 % | (was -3.0 %: the damper used the whole mass) | | | `uv run pytest -q evals/test_drop_study.py -k damping` |
 
 ### Where it is off and why
 
 - The solver and contact law are right. The answer rests on the contact stiffness the user gives (`drop.k_n_mm`):
   the tool reruns the worst hits at half and twice it because that is the real uncertainty. A drop test, or
   `crush_check` on the part, settles it. The body is rigid: the parts' own flex is left out.
+- Since 10 Dec 2026 each case stops once the body has left the ground and no point would reach it again inside the
+  60 ms window, the cases run on all cores, and the contacts are worked out for all parts at once: a three-part
+  design's 26 drops (and the six stiffness reruns) took 3.3 s against 12.6 s, with the same forces to 0.1 %.
 
 ## fixed_wing (AeroSandbox vortex lattice, JSBSim)
 

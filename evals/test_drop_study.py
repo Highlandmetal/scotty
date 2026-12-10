@@ -78,3 +78,30 @@ def test_bad_input(tmp_path):
     (tmp_path / "assembly").mkdir()
     (tmp_path / "assembly" / "assembly.json").write_text("{}")
     assert "no ground" in drop_sim.run(dict(design=str(tmp_path / "d.json"), grounds=["mud"]))["error"]
+
+
+def test_damping_uses_the_mass_the_contact_point_feels(tmp_path):
+    """The 1 kg bar stood 60 degrees up lands on its lower end's edge, damped (zeta 0.2). The damper is c = 2 zeta
+    sqrt(K m_eff), m_eff = 1 / W_nn the mass the end feels (about two thirds of the bar); the edge slides (mu 0.3), so
+    the normal motion is a spring-damper on 1 / (W_nn - mu |W_tn|) as in the edge test, and the ground's push is
+    sqrt(1 + mu^2) of its peak. With the whole mass in c it read 3 % low."""
+    from scotty.drop_sim import turn
+    down = np.array([-math.sin(math.radians(60)), 0, -math.cos(math.radians(60))])
+    r = study(tmp_path, [dict(id="bar", mass_g=1000, drop=dict(k_n_mm=600, zeta=0.2))],
+              dict(bar=box((-100, -10, -10), (100, 10, 10))), grounds=["rigid"], attitudes=[dict(down=down.tolist())])
+    R0 = turn(down, [0, 0, -1])
+    inertia = R0 @ np.diag([0.02 ** 2 + 0.02 ** 2, 0.2 ** 2 + 0.02 ** 2, 0.2 ** 2 + 0.02 ** 2]) / 12 @ R0.T
+    c = R0 @ [-0.1, 0, -0.01]
+    cx = np.array([[0, -c[2], c[1]], [c[2], 0, -c[0]], [-c[1], c[0], 0]])
+    w = np.eye(3) - cx @ np.linalg.solve(inertia, cx)
+    m_eff, m_s = 1 / w[2, 2], 1 / (w[2, 2] - 0.3 * abs(w[0, 2]))
+    assert abs(w[0, 2]) / w[0, 0] > 0.3                                         # it slides
+    K = 6e5
+    cd = 2 * 0.2 * math.sqrt(K * m_eff)
+    wn, z = math.sqrt(K / m_s), 2 * 0.2 * math.sqrt(K * m_eff) / (2 * math.sqrt(K * m_s))
+    wd = wn * math.sqrt(1 - z * z)
+    t = np.linspace(0, math.pi / wd, 20001)
+    x = V / wd * np.exp(-z * wn * t) * np.sin(wd * t)
+    xd = V * np.exp(-z * wn * t) * (np.cos(wd * t) - z * wn / wd * np.sin(wd * t))
+    want = math.sqrt(1.09) * (K * x + cd * xd).max()
+    assert 0.6 < m_eff < 0.7 and abs(r["runs"][0]["ground_n"] / want - 1) < 0.015, (r["runs"], want, m_eff)

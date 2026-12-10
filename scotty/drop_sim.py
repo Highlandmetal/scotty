@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -55,8 +56,10 @@ def run(spec: dict) -> dict:
 
 def srs(acc, dt, hz, zeta=0.05):
     """The peak absolute acceleration of an oscillator at hz (isotropic, damping zeta) shaken by acc ([n, 3], its base's
-    acceleration): Newmark's average acceleration, unconditionally stable."""
+    acceleration): Newmark's average acceleration, unconditionally stable. The record is followed by a period of rest,
+    so a mount still ringing when the record ends is counted."""
     import numpy as np
+    acc = np.vstack([acc, np.zeros((int(1 / (hz * dt)) + 1, 3))])
     w = 2 * math.pi * hz
     c, k = 2 * zeta * w, w * w
     z, zd = np.zeros(3), np.zeros(3)
@@ -180,8 +183,93 @@ def quat2mat(q):
                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 
 
-def main():
+def drop(ctx, R0, v0, ground, kscale=1.0, t_end=0.06):
+    """One drop: the body from attitude R0 at v0 m/s onto ground, every part's contact a spring-damper with friction
+    (all parts at once). Ends once the body has left the ground and no point would reach it again before t_end."""
     import mujoco
+    import numpy as np
+    pts, area, own, centre, radius = (ctx[k] for k in ("pts", "area", "own", "centre", "radius"))
+    m, I_inv, inertia, at, cg, zeta = (ctx[k] for k in ("m", "I_inv", "inertia", "at", "cg", "zeta"))
+    gd = GROUNDS[ground]
+    kp = ctx["k_part"] * kscale
+    dt = float(np.clip(0.1 / math.sqrt(4 * float(kp.max()) / m), 5e-8, 2e-5))   # omega dt 0.05 or less: peak within 0.2 %
+    every = max(1, int(round(1e-5 / dt)))
+    xml = (f'<mujoco><option timestep="{dt:.9g}" gravity="0 0 {-G}"><flag contact="disable"/></option><worldbody>'
+           f'<body name="b"><freejoint/><inertial pos="0 0 0" quat="{" ".join(f"{x:.12g}" for x in ctx["q_in"])}" mass="{m:.12g}" '
+           f'diaginertia="{" ".join(f"{x:.12g}" for x in ctx["w"])}"/></body></worldbody></mujoco>')
+    mdl = mujoco.MjModel.from_xml_string(xml)
+    dat = mujoco.MjData(mdl)
+    dat.qpos[2] = 0.0005 - float((pts @ R0.T)[:, 2].min())              # the lowest point half a millimetre up
+    dat.qpos[3:7] = mat2quat(R0)
+    dat.qvel[2] = -v0
+    mujoco.mj_forward(mdl, dat)
+    nparts = len(centre)
+    log_a, peak_part, peak_ground, touched, free_since = [], np.zeros(nparts), 0.0, False, None
+    ez = np.array([0.0, 0.0, 1.0])
+    for step in range(int(t_end / dt)):
+        p, R = dat.qpos[:3].copy(), quat2mat(dat.qpos[3:7])              # from qpos: xpos lags a step (Highland's lesson)
+        v, wb = dat.qvel[:3].copy(), dat.qvel[3:6].copy()
+        ww = R @ wb
+        Iw_inv = R @ I_inv @ R.T
+        F, tau, fpart = np.zeros(3), np.zeros(3), np.zeros(nparts)
+        cand = p[2] + (centre @ R.T)[:, 2] - radius < 0
+        sel = cand[own]
+        x = pts[sel] @ R.T + p
+        pen = x[:, 2] < 0
+        if pen.any():
+            o, xi, dz = own[sel][pen], x[pen], -x[pen, 2]
+            A = np.clip(-(area[sel][pen] @ R[2]), 0, None).sum(1)       # each point's area facing down, projected
+            wgt = dz * A + 1e-30
+            hit = np.unique(o)
+            c = np.stack([np.bincount(o, wgt * xi[:, k], nparts) for k in range(3)], 1)[hit] / np.bincount(o, wgt, nparts)[hit, None]
+            Ap = np.maximum(np.bincount(o, A, nparts)[hit], 1e-8)
+            depth = np.zeros(nparts)
+            np.maximum.at(depth, o, dz)
+            r = c - p
+            vc = v + np.cross(ww, r)
+            kg = (2 * gd["E_star"] * np.sqrt(Ap / math.pi) if ground == "concrete" else
+                  gd["winkler"] * Ap if ground == "turf" else np.full(len(hit), np.inf))
+            K = 1 / (1 / kp[hit] + 1 / kg)
+            rn = np.cross(r, ez)
+            m_eff = 1 / (1 / m + np.einsum("ni,ij,nj->n", rn, Iw_inv, rn))   # the body's mass as the contact point feels it
+            fn = np.maximum(0.0, K * depth[hit] - 2 * zeta[hit] * np.sqrt(K * m_eff) * vc[:, 2])
+            if ground == "turf":
+                fn = np.minimum(fn, gd["yield_pa"] * Ap)
+            rx = np.zeros((len(hit), 3, 3))                                # friction: slide at mu fn, or stop the slip in one
+            rx[:, 0, 1], rx[:, 0, 2], rx[:, 1, 2] = -r[:, 2], r[:, 1], -r[:, 0]   # step if that takes less (explicit
+            rx -= rx.transpose(0, 2, 1)                                    # regularised friction blew up)
+            wt = (np.eye(3) / m - rx @ Iw_inv @ rx)[:, :2, :2]
+            vt = vc[:, :2]
+            ft = -np.linalg.solve(wt, vt[:, :, None])[:, :, 0] / dt / max(int(cand.sum()), 1)
+            over = (ft ** 2).sum(1) > (gd["mu"] * fn) ** 2
+            ft[over] = -(gd["mu"] * fn / np.sqrt((vt ** 2).sum(1) + 1e-12))[over, None] * vt[over]
+            f = np.column_stack([ft, fn])
+            F, tau = f.sum(0), np.cross(r, f).sum(0)
+            fpart[hit] = np.hypot(fn, np.hypot(ft[:, 0], ft[:, 1]))
+        dat.xfrc_applied[1, :3], dat.xfrc_applied[1, 3:] = F, tau
+        if step % every == 0:                                            # specific force at each part (what it feels)
+            alpha = R @ (I_inv @ (R.T @ tau - np.cross(wb, inertia @ wb)))
+            rr = (at - cg) @ R.T
+            log_a.append(F / m + np.cross(alpha, rr) + np.cross(ww, np.cross(ww, rr)))
+        peak_part = np.maximum(peak_part, fpart)
+        peak_ground = max(peak_ground, float(np.linalg.norm(F)))
+        touched |= bool(F.any())
+        if touched and not F.any():                                      # off the ground: stop once no point heads back
+            free_since = step * dt if free_since is None else free_since # before t_end (and 1 ms clear)
+            if step * dt - free_since > 1e-3:
+                xw = pts @ R.T + p
+                vz = v[2] + (np.cross(ww, xw - p))[:, 2]
+                down = vz < 0
+                if not down.any() or (xw[down, 2] / -vz[down]).min() > t_end - step * dt:
+                    break
+        else:
+            free_since = None
+        mujoco.mj_step(mdl, dat)
+    return dict(peak_part=peak_part, peak_ground=peak_ground, acc=np.array(log_a), dt=every * dt)   # acc: [time, part, xyz] m/s2
+
+
+def main():
+    from concurrent.futures import ProcessPoolExecutor
     import numpy as np
 
     s = json.load(sys.stdin)
@@ -265,83 +353,20 @@ def main():
             out.append((name, kind, turn(d, [0, 0, -1])))
         return out
 
-    def drop(R0, v0, ground, kscale=1.0, t_end=0.06):
-        gd = GROUNDS[ground]
-        kp = k_part * kscale
-        kmax = float(kp.max())
-        dt = float(np.clip(0.1 / math.sqrt(4 * kmax / m), 5e-8, 2e-5))          # omega dt 0.05 or less: peak within 0.2 %
-        every = max(1, int(round(1e-5 / dt)))
-        xml = (f'<mujoco><option timestep="{dt:.9g}" gravity="0 0 {-G}"><flag contact="disable"/></option><worldbody>'
-               f'<body name="b"><freejoint/><inertial pos="0 0 0" quat="{" ".join(f"{x:.12g}" for x in q_in)}" mass="{m:.12g}" '
-               f'diaginertia="{" ".join(f"{x:.12g}" for x in w)}"/></body></worldbody></mujoco>')
-        mdl = mujoco.MjModel.from_xml_string(xml)
-        dat = mujoco.MjData(mdl)
-        dat.qpos[2] = 0.0005 - float((pts @ R0.T)[:, 2].min())          # the lowest point half a millimetre up
-        dat.qpos[3:7] = mat2quat(R0)
-        dat.qvel[2] = -v0
-        mujoco.mj_forward(mdl, dat)
-        nparts = len(ids)
-        log_a = []
-        peak_part = np.zeros(nparts)
-        peak_ground = 0.0
-        for step in range(int(t_end / dt)):
-            p, R = dat.qpos[:3].copy(), quat2mat(dat.qpos[3:7])          # from qpos: xpos lags a step (Highland's lesson)
-            v, wb = dat.qvel[:3].copy(), dat.qvel[3:6].copy()
-            ww = R @ wb
-            F, tau, fpart = np.zeros(3), np.zeros(3), np.zeros(nparts)
-            low = p[2] + (centre @ R.T)[:, 2] - radius
-            cand = np.nonzero(low < 0)[0]
-            ncand, Iw_inv = max(len(cand), 1), R @ I_inv @ R.T
-            for n in cand:
-                sel = own == n
-                x = pts[sel] @ R.T + p
-                pen = x[:, 2] < 0
-                if not pen.any():
-                    continue
-                A = np.clip(-(area[sel][pen] @ R[2]), 0, None).sum(1)   # each point's area facing down, projected
-                dz, xi = -x[pen, 2], x[pen]
-                wgt = dz * A + 1e-30
-                c = (wgt[:, None] * xi).sum(0) / wgt.sum()
-                vc = v + np.cross(ww, c - p)
-                A = max(float(A.sum()), 1e-8)
-                if ground == "concrete":
-                    kg = 2 * gd["E_star"] * math.sqrt(A / math.pi)
-                elif ground == "turf":
-                    kg = gd["winkler"] * A
-                else:
-                    kg = math.inf
-                K = 1 / (1 / kp[n] + 1 / kg)
-                fn = max(0.0, K * float(dz.max()) - 2 * zeta[n] * math.sqrt(K * m) * vc[2])
-                if ground == "turf":
-                    fn = min(fn, gd["yield_pa"] * A)
-                vt, r = vc[:2], c - p                                    # friction: slide at mu fn, or stop the slip in
-                rx = np.array([[0, -r[2], r[1]], [r[2], 0, -r[0]], [-r[1], r[0], 0]])   # one step if that takes less
-                wt = (np.eye(3) / m - rx @ Iw_inv @ rx)[:2, :2]          # (explicit regularised friction blew up)
-                ft = -np.linalg.solve(wt, vt) / dt / ncand
-                if ft @ ft > (gd["mu"] * fn) ** 2:
-                    ft = -gd["mu"] * fn * vt / math.sqrt(vt @ vt + 1e-12)
-                f = np.array([ft[0], ft[1], fn])
-                F += f
-                tau += np.cross(c - p, f)
-                fpart[n] = math.hypot(fn, math.hypot(*ft))
-            dat.xfrc_applied[1, :3], dat.xfrc_applied[1, 3:] = F, tau
-            if step % every == 0:                                        # specific force at each part (what it feels)
-                alpha = R @ (I_inv @ (R.T @ tau - np.cross(wb, inertia @ wb)))
-                r = (at - cg) @ R.T
-                log_a.append(F / m + np.cross(alpha, r) + np.cross(ww, np.cross(ww, r)))
-            peak_part = np.maximum(peak_part, fpart)
-            peak_ground = max(peak_ground, float(np.linalg.norm(F)))
-            mujoco.mj_step(mdl, dat)
-        acc = np.array(log_a)                                            # [time, part, xyz] m/s2
-        return dict(peak_part=peak_part, peak_ground=peak_ground, acc=acc, dt=every * dt)
-
-    runs = []
+    ctx = dict(pts=pts, area=area, own=own, k_part=k_part, zeta=zeta, centre=centre, radius=radius, m=m, w=w, q_in=q_in,
+               I_inv=I_inv, inertia=inertia, at=at, cg=cg)
     cases = [(h, g, name, kind, R0) for h in heights for g in grounds for name, kind, R0 in attitudes()]
-    for h, g, name, kind, R0 in cases:
-        r = drop(R0, impact_speed(h), g)
-        g_peak = np.linalg.norm(r["acc"], axis=2).max(0) / G
-        dem = {n: mass[n] * srs(r["acc"][:, n], r["dt"], hz) / len(hb) for n, hb, hz, _ in holds}
-        runs.append(dict(height_m=h, ground=g, way=name, kind=kind, r=r, g=g_peak, hold=dem))
+    with ProcessPoolExecutor(min(len(cases), os.cpu_count() or 1)) as ex:   # each case on its own core, as flight_sim's
+        rs = list(ex.map(drop, *zip(*[(ctx, R0, impact_speed(h), g) for h, g, _, _, R0 in cases])))
+        runs = []
+        for (h, g, name, kind, R0), r in zip(cases, rs):
+            g_peak = np.linalg.norm(r["acc"], axis=2).max(0) / G
+            dem = {n: mass[n] * srs(r["acc"][:, n], r["dt"], hz) / len(hb) for n, hb, hz, _ in holds}
+            runs.append(dict(height_m=h, ground=g, way=name, kind=kind, R0=R0, r=r, g=g_peak, hold=dem))
+        worst = sorted(runs, key=lambda run: -run["r"]["peak_ground"])[:3]   # the worst three again at half and twice the
+        again = [(run, ks) for run in worst for ks in (0.5, 2.0)]            # stiffness: how much the answer rests on it
+        r2 = list(ex.map(drop, *zip(*[(ctx, run["R0"], impact_speed(run["height_m"]), run["ground"], ks) for run, ks in again])))
+    spread = dict(ground_force=[x["peak_ground"] / max(run["r"]["peak_ground"], 1e-9) for (run, _), x in zip(again, r2)])
 
     def table(pick):
         best = {}
@@ -391,14 +416,6 @@ def main():
         found.append(dict(code="mount_frequency_assumed", level="improve", where=", ".join(unsure),
                           msg=f"no k_n_mm on the holds of {', '.join(unsure)}: their loads use the {MOUNT_HZ:g} Hz shock "
                               "response (est). A tap test on the mounted part gives its real frequency"))
-    spread = {}                                                          # the worst three runs again at half and twice
-    worst = sorted(runs, key=lambda run: -run["r"]["peak_ground"])[:3]   # the stiffness: how much the answer rests on it
-    for run in worst:
-        h, g, name = run["height_m"], run["ground"], run["way"]
-        R0 = next(R for nm, _, R in attitudes() if nm == name)
-        for ks in (0.5, 2.0):
-            r2 = drop(R0, impact_speed(h), g, ks)
-            spread.setdefault("ground_force", []).append(r2["peak_ground"] / max(run["r"]["peak_ground"], 1e-9))
     total = sum(p.get("mass_g", 0) * p.get("qty", 1) for p in parts.values())
     done(dict(mass_g=round(m * 1000, 1), left_out_g=round(total - m * 1000, 1), cg_mm=np.round(cg * 1000, 2).tolist(),
               heights_m=heights, grounds=grounds, impact_ms=[round(impact_speed(h), 2) for h in heights],
