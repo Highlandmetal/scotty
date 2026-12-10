@@ -1,0 +1,47 @@
+"""airflow (OpenFOAM, steady RANS k-omega SST) on a smooth sphere, 100 mm at 20 m/s (Re 1.3e5), against the standard
+drag curve: Cd about 0.47 in the subcritical range 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner,
+Fluid-Dynamic Drag, 1965). Four mesh levels from two runs: mesh=coarse (levels 4-5 and 5-6) and mesh=fine (6-7 and 7-8).
+
+Steady RANS is known to place a sphere's laminar separation poorly, so this case measures that error; nothing is tuned.
+"""
+import json
+import math
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent))
+from common import err_pct, icosphere, save, wait  # noqa: E402
+
+from scotty import cfd, server  # noqa: E402
+
+D, V, CD = 0.1, 20.0, 0.47
+
+
+def main():
+    t0 = time.time()
+    work = Path(tempfile.mkdtemp(prefix="vv-sphere-"))
+    cfd.write_stl(work / "ball.stl", icosphere(D * 500, 5))
+    (work / "d.json").write_text(json.dumps(dict(name="sphere", parts=[dict(id="ball", mesh="ball.stl")])))
+    area = math.pi * D ** 2 / 4
+    levels = []
+    for mesh in ("coarse", "fine"):
+        t = time.time()
+        r = server.airflow(str(work / "d.json"), V, mesh=mesh, where="local", cores=8)
+        assert "error" not in r, r
+        s = wait(server.airflow_status, r["run_dir"])
+        run = Path(r["run_dir"])
+        for tag in ("check", "asked"):
+            got = cfd.read(json.loads((run / "job.json").read_text()) | {"run": str(run)}, run / tag)
+            levels.append(dict(level=f"{mesh}/{tag}", cells=got["cells"], cd=round(float(got["force"][0]) / (0.5 * 1.225 * V ** 2 * area), 4),
+                               iterations=got["iterations"], drag_spread_pct=round(got["spread_pct"], 2)))
+        levels[-1].update(minutes=round((time.time() - t) / 60, 1), y_plus=s.get("y_plus"), settled=s.get("settled"))
+        print(levels[-2:], flush=True)
+    cd = levels[-1]["cd"]
+    rows = [dict(quantity="Cd (finest mesh)", published=CD, scotty=cd, error_pct=err_pct(cd, CD))]
+    save("airflow_sphere", rows, t0, levels=levels, re=round(V * D / 1.5e-5))
+
+
+if __name__ == "__main__":
+    main()

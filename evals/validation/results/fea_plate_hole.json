@@ -1,0 +1,107 @@
+{
+ "case": "fea_plate_hole",
+ "rows": [
+  {
+   "quantity": "Kt at the hole, mid-plane (gross stress)",
+   "published": 3.032,
+   "scotty": 3.053,
+   "error_pct": 0.69
+  },
+  {
+   "quantity": "Kt against Kirsch's infinite plate",
+   "published": 3.0,
+   "scotty": 3.053,
+   "error_pct": 1.77
+  }
+ ],
+ "runtime_s": 126.3,
+ "commit": "8de0579",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "levels": [
+  {
+   "mesh_mm": 4.0,
+   "nodes": 4944,
+   "elements": 2373,
+   "kt_mid_plane": 2.873,
+   "kt_face": 2.642,
+   "probe_at": [
+    0.0,
+    5.0,
+    0.0
+   ],
+   "peak_von_mises_MPa": 27.67,
+   "seconds": 1.0
+  },
+  {
+   "mesh_mm": 2.67,
+   "nodes": 10870,
+   "elements": 5315,
+   "kt_mid_plane": 2.882,
+   "kt_face": 2.743,
+   "probe_at": [
+    0.0,
+    5.0,
+    0.0
+   ],
+   "peak_von_mises_MPa": 28.48,
+   "seconds": 2.0
+  },
+  {
+   "mesh_mm": 1.78,
+   "nodes": 25058,
+   "elements": 12364,
+   "kt_mid_plane": 3.0,
+   "kt_face": 2.939,
+   "probe_at": [
+    0.0,
+    5.0,
+    0.0
+   ],
+   "peak_von_mises_MPa": 30.54,
+   "seconds": 3.7
+  },
+  {
+   "mesh_mm": 1.19,
+   "nodes": 53170,
+   "elements": 26340,
+   "kt_mid_plane": 3.025,
+   "kt_face": 2.972,
+   "probe_at": [
+    0.0,
+    5.0,
+    0.0
+   ],
+   "peak_von_mises_MPa": 30.63,
+   "seconds": 7.3
+  },
+  {
+   "mesh_mm": 0.79,
+   "nodes": 118970,
+   "elements": 59645,
+   "kt_mid_plane": 3.05,
+   "kt_face": 2.989,
+   "probe_at": [
+    0.0,
+    5.0,
+    0.0
+   ],
+   "peak_von_mises_MPa": 30.54,
+   "seconds": 18.2
+  },
+  {
+   "mesh_mm": 0.53,
+   "nodes": 343611,
+   "elements": 193108,
+   "kt_mid_plane": 3.053,
+   "kt_face": 2.994,
+   "probe_at": [
+    0.0,
+    5.0,
+    0.0
+   ],
+   "peak_von_mises_MPa": 30.52,
+   "seconds": 93.9
+  }
+ ]
+}

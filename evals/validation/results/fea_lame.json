@@ -1,0 +1,75 @@
+{
+ "case": "fea_lame",
+ "rows": [
+  {
+   "quantity": "hoop stress at the bore (MPa)",
+   "published": 166.67,
+   "scotty": 166.69,
+   "error_pct": 0.01
+  },
+  {
+   "quantity": "hoop stress outside (MPa)",
+   "published": 66.67,
+   "scotty": 66.66,
+   "error_pct": -0.01
+  },
+  {
+   "quantity": "radial stress at the bore (MPa)",
+   "published": -100.0,
+   "scotty": -99.95,
+   "error_pct": -0.05
+  },
+  {
+   "quantity": "bore growth (mm)",
+   "published": 0.0454,
+   "scotty": 0.0454,
+   "error_pct": 0.01
+  }
+ ],
+ "runtime_s": 6.2,
+ "commit": "8de0579",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "levels": [
+  {
+   "mesh_mm": 10.0,
+   "nodes": 1296,
+   "elements": 607,
+   "hoop_bore": 172.02,
+   "radial_bore": -98.53,
+   "hoop_outside": 66.55,
+   "bore_growth_mm": 0.0453,
+   "seconds": 0.4
+  },
+  {
+   "mesh_mm": 6.67,
+   "nodes": 2607,
+   "elements": 1234,
+   "hoop_bore": 167.44,
+   "radial_bore": -99.04,
+   "hoop_outside": 66.6,
+   "bore_growth_mm": 0.0453,
+   "seconds": 0.5
+  },
+  {
+   "mesh_mm": 4.44,
+   "nodes": 7217,
+   "elements": 3851,
+   "hoop_bore": 167.09,
+   "radial_bore": -99.78,
+   "hoop_outside": 66.63,
+   "bore_growth_mm": 0.0454,
+   "seconds": 1.3
+  },
+  {
+   "mesh_mm": 2.96,
+   "nodes": 20498,
+   "elements": 12204,
+   "hoop_bore": 166.69,
+   "radial_bore": -99.95,
+   "hoop_outside": 66.66,
+   "bore_growth_mm": 0.0454,
+   "seconds": 3.6
+  }
+ ]
+}

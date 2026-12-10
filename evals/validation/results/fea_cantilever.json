@@ -1,0 +1,75 @@
+{
+ "case": "fea_cantilever",
+ "rows": [
+  {
+   "quantity": "tip deflection (mm)",
+   "published": 2.3268,
+   "scotty": 2.3065,
+   "error_pct": -0.87
+  },
+  {
+   "quantity": "bending stress at mid-span, top face (MPa)",
+   "published": 30.0,
+   "scotty": 29.97,
+   "error_pct": -0.1
+  },
+  {
+   "quantity": "first bending mode (Hz)",
+   "published": 204.0,
+   "scotty": 204.8,
+   "error_pct": 0.39
+  },
+  {
+   "quantity": "first sideways mode (Hz)",
+   "published": 408.0,
+   "scotty": 406.4,
+   "error_pct": -0.4
+  }
+ ],
+ "runtime_s": 27.3,
+ "commit": "8de0579",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "levels": [
+  {
+   "mesh_mm": 10.0,
+   "nodes": 955,
+   "elements": 430,
+   "tip_mm": 2.2978,
+   "mid_span_MPa": 29.99,
+   "f1_hz": 205.3,
+   "f2_hz": 407.1,
+   "seconds": 1.0
+  },
+  {
+   "mesh_mm": 6.67,
+   "nodes": 2070,
+   "elements": 933,
+   "tip_mm": 2.3009,
+   "mid_span_MPa": 29.89,
+   "f1_hz": 205.1,
+   "f2_hz": 406.8,
+   "seconds": 1.8
+  },
+  {
+   "mesh_mm": 4.44,
+   "nodes": 5726,
+   "elements": 2900,
+   "tip_mm": 2.3053,
+   "mid_span_MPa": 29.67,
+   "f1_hz": 204.9,
+   "f2_hz": 406.5,
+   "seconds": 5.1
+  },
+  {
+   "mesh_mm": 2.96,
+   "nodes": 14816,
+   "elements": 8473,
+   "tip_mm": 2.3065,
+   "mid_span_MPa": 29.97,
+   "f1_hz": 204.8,
+   "f2_hz": 406.4,
+   "seconds": 19.3
+  }
+ ]
+}
