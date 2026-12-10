@@ -6,6 +6,7 @@ default suite or in CI. Run one with `uv run python evals/validation/<case>.py`.
 import json
 import platform
 import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -66,3 +67,8 @@ def gmsh_step(body: str, path) -> str:
     subprocess.run([shutil.which("uv"), "run", "--no-project", "--quiet", "--with", fea.PKGS[0], "python", "-c", code, str(path)],
                    check=True, timeout=600)
     return str(path)
+
+
+def from_tests():
+    """Let a case reuse the benchmark data and builders already in evals/test_*.py, so the two never drift apart."""
+    sys.path.insert(0, str(HERE.parent))

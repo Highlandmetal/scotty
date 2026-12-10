@@ -1,0 +1,23 @@
+{
+ "case": "battery_cells",
+ "rows": [
+  {
+   "quantity": "tool (O'Regan 2022 LG M50T), 0.2C to 2.5 V: capacity (Ah)",
+   "published": 5.0,
+   "scotty": 4.858,
+   "error_pct": -2.84
+  },
+  {
+   "quantity": "Chen 2020 LG M50, 0.2C to 2.5 V: capacity (Ah)",
+   "published": 5.0,
+   "scotty": 5.117,
+   "error_pct": 2.33
+  }
+ ],
+ "runtime_s": 39.3,
+ "commit": "b4d783e",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "tool_minutes": 291.46,
+ "chen_minutes": 307.0
+}

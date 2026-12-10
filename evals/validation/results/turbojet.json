@@ -1,0 +1,69 @@
+{
+ "case": "turbojet",
+ "rows": [
+  {
+   "quantity": "design: airflow (kg/s)",
+   "published": 66.829125,
+   "scotty": 66.8293,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "design: fuel-air ratio",
+   "published": 0.017765,
+   "scotty": 0.017765,
+   "error_pct": 0.001
+  },
+  {
+   "quantity": "design: turbine pressure ratio",
+   "published": 3.859136,
+   "scotty": 3.8591,
+   "error_pct": -0.001
+  },
+  {
+   "quantity": "design: TSFC (lbm/h/lbf)",
+   "published": 0.798516,
+   "scotty": 0.79852,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "design: T3 (K)",
+   "published": 659.867232,
+   "scotty": 659.9,
+   "error_pct": 0.005
+  },
+  {
+   "quantity": "off design: airflow (kg/s)",
+   "published": 64.766957,
+   "scotty": 64.767,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "off design: rpm",
+   "published": 7943.933121,
+   "scotty": 7944,
+   "error_pct": 0.001
+  },
+  {
+   "quantity": "off design: fuel-air ratio",
+   "published": 0.016769,
+   "scotty": 0.016769,
+   "error_pct": -0.002
+  },
+  {
+   "quantity": "off design: TSFC (lbm/h/lbf)",
+   "published": 0.783637,
+   "scotty": 0.783637,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "combustor: Cantera equilibrium exit against the cycle's T4 (%)",
+   "published": 0,
+   "scotty": -1.44,
+   "error_pct": null
+  }
+ ],
+ "runtime_s": 9.2,
+ "commit": "b4d783e",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09"
+}

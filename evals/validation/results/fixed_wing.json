@@ -1,0 +1,39 @@
+{
+ "case": "fixed_wing",
+ "rows": [
+  {
+   "quantity": "neutral point (fraction of the chord)",
+   "published": 0.5889,
+   "scotty": 0.571,
+   "error_pct": null,
+   "difference_chord_pct": -1.79
+  },
+  {
+   "quantity": "phugoid period, JSBSim against the linear model (s)",
+   "published": 7.382,
+   "scotty": 7.3,
+   "error_pct": -1.11
+  }
+ ],
+ "runtime_s": 3.3,
+ "commit": "efadae6",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09",
+ "jsbsim": {
+  "speed_ms": 11.28,
+  "held_trim": {
+   "speed_drift_ms": 0.0274,
+   "pitch_rate_max_dps": 0.0967
+  },
+  "doublet": {
+   "speed_err": 0.15,
+   "pitch_rate_err": 0.064,
+   "phugoid_period_s": 7.3
+  },
+  "sideslip": {
+   "roll_rate_err": 0.05,
+   "yaw_rate_err": 0.035
+  },
+  "note": "err: the RMS of JSBSim's response less the linear model's, over the linear model's RMS"
+ }
+}

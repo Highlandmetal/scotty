@@ -1,0 +1,39 @@
+{
+ "case": "compass_field",
+ "rows": [
+  {
+   "quantity": "disc on its axis, pointing [0, 0, 1] (uT)",
+   "published": 8130.5,
+   "scotty": 8130.5,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "disc on its axis, pointing [1, 0, 0] (uT)",
+   "published": 8130.5,
+   "scotty": 8130.5,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "disc on its axis, pointing [0, -1, 0] (uT)",
+   "published": 8130.5,
+   "scotty": 8130.5,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "disc 200 mm off against its dipole (uT)",
+   "published": 1.0937,
+   "scotty": 1.09,
+   "error_pct": -0.34
+  },
+  {
+   "quantity": "30 A lead, 600 mm long, 40 mm away (uT)",
+   "published": 148.68,
+   "scotty": 148.68,
+   "error_pct": -0.0
+  }
+ ],
+ "runtime_s": 2.4,
+ "commit": "b4d783e",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09"
+}

@@ -1,0 +1,39 @@
+{
+ "case": "rotor_dynamics",
+ "rows": [
+  {
+   "quantity": "Jeffcott critical speed (rpm)",
+   "published": 2374.4,
+   "scotty": 2370,
+   "error_pct": -0.19
+  },
+  {
+   "quantity": "Jeffcott G2.5 unbalance response at 1800 rpm (um)",
+   "published": 17.92,
+   "scotty": 18.07,
+   "error_pct": 0.83
+  },
+  {
+   "quantity": "pinned shaft, first bending (Hz)",
+   "published": 250.85,
+   "scotty": 250.1,
+   "error_pct": -0.3
+  },
+  {
+   "quantity": "Friswell 5.9.5, natural frequency 1 at rest (rpm)",
+   "published": 834.32,
+   "scotty": 834.6,
+   "error_pct": 0.03
+  },
+  {
+   "quantity": "Friswell 5.9.5, natural frequency 2 at rest (rpm)",
+   "published": 2890.66,
+   "scotty": 2890.8,
+   "error_pct": 0.0
+  }
+ ],
+ "runtime_s": 105.8,
+ "commit": "b4d783e",
+ "machine": "Darwin arm64",
+ "date": "2026-12-09"
+}
