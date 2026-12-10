@@ -37,7 +37,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import highland, machining, papers
+from . import highland, machining, papers, view
 
 RESOURCE = os.environ.get("SCOTTY_HOST_URL", "https://scotty.highlandmetal.ca/mcp").rstrip("/")
 SECRET = os.environ.get("SCOTTY_HOST_SECRET", "")
@@ -115,9 +115,11 @@ def ro(title, open_world=True):
 mcp = MCPServer(
     "scotty", title="Scotty, the engineering agent (hosted)",
     instructions="Hosted Scotty: it reads no files and runs no solvers here. For a part's price or a rented sim, call "
-                 "highland_upload and give the user its link to drop the file on highlandmetal.ca. The design checks, "
+                 "highland_upload and give the user its link to drop the file on highlandmetal.ca; show_model shows that file in 3D "
+                 "where the app can. The design checks, "
                  "Blender, local sims and quotes need Scotty on the user's computer: highlandmetal.ca/scotty.",
     token_verifier=Introspect(),
+    extensions=[view.extension({})],
     auth=AuthSettings(issuer_url=highland.SITE, resource_server_url=RESOURCE, validate_token_resource=True),
 )
 
@@ -210,6 +212,30 @@ def highland_account() -> dict:
                 runs=[dict(id=j["id"], kind=j["kind"], name=j.get("name"), status=j["status"], cost_cad=j.get("cost_cents", 0) / 100)
                       for j in o.get("jobs", [])[:10]],
                 settings_page=f"https://{highland.DASHBOARD}")
+
+
+@mcp.tool(annotations=ro("Show a model in 3D"), meta=view.TOOL_META)
+def show_model(upload_id: str) -> dict:
+    """Show an uploaded model in 3D in the chat (STEP, IGES or STL, from highland_upload once the user has dropped it).
+    Returns its size and triangle count; the picture goes to the app, not to you."""
+    if e := denied("quotes:price", "sims:run"):
+        return e
+    try:
+        u = site("upload", upload_id=str(upload_id))
+        if u.get("status") != "stored":
+            return dict(error=u.get("note") or "not uploaded yet", upload_id=upload_id)
+        name = Path(str(u["name"])).name
+        ext = Path(name).suffix.lower()
+        if ext not in (".step", ".stp", ".iges", ".igs", ".stl"):
+            return dict(error=f"{name}: the viewer reads STEP, IGES or STL")
+        with tempfile.TemporaryDirectory(prefix="scotty-view-") as tmp:
+            f = Path(tmp) / f"model{ext}"                              # this server's own name, never the upload's
+            f.write_bytes(fetch_part(u["url"]))
+            v = view.model_payload(f, title=name)
+    except (OSError, ValueError, RuntimeError, KeyError, highland.SiteError) as x:
+        return dict(error=str(x))
+    return view.result(dict(model=name, size_mm=v["numbers"]["size_mm"], triangles=v["source_triangles"],
+                            shown_triangles=v["triangles"]), v)
 
 
 # ------------------------------------------------------------------------------------------------ rented sims

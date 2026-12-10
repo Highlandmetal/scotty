@@ -35,10 +35,36 @@ accounts can't connect.
 | `rented_sim_status` | sims:read | Shows how far a run has got, then its numbers and a 15-minute link to the result. |
 | `rented_sim_stop` | sims:run | Stops a rented run. |
 | `search_papers`, `find_open_pdf`, `read_paper` | (any) | Search and read papers. Links and ids only, never a file path. |
+| `show_model` | quotes:price or sims:run | Shows an uploaded STEP, IGES or STL file in 3D in the chat. |
 
 A rented run goes ahead only when your [dashboard](https://highlandmetal.ca/dashboard#sims) sets that kind to
 **Rented**. If it's set to **Ask me**, you must say yes when Scotty asks you directly. The model can't say yes for
 you. Highland checks this again on its side. Where the app can't ask you, an Ask me run doesn't start.
+
+## 3D viewer
+
+Some tools show the model in 3D in the chat, with the results painted on it. You can orbit, zoom, fit it to the view
+and switch between fields. This uses the MCP Apps standard (a `ui://scotty/viewer` page). The picture's data goes
+to the app only; the model reads the same text answer as before.
+
+| Where | Shows it? |
+|---|---|
+| claude.ai, Claude Desktop | Yes. Claude may ask once to allow the app. |
+| ChatGPT (apps / developer mode) | Yes, through its MCP Apps support. |
+| Claude Code, Cursor and other hosts without MCP Apps | No. They get the text answer and the files as before. |
+
+- **Hosted Scotty:** `show_model` with an `upload_id`.
+- **Scotty on your computer** (in Claude Desktop):
+  - `show_model` with a path (STL, STEP, IGES or a design.json);
+  - `stress_and_modes` (von Mises, deflection);
+  - `airflow` and `airflow_status` (Cp and pressure on the skin; while it runs, a **Check again** button asks
+    `airflow_status` again);
+  - `drop_study` (each part's peak g);
+  - `heat_check` (each part's peak temperature).
+
+The viewer shows at most 50,000 triangles; finer meshes are thinned, but the peaks keep their values. The page loads
+nothing from the internet, because three.js is built into it. To rebuild it, run `cd viewer && npm ci && npm run
+build`, which writes `scotty/viewer.html`.
 
 ## What it can't do (use Scotty on your computer)
 

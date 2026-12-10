@@ -22,6 +22,7 @@ from pathlib import Path
 
 PKGS = ["gmsh==4.15.2", "py-rattler==0.29.0", "numpy"]
 CCX_ENV = Path.home() / ".cache" / "scotty" / "calculix"
+SKINS = Path.home() / ".cache" / "scotty" / "skins"     # each static run's skin, for the viewer
 # The one materials table, with each value's source (read here by path: this file also runs as a script).
 TABLE = json.loads(Path(__file__).with_name("materials.json").read_text())["materials"]
 # E GPa, Poisson's ratio, density kg/m3, yield MPa (tensile strength for the plastics and composites).
@@ -77,11 +78,26 @@ def run(spec: dict) -> dict:
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches gmsh and CalculiX)"}
     cmd = [uv, "run", "--no-project", "--quiet"] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
-    r = subprocess.run(cmd, input=json.dumps(spec), capture_output=True, text=True, timeout=3600)
+    skin = surface_file()
+    r = subprocess.run(cmd, input=json.dumps(dict(spec, surface=str(skin))), capture_output=True, text=True, timeout=3600)
     out = r.stdout.strip().splitlines()
     if r.returncode or not out or not out[-1].startswith("{"):
         return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    return json.loads(out[-1])
+    res = json.loads(out[-1])
+    if skin.is_file() and "error" not in res:
+        res["surface_file"] = str(skin)                                     # the skin's von Mises and deflection (npz)
+    return res
+
+
+def surface_file() -> Path:
+    """A new file for a run's skin (Scotty's viewer reads it), in a folder that keeps 30 days."""
+    import time
+    import uuid
+    SKINS.mkdir(parents=True, exist_ok=True)
+    for f in SKINS.glob("*.npz"):
+        if f.stat().st_mtime < time.time() - 30 * 86400:
+            f.unlink(missing_ok=True)
+    return SKINS / f"{uuid.uuid4().hex}.npz"
 
 
 def full_throttle(kv, volts, rm_ohm, i0_a, hover_rpm, hover_shaft_W) -> tuple[float, float]:
@@ -709,6 +725,12 @@ def main():
             U = np.array([disp[i][:3] for i in ids])
             u = np.linalg.norm(U, axis=1)
             k, ka, ku = int(vm.argmax()), int(np.where(away, vm, -1).argmax()), int(u.argmax())
+            if s.get("surface"):                                             # the skin and its stress, for the viewer
+                tr = tris(list(faces))[:, :3]
+                used = np.unique(tr)
+                on = np.zeros((2, nn + 1))
+                on[:, ids] = vm, u
+                np.savez(s["surface"], pos=xyz[used - 1], tris=np.searchsorted(used, tr), von_mises=on[0, used], deflection=on[1, used])
             out.update(peak_MPa=dict(von_mises=round(float(vm[k]), 2), at=at(ids[k]), on_a_fixed_face=not away[k]),
                        peak_away_MPa=dict(von_mises=round(float(vm[ka]), 2), at=at(ids[ka])),
                        max_deflection_mm=dict(value=round(float(u[ku]), 4), at=at(ids[ku]),

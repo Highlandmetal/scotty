@@ -16,11 +16,11 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, magnets, kicad, machining, papers, quotes, rotor, rotordyn, spice, step_import, su2, supply
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, magnets, kicad, machining, papers, quotes, rotor, rotordyn, spice, step_import, su2, supply, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
-mcp = MCPServer("scotty", title="Scotty, the engineering agent")
+mcp = MCPServer("scotty", title="Scotty, the engineering agent", extensions=[view.extension(view.BUILDERS)])
 
 
 find_blender = assemble.find
@@ -116,7 +116,7 @@ def drop_estimate(design_path: str, assembly_dir: str = "") -> dict:
     return drop.estimate(json.loads(design.read_text()), json.loads((asm / "assembly.json").read_text()))
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Drop study", read_only_hint=True, open_world_hint=True))
+@mcp.tool(annotations=ToolAnnotations(title="Drop study", read_only_hint=True, open_world_hint=True), meta=view.TOOL_META)
 @recorded
 def drop_study(design_path: str, assembly_dir: str = "", heights_m: list[float] | None = None,
                grounds: list[str] | None = None, attitudes: str | list[dict] = "all") -> dict:
@@ -164,7 +164,7 @@ def crush_status(run_dir: str) -> dict:
     return crush.status(run_dir)
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Airflow (start)", read_only_hint=False, destructive_hint=False))
+@mcp.tool(annotations=ToolAnnotations(title="Airflow (start)", read_only_hint=False, destructive_hint=False), meta=view.TOOL_META)
 @recorded
 def airflow(design_path: str, speed_ms: float, forward: list[float] | None = None, up: list[float] | None = None,
             alpha_deg: float = 0, beta_deg: float = 0, leave_out: list[str] | None = None, mesh: str = "normal",
@@ -194,7 +194,7 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
                                            transition=transition)))
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True))
+@mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True), meta=view.TOOL_META)
 @recorded
 def airflow_status(run_dir: str) -> dict:
     """How far an airflow run has got (its stage, iteration and drag so far), then its result: drag, lift and side
@@ -367,7 +367,7 @@ def turbojet_cycle(design_path: str = "", engine: dict | None = None) -> dict:
     return turbojet.run(dict(design=design_path or None, engine=engine))
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True))
+@mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True), meta=view.TOOL_META)
 @recorded
 def heat_check(design_path: str, assembly_dir: str = "", phases: list[dict] | None = None) -> dict:
     """Every part's temperature over a mission, as a lumped heat network: each part with mass a node, the air in each
@@ -578,7 +578,20 @@ def part_faces(step: str) -> dict:
     return fea.run(dict(step=step, faces_only=True))
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Stress and vibration modes", read_only_hint=True, open_world_hint=True))
+@mcp.tool(annotations=ToolAnnotations(title="Show a model in 3D", read_only_hint=True, open_world_hint=False), meta=view.TOOL_META)
+def show_model(path: str) -> dict:
+    """Show a model in 3D in the chat, where the app can (an MCP Apps host: Claude, ChatGPT): an STL, a STEP or IGES
+    part or assembly, or a design.json (its parts' meshes, or boxes, at pos). Returns its size and triangle count; the
+    picture goes to the app, not to you. stress_and_modes, airflow_status, drop_study and heat_check show theirs too."""
+    try:
+        v = view.model_payload(path)
+    except (OSError, ValueError, RuntimeError, KeyError) as e:
+        return dict(error=str(e))
+    return view.result(dict(model=Path(path).name, size_mm=v["numbers"]["size_mm"], triangles=v["source_triangles"],
+                            shown_triangles=v["triangles"]), v)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Stress and vibration modes", read_only_hint=True, open_world_hint=True), meta=view.TOOL_META)
 @recorded
 def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] | None = None,
                      loads: list[dict] | None = None, accel_g: list[float] | None = None, masses: list[dict] | None = None,

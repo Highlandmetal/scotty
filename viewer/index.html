@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scotty viewer</title>
+<style>
+  html, body { margin: 0; background: #000; color: #e6e6e6; font: 12px/1.4 -apple-system, system-ui, "Segoe UI", sans-serif; }
+  #view { position: relative; height: 480px; overflow: hidden; }
+  body[data-mode=fullscreen] #view { height: 100vh; }
+  canvas { display: block; width: 100%; height: 100%; outline: none; touch-action: none; }
+  .ui { position: absolute; pointer-events: none; }
+  .ui > * { pointer-events: auto; }
+  #top { top: 12px; left: 14px; right: 14px; }
+  #title { font-size: 13px; color: #fff; }
+  #numbers { color: #8a8a8a; margin-top: 2px; }
+  #fields { margin-top: 8px; display: flex; gap: 12px; flex-wrap: wrap; }
+  button { background: none; border: 0; padding: 0; color: #8a8a8a; font: inherit; cursor: pointer; }
+  button:hover, button.on { color: #fff; }
+  button:focus-visible { outline: 1px solid #8a8a8a; outline-offset: 2px; }
+  #tools { top: 12px; right: 14px; display: flex; gap: 14px; }
+  #legend { left: 14px; bottom: 12px; width: 220px; }
+  #fname { color: #fff; margin-bottom: 4px; }
+  #bar { height: 6px; border-radius: 1px; }
+  #range { display: flex; justify-content: space-between; color: #8a8a8a; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  #note { right: 14px; bottom: 12px; color: #555; }
+  #wait { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #8a8a8a; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="view">
+  <div class="ui" id="top"><div id="title"></div><div id="numbers"></div><div id="fields"></div></div>
+  <div class="ui" id="tools"><button id="fit" title="Fit to view (f)">Fit</button><button id="full" hidden>Full screen</button></div>
+  <div class="ui" id="legend" hidden><div id="fname"></div><div id="bar"></div><div id="range"><span id="fmin"></span><span id="fmax"></span></div></div>
+  <div class="ui" id="note"></div>
+  <div class="ui" id="wait"><div id="stage">Loading the model</div><button id="again" hidden>Check again</button></div>
+</div>
+<script>/*APP*/</script>
+</body>
+</html>
