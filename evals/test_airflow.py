@@ -153,6 +153,25 @@ def test_a_settled_drag_stops_the_run_and_a_swinging_one_does_not():
     assert not cfd.settled(np.full(150, 10.0))                                  # too few iterations to say
 
 
+def test_a_smooth_round_body_under_re_3e5_is_flagged():
+    """No edge over 30 degrees (the mesher's feature test) and Re under 3e5: RANS misses the laminar separation."""
+    import sys
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).parent / "validation"))
+    from common import icosphere
+    from scotty.drop_sim import box_tris
+    assert cfd.sharp_edges(icosphere(0.05, 5)) == 0 and cfd.sharp_edges(icosphere(0.05, 2)) == 0
+    assert cfd.sharp_edges(box_tris(np.zeros(3), np.ones(3) * 0.1)) == 12
+    job = dict(axes=np.eye(3).tolist(), speed_ms=20, forward=[1, 0, 0], up=[0, 0, 1], right=[0, -1, 0], lo=[0, 0, 0],
+               hi=[0.1, 0.1, 0.1], moment_about_mm=[0, 0, 0], moment_about="given", run=".", started=time.time(),
+               boxes=dict(ball=[[0, 0, 0], [100, 100, 100]]), smooth=True)
+    run = dict(force=np.array([1.0, 0, 0]), moment=np.zeros(3), spread_pct=0.1, iterations=600, cells=1000,
+               parts=[("ball", 1.0, 0)], y_plus=None)
+    codes = lambda j: {f["code"] for f in cfd.report(j, run, run)["findings"]}
+    assert "smooth_body_low_re" in codes(job) and "smooth_body_low_re" in codes(dict(job, transition=True))
+    assert "smooth_body_low_re" not in codes(dict(job, smooth=False))                 # a cube's edges fix the separation
+    assert "smooth_body_low_re" not in codes(dict(job, speed_ms=60))                  # Re 4e5: past the drag crisis
+
+
 def test_y_plus_out_of_the_wall_treatments_range_is_a_finding():
     """Spalding's wall function holds to a mean y+ of about 300; the transition model needs the wall resolved (y+ 1)."""
     job = dict(axes=np.eye(3).tolist(), speed_ms=20, forward=[1, 0, 0], up=[0, 0, 1], right=[0, -1, 0], lo=[0, 0, 0],
@@ -163,4 +182,9 @@ def test_y_plus_out_of_the_wall_treatments_range_is_a_finding():
     codes = lambda j, yp: {f["code"] for f in cfd.report(j, run(yp), run(yp))["findings"]}
     assert "y_plus_out_of_range" in codes(job, 400) and "y_plus_out_of_range" not in codes(job, 30)
     assert "y_plus_out_of_range" in codes(dict(job, transition=True), 6)
+    assert "y_plus_out_of_range" not in codes(dict(job, transition=True), 0.5)
+    assert "y_plus_out_of_range" in codes(dict(job, transition=True), 3)          # mean 3 (max 6): over both
+    gap = dict(force=np.array([1.0, 0, 0]), moment=np.zeros(3), spread_pct=0.1, iterations=600, cells=1000,
+               parts=[("ball", 1.0, 0)], y_plus=dict(min=0, max=30, average=0.8))   # resolved, but a gap in the layers
+    assert "y_plus_out_of_range" in {f["code"] for f in cfd.report(dict(job, transition=True), gap, gap)["findings"]}
     assert 1e-5 < cfd.first_cell(20, 0.1) < 3e-5                               # y+ 1 on a 100 mm ball at 20 m/s

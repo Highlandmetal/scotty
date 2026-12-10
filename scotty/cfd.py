@@ -1,6 +1,6 @@
 """Airflow round a design: steady RANS in OpenFOAM (simpleFoam, k-omega SST with wall functions) on its parts' surfaces,
 meshed by snappyHexMesh. Highland's method for the speed quad and the speed jet (its scripts/fpv/cfd.py), cut to what
-holds for any design. Spalding's wall function (right at any y+); transition: true for Langtry-Menter's kOmegaSSTLM on
+holds for any design. Spalding's wall function (right from y+ 1 up through the log layer, about 300); transition: true for Langtry-Menter's kOmegaSSTLM on
 the wall resolved to y+ about 1 (smooth round bodies at low Reynolds number, where fully turbulent RANS misses the
 laminar separation). The finer run starts from the coarser one's answer (mapFields) and each steady run stops once its
 drag settles; a drag still swinging over 5 % goes on in time (pimpleFoam) and is averaged.
@@ -30,7 +30,8 @@ from pathlib import Path
 RHO, NU, SOUND = 1.225, 1.5e-5, 343.0       # sea-level air: kg/m3, m2/s, m/s
 SWING = 5                          # % drag swing over the steady run's last fifth past which it goes on in time
 ST, CYCLES = 0.2, 8                # a bluff body's shedding (Strouhal number on its length), and the cycles a transient mean takes
-Y_PLUS = {False: 300, True: 2}     # the highest mean y+ each wall treatment holds to: Spalding's wall function, the transition model
+Y_PLUS = {False: (300, None), True: (2, 5)}   # the highest mean and max y+ each wall treatment holds to: Spalding's wall
+                                               # function (local peaks are fine), the transition model (a gap in the layers is not)
 LEVELS = {"coarse": (5, 6), "normal": (6, 7), "fine": (7, 8)}   # surface refinement on a background cell of L/1.5
 AHEAD, BEHIND, SIDE = 5, 8, 7      # the box round the design, in its lengths L: 2, 5 and 3 read a cube's Cd 14 % high
 ROOT = Path.home() / ".cache" / "scotty" / "airflow"
@@ -653,6 +654,8 @@ def transient(job, case, say, lv):
     ctl.write_text(c)
     sch = case / "system/fvSchemes"
     sch.write_text(sch.read_text().replace("default steadyState;", "default Euler;"))
+    sol = case / "system/fvSolution"                                     # 1e-7 on the last pass took 200 sweeps a step
+    sol.write_text(sol.read_text().replace("pFinal { $p; relTol 0; }", "pFinal { $p; tolerance 1e-6; relTol 0; }"))
     say("the drag still swings: going on in time (pimpleFoam)")
     watch(job, case, f"{mp} pimpleFoam{par}", "log.pimpleFoam", lambda F: False)
     return wash
@@ -746,16 +749,24 @@ def report(job, fine, rough):
             out["findings"].append(dict(code="not_settled", level="improve", where="airflow", msg=(
                 f"the time-averaged drag moved {fine['drift_pct']:+.1f} % between the halves of its {CYCLES} cycles: "
                 "a slow wake mode; read the drag as its mean, +- that")))
-    yp, top = fine.get("y_plus"), Y_PLUS[bool(job.get("transition"))]
-    if yp and yp["average"] > top:
+    yp, (top, peak) = fine.get("y_plus"), Y_PLUS[bool(job.get("transition"))]
+    if yp and (yp["average"] > top or peak and yp["max"] > peak):
         out["findings"].append(dict(code="y_plus_out_of_range", level="improve", where="airflow", msg=(
-            f"mean y+ {yp['average']} is over the {top} the wall treatment holds to "
+            f"y+ {yp['average']} mean, {yp['max']} max, is over the {top}{f' (max {peak})' if peak else ''} the wall treatment holds to "
             + ("(the transition model needs the wall resolved): a finer mesh or a lower speed" if job.get("transition")
                else "(the first cell is past the log layer): run mesh=fine"))))
     if abs(fine["spread_pct"]) > 2 and not fine.get("transient"):
         out["findings"].append(dict(code="not_settled", level="improve", where="airflow", msg=(
             f"the drag still swings {fine['spread_pct']:.1f} % over the last fifth of the iterations: the flow sheds "
             "(a bluff part) or needs more iterations; read the drag as its mean, +- half that")))
+    re_l = U * L / NU
+    if job.get("smooth") and re_l < 3e5:                                 # subcritical: laminar separation, a wide wake
+        out["findings"].append(dict(code="smooth_body_low_re", level="improve", where="airflow", msg=(
+            f"no sharp edge on the design and Re {re_l:.2g} on its length: under about 3e5 a smooth round body's boundary "
+            "layer stays laminar and leaves early into a wide, unsteady wake, which RANS does not reproduce. Read this drag "
+            "as a lower bound: on a sphere at Re 1.3e5 it read Cd 0.25 fully turbulent and 0.08 with transition: true, "
+            "against 0.47 measured" + (" (transition places the laminar separation right, near 100 degrees, but the steady "
+            "wake behind it closes)" if job.get("transition") else "") + ". A tunnel, a coast-down or a flight log settles it")))
     if abs(change["drag"]) > 5:
         out["findings"].append(dict(code="mesh_unsettled", level="improve", where="airflow", msg=(
             f"the drag moved {change['drag']:+.1f} % from the coarser mesh: run mesh=fine before trusting it")))
