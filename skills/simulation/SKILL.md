@@ -25,6 +25,7 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 
 | Question | Tool | Used on |
 |---|---|---|
+| A customer's CAD (STEP or IGES) as a design the other tools read | `import_step`: one STL per solid in mm and a design.json in the file's order; give a material or density for the masses (a bought part's mass is its data sheet's), fill in what holds each part, then `check_design` and `assemble_in_blender` before any run; read `failed` first: a solid left out is a part missing from every result | made-up boxes and a cylinder |
 | Power rails: a motor braking into the bus, a plug's turn-on ring, a radio's transmit burst on an LDO | ngspice (`run_spice`; a `.meas` for each number), parts built from their data-sheet numbers when the maker gives no model | Scout boards |
 | Antennas inside carbon, one radio deafening another | openEMS | Scout |
 | A compass near current-carrying leads | Biot–Savart from the lead routes (`check_design` does it) | Scout |

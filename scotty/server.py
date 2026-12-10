@@ -10,7 +10,7 @@ from mcp.types import ToolAnnotations
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, su2, supply
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, step_import, su2, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 
@@ -421,6 +421,21 @@ def ducted_rotor(diameter_mm: float, stations: list[list[float]], duct: list[lis
     from . import duct as ducted
     return ducted.run(dict(diameter_mm=diameter_mm, stations=stations, duct=duct, hub=hub, rotor_z_mm=rotor_z_mm,
                            blades=blades, airfoil=airfoil, thrust_g=thrust_g, rpm=rpm or [], transition=transition))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Import a CAD file", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+@recorded
+def import_step(step: str, out_dir: str = "", material: str | float | dict | None = None) -> dict:
+    """Turn a STEP or IGES part or assembly (CATIA, NX, SolidWorks...) into a design folder: one STL per solid in mm
+    and the assembly's coordinates (whatever unit the file is in), named from the STEP's product names, and a
+    design.json listing them in the file's order with each one's volume. Rhino .3dm, ACIS .sat/.smt and Inventor .ipt are
+    converted to STEP first on this computer (Highland's readers; needs Node.js); other formats: export STEP from the CAD.
+    out_dir: the folder to write (the file's name beside it if left out); it will not overwrite a design.json.
+    material: 6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, PLA, PETG, or a density in kg/m3, for every part; or {part
+    id or STEP name: one of those, "*": the rest}: gives each its mass_g. Returns the parts, the bounding box, the
+    solids that would not tessellate, and what to fill in next. The first run fetches gmsh (through uv)."""
+    return step_import.run(step, out_dir, material)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="A part's faces", read_only_hint=True, open_world_hint=True))

@@ -25,6 +25,12 @@ It runs on your own machine. Your design files never leave it.
   file and of Scotty's own code, every solver version, the machine, and the result. For a firm's quality records.
 - **Offline**: `scotty prefetch` fetches every solver once; `SCOTTY_OFFLINE=1` then refuses every network call. For
   work that can't leave the building: [docs/offline.md](docs/offline.md).
+- **CAD import** (`import_step`): a part or assembly from CATIA, NX, SolidWorks or any CAD program, as STEP or IGES
+  (or Rhino .3dm, ACIS .sat/.smt and Inventor .ipt, converted on this computer with Highland's readers), becomes a design: one closed STL per solid in millimetres (whatever unit the file is in), named from the STEP's
+  part names, and a design.json listing them in the file's order with each one's volume, and its mass when you give a
+  material or density. An IGES of bare surfaces is sewn into solids. Solids that will not mesh are reported, not
+  dropped quietly. Then fill in what holds each part and run the checks and the assembly. Uses gmsh (GPL, fetched by
+  uv on the first run). Checked: boxes and a cylinder within 1 % of their volumes, from files in mm, metres and inches.
 - **Drop estimate** (`drop_estimate`): the assembled design dropped on its 26 faces, edges and corners as a rigid body:
   peak forces, each part's peak g, and the safety factor of every joint that gives its strength.
 - **Drop study** (`drop_study`): the same drops run in time with [MuJoCo](https://mujoco.org) (Apache-2.0, fetched by
