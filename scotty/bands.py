@@ -1,0 +1,53 @@
+"""Numeric uncertainty bands on a result, from the errors measured in docs/validation.md: where the true value has
+been found relative to Scotty's, as [low, high] percent (band_pct) or in the output's own units (band). Each says what
+it rests on. A band is what the benchmarks showed, not a bound: a design unlike them can be off by more.
+Keep these in step with docs/validation.md when a benchmark is re-run.
+"""
+from __future__ import annotations
+
+
+def truth(*errors_pct):
+    """Scotty's measured errors (Scotty / published - 1, %) as where the truth lies relative to Scotty's value (%)."""
+    t = [100 * (1 / (1 + e / 100) - 1) for e in errors_pct]
+    return [round(min(t), 1), round(max(t), 1)]
+
+
+STRESS = dict(max_deflection_mm=dict(band_pct=truth(-0.87, -0.9), basis="cantilever against beam theory"),
+              peak_away_MPa=dict(band_pct=truth(0.03, 0.7, -2.4, 0.01), basis="NAFEMS LE1, plate with a hole (default and settled "
+                                 "mesh), Lame cylinder; a peak at a sharp inside corner has no settled value: see mesh_check"),
+              first_mode_hz=dict(band_pct=truth(0.4, -0.4), basis="cantilever's first two modes against Euler-Bernoulli"))
+AIRFLOW = dict(drag_N=dict(band_pct=truth(-0.5, -46.8), basis="sharp-edged bluff body +0.5 % (cube, Cd 1.05); a smooth round "
+                           "body reads low, up to +88 % (sphere at Re 1.3e5, fully turbulent): the wide side is for round bodies"))
+SU2_SUB = dict(lift_N=dict(band_pct=truth(-3.8, -3.9, 3.4), basis="NACA 0012 at Mach 0.5, 2 deg, across meshes"))
+SU2_TRANS = dict(lift_N=dict(band_pct=truth(8.3), basis="NACA 0012 at Mach 0.8, 1.25 deg (shocks)"),
+                 pressure_drag_N=dict(band_pct=truth(6.5), basis="NACA 0012 at Mach 0.8, wave drag"))
+ROTOR = dict(ct=dict(band_pct=truth(-9.3, -3.0, -23.4, -9.0), basis="UIUC APC 10x5 and DA4002 5x3.75 static thrust"),
+             cp=dict(band_pct=truth(4.6, -4.8, -2.4, -8.0), basis="UIUC APC 10x5 (fitted) and DA4002 (held out) static power"))
+
+
+def uncertainty(tool: str, out: dict) -> dict:
+    """The bands that apply to this tool's result, keyed by the output they qualify."""
+    if tool == "stress_and_modes":
+        u = {k: v for k, v in STRESS.items() if k in out}
+        if out.get("modes"):
+            u["modes.0.hz"] = STRESS["first_mode_hz"]
+        return u
+    if tool == "flutter_check":
+        u = {}
+        for name, s in (out.get("surfaces") or {}).items():
+            if s.get("flutter_ms") is None:
+                continue
+            u[f"surfaces.{name}.flutter_ms"] = (
+                dict(band_pct=truth(-18.7, -20.4), basis="AGARD 445.6, 45 deg sweep: strip theory reads swept wings low")
+                if abs(s.get("sweep_deg") or 0) > 10 else dict(band_pct=truth(0.2), basis="Goland wing (unswept), one benchmark"))
+        return u
+    if tool == "airflow_status" and "drag_N" in out:
+        return dict(AIRFLOW)
+    if tool == "airflow_compressible_status" and "drag_N" in out:
+        return dict(SU2_TRANS if (out.get("mach") or 0) >= 0.7 else SU2_SUB)
+    if tool == "rotor_hover" and out.get("curve"):
+        return {f"curve.{i}.{k}": v for i in range(len(out["curve"])) for k, v in ROTOR.items()}
+    if tool == "fixed_wing" and "margin_pct_mac" in (out.get("static") or {}):
+        return {"static.margin_pct_mac": dict(band=[0.0, 1.8], basis="trainer's neutral point 1.8 % of the chord forward of "
+                                              "the hand formula's: the true margin may be that much larger")}
+    return {}

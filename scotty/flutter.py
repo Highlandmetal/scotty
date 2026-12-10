@@ -231,6 +231,7 @@ def surface(sec, st, rho, aft=(-1.0, 0.0, 0.0), sound=None):
     v, f, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp, sw=g["sw"], sound=sound)
     return dict(flutter_ms=round(float(v), 1) if v < math.inf else None, flutter_Hz=round(float(f), 2), bend_Hz=round(fb, 2), torsion_Hz=round(ft, 2),
                 span_m=round(float(g["s"][-1]), 3), mass_kg=round(float(np.trapezoid(g["m"], g["s"])), 3),
+                sweep_deg=round(float(np.degrees(np.arcsin(np.mean(g["sw"])))), 1),
                 EI_root_Nm2=round(float(g["ei"][0]), 4), GJ_root_Nm2=round(float(g["gj"][0]), 4),
                 fitted_to_frequencies=sorted(set(fitted)))
 
