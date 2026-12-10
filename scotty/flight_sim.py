@@ -105,7 +105,7 @@ def start(spec: dict) -> dict:
     with open(run / "worker.log", "w") as log:
         pid = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
                                stdin=subprocess.DEVNULL).pid
-    (run / "status.json").write_text(json.dumps(dict(pid=pid, stage="starting")))
+    put(run / "status.json", json.dumps(dict(pid=pid, stage="starting")))
     tree = built()
     return dict(run_dir=str(run), status="started", cases=job["cases"], rotors=len(job["outputs"]),
                 thrust_to_weight=job["thrust_to_weight"], hover_throttle=job["hover_throttle"],
@@ -315,8 +315,15 @@ def build(run, uv, vehicle="copter"):
     return tree
 
 
+def put(path, text):
+    """Write a file status() may be reading right now: whole or not at all (a half-written JSON read as empty failed CI)."""
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
 def stage(run, **kw):
-    (run / "stage.json").write_text(json.dumps(kw))
+    put(run / "stage.json", json.dumps(kw))
 
 
 def quat_to_R(q):
@@ -619,7 +626,7 @@ class Sitl:
                 raise RuntimeError(f"no progress: sim time {self.b.t:.1f} s after {wall} s")
             k += 1
             if k % 250 == 0:
-                (self.dir / "progress.json").write_text(json.dumps(dict(sim_s=round(self.b.t, 1), mode=self.mode, armed=self.armed)))
+                put(self.dir / "progress.json", json.dumps(dict(sim_s=round(self.b.t, 1), mode=self.mode, armed=self.armed)))
             time.sleep(0.002)
         return False
 
@@ -907,7 +914,7 @@ def worker(run):
             outs = list(ex.map(fly, [(str(run), str(tree), c) for c in job["cases"]]))
         res = report(job, outs)
         res.update(run_dir=str(run), minutes=round((time.time() - job["started"]) / 60, 1))
-        (run / "result.json").write_text(json.dumps(res, indent=1, default=float))
+        put(run / "result.json", json.dumps(res, indent=1, default=float))
         stage(run, stage="done")
     except Exception as e:                                               # the status tool reports it
         stage(run, stage="failed", error=f"{type(e).__name__}: {e}")
