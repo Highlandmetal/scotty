@@ -59,6 +59,10 @@ rails, and `screen_makers` before anything is ordered.
 A machined part gets its STEP or IGES as `cad`; run `check_machining` after every change to one. A fail is a part a
 shop would send back: fix the model, not the limit.
 
+To make a part, write a build123d script and run it with `build_cad` (it sets `cad`, `mesh`, volume and mass in
+design.json); change sizes by calling it again with `params`, not by rewriting the script. Then `make_drawing` and look
+at the PNG. See [docs/cad.md](../../docs/cad.md).
+
 To have machined parts made, price them with `highland_price` and show the user everything it returns, failed
 checks first. Send them with `highland_send_quote` only when the user says to, after `highland_sign_in` with the code
 the site emails them.
