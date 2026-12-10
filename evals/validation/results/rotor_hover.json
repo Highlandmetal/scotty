@@ -72,10 +72,28 @@
    "published": 0.0893,
    "scotty": 0.0736,
    "error_pct": -17.58
+  },
+  {
+   "quantity": "BPM figure 12a: largest deviation over 51 points (dB)",
+   "published": 0,
+   "scotty": 0.52,
+   "error_pct": null
+  },
+  {
+   "quantity": "BPM figure 45a: largest deviation over 48 points (dB)",
+   "published": 0,
+   "scotty": 0.95,
+   "error_pct": null
+  },
+  {
+   "quantity": "BPM figure 54a: largest deviation over 12 points (dB)",
+   "published": 0,
+   "scotty": 0.94,
+   "error_pct": null
   }
  ],
- "runtime_s": 4.0,
- "commit": "b4d783e",
+ "runtime_s": 3.7,
+ "commit": "dd32f38",
  "machine": "Darwin arm64",
  "date": "2026-12-09"
 }

@@ -3,6 +3,10 @@
 5x3.75, each from its measured geometry, at the three rpm measured. Neither states its airfoil: Clark-Y is assumed (as in
 evals/test_rotor.py, whose geometry tables this reuses). Resolution: the model's own element count; the measured
 stations are the input.
+
+Its broadband noise model (scotty/bpm.py) against the BPM report's measured airfoil self-noise (Brooks, Pope &
+Marcolini, NASA RP-1218, 1989, figures 12a, 45a and 54a as digitized in AcousticAnalogies.jl's test data): the
+largest deviation over each figure's 1/3-octave points.
 """
 import sys
 import time
@@ -12,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from common import err_pct, from_tests, save  # noqa: E402
 
 from_tests()
-from test_rotor import APC_10x5, DA4002_5x375, stations  # noqa: E402
+from test_rotor import AIRFOIL, APC_10x5, DA4002_5x375, FIGURES, in_rotor_env, stations  # noqa: E402
 
 from scotty import server  # noqa: E402
 
@@ -30,6 +34,11 @@ def main():
             ct, cp = measured[row["rpm"]]
             rows.append(dict(quantity=f"{name} at {row['rpm']} rpm: CT", published=ct, scotty=round(row["ct"], 4), error_pct=err_pct(row["ct"], ct)))
             rows.append(dict(quantity=f"{name} at {row['rpm']} rpm: CP", published=cp, scotty=round(row["cp"], 4), error_pct=err_pct(row["cp"], cp)))
+    for fig, (case, pts) in FIGURES.items():
+        dev = in_rotor_env(AIRFOIL, [case, {k: [float(x) for x in v.split()] for k, v in pts.items()}])
+        worst = max(abs(d) for v in dev.values() for d in v)
+        rows.append(dict(quantity=f"BPM figure {fig}: largest deviation over {sum(len(v) for v in dev.values())} points (dB)",
+                         published=0, scotty=round(worst, 2), error_pct=None))
     save("rotor_hover", rows, t0)
 
 
