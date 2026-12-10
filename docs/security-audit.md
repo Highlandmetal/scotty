@@ -10,6 +10,28 @@ Method: every confirmed finding below was traced through the code. I also ran on
 
 Severity is rated for the stated bar: buyers in aerospace, defence and nuclear.
 
+## Status (updated 2026-12-09, after the audit)
+
+| Finding | Status |
+|---|---|
+| H1 negative cap = free credit | Fixed on Highland `sims-su2` 717bdb4b (capOf, beats refused on `new`, DB checks). **Live on production until deployed**; run the `alter table` lines in `db/sims.sql` |
+| H2 where customer CAD goes | Open: owner's call (rented only when asked? a country filter on Vast? purge `sims/` blobs) |
+| H3 unpinned code on rented machines | Open: needs a commit-SHA `SCOTTY_REF` with a Scotty release, a pinned uv, image digests |
+| M1 case replaces Scotty's package | Fixed on `sims-su2` 717bdb4b (extract `run/` only, `python -I`); still runs as root |
+| M2 the host can read the case and forge results | Open (inherent to rented hosts; the H2 decision covers it) |
+| M3 SU2 and ArduPilot unpinned | Fixed in Scotty 8a5d446 |
+| M4 quote engine fetched and run | Partly: moved out of shared `/tmp` (8a5d446); a pinned or signed engine is open |
+| M5 offline guard leaks | Fixed in 8a5d446 (proxies, name lookups, UDP); docs now say child programs aren't watched |
+| M6 run_spice runs shell commands | Fixed in 8a5d446 |
+| M7 stale lists in shared `/tmp` | Fixed in 8a5d446 |
+| M8 no rate limit on sim-start | Fixed on `sims-su2` 717bdb4b (4 live, 20 an hour); blob purge open |
+| L1 credit race | Narrowed on `sims-su2` 717bdb4b (live caps held against credit) |
+| L2 endJob race | Open |
+| L3 symlinks uploaded | Fixed in 8a5d446 |
+| L4 result size and scheme | Fixed in 8a5d446 |
+| L5 read_paper fetches anything | Fixed in 8a5d446 |
+| L6 Actions by tag, no permissions | Fixed in 8a5d446 (OpenFOAM's `curl | sudo bash` in CI stays: their official install) |
+
 ---
 
 ## Confirmed findings, ranked
