@@ -361,7 +361,8 @@ def shade(Z, h):
 
 
 LEGEND = dict(left="the stock against the part: grey = at the part (within the tolerance), yellow = up to the allowance "
-              "left, red = more, blue = gouge, dark = cut away off the part, orange = stock left off the part",
+              "left, red = more, blue = gouge, dark = cut away off the part, orange = stock left off the part; cells beside a "
+              "wall that are within a cell of it (below the grid's resolution, not gouges) are left grey",
               right="the tool paths over the cut stock: one colour per operation, rapids thin white")
 PALETTE = [(0.2, 0.6, 1.0), (1.0, 0.55, 0.1), (0.3, 0.85, 0.35), (0.85, 0.3, 0.85), (1.0, 0.85, 0.2), (0.3, 0.9, 0.9),
            (1.0, 0.35, 0.35), (0.7, 0.7, 1.0)]

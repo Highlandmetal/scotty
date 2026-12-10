@@ -5,8 +5,10 @@ before anyone cuts metal with it.
 
 ## What it does
 
-1. **Reads the part** with gmsh (OpenCascade): triangles 180 to a circle, so a 10 mm radius sits within 1.5 µm of
-   its face, and every cylinder face, to find the holes. A hole is a whole cylinder along Z (a corner's round is not).
+1. **Reads the part** with gmsh (OpenCascade) into triangles that stand off its curved faces by at most 5 µm: 180
+   to a circle on the edges, each curved face meshed to its tightest radius, and any triangle still off its face by
+   more (by a cone's point) split with its midpoints put back on the face. Every cylinder face is fitted, to find the
+   holes. A hole is a whole cylinder along Z (a corner's round is not).
    Holes up to 13 mm are drilled to size; bigger ones are milled as pockets. Of a counterbore only the small hole is
    drilled.
 2. **Picks the tools** from Highland's standard set (Ø1 to Ø20 carbide end mills, cam-plan.js's flute lengths and
@@ -60,6 +62,12 @@ did.
   cells in is a gouge at least (cells - 1) × resolution deep.
 - **Stock left** is measured square to the surface (the height left over the cell, over sqrt(1 + slope²)), and has
   the same one-cell limit beside walls.
+- **The mesh is the reference.** The checker cuts against the same triangles the planner used, so a mesh that is off
+  the drawn part is invisible to it; that is why the mesh is held to 5 µm (above), and why the tests also check the
+  G-code against the test part's fillet and drill point as drawn.
+- The wall cells shrink as the grid gets finer, so they are the grid's, not the tool's: on the test part 2.5 mm² of
+  them at 0.1 mm, 1.0 mm² at 0.05 mm and 0.6 mm² at 0.025 mm, none more than 0.016 mm under the part (straight down,
+  on the steep foot of the fillet) and no gouge at any of the three. The preview leaves them grey.
 - **Holder and shank**: at the end of every move the highest stock within the holder's radius (40 mm across by
   default) is checked against the holder's bottom (the stick-out above the tip), on 0.5 mm blocks, so it errs a block
   wide. **Flutes too short**: any cell a move cuts that stands more than the flute length above the tool's bottom.
@@ -69,8 +77,8 @@ did.
   to speed. The machines' accelerations are assumed (no builder publishes one), so treat the time as within 20 %.
 
 On the test part (a 70 × 50 × 20 mm block with filleted top edges, a 30 × 20 × 8 mm pocket with R4 corners, four Ø5
-and one Ø3 through holes, a Ø6 blind hole with a drill point): no gouge, at most 0.15 mm left anywhere, 99 % of the
-surface within 0.03 mm, in about 20 seconds on a laptop.
+and one Ø3 through holes, a Ø6 blind hole with a drill point): no gouge, at most 0.018 mm left anywhere, 99 % of the
+surface within 0.007 mm, in under a minute on a laptop.
 
 ## Limits (say them to the user)
 
