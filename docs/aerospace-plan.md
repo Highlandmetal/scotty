@@ -32,3 +32,26 @@ the proof that the numbers are right, support, and tools built for them.
 - Validation states the error honestly, including cases where Scotty is off; nothing is tuned to hit a published number.
 - No customer files in tests: validation cases are public benchmarks built from their published geometry.
 - Results support an engineer's decision. The run record and report say so.
+
+## Making the sims better (from docs/validation.md, 9 Dec 2026)
+
+In order, safety first. Each fix is checked against its benchmark, never tuned to it.
+
+1. **Airflow on smooth round bodies reads about half the drag** (sphere 0.25 vs 0.47): the turbulence model trips the
+   flow at the nose. Add a transition model (k-omega SST LM / gamma-ReTheta) as an option, and warn on smooth bodies
+   until then. Sharp-edged bodies are fine (cube -0.5 %).
+2. **Bare-metal heat reads 19 % cold**, the unsafe side. Fix the bare-metal emissivity and film terms against
+   Churchill-Chu; until then the tool should add margin and say so.
+3. **The mesh check misses errors at holes** (plate Kt 2.4 % low, check says 0.5 %): refine by a fixed factor, not
+   by curvature, for the second mesh.
+4. **Flutter on swept wings reads 20 % low** (AGARD 445.6, the safe side): add sweep to the strip theory (or a
+   doublet-lattice option) so swept wings aren't over-penalised.
+5. **SU2 airfoil lift jumps 4-8 % between meshes**: a mesh study built into the tool, as stress_and_modes has, and
+   the ONERA M6 wing on a rented machine.
+6. **Rotor power reads 5-18 % low**: calibrate the profile-drag term against UIUC data across more props, and report
+   the band.
+7. **Every tool through the server in tests** (the validation found four flight tools broken that way): evals/test_server.py
+   now covers them; extend it to every tool.
+
+Robotics is mapped in docs/robotics-sims.md: arm, grasp, balance and fall checks run on a laptop (MuJoCo, Pinocchio,
+Crocoddyl); RL policy training is a rented GPU kind. Isaac Sim's licence bars running it for others on rented machines.
