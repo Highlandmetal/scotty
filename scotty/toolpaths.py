@@ -23,6 +23,7 @@ from pathlib import Path
 PKGS = ["gmsh==4.15.2", "shapely==2.1.2", "contourpy==1.3.3", "numpy"]
 READS = (".step", ".stp", ".igs", ".iges")
 CHORDS = 180                 # mesh points a full circle: a 10 mm radius is then off its circle by 1.5 um at most
+SAG = 0.005                  # most a curved face's triangles may stand off it (mm): fillets along a long edge too
 
 # The builders' published numbers and an assumed acceleration (none publish one): cam-core.js's MACHINES, plus a
 # generic machine and a hobby router. power_kw is the spindle's rated power.
@@ -213,7 +214,22 @@ def read_part(step):
     bb = gmsh.model.getBoundingBox(-1, -1)
     gmsh.option.setNumber("Mesh.MeshSizeMax", math.dist(bb[:3], bb[3:]) / 20)
     gmsh.option.setNumber("Mesh.MinimumCirclePoints", CHORDS)        # by the edges: a cylinder's long sides are exact
+    # Away from its edges a curved face's triangles would grow to the size above and span it with one chord (a fillet
+    # along a long edge became a chamfer): each curved face and its edges are sized by its tightest radius instead.
+    size = {}
+    for _, f in gmsh.model.getEntities(2):
+        if gmsh.model.getType(2, f) == "Plane":
+            continue
+        lo, hi = gmsh.model.getParametrizationBounds(2, f)
+        uv = np.stack(np.meshgrid(*[np.linspace(lo[k], hi[k], 7) for k in (0, 1)]), -1).reshape(-1)
+        k = max(abs(np.array(gmsh.model.getCurvature(2, f, uv))).max(), 1e-9)
+        lc = 2 * math.sqrt(2 * SAG / k)
+        for d, t in [(2, f)] + gmsh.model.getBoundary([(2, f)], oriented=False):
+            size[(d, abs(t))] = min(size.get((d, abs(t)), lc), lc)
+    gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)       # (a plane beside it needn't be as fine)
+    gmsh.model.mesh.setSizeCallback(lambda dim, tag, x, y, z, lc: min(lc, size.get((dim, tag), lc)))
     gmsh.model.mesh.generate(2)
+    gmsh.model.mesh.removeSizeCallback()                               # (held by gmsh, it hangs the exit)
     tags, xyz, _ = gmsh.model.mesh.getNodes()
     at = np.zeros(int(tags.max()) + 1, int)
     at[tags.astype(int)] = np.arange(len(tags))
@@ -223,6 +239,14 @@ def read_part(step):
     for f in faces:
         t = xyz[at[gmsh.model.mesh.getElementsByType(2, f)[1].astype(int)].reshape(-1, 3)].reshape(-1, 3, 3)
         kind = {"Plane": 0, "Cylinder": 1}.get(gmsh.model.getType(2, f), 2)
+        for _ in range(4 if kind == 2 else 0):     # the mesher still leaves some long ones (by a cone's point): split
+            M = np.stack([(t[:, 0] + t[:, 1]) / 2, (t[:, 1] + t[:, 2]) / 2, (t[:, 2] + t[:, 0]) / 2, t.mean(1)], 1)
+            P = np.array(gmsh.model.getClosestPoint(2, f, M.reshape(-1))[0]).reshape(M.shape)
+            bad = np.linalg.norm(P - M, axis=2).max(1) > SAG
+            if not bad.any():
+                break
+            (a, b, c), (ab, bc, ca) = t[bad].transpose(1, 0, 2), P[bad, :3].transpose(1, 0, 2)  # into 4, corners kept,
+            t = np.concatenate([t[~bad]] + [np.stack(q, 1) for q in ((a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca))])  # midpoints on it
         tris.append(t)
         kinds.append(np.full(len(t), kind))
         if kind != 1:
@@ -362,7 +386,9 @@ class Plan:
             i, j = int((h["x"] - self.g.x0) / self.g.h + 0.5), int((h["y"] - self.g.y0) / self.g.h + 0.5)
             below = self.H[min(max(j, 0), self.g.ny - 1), min(max(i, 0), self.g.nx - 1)]
             h["through"] = bool(below < h["bottom"] - 0.01 - h["d"])   # nothing under it (a drawn drill point is under by less)
-            h["floor"] = float(h["bottom"] if h["through"] or below >= h["bottom"] else below)
+            v = self.tris.reshape(-1, 3)                               # a drawn point's tip is a vertex: the cell centre
+            v = v[(np.hypot(v[:, 0] - h["x"], v[:, 1] - h["y"]) < h["d"] / 2) & (np.abs(v[:, 2] - h["bottom"] + h["d"] / 2) < h["d"] / 2)]  # is up its cone
+            h["floor"] = float(h["bottom"] if h["through"] or below >= h["bottom"] else min(below, v[:, 2].min(initial=below)))
             drill.append(h)
         if side:
             self.find("side_holes", "improve", "holes", f"{side} hole(s) not along Z: not cut in this setup")
@@ -713,7 +739,12 @@ class Plan:
         Hp = np.full((j1 - j0 + 2 * r, i1 - i0 + 2 * r), -np.inf)
         Fp = np.zeros(Hp.shape, bool)
         a0, a1, b0, b1 = max(0, j0 - r), min(g.ny, j1 + r), max(0, i0 - r), min(g.nx, i1 + r)
-        Hp[a0 - (j0 - r):a1 - (j0 - r), b0 - (i0 - r):b1 - (i0 - r)] = self.H[a0:a1, b0:b1]
+        Hd = self.H.copy()                          # the drilled holes are drilled after: the ball rides over them
+        X, Y = np.meshgrid(g.xs, g.ys)
+        for q in self.holes:
+            m = np.hypot(X - q["x"], Y - q["y"]) < q["d"] / 2 + h
+            Hd[m] = np.fmax(Hd[m], q["top"])
+        Hp[a0 - (j0 - r):a1 - (j0 - r), b0 - (i0 - r):b1 - (i0 - r)] = Hd[a0:a1, b0:b1]
         Fp[a0 - (j0 - r):a1 - (j0 - r), b0 - (i0 - r):b1 - (i0 - r)] = Fm[a0:a1, b0:b1]
         ny, nx = j1 - j0, i1 - i0
         # Where the part steps (a wall), the cells beside it take the step's top: the ball then keeps a cell off a wall

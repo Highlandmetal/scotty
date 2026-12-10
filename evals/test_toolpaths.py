@@ -155,6 +155,20 @@ def test_gcode_parses_inside_the_stock(result):
 
 
 @needs_uv
+def test_true_to_the_drawn_part(result):
+    """Against the part as drawn, not its mesh: the ball stays off the true r3 fillet along the front top edge (a mesh
+    that spanned the fillet with one chord made it a chamfer, cut up to 0.88 mm into the fillet), and the blind hole
+    is drilled to its point's tip (read off a grid cell, it stopped 0.026 mm short)."""
+    assert result["stock"]["model_origin"] == [-3.0, -3.0, 21.0]           # the fillet's axis: y 6, z -4 in the stock
+    m = gcode.parse(Path(result["gcode"]).read_text(), home_z=55)
+    ball = next(t["n"] for t in result["tools"] if t["kind"] == "ball")
+    near = [x["to"] for x in m if x["k"] == "feed" and x["tool"] == ball and 6 <= x["to"][0] <= 70 and 3 < x["to"][1] < 6]
+    assert len(near) > 20
+    assert min(math.hypot(y - 6, z + 3 + 4) for _, y, z in near) > 6 - 0.01
+    assert re.search(r"G81 X13\. Y28\. Z-12\.09[12]", Path(result["gcode"]).read_text())
+
+
+@needs_uv
 def test_a_bad_tool_is_found(part):
     """A finishing end mill held 4 mm out (its holder can't reach the pocket's floor) and a roughing one 80 mm out."""
     r = toolpaths.run(str(part), out_dir=str(part.parent / "bad"), material="6061", resolution_mm=0.2,
