@@ -33,9 +33,9 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | stress_and_modes | Plate with a hole, Kt (d/W 0.1) | 3.032 (unverified) | 3.053 | +0.7 % | verification |
 | stress_and_modes | Plate with a hole, Kt on the default mesh | 3.032 (unverified) | 2.96 | **-2.4 %**, and the mesh check reads 0.5 % | verification |
 | stress_and_modes | Lamé cylinder, hoop stress at the bore | 166.67 MPa | 166.69 MPa | +0.01 % | verification |
-| flutter_check | Goland wing, flutter speed | 137 m/s (unverified) | 138.7 m/s | +1.2 % | benchmark |
-| flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 92.7 m/s | **-20.7 %** | validation |
-| flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 138.6 m/s | **-19.6 %** | validation |
+| flutter_check | Goland wing, flutter speed | 137 m/s (unverified) | 137.3 m/s | +0.2 % (was +1.2 %) | benchmark |
+| flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 95.0 m/s | **-18.7 %** (was -20.7 %) | validation |
+| flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 137.3 m/s | **-20.4 %** (was -19.6 %) | validation |
 | airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.045 | -0.5 % | validation |
 | airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250 | **-47 %**, not mesh-settled | validation |
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
@@ -97,13 +97,13 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
 - Not covered: nonlinear material, large deflection, contact with friction, buckling. The tool does none of them and
   says so in its notes.
 
-## flutter_check (Theodorsen strip theory, V-g)
+## flutter_check (Theodorsen strip theory with sweep, V-g)
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| Goland wing, clamped, ρ 1.02 kg/m³: flutter speed | Goland, J. Appl. Mech. 12, 1945, as re-solved since (e.g. Patil, Hodges & Cesnik) | 137 m/s (unverified) | 138.7 m/s, 10.7 Hz | +1.2 % | 21, 61, 181 strips: 138.64, 138.71, 138.72 m/s: settled (the tool uses 61) | 1 s (all cases) | `uv run python evals/validation/flutter.py` |
-| AGARD 445.6, 2.5 ft weakened model 4 in air, Mach 0.338 | Yates, NASA TM-100492, 1987, tables I and II (its appendix is NASA TN D-1616, 1963). Confirmed from the NTRS scan | 116.9 m/s, 21.9 Hz | 92.7 m/s, 21.4 Hz | **-20.7 %**, -2.0 % | 61 strips | | |
-| AGARD 445.6, weakened model 3 in air, Mach 0.499 | same | 172.5 m/s, 20.4 Hz | 138.6 m/s, 20.0 Hz | **-19.6 %**, -1.8 % | 61 strips | | |
+| Goland wing, clamped, ρ 1.02 kg/m³: flutter speed | Goland, J. Appl. Mech. 12, 1945, as re-solved since (e.g. Patil, Hodges & Cesnik) | 137 m/s (unverified) | 137.3 m/s, 10.9 Hz | +0.2 % | 21, 61, 181 strips: settled to 0.1 % (the tool uses 61) | 12 s (all cases) | `uv run python evals/validation/flutter.py` |
+| AGARD 445.6, 2.5 ft weakened model 4 in air, Mach 0.338 | Yates, NASA TM-100492, 1987, tables I and II (its appendix is NASA TN D-1616, 1963). Confirmed from the NTRS scan | 116.9 m/s, 21.9 Hz | 95.0 m/s, 20.9 Hz | **-18.7 %**, -4.5 % | 61 strips | | |
+| AGARD 445.6, weakened model 3 in air, Mach 0.499 | same | 172.5 m/s, 20.4 Hz | 137.3 m/s, 17.8 Hz | **-20.4 %**, -12.9 % | 61 strips | | |
 
 AGARD 445.6 inputs, all from the report: panel span 2.5 ft, root chord 1.833 ft, tip 1.208 ft, 45° quarter-chord
 sweep (figure 1); panel mass and the measured first bending (f_h1) and uncoupled torsion (f_α) frequencies of each
@@ -113,17 +113,26 @@ NACA 65A004 section's own, from its ordinates (TM-100492 table I), as the models
 
 ### Where it is off and why
 
-- **On a 45° swept wing it reads the flutter speed about 20 % low.** The tool lays its strips square to the beam
-  along the leading edge and gives them the full airspeed with no credit for sweep (its docstring says so), and its
-  beam is the leading edge's length (1.11 m here), not the 0.76 m span, so more lifting strip sees the full dynamic
-  pressure than really does. Both push the answer low, which is the safe side for a go/no-go margin, but a 20 %
-  under-read on a swept surface can make a sound design look unsafe. The frequency at flutter is within 2 %, so the
-  mode that flutters is the right one.
-- It is incompressible: at Mach 0.5 and above it ignores compressibility, which on this wing lowers the true flutter
-  speed toward the transonic dip. The Mach 0.338 point is the fairest test; the error is the same size at 0.499.
-- On the unswept Goland wing it is within 1.2 %: use it with confidence there, and with a sweep allowance on swept
-  surfaces until a sweep-corrected strip model (Barmby, Cunningham & Garrick, NACA Rep. 1014) is added.
+Re-run 10 Dec 2026 after the sweep and compressibility work: strips normal to the elastic axis at V cos(sweep), the
+bending slope's angle of attack tan(sweep) h' (Barmby, Cunningham & Garrick, NACA Rep. 1014; the smaller terms in the
+twist rate are left out), Prandtl-Glauert on the circulatory terms at the flutter point's Mach number (the tunnel's
+speed of sound, V / Mach), the exact Theodorsen function (Hankel functions) in place of R.T. Jones's approximation, each
+V-g root followed over k and its g = 0 crossing interpolated, and Legendre shape functions. The beam now runs along the
+elastic axis (1.044 m here), not the leading edge (1.11 m).
+
+- **On a 45° swept wing it still reads the flutter speed about 19-20 % low.** The sweep correction did not close the
+  gap, and it is worth knowing why. The normal-speed part alone takes model 4 from 97 to 123 m/s (+5 %, on the unsafe
+  side); the bending-slope term, which a swept-back wing really has (bending up washes the tip out), stiffens the
+  bending mode toward torsion and brings it back to 95 m/s. What is left is most likely strip theory's own limit: it
+  gives every strip its full two-dimensional lift up to the tip, where a real swept tip carries far less, and the
+  tip's lift is what drives this flutter. A lifting-surface method (doublet lattice) is the fix; it is not in the
+  tool. The error is on the safe side for a go/no-go margin, but it can make a sound swept design look unsafe.
+- The flutter frequency is now 4.5 % low at Mach 0.338 and 13 % low at 0.499 (it was 2 %): the matched Mach number
+  pulls the coalescence lower. Prandtl-Glauert changes the speed by under 1 % at these Mach numbers.
+- On the unswept Goland wing it is within 0.2 % (run incompressible, as published).
 - No structural damping is modelled (Yates suggests 0.02); that makes it slightly conservative too.
+- `free: true` (the whole plane) takes the normal speed on swept strips but not the bending-slope term, and keeps
+  Jones's lags (it needs them as states).
 
 ## airflow (OpenFOAM steady RANS, k-ω SST, snappyHexMesh)
 

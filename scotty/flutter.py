@@ -1,5 +1,5 @@
 """Flutter of each lifting surface: a wing, tailplane or fin panel as a beam clamped at its root (or on its joint's
-springs), polynomial bending and torsion modes, Theodorsen strip theory (R.T. Jones's C(k)) and the V-g method.
+springs), polynomial bending and torsion modes, Theodorsen strip theory (the exact C(k)) and the V-g method.
 Highland's method for the speed jet (its scripts/turbojet/airframe.py flutter and goland), cut to what holds for any
 plane. Checked against the Goland wing's published 137 m/s.
 
@@ -10,7 +10,9 @@ mass_kg_m); where its elastic axis and centre of mass sit (fractions of the chor
 and its radius of gyration about the centre of mass (0.25 chords); root {k_flap_Nm_rad, k_pitch_Nm_rad} for a panel
 on a joint.
 
-Strips square to the beam at the full airspeed (no credit for sweep), incompressible, no tip loss, no structural damping.
+Strips normal to the elastic axis at V cos(sweep), the bending slope's angle of attack included (Barmby, Cunningham &
+Garrick, NACA Rep. 1014); Prandtl-Glauert on the circulatory terms at the flutter point's Mach number; no tip loss, no
+structural damping. Each V-g root is followed over k and its g = 0 crossing read between samples.
 
 free: the whole plane free in the air (mass, centre of mass and inertia from the assembly): the structured surfaces bend
 and twist on a rigid body that heaves and pitches (symmetric) or rolls (antisymmetric), surfaces without a structure
@@ -26,13 +28,26 @@ from pathlib import Path
 RHO = 1.225
 MARGIN = 1.2            # flutter-free to 1.2 x the dive speed (14 CFR 23.629)
 DIVE = 1.4              # the dive speed as top speed x 1.4 when not given (est)
+SOUND = 340.3           # m/s, sea level: sound_ms 0 for incompressible
 
 
 def theodorsen(k):
-    """C(k) by R.T. Jones's two-term approximation, within about 1-2 % of the exact Hankel form."""
+    """Theodorsen's C(k) = H1(k) / (H1(k) + i H0(k)), Hankel functions of the second kind, exact (to 1e-15 against
+    scipy.special.hankel2): Bessel's J and Y from their integral forms by Gauss-Legendre, so no scipy is needed."""
     import numpy as np
-    k = np.maximum(k, 1e-6)
-    return 1 - 0.165 / (1 - 0.0455j / k) - 0.335 / (1 - 0.3j / k)
+    t, w = np.polynomial.legendre.leggauss(64)
+    k = np.maximum(np.asarray(k, float), 1e-6)
+    x = k[..., None]
+    tau, wt = (t + 1) * math.pi / 2, w * math.pi / 2
+    top = np.arcsinh(60 / k)[..., None]                  # exp(-x sinh t) is under 1e-26 past here
+    H = []
+    for n in (0, 1):
+        J = np.sum(wt * np.cos(n * tau - x * np.sin(tau)), -1) / math.pi
+        tail = sum(np.sum(w / 16 * top * (np.exp(n * u) + (-1) ** n * np.exp(-n * u)) * np.exp(-x * np.sinh(u)), -1)
+                   for u in (top * (p + (t + 1) / 2) / 8 for p in range(8)))
+        Y = (np.sum(wt * np.sin(x * np.sin(tau) - n * tau), -1) - tail) / math.pi
+        H.append(J - 1j * Y)
+    return H[1] / (H[1] + 1j * H[0])
 
 
 def weights(s):
@@ -45,40 +60,97 @@ def weights(s):
 
 
 def shapes(s, nb, nt, k_flap=None, k_pitch=None):
-    """Polynomial bending (and its curvature) and torsion (and its twist rate) shapes of a beam clamped at s=0, or on
-    root springs: a rigid flap and a rigid pitch shape added."""
+    """Bending (its slope and curvature) and torsion (its twist rate) shapes of a beam clamped at s=0: eta^2 and eta
+    times Legendre polynomials on [0, 1] (the same space as eta^p, better conditioned), or on root springs a rigid flap
+    and a rigid pitch shape added."""
     import numpy as np
+    from numpy.polynomial import Legendre, Polynomial
     L = s[-1]
     eta = s / L
-    bp = ([1] if k_flap is not None else []) + list(range(2, nb + 2))
-    tp = ([0] if k_pitch is not None else []) + list(range(1, nt + 1))
-    return (np.array([eta ** p for p in bp]), np.array([p * (p - 1) * eta ** max(p - 2, 0) / L ** 2 for p in bp]),
-            np.array([eta ** q for q in tp]), np.array([q * eta ** max(q - 1, 0) / L for q in tp]))
+    leg = lambda j: Legendre.basis(j, domain=[0, 1]).convert(kind=Polynomial, domain=[-1, 1], window=[-1, 1])
+    bp = ([Polynomial([0, 1])] if k_flap is not None else []) + [Polynomial([0, 0, 1]) * leg(j) for j in range(nb)]
+    tp = ([Polynomial([1])] if k_pitch is not None else []) + [Polynomial([0, 1]) * leg(j) for j in range(nt)]
+    return (np.array([f(eta) for f in bp]), np.array([f.deriv()(eta) / L for f in bp]),
+            np.array([f.deriv(2)(eta) / L ** 2 for f in bp]), np.array([f(eta) for f in tp]),
+            np.array([f.deriv()(eta) / L for f in tp]))
 
 
-def loads(b, a, k, bref, rho):
+def loads(b, a, k, bref, rho, sw=0.0, mach=0.0, C=None):
     """Theodorsen's lift and moment per unit length on strips of semichord b and axis a, divided by omega squared, for
-    plunge h (down) and pitch alpha (nose up) at reduced frequency k on the reference semichord bref."""
+    plunge h (down), pitch alpha (nose up) and bending slope h' (along the axis), at reduced frequency k on the
+    reference semichord bref and the free stream. Swept strips (Barmby, Cunningham & Garrick, NACA Rep. 1014): normal to
+    the elastic axis at the normal speed V cos(sweep); the stream along the axis turns the bending slope into an angle of
+    attack tan(sweep) h'. Prandtl-Glauert's 1/beta (normal Mach) on the circulatory terms."""
+    import numpy as np
     pr = math.pi * rho
-    B = bref / k                                         # V / omega
-    C = theodorsen(k * b / bref)
+    cos = np.sqrt(1 - np.asarray(sw) ** 2)
+    B = bref / k * cos                                   # V cos(sweep) / omega
+    C = (theodorsen(k * b / (bref * cos)) if C is None else C) / np.sqrt(1 - np.minimum(mach * cos, 0.9) ** 2)
+    tan = sw / cos
     lh = -pr * b ** 2 + 2 * pr * b * C * 1j * B
     la = pr * b ** 2 * (1j * B + b * a) + 2 * pr * b * C * (B ** 2 + 1j * B * b * (0.5 - a))
     mh = -pr * b ** 3 * a + 2 * pr * b ** 2 * (a + 0.5) * C * 1j * B
     ma = (pr * b ** 3 * (-1j * B * (0.5 - a) + b * (0.125 + a * a))
           + 2 * pr * b ** 2 * (a + 0.5) * C * (B ** 2 + 1j * B * b * (0.5 - a)))
-    return lh, la, mh, ma
+    lp = tan * (pr * b ** 2 * 1j * B + 2 * pr * b * C * B ** 2)            # shortcut: BCG's terms in the twist rate alpha' left out (small)
+    mp = tan * (-pr * b ** 3 * 1j * B * (0.5 - a) + 2 * pr * b ** 2 * (a + 0.5) * C * B ** 2)
+    return lh, la, mh, ma, lp, mp
 
 
-def flutter(s, b, a, m, s_a, i_a, ei, gj, rho, nb=6, nt=6, k_flap=None, k_pitch=None):
+def vg(M, Kinv, nb, sh, b, a, sw, w, bref, rho, mach):
+    """The V-g branches over k, each root followed from one k to the next (nearest eigenvalue), and the lowest speed at
+    which one's damping g crosses zero, read between the two k samples it crosses at: (speed, Hz), or (inf, 0)."""
+    import numpy as np
+    ph, ph1, ps = sh
+    n = len(M)
+    ks = np.geomspace(3.0, 0.005, 600)
+    lam = np.zeros((len(ks), n), complex)
+    Cs = theodorsen(ks[:, None] * b / (bref * np.sqrt(1 - sw ** 2)))
+    for i, k in enumerate(ks):
+        lh, la, mh, ma, lp, mp = loads(b, a, k, bref, rho, sw, mach, Cs[i])
+        A = np.zeros((n, n), complex)
+        A[:nb, :nb] = -(ph * lh * w) @ ph.T - (ph * lp * w) @ ph1.T
+        A[:nb, nb:] = -(ph * la * w) @ ps.T
+        A[nb:, :nb] = (ps * mh * w) @ ph.T + (ps * mp * w) @ ph1.T
+        A[nb:, nb:] = (ps * ma * w) @ ps.T
+        e = np.linalg.eigvals(Kinv @ (M + A))
+        if i:
+            d, order, free = np.abs(lam[i - 1][:, None] - e[None, :]), [], set(range(n))
+            for j in range(n):                           # shortcut: greedy matching, fine while k steps are fine (600 here)
+                c = min(free, key=lambda c: d[j, c])
+                order.append(c)
+                free.discard(c)
+            e = e[order]
+        lam[i] = e
+    ok = lam.real > 0
+    om = np.where(ok, 1 / np.sqrt(np.abs(lam.real)), np.nan)
+    g = np.where(ok, lam.imag / np.where(ok, lam.real, 1), np.nan)
+    V = om * bref / ks[:, None]
+    best = (math.inf, 0.0)
+    for j in range(n):
+        for i in range(len(ks)):
+            if not g[i, j] > 0:
+                continue
+            if i and g[i - 1, j] <= 0:
+                t = -g[i - 1, j] / (g[i, j] - g[i - 1, j])
+                v, f = V[i - 1, j] + t * (V[i, j] - V[i - 1, j]), om[i - 1, j] + t * (om[i, j] - om[i - 1, j])
+            else:
+                v, f = V[i, j], om[i, j]
+            best = min(best, (float(v), float(f / (2 * math.pi))))
+            break
+    return best
+
+
+def flutter(s, b, a, m, s_a, i_a, ei, gj, rho, nb=6, nt=6, k_flap=None, k_pitch=None, sw=0.0, sound=None):
     """V-g flutter of a cantilever. Arrays along the elastic axis from the root (s from 0): semichord b, elastic axis a
     (semichords aft of mid-chord), mass m per length, static moment s_a (m times the centre of mass's distance aft of
-    the elastic axis), inertia i_a about the elastic axis, EI, GJ. Given k_flap and k_pitch (N m/rad) the root turns on
-    them. Returns the flutter speed (m/s, inf if none), its frequency and the first bending and torsion frequencies (Hz)."""
+    the elastic axis), inertia i_a about the elastic axis, EI, GJ, sine of the axis's sweep (+ back). Given k_flap and k_pitch (N
+    m/rad) the root turns on them; given the speed of sound (m/s), the Mach number at the flutter speed is matched.
+    Returns the flutter speed (m/s, inf if none), its frequency and the first bending and torsion frequencies (Hz)."""
     import numpy as np
     L = s[-1]
     w = weights(s)
-    ph, ph2, ps, ps1 = shapes(s, nb, nt, k_flap, k_pitch)
+    ph, ph1, ph2, ps, ps1 = shapes(s, nb, nt, k_flap, k_pitch)
     nb, nt = len(ph), len(ps)
     n = nb + nt
     M, K = np.zeros((n, n)), np.zeros((n, n))
@@ -96,49 +168,52 @@ def flutter(s, b, a, m, s_a, i_a, ei, gj, rho, nb=6, nt=6, k_flap=None, k_pitch=
     f_tors = math.sqrt(min(np.linalg.eigvals(np.linalg.solve(M[nb:, nb:], K[nb:, nb:])).real)) / (2 * math.pi)
     Kinv = np.linalg.inv(K)
     bref = b[int(0.75 * (len(b) - 1))]
-    pts = []
-    for k in np.geomspace(3.0, 0.005, 600):
-        lh, la, mh, ma = loads(b, a, k, bref, rho)
-        A = np.zeros((n, n), complex)
-        A[:nb, :nb] = -(ph * lh * w) @ ph.T
-        A[:nb, nb:] = -(ph * la * w) @ ps.T
-        A[nb:, :nb] = (ps * mh * w) @ ph.T
-        A[nb:, nb:] = (ps * ma * w) @ ps.T
-        for lam in np.linalg.eigvals(Kinv @ (M + A)):
-            if lam.real > 0:
-                om = 1 / math.sqrt(lam.real)
-                pts.append((om * bref / k, lam.imag / lam.real, om))
-    pts.sort()
-    v_f, f_f = next(((v, om / (2 * math.pi)) for v, g, om in pts if g > 0), (math.inf, 0.0))
+    sw = np.broadcast_to(np.asarray(sw, float), b.shape)
+    v_f, f_f = vg(M, Kinv, nb, (ph, ph1, ps), b, a, sw, w, bref, rho, 0.0)
+    for _ in range(8 if sound else 0):                   # matched point: the Mach number at the flutter speed
+        if v_f == math.inf:
+            break
+        v0, (v_f, f_f) = v_f, vg(M, Kinv, nb, (ph, ph1, ps), b, a, sw, w, bref, rho, v_f / sound)
+        if abs(v_f / v0 - 1) < 1e-3:
+            break
     return v_f, f_f, f_bend, f_tors
 
 
-def strips(sec, st, n=61):
-    """A surface's beam from its sections ([x, y, z, chord_mm, ...] root to tip) and its structure block: SI arrays."""
+def strips(sec, st, n=61, aft=(-1.0, 0.0, 0.0)):
+    """A surface's beam along its elastic axis from its sections ([x, y, z, chord_mm, ...] root to tip; aft: the stream's
+    direction in those axes) and its structure block: SI arrays. Chord-wise sizes (b, s_a, i_a) are normal to the axis
+    (the streamwise chord times cos(sweep)); c is the streamwise chord, sw the sine of the axis's sweep (+ back)."""
     import numpy as np
-    sec = np.array(sec, float)
+    sec, aft = np.array(sec, float), np.asarray(aft, float)
     le, ch = sec[:, :3] / 1000, sec[:, 3] / 1000
-    s_sec = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(le, axis=0), axis=1))])   # shortcut: span along the leading edge, not the elastic axis
+    f_sec = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(le, axis=0), axis=1))])
+    f_sec /= f_sec[-1]
+    frac = lambda key, d, x: np.interp(x, [0, 1], st[key] if isinstance(st.get(key), (list, tuple)) else [st.get(key, d)] * 2)
+    ax_sec = le + (frac("ea_frac", 0.35, f_sec) * ch)[:, None] * aft
+    s_sec = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ax_sec, axis=0), axis=1))])
     s = np.linspace(0, s_sec[-1], n)
     c = np.interp(s, s_sec, ch)
     along = lambda v: np.interp(s / s[-1], [0, 1], v if isinstance(v, (list, tuple)) else [v, v])
     ea, cg, rg = along(st.get("ea_frac", 0.35)), along(st.get("cg_frac", 0.40)), along(st.get("r_cg_frac", 0.25))
+    ax = np.array([np.interp(s, s_sec, ax_sec[:, i]) for i in range(3)]).T
+    sw = np.clip(np.gradient(ax, s, axis=0) @ aft, -0.98, 0.98)
+    cn = c * np.sqrt(1 - sw ** 2)
     if "mass_kg_m" in st:
         m = along(st["mass_kg_m"])
     else:
         m = st["mass_kg"] * c / np.trapezoid(c, s)
-    xa = (cg - ea) * c                                     # the centre of mass aft of the elastic axis, m
-    b = c / 2
-    return dict(s=s, b=b, a=(ea * c - b) / b, m=m, s_a=m * xa, i_a=m * ((rg * c) ** 2 + xa ** 2), c=c, ea=ea,
-                le=np.array([np.interp(s, s_sec, le[:, i]) for i in range(3)]).T,
+    xa = (cg - ea) * cn                                    # the centre of mass aft of the elastic axis, m
+    b = cn / 2
+    return dict(s=s, b=b, a=(ea * cn - b) / b, m=m, s_a=m * xa, i_a=m * ((rg * cn) ** 2 + xa ** 2), c=c, ea=ea, sw=sw,
+                le=ax - (ea * c)[:, None] * aft,
                 ei=along(st["EI_Nm2"]) if "EI_Nm2" in st else (c / c[0]) ** 3,
                 gj=along(st["GJ_Nm2"]) if "GJ_Nm2" in st else (c / c[0]) ** 3)
 
 
-def surface(sec, st, rho):
+def surface(sec, st, rho, aft=(-1.0, 0.0, 0.0), sound=None):
     """One surface's flutter, its EI and GJ fitted to the given frequencies when it has them."""
     import numpy as np
-    g = strips(sec, st)
+    g = strips(sec, st, aft=aft)
     root = st.get("root") or {}
     kf, kp = root.get("k_flap_Nm_rad"), root.get("k_pitch_Nm_rad")
     args = lambda: (g["s"], g["b"], g["a"], g["m"], g["s_a"], g["i_a"], g["ei"], g["gj"], rho)
@@ -146,14 +221,14 @@ def surface(sec, st, rho):
     for _ in range(3):                                     # the joint springs make the fit not quite square: settle it
         if not ("f_bend_Hz" in st and "EI_Nm2" not in st or "f_tors_Hz" in st and "GJ_Nm2" not in st):
             break
-        _, _, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp)
+        _, _, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp, sw=g["sw"])
         if "f_bend_Hz" in st and "EI_Nm2" not in st:
             g["ei"] = g["ei"] * (st["f_bend_Hz"] / fb) ** 2
             fitted.append("EI")
         if "f_tors_Hz" in st and "GJ_Nm2" not in st:
             g["gj"] = g["gj"] * (st["f_tors_Hz"] / ft) ** 2
             fitted.append("GJ")
-    v, f, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp)
+    v, f, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp, sw=g["sw"], sound=sound)
     return dict(flutter_ms=round(float(v), 1) if v < math.inf else None, flutter_Hz=round(float(f), 2), bend_Hz=round(fb, 2), torsion_Hz=round(ft, 2),
                 span_m=round(float(g["s"][-1]), 3), mass_kg=round(float(np.trapezoid(g["m"], g["s"])), 3),
                 EI_root_Nm2=round(float(g["ei"][0]), 4), GJ_root_Nm2=round(float(g["gj"][0]), 4),
@@ -172,7 +247,7 @@ def model(parts, rigid, nb=4, nt=4):
     for q in parts:
         g = q["g"]
         if q["flex"]:
-            ph, ph2, ps, ps1 = shapes(g["s"], nb, nt, q.get("kf"), q.get("kp"))
+            ph, _, ph2, ps, ps1 = shapes(g["s"], nb, nt, q.get("kf"), q.get("kp"))
             sets.append(dict(q, off=n, ph=ph, ph2=ph2, ps=ps, ps1=ps1))
             n += len(ph) + len(ps)
         else:
@@ -203,7 +278,7 @@ def model(parts, rigid, nb=4, nt=4):
     return M, K, sets, b0[int(0.75 * (len(b0) - 1))], strips_rigid
 
 
-def roots(M, K, sets, rho, V):
+def roots(M, K, sets, rho, V0):
     """Every root (growth + i omega, 1/s) at airspeed V, in the time domain: Theodorsen's strips with R.T. Jones's C as
     two lag states a strip, C w = w/2 + 0.165 z1 + 0.335 z2, z_j' = beta_j V/b (w - z_j), w the downwash at 3/4 chord.
     Rigid modes (no stiffness) come out right, with no root matching as p-k needs."""
@@ -213,6 +288,7 @@ def roots(M, K, sets, rho, V):
     for q in sets:
         g, H, Al, w = q["g"], q["H"], q["Al"], q["w"]
         b, a = g["b"], g["a"]
+        V = V0 * np.sqrt(1 - g["sw"] ** 2)                                # shortcut: swept strips at the normal speed only, BCG's bending-slope term left out here
         P, Lc, e, r = math.pi * rho * b ** 2, 2 * math.pi * rho * V * b, b * (0.5 - a), b * (a + 0.5)
         Ww = lambda c: H * (-c[0] * w) + Al * (c[1] * w)                  # generalised force of lift c[0], moment c[1] per unit motion
         Hd = H.T + e[:, None] * Al.T                                       # downwash per unit rate
@@ -222,7 +298,7 @@ def roots(M, K, sets, rho, V):
         for c, beta in ((0.165, 0.0455), (0.335, 0.3)):
             Qz.append(Ww((c * Lc, c * Lc * r)))
             rate = beta * V / b
-            Zq.append(rate[:, None] * V * Al.T)
+            Zq.append(rate[:, None] * V[:, None] * Al.T)
             Zd.append(rate[:, None] * Hd)
             Zz.append(rate)
     Mi = np.linalg.inv(M - Qdd)
@@ -281,7 +357,7 @@ def free_body(spec, d, fl, rho, vtop):
         name, st = sf.get("name") or f"surface {k}", sf.get("structure")
         if len(sf.get("sections") or []) < 2:
             return {"error": f"{name}: sections, 2 or more [x, y, z, chord_mm, twist_deg] root to tip"}
-        g = strips(sf["sections"], st or dict(mass_kg_m=0.0, ea_frac=0.25), 31 if st is None else 61)
+        g = strips(sf["sections"], st or dict(mass_kg_m=0.0, ea_frac=0.25), 31 if st is None else 61, aft)
         r = (g["le"] + (g["ea"] * g["c"])[:, None] * aft - cg) @ R.T       # the axis's points: forward, right, down
         if np.ptp(r[:, 2]) > np.ptp(r[:, 1]):
             fins.append(name)                                              # shortcut: fins left out (yaw and sideslip not modelled), add them for tail flutter
@@ -302,6 +378,7 @@ def free_body(spec, d, fl, rho, vtop):
 
 
 def run(spec: dict) -> dict:
+    import numpy as np
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
@@ -314,6 +391,9 @@ def run(spec: dict) -> dict:
     v_max = spec.get("v_max_ms") or fl.get("v_max_ms")
     v_dive = spec.get("v_dive_ms") or fl.get("v_dive_ms") or (v_max and DIVE * v_max)
     rho = float(spec.get("rho") or RHO)
+    sound = spec.get("sound_ms", SOUND) or None
+    aft = -np.array(fl.get("forward") or [1, 0, 0], float)
+    aft /= np.linalg.norm(aft)
     out, findings = {}, []
     for k, s in enumerate(surfs):
         st, name = s["structure"], s.get("name") or f"surface {k}"
@@ -323,7 +403,7 @@ def run(spec: dict) -> dict:
             return {"error": f"{name}.structure: mass_kg (the panel's, one side) or mass_kg_m"}
         if len(s.get("sections") or []) < 2:
             return {"error": f"{name}: sections, 2 or more [x, y, z, chord_mm, twist_deg] root to tip"}
-        r = out[name] = surface(s["sections"], st, rho)
+        r = out[name] = surface(s["sections"], st, rho, aft, sound)
         vf = r["flutter_ms"]
         if vf and v_dive:
             r["margin"] = round(vf / v_dive, 2)
@@ -358,8 +438,11 @@ def run(spec: dict) -> dict:
                 findings.append(dict(severity="function", id=f"free_{case}_still_root", what=f"a non-oscillating root grows from "
                                      f"{c['still_root_grows_ms']} m/s ({case}): wing divergence or the plane statically unstable",
                                      fix="fixed_wing's static margin settles which; downwash on the tail is not modelled here"))
-    notes = [f"Sea-level air ({rho} kg/m3) unless rho is given; strips square to the beam at the full airspeed (no credit for sweep), "
-             "incompressible (above Mach 0.5 it reads high), no structural damping credited.",
+    notes = [f"Sea-level air ({rho} kg/m3) unless rho is given; strips normal to the elastic axis at V cos(sweep) with the bending "
+             "slope's angle of attack (Barmby, Cunningham & Garrick); "
+             + (f"Prandtl-Glauert on the circulatory lift at the flutter point's Mach number (sound {sound} m/s): "
+                "past normal Mach 0.7 strip theory misses the transonic dip, read it high; " if sound else "incompressible; ")
+             + "no structural damping credited.",
              "Each surface clamped at its root (or on root's springs); free: true adds the whole plane free in the air."]
     if v_max and not (spec.get("v_dive_ms") or fl.get("v_dive_ms")):
         notes.append(f"Dive speed taken as {DIVE} x top speed: give v_dive_ms if it is known.")

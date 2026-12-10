@@ -17,9 +17,9 @@ def run(tmp_path, surfaces, **kw):
 
 
 def test_goland(tmp_path):
-    r = run(tmp_path, [GOLAND], rho=1.02)
+    r = run(tmp_path, [GOLAND], rho=1.02, sound_ms=0)                     # incompressible, as published
     g = r["surfaces"]["goland"]
-    assert abs(g["flutter_ms"] / 137.0 - 1) < 0.03, g
+    assert abs(g["flutter_ms"] / 137.0 - 1) < 0.01, g
     assert abs(g["mass_kg"] - 35.71 * 6.096) < 0.5
 
 
@@ -51,7 +51,7 @@ def plane(tmp_path, mass_kg, box_mm, at_mm=300, surfaces=(GOLAND, TAIL)):
     (tmp_path / "assembly").mkdir(exist_ok=True)
     lo, hi = [at_mm - box_mm[0] / 2, -box_mm[1] / 2, -box_mm[2] / 2], [at_mm + box_mm[0] / 2, box_mm[1] / 2, box_mm[2] / 2]
     (tmp_path / "assembly" / "assembly.json").write_text(json.dumps(dict(parts=dict(body=dict(at=[at_mm, 0, 0], lo=lo, hi=hi)))))
-    return flutter.run(dict(design=str(tmp_path / "d.json"), rho=1.02, free=True, v_dive_ms=150))
+    return flutter.run(dict(design=str(tmp_path / "d.json"), rho=1.02, free=True, v_dive_ms=150, sound_ms=0))
 
 
 def test_state_space_on_goland():
@@ -89,3 +89,38 @@ def test_body_freedom_flutter_of_a_flying_wing(tmp_path):
     assert r[2000]["free"]["symmetric"]["flutter_ms"] > c["flutter_ms"]
     assert any(f["id"] == "free_symmetric_flutter" and f["severity"] == "safety" for f in
                flutter.run(dict(design=str(tmp_path / "d.json"), rho=1.02, free=True, v_max_ms=150))["findings"])
+
+
+def test_theodorsen_is_exact():
+    """C(k) against scipy.special.hankel2's H1 / (H1 + i H0), computed once and written down here."""
+    want = {0.05: 0.9090089974773355 - 0.13064438969385625j, 0.1: 0.831924104965276 - 0.17230222873419498j,
+            0.5: 0.5979360642501321 - 0.15070950316263532j, 1.0: 0.539434871077794 - 0.10027290286410774j}
+    got = flutter.theodorsen(np.array(list(want)))
+    assert np.max(np.abs(got - np.array(list(want.values())))) < 1e-12, got
+
+
+def test_crossing_read_between_samples():
+    """The g = 0 crossing is interpolated: the Goland answer holds to 0.1 % whatever the strip count (the old first
+    sample past g = 0 moved it by up to 1 %)."""
+    v = []
+    for n in (41, 61):
+        g = flutter.strips(GOLAND["sections"], GOLAND["structure"], n)
+        v.append(flutter.flutter(g["s"], g["b"], g["a"], g["m"], g["s_a"], g["i_a"], g["ei"], g["gj"], 1.02)[0])
+    assert abs(v[0] / v[1] - 1) < 1e-3 and abs(v[1] / 137.0 - 1) < 0.01, v
+
+
+def test_sweep_and_mach(tmp_path):
+    """A swept wing (AGARD 445.6's planform, model 4's mass and frequencies; measured 116.9 m/s at Mach 0.338): strips
+    normal to the elastic axis. Swept back it reads within 25 % (low: strip theory overloads the tip); swept forward the
+    bending slope washes in, softening bending away from torsion, so it flutters later (a forward-swept wing's limit is
+    divergence instead); compressibility lowers it a little."""
+    import math
+    cr, ct, span = 558.7, 368.2, 762.0
+    tip = span + 0.25 * (cr - ct)
+    st = dict(f_bend_Hz=9.80, f_tors_Hz=39.07, mass_kg=1.772, ea_frac=0.5, cg_frac=0.447, r_cg_frac=0.228)
+    wing = lambda x: [dict(name="w", sections=[[0, 0, 0, cr, 0], [x, span, 0, ct, 0]], structure=st)]
+    back = run(tmp_path, wing(-tip), rho=1.139, sound_ms=0)["surfaces"]["w"]
+    fwd = run(tmp_path, wing(tip), rho=1.139, sound_ms=0)["surfaces"]["w"]
+    comp = run(tmp_path, wing(-tip), rho=1.139, sound_ms=345.8)["surfaces"]["w"]
+    assert abs(back["flutter_ms"] / 116.9 - 1) < 0.25 and abs(back["span_m"] - span / math.cos(math.radians(43.15)) / 1000) < 0.01, back
+    assert (fwd["flutter_ms"] or 1e9) > back["flutter_ms"] > comp["flutter_ms"], (fwd, comp)
