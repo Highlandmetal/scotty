@@ -687,6 +687,31 @@ def find_shops(near: str, what: str = "CNC machine shop") -> dict:
         return dict(error=str(e))
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Tool paths for a 3-axis mill", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+@recorded
+def toolpaths(step: str, material: str = "Aluminum 6061 T6", stock: dict | None = None, machine: str | dict = "generic-vmc",
+              post: str = "", tools: list[dict] | None = None, out_dir: str = "", resolution_mm: float = 0.1,
+              tolerance_mm: float = 0.01, scallop_mm: float = 0.005, up: str = "+Z") -> dict:
+    """Plan and write the G-code to cut one part on a 3-axis mill from its STEP or IGES, then cut that G-code in a
+    simulation and report what it would do. Plans facing, adaptive roughing (engagement-limited), rest roughing,
+    finishing of walls and floors, drilling (G81, G83 peck, G73 chip-break) of the holes it finds along Z, and 3D
+    finishing (raster and waterline) of curved and sloped faces, with speeds and feeds from the material (Highland's
+    own starting values). The part is cut from +Z as it lies in the file (up: +Z, -Z, +X... to turn it first).
+    stock: {margin_mm (3), top_mm (1), below_mm (5)} around the part, or {box: [x0, y0, z0, x1, y1, z1]} in the file's
+    mm. machine: generic-vmc, haas-vf2ss, haas-vf2, grbl-router, or {base, max_rpm, power_kw, rapid, max_feed (mm/min),
+    accel (mm/s2), travel [x, y, z], tool_change_s}. post: grbl, linuxcnc, fanuc or haas (default: the machine's).
+    tools: replace a chosen tool, [{use: rough, finish, ball or face, d, flutes, lcf (flute length), stick (out of
+    the holder), holder_d, shank_d}].
+    The posted program is read back and cut in a z-map at resolution_mm: gouges deeper than tolerance_mm, stock left,
+    the holder and shank against the stock at every move, rapids through stock, flutes too short, the cycle time with
+    the machine's acceleration. Writes the G-code, a preview PNG (stock against part, and the paths) and a JSON report
+    into out_dir. Show the user the findings (safety first), the preview and the limits; tell them to dry-run it
+    above the part on the machine before cutting. The first run fetches gmsh, shapely and contourpy (through uv)."""
+    from . import toolpaths as tp
+    return tp.run(step, out_dir, material, stock, machine, post, tools, resolution_mm, tolerance_mm, scallop_mm, up)
+
+
 class SignInCode(BaseModel):
     code: str = Field(description="The 6-digit code from the email", min_length=6, max_length=6)
 
