@@ -2,40 +2,34 @@
  "case": "heat",
  "rows": [
   {
-   "quantity": "verification: cube in still air, steady (C)",
-   "published": 53.33,
-   "scotty": 53.3,
-   "error_pct": -0.1
-  },
-  {
    "quantity": "verification: board in a sealed box, steady (C)",
-   "published": 108.95,
-   "scotty": 108.9,
+   "published": 109.45,
+   "scotty": 109.4,
    "error_pct": -0.05
   },
   {
    "quantity": "verification: motor in its prop wash, steady (C)",
-   "published": 54.17,
-   "scotty": 54.2,
-   "error_pct": 0.1
+   "published": 54.09,
+   "scotty": 54.1,
+   "error_pct": 0.04
   },
   {
    "quantity": "validation of the film: the cube's rise over the air (K), correlation at emissivity 0.9",
    "published": 26.64,
-   "scotty": 33.3,
-   "error_pct": 24.98
+   "scotty": 26.6,
+   "error_pct": -0.16
   },
   {
    "quantity": "validation of the film: the cube's rise over the air (K), correlation at emissivity 0.1",
    "published": 41.36,
-   "scotty": 33.3,
-   "error_pct": -19.49
+   "scotty": 41.4,
+   "error_pct": 0.09
   }
  ],
- "runtime_s": 0.2,
- "commit": "b4d783e",
+ "runtime_s": 0.1,
+ "commit": "77b85a8",
  "machine": "Darwin arm64",
- "date": "2026-12-09",
+ "date": "2026-12-10",
  "correlation": [
   {
    "emissivity": 0.9,

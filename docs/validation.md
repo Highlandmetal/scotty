@@ -49,8 +49,8 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | rotor_dynamics | Jeffcott critical speed | 2374 rpm | 2370 rpm | -0.2 % | verification |
 | rotor_dynamics | Friswell Ex. 5.9.5, first two modes | 834.3 / 2890.7 rpm (unverified) | 834.6 / 2890.8 rpm | +0.03 / 0.00 % | benchmark |
 | turbojet_cycle | pyCycle's turbojet benchmark, 9 quantities | pyCycle regression values | | within 0.005 % | code-to-code |
-| heat_check | Network against its own hand sums (3) | | | within 0.1 % | verification |
-| heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 33.3 K | **+25 % / -19 %** | correlation |
+| heat_check | Network against hand sums (2) | | | within 0.05 % | verification |
+| heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 % / +0.1 % (was +25 % / -19 %) | correlation |
 | battery_cells | LG M50T at 0.2C, capacity | 5.0 Ah (unverified) | 4.86 Ah | -2.8 % | maker's rating |
 | compass_field | Disc magnet on its axis | 8130.5 µT | 8130.5 µT | 0.0 % | verification |
 | drop_study | Flat, edge and turf hits | closed forms | | within 0.6 % | verification |
@@ -259,20 +259,26 @@ builds, because the tool's entry point meshes 3D bodies only. The airfoil has th
 
 ## heat_check (a lumped network)
 
+Re-run 10 Dec 2026: the outside films are now Churchill & Chu on a part's sides and the plate correlations on its
+top and bottom at its own temperature difference, mixed with the forced film by cubes, plus radiation εσ(T⁴ - T∞⁴)
+(thermal.emissivity, 0.9 unless given), re-evaluated as the temperatures move. It was one still-air film, 6 W/m²K
+radiation + 4 convection, for every part.
+
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| 5 W in a 50 mm cube in still air, steady | Hand sum of the tool's own film, 20 + 5 / (10 W/m²K x 0.015 m²) | 53.33 °C | 53.3 °C | -0.1 % (of the rise) | one node a part | under 1 s (all) | `uv run python evals/validation/heat.py` |
-| 3 W board in a sealed 100 mm box | Three films in series | 108.95 °C | 108.9 °C | -0.05 % | | | |
-| 10 W motor in an 8 m/s prop wash | Film 6 + 3.9√(V/L) | 54.17 °C | 54.2 °C | +0.1 % | | | |
-| The same cube's rise over the air, from correlations | Churchill & Chu (Int. J. Heat Mass Transfer 18, 1975) on the sides, the upper/lower-surface plate correlations on top and bottom (Incropera, Fundamentals of Heat and Mass Transfer, ch. 9), radiation at ε 0.9 and 0.1 | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 33.3 K | **+25 %, -19 %** | | | |
+| 3 W board in a sealed 100 mm box | Two 10 W/m²K inside films in series with the skin's outside films (the hand sum, `surface()` in evals/test_heat.py, written out from Incropera apart from the tool) | 109.45 °C | 109.4 °C | -0.05 % | one node a part | under 1 s (all) | `uv run python evals/validation/heat.py` |
+| 10 W motor in an 8 m/s prop wash | Forced 3.9√(V/L) and natural mixed by cubes, radiation at ε 0.9 | 54.09 °C | 54.1 °C | +0.04 % | | | |
+| 5 W in a 50 mm cube in still air: its rise over the air | Churchill & Chu (Int. J. Heat Mass Transfer 18, 1975) on the sides, the upper/lower-surface plate correlations on top and bottom (Incropera, Fundamentals of Heat and Mass Transfer, ch. 9), radiation at ε 0.9 and 0.1 | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 %, +0.1 % (was +25 %, -19 %) | | | |
 
 ### Where it is off and why
 
-- The network solves what it is given (within 0.1 %). Its weakness is its inputs: one still-air film (6 W/m²K
-  convection + 4 radiation) for every part. Against the correlations for a 50 mm cube it runs **25 % hot for a painted
-  or anodised part** (real radiation is about 6 W/m²K, not 4), which is safe, and **19 % cold for bare, shiny metal**
-  (radiation under 1 W/m²K), which is not. For a bare-metal part near its limit, add margin or set its film. A
-  thermocouple settles it; no measured case was run here.
+- The film now follows the correlations, so the old 25 % hot (painted) / 19 % cold (bare metal) error on a still-air
+  part is gone, provided its emissivity is given (thermal.emissivity: about 0.1 for bare aluminium, 0.9 painted or
+  anodised). This agreement is with the correlations the tool now uses, not a measurement: the correlations
+  themselves scatter about ±10-20 % on real parts, and a part's box is its shape here. A thermocouple settles it; no
+  measured case was run.
+- "What cools it" is now each link doubled in the settled state of the peak's phase, scaled by how far the peak got
+  toward that state (est), instead of the whole mission re-run per link.
 
 ## battery_cells (PyBaMM SPMe, lumped thermal)
 

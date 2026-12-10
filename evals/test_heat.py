@@ -6,29 +6,51 @@ import math
 from scotty import heat as H
 
 
+def surface(q, dims, v=0.0, eps=0.9, air=20.0):
+    """A box's steady surface temperature (C) shedding q W into still or moving air, written out from Incropera: Churchill
+    & Chu on its four sides, Lloyd-Moran / McAdams on top (0.54 Ra^1/4) and bottom (0.27 Ra^1/4), mixed with the forced
+    film 3.9 sqrt(v / L) by cubes, and radiation at eps. dims in m, z up."""
+    a, b, c = dims
+    A, top, Lc = 2 * (a * b + b * c + c * a), a * b, a * b / (2 * (a + b))
+    ts = air + 10
+    for _ in range(200):
+        tf = (ts + air) / 2 + 273.15
+        nu, k, pr = 1.5e-5 * (tf / 293.15) ** 1.75, 0.0257 * (tf / 293.15) ** 0.85, 0.71
+        ra = lambda x: 9.81 / tf * (ts - air) * x ** 3 / (nu * nu / pr)
+        side = (0.825 + 0.387 * ra(c) ** (1 / 6) / (1 + (0.492 / pr) ** (9 / 16)) ** (8 / 27)) ** 2 * k / c
+        nat = side * (A - 2 * top) + (0.54 + 0.27) * ra(Lc) ** 0.25 * k / Lc * top
+        forced = 3.9 * math.sqrt(v / max(a, b, c)) * A if v else 0
+        T, Ta = ts + 273.15, air + 273.15
+        ts = 0.5 * ts + 0.5 * (air + q / ((nat ** 3 + forced ** 3) ** (1 / 3) + eps * 5.670e-8 * (T * T + Ta * Ta) * (T + Ta) * A))
+    return ts
+
+
 def design(tmp_path, parts, **kw):
     (tmp_path / "d.json").write_text(json.dumps(dict(name="t", parts=parts, **kw)))
     return str(tmp_path / "d.json")
 
 
 def test_a_warm_part_in_still_air_settles_where_the_sums_say(tmp_path):
-    """5 W in a 50 mm cube of 100 g in still air: G = (6 + 4) W/m2K x 0.015 m2, so 33.3 K over the air, with a time
-    constant of 100 g x 900 / 0.15 = 600 s; after 60 min (6 of them) it is 99.75 % of the way."""
-    r = H.run(dict(design=design(tmp_path, [dict(id="esc", mass_g=100, heat_W=5, box=[50, 50, 50], pos=[0, 0, 0])]),
-                   phases=[dict(name="on", minutes=60, ambient_c=20)]))
+    """5 W in a 50 mm cube of 100 g in still air: natural convection and radiation at emissivity 0.9 settle it near 46.6
+    C (26.6 K over the air), or near 61 C bare (0.1); the films' conductance near 0.19 W/K gives a time constant near
+    100 g x 900 / 0.19 = 480 s, so after 60 min it is there."""
+    cube = dict(id="esc", mass_g=100, heat_W=5, box=[50, 50, 50], pos=[0, 0, 0])
+    r = H.run(dict(design=design(tmp_path, [cube]), phases=[dict(name="on", minutes=60, ambient_c=20)]))
     esc = r["parts"][0]
-    assert abs(esc["steady_c"] - (20 + 5 / 0.15)) < 0.05, esc
-    assert abs(esc["end_c"] - (20 + 5 / 0.15 * (1 - math.exp(-6)))) < 0.1, esc
+    assert abs(esc["steady_c"] - surface(5, (0.05,) * 3)) < 0.05 and abs(esc["steady_c"] - 46.6) < 0.3, esc
+    assert abs(esc["end_c"] - esc["steady_c"]) < 0.2, esc
+    bare = H.run(dict(design=design(tmp_path, [dict(cube, thermal=dict(emissivity=0.1))]), phases=[dict(name="on", minutes=1)]))
+    assert abs(bare["parts"][0]["steady_c"] - surface(5, (0.05,) * 3, eps=0.1)) < 0.05, bare
 
 
 def test_a_part_in_a_sealed_box_heats_through_three_films(tmp_path):
     """3 W in a 40 x 30 x 10 mm board inside a 100 mm cube of skin: board to air 10 x A_board, air to skin 10 x A_box,
-    skin to outside (6 + 4) x A_box, in series."""
+    in series with the skin's outside films."""
     parts = [dict(id="skin", mass_g=60, box=[100, 100, 100], pos=[0, 0, 0]),
              dict(id="board", mass_g=20, heat_W=3, box=[40, 30, 10], pos=[0, 0, 0], ratings=dict(temp_c=dict(max=85)))]
     r = H.run(dict(design=design(tmp_path, parts), phases=[dict(name="on", minutes=240)]))
     a_b, a_s = 2 * (0.04 * 0.03 + 0.03 * 0.01 + 0.01 * 0.04), 0.06
-    want = 20 + 3 * (1 / (10 * a_b) + 1 / (10 * a_s) + 1 / (10 * a_s))
+    want = surface(3, (0.1,) * 3) + 3 * (1 / (10 * a_b) + 1 / (10 * a_s))
     b = next(p for p in r["parts"] if p["part"] == "board")
     assert r["bays"] == {"skin": ["board"]} and b["bay"] == "skin"
     assert abs(b["steady_c"] - want) < 0.05 and b["limit_c"] == 85, (b, want)
@@ -52,10 +74,10 @@ def test_it_flags_a_hot_part_and_says_what_cools_it(tmp_path):
 
 
 def test_wind_cools_and_phases_switch_heat(tmp_path):
-    """A motor at 10 W only in hover, in its 8 m/s prop wash: forced convection 3.9 sqrt(8 / 0.03) on top of radiation."""
+    """A motor at 10 W only in hover, in its 8 m/s prop wash: forced convection 3.9 sqrt(8 / 0.03) mixed with natural, and
+    radiation."""
     m = dict(id="motor", mass_g=30, heat_W=dict(hover=10), box=[30, 30, 20], pos=[0, 0, 0], thermal=dict(air_ms=8))
     r = H.run(dict(design=design(tmp_path, [m]), phases=[dict(name="ground", minutes=5), dict(name="hover", minutes=60)]))
     mo = r["parts"][0]
-    A = 2 * (0.03 * 0.03 + 0.03 * 0.02 + 0.02 * 0.03)
-    assert abs(mo["steady_c"] - (20 + 10 / ((6 + 3.9 * math.sqrt(8 / 0.03)) * A))) < 0.05 and mo["phase"] == "hover", mo
+    assert abs(mo["steady_c"] - surface(10, (0.03, 0.03, 0.02), v=8)) < 0.05 and mo["phase"] == "hover", mo
     assert "heat_W" in H.run(dict(design=design(tmp_path, [dict(id="x", mass_g=1, box=[1, 1, 1])])))["error"]
