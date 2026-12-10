@@ -1,0 +1,31 @@
+# Hosted Scotty on Fly.io (docs/hosted.md). From the repo root: fly deploy . --config deploy/fly.toml --dockerfile deploy/Dockerfile One machine: MCP sessions (and a question to the user mid-call) live in
+# its memory, so keep the count at 1 (fly scale count 1). Secrets: fly secrets set SCOTTY_HOST_SECRET=... (the same
+# value as on Vercel) SCOTTY_CONTACT_EMAIL=... (Unpaywall's contact for find_open_pdf).
+app = "highland-scotty"
+primary_region = "iad"   # yyz (Toronto) no longer takes new machines; iad sits beside the site's Vercel functions (iad1)
+
+[env]
+  SCOTTY_HOST_URL = "https://scotty.highlandmetal.ca/mcp"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 40
+    hard_limit = 80
+
+  [[http_service.checks]]
+    grace_period = "30s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 1
+  memory = "2gb"

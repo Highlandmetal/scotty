@@ -562,11 +562,11 @@ def from_arxiv(ax, tried):
     return None
 
 
-def full_text(paper):
+def full_text(paper, files=True):
     """Fetch a paper (a DOI, an arXiv id or link, an OpenAlex id, a link, or a PDF on this computer):
     dict(source, url, title, md, tried); md is None when no free copy could be read."""
     s, tried, title, ax, links = paper.strip(), [], None, None, []
-    if Path(s).expanduser().is_file():
+    if files and Path(s).expanduser().is_file():       # files=False (hosted): never a path on the server
         f = Path(s).expanduser()
         if f.read_bytes()[:4] != b"%PDF":
             raise PaperError(f"{f} is not a PDF")
@@ -617,11 +617,11 @@ def full_text(paper):
     return dict(source=None, url=None, md=None, title=title, tried=tried)
 
 
-def read(paper, section=""):
+def read(paper, section="", files=True):
     key = CACHE / (hashlib.sha1(paper.strip().encode()).hexdigest()[:20] + ".json")
     doc = json.loads(key.read_text()) if key.exists() else None
     if not doc:
-        doc = full_text(paper)
+        doc = full_text(paper, files)
         if doc["md"] and doc["source"] != "file":           # a file on this computer is read again each time
             CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
             key.write_text(json.dumps(doc))
