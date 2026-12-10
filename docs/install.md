@@ -7,6 +7,9 @@ command, pinned to a release so you get exactly the code that was tagged:
 uvx --from git+https://github.com/Highlandmetal/scotty@v0.35.1 scotty
 ```
 
+ChatGPT and claude.ai on the web can't start a program on your computer: they use hosted Scotty, a smaller set of
+tools at `https://scotty.highlandmetal.ca/mcp` ([hosted.md](hosted.md)).
+
 You need [uv](https://docs.astral.sh/uv/). The first start downloads Scotty and its packages (a minute or so); after
 that it starts at once. For a newer release, change `v0.35.1` to its tag.
 

@@ -1,6 +1,6 @@
 # Threat model
 
-What Scotty trusts, where data goes, and what stops each way it could go wrong. Updated 2026-12-09 with 0.33.
+What Scotty trusts, where data goes, and what stops each way it could go wrong. Updated 2026-12-09 with 0.33; hosted mode (docs/hosted.md) added 2026-12-10.
 
 ## The parts
 
@@ -44,11 +44,42 @@ What Scotty trusts, where data goes, and what stops each way it could go wrong. 
 | A spice netlist runs shell commands | `.control`, `shell` and `.exec` are refused, including in included files. |
 | A paper fetch reaches private addresses | Only public http(s) addresses, checked again on every redirect. |
 
+## Hosted Scotty (`scotty host`)
+
+Hosted Scotty is a remote MCP server for ChatGPT and claude.ai, run by Highland on Fly.io.
+
+- highlandmetal.ca is its OAuth server. The user signs in with an email code, then sees a consent screen with scopes.
+- It serves only tools that need no file or solver on the server.
+
+What is trusted here differs from local Scotty:
+
+- **Trusted:** the server and Highland.
+- **Not trusted:**
+  - the AI host (ChatGPT, Claude) and its model;
+  - anyone on the internet who can reach the endpoint;
+  - another customer's token.
+
+| Threat | What stops it |
+|---|---|
+| A token stolen or replayed | Access tokens last 1 h. Refresh tokens rotate, and a rotated one shown again revokes the whole connection. A code works once, and showing it twice revokes what it made. PKCE S256 is required. Highland stores every code and token as a hash. |
+| A code sent to an attacker's site | Callbacks are matched exactly, and only the official ChatGPT and claude.ai callbacks can be registered. Metadata documents are fetched only from chatgpt.com and claude.ai, so a fetch can't be turned against other servers (no SSRF). The consent screen names the app from its callback host, not from the name the client gives itself. |
+| A forged consent (CSRF) | The consent form needs the site as Origin. It carries the request signed by Highland and bound to the signed-in customer, for 10 minutes. |
+| A token for another service used here, or ours used elsewhere | Scotty accepts a token only when Highland's introspection says it is active, from highlandmetal.ca, and for this server (its audience). Highland accepts the user's token only at its `host-*` actions, and only together with the server's secret. |
+| The model widens its own permissions | Each tool checks its scope, and Highland checks it again for every action. A refresh can narrow the scope but never widen it. |
+| The model spends money | A rented run starts only when the dashboard place is Rented, or it is Ask me and the user says yes through the host's own question (MCP elicitation, never a tool argument). Highland checks this again, and the job cap applies. Hosted Scotty can't send quotes or pay. |
+| A revoked connection keeps working | Scotty caches introspection for 60 s, so a revoked or expired token works here for at most a minute. |
+| A user path read on the server | No hosted tool takes a path. `read_paper` refuses file paths (`files=False`). Uploaded parts are fetched only from Highland's private store, into a temp folder named by the server, and deleted after pricing. Uploads belong to one customer and one app, and last a day. |
+| An admin account exposed through a chat app | Admin emails can't authorize, and their tokens stop working if they become admin. |
+| One customer floods the server | Highland limits registration, consent, token, upload and shop-finder calls, counted per account where all calls come from Scotty's one address. |
+
 ## Known gaps
 
 - Child programs (solvers) aren't covered by the offline guard. Offline mode relies on them not needing the network;
   for a hard guarantee, use a machine with no network.
 - A rented host sees the case in full. That is the nature of a rented computer; opting in is the control.
-- The Highland session can both spend simulation credit and send quotes; it has no narrower scope yet.
+- The local Highland session (a cookie) can both spend simulation credit and send quotes; only hosted Scotty's OAuth
+  tokens are scoped.
+- Hosted: a stolen `SCOTTY_HOST_SECRET` alone can't act for anyone (each call also needs a user's live token), but it
+  can introspect tokens it has; rotate it on both sides if it leaks. Sessions live in one machine's memory.
 - Solver dependencies fetched at first run (gmsh, CalculiX from conda-forge, npm kernels) are pinned by version, not
   all by hash.

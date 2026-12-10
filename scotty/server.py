@@ -825,6 +825,9 @@ def main():
             r = dict(error=str(e))
         print(json.dumps(r, indent=1))
         sys.exit(0 if r.get("signed_in") else 1)
+    if sys.argv[1:2] == ["host"]:                      # the hosted server for ChatGPT and claude.ai (docs/hosted.md)
+        from .hosted import serve
+        sys.exit(serve())
     if sys.argv[1:2] == ["check-records"]:
         from .record import check
         r = check(sys.argv[2] if len(sys.argv) > 2 else "records")
