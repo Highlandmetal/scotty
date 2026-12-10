@@ -172,6 +172,19 @@ It runs on your own machine. Your design files never leave it.
   diagram, drawn as an SVG), with a finding for every mode the hover or high-throttle rpm sits on. The modes follow the
   rpm: the spinning props' gyroscopic moments split them (checked against the exact spinning disc on a beam, within
   1.5 %). Full-throttle rpm comes from the motor's KV, resistance and no-load current against the prop's torque.
+- **Materials**: one table, `scotty/materials.json`, that every tool reads: E, Poisson's ratio, density, yield, UTS,
+  endurance, conductivity, expansion, service temperature and a machinist's note for 6061-T6, 7075-T6, Ti-6Al-4V, 304,
+  17-4 PH, quasi-isotropic carbon, PLA, PETG, ASA, TPU, PA12 and PC, with the source of every value.
+- **Fatigue** (`fatigue_check`): each part's endurance limit with Shigley's Marin factors (surface, size, load,
+  reliability), its modified Goodman and (for ductile metals) Gerber safety factors, first-cycle yield and its life on
+  the S-N line, from numbers or `stress_and_modes` results; over a load spectrum (hours at each rotor order from
+  `vibration_check`), Miner's damage sum and the hours to a crack. Checked against Shigley's worked examples 6-2, 6-3,
+  6-4 and 6-10 (within 0.2 %). Under a second, no install.
+- **FMEA** (`fmea`): a failure modes and effects table from the checks' findings and the parts nothing has checked:
+  failure mode, effect, cause, severity, occurrence, detection, RPN and action, ranked. The scores are suggestions; your
+  edits are kept in design.json.
+- **Requirements report** (`requirements_report`): each requirement in design.json against the run record that proves
+  it: pass, fail or unproven, with the record. Only a record of the same design file counts.
 - **Boards** (`board_from_kicad`, `check_board`): a KiCad board's connector pins as a device, with kinds from the net
   names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export
