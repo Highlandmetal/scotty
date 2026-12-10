@@ -33,6 +33,14 @@ Y_PLUS = {False: 300, True: 2}     # the highest mean y+ each wall treatment hol
 LEVELS = {"coarse": (5, 6), "normal": (6, 7), "fine": (7, 8)}   # surface refinement on a background cell of L/1.5
 AHEAD, BEHIND, SIDE = 5, 8, 7      # the box round the design, in its lengths L: 2, 5 and 3 read a cube's Cd 14 % high
 ROOT = Path.home() / ".cache" / "scotty" / "airflow"
+# the pressure on the design's skin at each write, for Scotty's viewer (surface_pressure)
+SKIN = """    skin
+    {
+        type surfaces; libs (sampling); writeControl writeTime; fields (p); surfaceFormat vtk;
+        formatOptions { vtk { format ascii; legacy true; } }
+        surfaces { design { type patch; patches (design); interpolate false; } }
+    }
+"""
 INSTALL = ("OpenFOAM is not installed. macOS: brew install --cask gerlero/openfoam/openfoam. Linux: the openfoam.com "
            "packages (openfoam2606-default). Windows: install it in WSL and run Scotty there.")
 
@@ -480,7 +488,7 @@ functions
         writeControl timeStep; writeInterval 1; log false;
     }}
 {per_part}    yPlus {{ type yPlus; libs (fieldFunctionObjects); writeControl writeTime; }}
-}}
+{SKIN}}}
 """)
     foam(case / "system/fvSchemes", """ddtSchemes { default steadyState; }
 gradSchemes { default Gauss linear; grad(U) cellLimited Gauss linear 1; grad(k) cellLimited Gauss linear 1; grad(omega) cellLimited Gauss linear 1; }
@@ -810,6 +818,39 @@ def status(run_dir: str) -> dict:
         if F:
             out.update(iteration=int(F[-1][0]), of=job["iterations"], drag_now_N=round(F[-1][1], 3))
     return out
+
+
+def surface_pressure(run_dir):
+    """The finished run's pressure on the design's skin (Pa, gauge) at its last write: pos (mm, the design's axes),
+    tris, p per vertex (the mean of its faces'); None when the run wrote none (it predates this)."""
+    import numpy as np
+    run = Path(run_dir)
+    files = sorted(run.glob("asked/postProcessing/skin/*/*.vtk"), key=lambda f: float(f.parent.name))
+    if not files or not (run / "job.json").is_file():
+        return None
+    job = json.loads((run / "job.json").read_text())
+    words = files[-1].read_text().split()
+    at = lambda w: words.index(w)
+    i = at("POINTS")
+    n = int(words[i + 1])
+    pts = np.array(words[i + 3:i + 3 + 3 * n], float).reshape(-1, 3)
+    i = at("POLYGONS")
+    m, flat = int(words[i + 1]), np.array(words[i + 3:i + 3 + int(words[i + 2])], np.int64)
+    tris, face_of, k = [], [], 0
+    for f in range(m):                                                   # each polygon as a fan of triangles
+        c = flat[k]
+        tris += [(flat[k + 1], flat[k + j], flat[k + j + 1]) for j in range(2, c)]
+        face_of += [f] * (c - 2)
+        k += c + 1
+    i = words.index("p", at("CELL_DATA"))                                # FIELD: p 1 m float; or SCALARS p float 1, LOOKUP_TABLE default
+    i = words.index("default", i) + 1 if words[i - 1] == "SCALARS" else i + 4
+    pf = np.array(words[i:i + m], float) * RHO                           # kinematic (p / rho) to Pa
+    tris, face_of = np.array(tris, np.int64), np.array(face_of)
+    acc, cnt = np.zeros(n), np.zeros(n)
+    np.add.at(acc, tris.ravel(), np.repeat(pf[face_of], 3))
+    np.add.at(cnt, tris.ravel(), 1)
+    pos = pts * 1000 @ np.array(job["axes"]) + np.array(job["moment_about_mm"])   # the case's axes back to the design's
+    return pos, tris, acc / np.maximum(cnt, 1)
 
 
 RESULT_MAX = 200 * 10**6                      # the site takes results up to this size

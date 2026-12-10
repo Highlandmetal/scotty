@@ -1,0 +1,12 @@
+{
+  "private": true,
+  "description": "Scotty's 3D viewer (MCP Apps view): npm ci && npm run build writes ../scotty/viewer.html",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
+  }
+}

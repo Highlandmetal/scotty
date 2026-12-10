@@ -25,6 +25,9 @@ It runs on your own machine. Your design files never leave it.
   file and of Scotty's own code, every solver version, the machine, and the result. For a firm's quality records.
 - **Offline**: `scotty prefetch` fetches every solver once; `SCOTTY_OFFLINE=1` then refuses every network call. For
   work that can't leave the building: [docs/offline.md](docs/offline.md).
+- **3D viewer in the chat** (`show_model`): in Claude and ChatGPT (MCP Apps), the model in 3D on black, with
+  `stress_and_modes` (von Mises, deflection), `airflow` (Cp, pressure), `drop_study` (peak g) and `heat_check` (peak
+  temperature) painted on it. Elsewhere the tools answer in text as before: [docs/hosted.md](docs/hosted.md#3d-viewer).
 - **CAD import** (`import_step`): a part or assembly from CATIA, NX, SolidWorks or any CAD program, as STEP or IGES
   (or Rhino .3dm, ACIS .sat/.smt and Inventor .ipt, converted on this computer with Highland's readers), becomes a design: one closed STL per solid in millimetres (whatever unit the file is in), named from the STEP's
   part names, and a design.json listing them in the file's order with each one's volume, and its mass when you give a

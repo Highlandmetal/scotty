@@ -21,7 +21,7 @@ TOKEN = "hlat_" + "a" * 43
 
 
 class Fake(http.server.BaseHTTPRequestHandler):
-    calls, answers = [], {}
+    calls, answers, blob = [], {}, b"ISO-10303-21;"
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])) or b"{}")
@@ -37,7 +37,7 @@ class Fake(http.server.BaseHTTPRequestHandler):
     def do_GET(self):                                  # the uploaded file, as the store serves it
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"ISO-10303-21;")
+        self.wfile.write(Fake.blob)
 
     def log_message(self, *a):
         pass
@@ -51,7 +51,7 @@ def site(monkeypatch):
     monkeypatch.setenv("SCOTTY_DEV", "1")
     monkeypatch.setattr(highland, "SITE", base)
     monkeypatch.setattr(hosted, "SECRET", "s" * 40)
-    Fake.calls, Fake.answers = [], {}
+    Fake.calls, Fake.answers, Fake.blob = [], {}, b"ISO-10303-21;"
     yield base
     srv.shutdown()
 
@@ -63,7 +63,7 @@ def as_user(*scopes):
 def test_only_the_tools_that_need_nothing_here():
     tools = asyncio.run(hosted.mcp.list_tools())
     assert sorted(t.name for t in tools) == ["find_open_pdf", "find_shops", "highland_account", "highland_price", "highland_upload",
-                                             "read_paper", "rented_sim_start", "rented_sim_status", "rented_sim_stop", "search_papers"]
+                                             "read_paper", "rented_sim_start", "rented_sim_status", "rented_sim_stop", "search_papers", "show_model"]
     for t in tools:
         a = t.annotations                              # ChatGPT's app review wants all three set
         assert None not in (a.read_only_hint, a.destructive_hint, a.open_world_hint), t.name
@@ -161,6 +161,27 @@ def test_price_from_an_upload(site, monkeypatch):
         assert "store" in hosted.highland_price([dict(upload_id="u1")])["error"]   # only Highland's store
     finally:
         auth_context_var.reset(t)
+
+
+def test_show_model_from_an_upload(site):
+    import numpy as np
+    from scotty import view
+    from scotty.drop_sim import box_tris
+    t = box_tris(np.zeros(3), np.array([30.0, 20, 10]))
+    Fake.blob = b"\0" * 80 + len(t).to_bytes(4, "little") + b"".join(np.zeros(3, "<f4").tobytes() + x.astype("<f4").tobytes() + b"\0\0" for x in t)
+    Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "../Bracket <b>.STL", "url": site + "/blob"})
+    tok = as_user("sims:run")
+    try:
+        r = hosted.show_model("u1")
+        assert r.structured_content == dict(model="Bracket <b>.STL", size_mm=[30.0, 20.0, 10.0], triangles=12, shown_triangles=12)
+        assert r.meta[view.KEY]["title"] == "Bracket <b>.STL"
+        Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "a.3dm", "url": site + "/blob"})
+        assert "STEP, IGES or STL" in hosted.show_model("u1")["error"]
+        Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "a.stl", "url": "http://169.254.169.254/x"})
+        assert "store" in hosted.show_model("u1")["error"]
+    finally:
+        auth_context_var.reset(tok)
+    assert "permission" in hosted.show_model("u1")["error"]
 
 
 def test_http_needs_a_token_for_this_server(site):
