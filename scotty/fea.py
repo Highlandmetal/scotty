@@ -22,16 +22,25 @@ from pathlib import Path
 
 PKGS = ["gmsh==4.15.2", "py-rattler==0.29.0", "numpy"]
 CCX_ENV = Path.home() / ".cache" / "scotty" / "calculix"
-# Typical data-sheet values: E GPa, Poisson's ratio, density kg/m3, yield MPa (tensile strength for the plastics).
-MATERIALS = {
-    "6061-T6": (68.9, 0.33, 2700, 276), "7075-T6": (71.7, 0.33, 2810, 503), "Ti-6Al-4V": (113.8, 0.34, 4430, 880),
-    "304 stainless": (193, 0.29, 8000, 215), "PLA": (3.5, 0.36, 1240, 50), "PETG": (2.1, 0.38, 1270, 50),
-}
+# The one materials table, with each value's source (read here by path: this file also runs as a script).
+TABLE = json.loads(Path(__file__).with_name("materials.json").read_text())["materials"]
+# E GPa, Poisson's ratio, density kg/m3, yield MPa (tensile strength for the plastics and composites).
+MATERIALS = {k: (m["E_GPa"], m["nu"], m["density"], m["yield_MPa"]) for k, m in TABLE.items()}
 SCREWS = {"M2": (2, 0.4), "M2.5": (2.5, 0.45), "M3": (3, 0.5), "M4": (4, 0.7), "M5": (5, 0.8), "M6": (6, 1.0),
           "M8": (8, 1.25), "M10": (10, 1.5)}                                   # ISO coarse thread: diameter, pitch (mm)
 # Bolt grades: yield (0.2 % proof stress) MPa and E GPa. ISO 898-1 (to M16), ISO 3506, and Ti-6Al-4V's minimum.
 GRADES = {"8.8": (640, 205), "10.9": (940, 205), "12.9": (1100, 205), "A2-70": (450, 193), "A4-70": (450, 193),
           "Ti-6Al-4V": (830, 114)}
+
+
+def find(name) -> str | None:
+    """The materials.json row a name means: its key or an alias, then one held inside the name ("Aluminum 6061 T6"),
+    ignoring case, spaces and dashes."""
+    norm = lambda x: "".join(c for c in str(x).lower() if c.isalnum())
+    n = norm(name)
+    keys = [(k, [norm(a) for a in [k] + m.get("aliases", [])]) for k, m in TABLE.items()]
+    return (next((k for k, al in keys if n in al), None)
+            or next((k for k, al in keys if n and any(len(a) > 2 and a in n for a in al)), None))
 
 
 def material(m) -> dict | str:

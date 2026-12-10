@@ -127,6 +127,16 @@ that no circuit carries is reported with what its leads reach instead.
 - `requirements.cg_mm` limits the centre of mass, axis by axis: `{"x": [-5, 0]}`. Blender works it out from each
   drawn part's `mass_g` at its solid's centroid.
 
+## FMEA and requirements
+
+- `fmea` (top level): your edits to the `fmea` tool's rows, by row id: `{"servo:screws_loosen": {"S": 8, "O": 3, "D": 2,
+  "action": "Loctite 243, torque stripe"}}`. Each run keeps them and marks the row edited.
+- `requirements_report` reads every key of `requirements`: `must_keep`, `mass_limit_g` and `cost_limit` (check_design),
+  `cg_mm` and `hot_clear_mm` (assemble_in_blender), `drop` (drop_study or drop_estimate), `compass_limit_ut`
+  (compass_field). Any other key is listed as unproven until a test proves it.
+- A made part's `material` that names a row of `scotty/materials.json` (or one of its aliases: "Aluminum 6061 T6") gets
+  that row's machinist's note from `check_machining`.
+
 ## Drops and boards
 
 - `requirements.drop`: `{"height_m": 2, "k_n_mm": {"face": ..., "edge": ..., "corner": ...}}`, the contact stiffness

@@ -1,0 +1,94 @@
+{
+ "case": "fatigue_shigley",
+ "rows": [
+  {
+   "quantity": "Ex. 6-2 Se' (kpsi)",
+   "published": 45.0,
+   "scotty": 45.0,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "Ex. 6-2 a (kpsi)",
+   "published": 133.1,
+   "scotty": 133.13,
+   "error_pct": 0.02
+  },
+  {
+   "quantity": "Ex. 6-2 b",
+   "published": -0.0785,
+   "scotty": -0.07851,
+   "error_pct": 0.01
+  },
+  {
+   "quantity": "Ex. 6-2 strength at 1e4 cycles (kpsi)",
+   "published": 64.6,
+   "scotty": 64.6,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "Ex. 6-2 life at 55 kpsi (cycles)",
+   "published": 77500,
+   "scotty": 77614,
+   "error_pct": 0.15
+  },
+  {
+   "quantity": "Ex. 6-3 ka",
+   "published": 0.86,
+   "scotty": 0.8599,
+   "error_pct": -0.01
+  },
+  {
+   "quantity": "Ex. 6-4 kb, rotating",
+   "published": 0.858,
+   "scotty": 0.8577,
+   "error_pct": -0.03
+  },
+  {
+   "quantity": "Ex. 6-4 kb, not rotating",
+   "published": 0.954,
+   "scotty": 0.9539,
+   "error_pct": -0.01
+  },
+  {
+   "quantity": "Ex. 6-10 Se (kpsi)",
+   "published": 33.9,
+   "scotty": 33.91,
+   "error_pct": 0.03
+  },
+  {
+   "quantity": "Ex. 6-10 stress amplitude and mean (kpsi)",
+   "published": 8.38,
+   "scotty": 8.374,
+   "error_pct": -0.07
+  },
+  {
+   "quantity": "Ex. 6-10 Gerber nf",
+   "published": 3.66,
+   "scotty": 3.667,
+   "error_pct": 0.19
+  },
+  {
+   "quantity": "Ex. 6-10 Langer ny",
+   "published": 5.01,
+   "scotty": 5.015,
+   "error_pct": 0.1
+  },
+  {
+   "quantity": "Ex. 6-10 modified Goodman nf (by hand, Table 6-6)",
+   "published": 3.021,
+   "scotty": 3.024,
+   "error_pct": 0.1
+  },
+  {
+   "quantity": "Miner's sum, two blocks on Ex. 6-2's line (by hand)",
+   "published": 0.51145,
+   "scotty": 0.511515,
+   "error_pct": 0.01
+  }
+ ],
+ "runtime_s": 0.1,
+ "commit": "0072ad5",
+ "machine": "Darwin arm64",
+ "date": "2026-12-10",
+ "kind": "textbook (Shigley 10th ed. ch. 6) and verification"
+}

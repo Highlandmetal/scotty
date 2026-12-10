@@ -57,6 +57,8 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | fixed_wing | Trainer's neutral point | 0.589 c (hand formula) | 0.571 c | -1.8 % of chord | verification (approximate) |
 | antenna_check | Half-wave dipole, directivity | 2.15 dBi | 2.16-2.17 dBi | +0.02 dB | verification |
 | antenna_check | Half-wave dipole, input resistance | 73.1 Ω | 75.6-77.4 Ω | +3.4 to +5.9 % | verification |
+| fatigue_check | Shigley 10th ed. Ex. 6-2, 6-3, 6-4, 6-10: S-N line, life, Marin factors, Gerber and Langer factors (13 values) | the book's answers (unverified) | | within 0.2 % | textbook |
+| fatigue_check | Miner's sum, two blocks on Ex. 6-2's line | 0.51145 (by hand) | 0.51152 | +0.01 % | verification |
 
 Bold: an error an engineer must allow for. Each is explained in its section.
 
@@ -383,6 +385,29 @@ radiation + 4 convection, for every part.
   73 Ω is under 0.05 dB of mismatch: it does not change a link budget. The tool gives no mesh control, so the
   915 MHz run is the only finer level. Installed performance in carbon (what the tool is for) is not validated against
   a measurement.
+
+## fatigue_check (Shigley's stress-life method)
+
+The published values are the worked examples' answers in Budynas and Nisbett, Shigley's Mechanical Engineering Design,
+10th ed. (McGraw-Hill, 2015), ch. 6, as quoted from that edition; the book was not re-read for this page (unverified).
+Inputs in kpsi are turned to MPa and the answers back.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| 1050 HR, Sut 90 kpsi, polished, f 0.86: Se', a, b | Ex. 6-2 | 45.0 kpsi, 133.1 kpsi, -0.0785 | 45.0, 133.13, -0.07851 | 0.0 / +0.02 / +0.01 % | closed form | 0.1 s (all) | `uv run python evals/validation/fatigue_shigley.py` |
+| same: strength at 1e4 cycles; life at 55 kpsi | Ex. 6-2 | 64.6 kpsi; 77 500 cycles | 64.6; 77 614 | 0.0 %; +0.15 % (the book rounds) | | | |
+| Surface factor, Sut 520 MPa, machined | Ex. 6-3 | 0.860 | 0.8599 | -0.01 % | | | |
+| Size factor, 32 mm, Sut 690 MPa, rotating / not rotating | Ex. 6-4 | 0.858 / 0.954 | 0.8577 / 0.9539 | -0.03 / -0.01 % | | | |
+| 1050 CD bar, 0-16 kip axial, Kf 1.85: Se, stress, Gerber nf, Langer ny | Ex. 6-10 | 33.9 kpsi, 8.38 kpsi, 3.66, 5.01 | 33.91, 8.374, 3.667, 5.015 | +0.03 / -0.07 / +0.19 / +0.10 % | | | |
+| same: modified Goodman nf | by hand from Ex. 6-10's Se and stresses (Table 6-6; not printed in the example) | 3.021 | 3.024 | +0.1 % | | | |
+| Miner's sum: 1e4 cycles at 55 kpsi, 1e5 at 50 kpsi on Ex. 6-2's line | by hand | 0.51145 | 0.51152 | +0.01 % | | | |
+
+### Where it is off and why
+
+- The differences are the book's rounding (it carries three figures). This checks that the method is coded as Shigley
+  states it; it does not check that the method predicts a real part's life. Stress-life fatigue scatters by 3-10 x in
+  life, the Marin factors are fitted to steel (applied to aluminium and titanium as is usual), and the plastics' and
+  composites' endurance limits are estimates unless the user gives a measured one. A fatigue test on the part settles it.
 
 ---
 

@@ -13,6 +13,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from . import fea
+
 RUNNER = Path(__file__).with_name("dfm") / "check.mjs"
 OCCT = "occt-import-js@0.0.23"                         # the version highlandmetal.ca reads uploads with
 CACHE = Path(os.environ.get("SCOTTY_CACHE") or Path.home() / ".cache" / "scotty" / "occt")   # kept: the offline bundle copies ~/.cache/scotty
@@ -52,7 +54,10 @@ def check_model(path, material=""):
     r = subprocess.run([node, str(RUNNER), str(js), str(wasm), str(path), material or ""], capture_output=True, text=True, timeout=600)
     if r.returncode:
         raise RuntimeError(f"{path} was not read: {r.stderr.strip()[-500:]}")
-    return json.loads(r.stdout)
+    res = json.loads(r.stdout)
+    if k := fea.find(material):                         # the machinist's note from materials.json
+        res["material_notes"] = dict(material=k, machinability=fea.TABLE[k]["machinability"])
+    return res
 
 
 def check_design(design_path):

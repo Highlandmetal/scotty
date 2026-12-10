@@ -548,8 +548,9 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
                      probes: list[list[float]] | None = None, bolts: list[dict] | None = None,
                      joints: list[dict] | None = None, fresh: bool = False) -> dict:
     """A part's or an assembly's stress, deflection and natural frequencies: gmsh meshes its STEP, CalculiX solves
-    (linear elastic). material: 6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, PLA, PETG, or {E_GPa, nu, density (kg/m3),
-    yield_MPa}; for an assembly one for all, or a list with one a solid in part_faces' order. An assembly's solids are
+    (linear elastic). material: a name in materials.json (6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, 17-4 PH H900,
+    carbon/epoxy quasi-iso, PLA, PETG, ASA, TPU 95A, PA12, PC), or {E_GPa, nu, density (kg/m3), yield_MPa}; for an
+    assembly one for all, or a list with one a solid in part_faces' order. An assembly's solids are
     bonded where they touch, except where a bolt clamps them: there they are in contact (no friction; they can open).
     joints: [{solids: [a, b], kind: bonded or contact}] to choose otherwise. bolts: [{at: a point on its axis at or near
     the head, axis: from the head toward the nut, size: M2-M10, grade: 8.8 (default), 10.9, 12.9, A2-70, A4-70 or
@@ -590,6 +591,50 @@ def vibration_check(modes: list[float | dict], hover_rpm: float, full_rpm: float
     high throttle (80-100 %), the modes' frequencies at hover and their margins from the orders there. plot: a path to
     write the diagram to as SVG."""
     return fea.campbell(modes, hover_rpm, full_rpm, blades, pole_pairs, rotors, motor, hover_shaft_W, plot)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Fatigue life and safety factor", read_only_hint=True))
+@recorded
+def fatigue_check(parts: list[dict], spectrum: list[dict] | None = None, vibration: dict | str | None = None,
+                  reliability: float = 0.99, life_hours_required: float = 0) -> dict:
+    """Fatigue of each part under a steady (mean) and an alternating stress, the stress-life way of Shigley's
+    Mechanical Engineering Design (10th ed., ch. 6). parts: [{id, material (a name in materials.json, or {uts_MPa,
+    yield_MPa, endurance_MPa, endurance_cycles, kind: metal|plastic|composite}), alt and mean: MPa, a stress_and_modes
+    result or its run record's path (its peak von Mises away from the held faces; solid: which solid of an assembly),
+    alt_scale / mean_scale (a unit-load run times the real load), surface: polished, ground, machined (default),
+    cold-drawn, hot-rolled or as-forged, diameter_mm (rotating: true for a turning shaft) or section_mm [h, b] for the
+    size factor, loading: bending (default; von Mises from combined loads), axial or torsion, Kf (1 for an FEA peak),
+    hz (its cycles a second, for hours)}]. Gives the endurance limit with its Marin factors, the modified Goodman and (for
+    ductile metals) Gerber safety factors, Langer's first-cycle yield factor, the S-N line and the life in cycles.
+    spectrum: [{name, cycles, or hours with hz, or hours with order ("1P", "blade pass"...) and throttle hover|full
+    from vibration (vibration_check's result or record), alt_scale, mean_scale, parts: [ids] (all if left out)}]:
+    Miner's damage sum, the passes of the spectrum to a crack and its hours. life_hours_required flags a shorter life."""
+    from . import fatigue
+    return fatigue.check(parts, spectrum, vibration, reliability, life_hours_required)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="FMEA table", read_only_hint=True))
+@recorded
+def fmea(design_path: str, results: list[dict | str] | None = None) -> dict:
+    """A design FMEA from what is known: one row per check finding (check_design run now, plus the findings of any
+    results given: other tools' results or their run records' paths) and one per part no finding names (a made part
+    breaking, a bought part failing, screws backing out), each with failure mode, effect, cause, severity, occurrence
+    and detection (1-10), RPN and action, ranked by RPN. The scores are suggestions for the engineer to edit: edits go
+    in design.json under fmea: {row id: {S, O, D, action}} and are kept."""
+    from . import audit
+    return audit.fmea(design_path, results)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Requirements against their proof", read_only_hint=True))
+@recorded
+def requirements_report(design_path: str, records_dir: str = "") -> dict:
+    """Each requirement in design.json (must_keep features one by one, mass_limit_g, cost_limit, cg_mm, drop,
+    compass_limit_ut, max_free_span_mm, hot_clear_mm, and any other) against the run record that proves it: pass,
+    fail or unproven, with the tool and the record's file name. Only a record of this exact design.json (same sha256)
+    counts; check_design is run now when it has none. records_dir: where the records are (default: the design's
+    records folder, or SCOTTY_RECORDS)."""
+    from . import audit
+    return audit.requirements_report(design_path, records_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))

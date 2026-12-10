@@ -1,0 +1,28 @@
+# The costly validation goldens (evals/test_goldens.py, marked nightly: OpenFOAM, SU2, openEMS, DuctAPE, ROSS, PyBaMM
+# and the fine FEA meshes), once a night on Linux. Setup steps as in fea.yml and airflow.yml.
+name: nightly goldens
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  goldens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+      - name: gmsh's libraries
+        run: sudo apt-get update && sudo apt-get install -y libglu1-mesa libxcursor1 libxft2 libxinerama1 libgl1
+      - name: OpenFOAM v2606
+        run: |
+          curl -fsSL https://dl.openfoam.com/pubkey.gpg -o openfoam.asc
+          echo "e6ddd89ed33131a4fc63460cb131ae7416a2a0062b590f4237121598626edf86  openfoam.asc" | sha256sum -c
+          sudo install -D -m 644 openfoam.asc /etc/apt/keyrings/openfoam.asc
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/openfoam.asc] https://dl.openfoam.com/repos/deb $(lsb_release -cs) main" | sudo tee /etc/apt/sources.list.d/openfoam.list
+          sudo apt-get update && sudo apt-get install -y openfoam2606-default
+      - name: openEMS (built from source at the pinned commit, as a user's setup does)
+        run: uv run python -m scotty.antenna setup
+      - run: uv run pytest -q -m nightly evals/test_goldens.py

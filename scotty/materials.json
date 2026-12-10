@@ -1,0 +1,173 @@
+{
+ "about": "Scotty's one materials table: every tool reads it (stress_and_modes, rotor_dynamics, import_step's masses, crush_check's printed block, fatigue_check, check_machining's notes). Units: E_GPa, nu, density kg/m3, yield_MPa (0.2 % proof; tensile strength for plastics and composites, which have no yield), uts_MPa, endurance_MPa (fully reversed, polished rotating beam unless the source says otherwise) at endurance_cycles, k_W_mK thermal conductivity, cte_um_mK (20-100 C), max_service_C. Each value's source is in sources; 'est' marks an estimate, '(unverified)' a value taken from a secondary compilation (MatWeb's copies of ASM data, makers' sheets as quoted) and not re-checked against the primary handbook. endurance_MPa null means none is published for this form: fatigue_check then uses a labelled estimate. 'printed' is the same plastic printed (FFF, along the layers) as crush_check models it. Data-sheet values are typical, not design minimums (MMPDS A/B basis), unless the source says minimum.",
+ "materials": {
+  "6061-T6": {
+   "kind": "metal", "aliases": ["6061", "aluminum 6061", "aluminium 6061", "al 6061", "6061 t6"],
+   "E_GPa": 68.9, "nu": 0.33, "density": 2700, "yield_MPa": 276, "uts_MPa": 310,
+   "endurance_MPa": 96.5, "endurance_cycles": 5e8, "endurance_limit": false,
+   "k_W_mK": 167, "cte_um_mK": 23.6, "max_service_C": 150,
+   "machinability": "Good: T6 cuts cleanly with sharp carbide or HSS at high speed and coolant; softer tempers are gummy and build up on the edge. No stress-relief needed for most parts.",
+   "sources": {
+    "E_GPa, nu, density, yield_MPa, uts_MPa, k_W_mK, cte_um_mK": "ASM Aerospace Specification Metals data sheet 'Aluminum 6061-T6; 6061-T651' (as on MatWeb) (unverified)",
+    "endurance_MPa": "same sheet: fatigue strength 96.5 MPa at 5e8 cycles, completely reversed, R.R. Moore machine (unverified). Aluminium has no true endurance limit",
+    "max_service_C": "est: T6 overages and loses strength with time above about 150 C (MMPDS elevated-temperature curves show the drop)"
+   }
+  },
+  "7075-T6": {
+   "kind": "metal", "aliases": ["7075", "aluminum 7075", "aluminium 7075", "al 7075", "7075 t6"],
+   "E_GPa": 71.7, "nu": 0.33, "density": 2810, "yield_MPa": 503, "uts_MPa": 572,
+   "endurance_MPa": 159, "endurance_cycles": 5e8, "endurance_limit": false,
+   "k_W_mK": 130, "cte_um_mK": 23.6, "max_service_C": 120,
+   "machinability": "Very good: short chips, holds tolerance; thin walls (under about 1.5 mm) move after cutting from the plate's residual stress.",
+   "sources": {
+    "E_GPa, nu, density, yield_MPa, uts_MPa, k_W_mK, cte_um_mK": "ASM Aerospace Specification Metals data sheet 'Aluminum 7075-T6; 7075-T651' (as on MatWeb) (unverified)",
+    "endurance_MPa": "same sheet: fatigue strength 159 MPa at 5e8 cycles, completely reversed, R.R. Moore machine (unverified). No true endurance limit",
+    "max_service_C": "est: 7xxx T6 loses strength quickly above about 120 C"
+   }
+  },
+  "Ti-6Al-4V": {
+   "kind": "metal", "aliases": ["ti64", "ti 6al 4v", "titanium grade 5", "grade 5 titanium"],
+   "E_GPa": 113.8, "nu": 0.34, "density": 4430, "yield_MPa": 880, "uts_MPa": 950,
+   "endurance_MPa": 510, "endurance_cycles": 1e7, "endurance_limit": true,
+   "k_W_mK": 6.7, "cte_um_mK": 8.6, "max_service_C": 400,
+   "machinability": "Poor: low conductivity keeps heat at the edge; low speed, heavy feed, sharp carbide, flood coolant, never let a tool dwell. Galls.",
+   "sources": {
+    "E_GPa, density, yield_MPa, uts_MPa, k_W_mK, cte_um_mK": "ASM Aerospace Specification Metals data sheet 'Titanium Ti-6Al-4V (Grade 5), Annealed' (as on MatWeb) (unverified)",
+    "nu": "same sheet gives 0.342; 0.34 kept as stress_and_modes has always used",
+    "endurance_MPa": "same sheet: fatigue strength 510 MPa unnotched at 1e7 cycles (unverified)",
+    "max_service_C": "same sheet: service to about 400 C (unverified)"
+   }
+  },
+  "304 stainless": {
+   "kind": "metal", "aliases": ["304", "ss304", "aisi 304", "stainless 304", "304 ss", "a2"],
+   "E_GPa": 193, "nu": 0.29, "density": 8000, "yield_MPa": 215, "uts_MPa": 505,
+   "endurance_MPa": null, "endurance_cycles": 1e6, "endurance_limit": true,
+   "k_W_mK": 16.2, "cte_um_mK": 17.3, "max_service_C": 870,
+   "machinability": "Fair to poor: work-hardens and is gummy; keep the tool cutting (no rubbing passes), positive rake, coolant. Stainless screws in stainless threads gall: anti-seize.",
+   "sources": {
+    "E_GPa, nu, density, yield_MPa, uts_MPa, k_W_mK, cte_um_mK": "ASM Aerospace Specification Metals data sheet 'AISI Type 304 Stainless Steel' (annealed, as on MatWeb) (unverified)",
+    "endurance_MPa": "not in the sheet: fatigue_check uses 0.5 x UTS (Shigley 10th ed. Eq. 6-8), est",
+    "max_service_C": "same sheet: oxidation resistance in intermittent service to 870 C (unverified); strength falls well before that"
+   }
+  },
+  "17-4 PH H900": {
+   "kind": "metal", "aliases": ["17-4", "17-4ph", "17 4 ph", "630 stainless", "aisi 630"],
+   "E_GPa": 196, "nu": 0.27, "density": 7780, "yield_MPa": 1170, "uts_MPa": 1310,
+   "endurance_MPa": null, "endurance_cycles": 1e6, "endurance_limit": true,
+   "k_W_mK": 17.9, "cte_um_mK": 10.8, "max_service_C": 315,
+   "machinability": "Machine in condition A or H1150 (about 45 % of free-machining steel), then age to H900: H900 itself is HRC 40-47 and slow to cut. Ageing shrinks it about 0.05 %.",
+   "sources": {
+    "yield_MPa, uts_MPa": "ASTM A564 / AMS 5643 minimums for condition H900 (1170 / 1310 MPa) (unverified)",
+    "E_GPa, nu, density, k_W_mK, cte_um_mK": "AK Steel (now Cleveland-Cliffs) 17-4 PH product data bulletin, H900 (unverified)",
+    "endurance_MPa": "not given: fatigue_check uses 0.5 x UTS (Shigley 10th ed. Eq. 6-8), est",
+    "max_service_C": "est: precipitation-hardened 17-4 is not used for long above about 315 C (it embrittles)"
+   }
+  },
+  "carbon/epoxy quasi-iso": {
+   "kind": "composite", "aliases": ["carbon fibre", "carbon fiber", "carbon plate", "cfrp", "carbon/epoxy"],
+   "E_GPa": 50, "nu": 0.3, "density": 1550, "yield_MPa": 450, "uts_MPa": 450,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 5, "cte_um_mK": 2, "max_service_C": 100,
+   "machinability": "Abrasive: diamond-coated or carbide tools, climb-cut with a backing board so the exit plies don't split; extract the dust (it conducts and is a lung hazard). No coolant that the epoxy takes up.",
+   "sources": {
+    "E_GPa, nu, density, yield_MPa, uts_MPa": "est: a T300-class 3K twill/epoxy plate, about 55 % fibre, in a quasi-isotropic layup, in plane, taken as isotropic. Strength is the lower of tension and compression and holds only in plane; through the thickness it is a fraction. Use the plate maker's sheet",
+    "k_W_mK, cte_um_mK": "est: in plane; through the thickness about 0.6 W/mK and 30-40 um/mK",
+    "max_service_C": "est: about 20 C under a room-cure or 120 C-cure epoxy's Tg; check the resin",
+    "endurance_MPa": "none: a laminate's fatigue depends on layup, R ratio and damage; measure it"
+   }
+  },
+  "PLA": {
+   "kind": "plastic", "aliases": ["pla+", "polylactic acid"],
+   "E_GPa": 3.5, "nu": 0.36, "density": 1240, "yield_MPa": 50, "uts_MPa": 50,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 0.13, "cte_um_mK": 68, "max_service_C": 50,
+   "machinability": "Printed. If machined: sharp tools, light cuts, air blast; it softens at 55-60 C.",
+   "sources": {
+    "endurance_MPa": "none published for this form here: fatigue_check uses 0.25 x UTS at 1e7 cycles, est (unfilled thermoplastics run 0.2-0.3; printed parts lower across the layers)",
+    "E_GPa, nu, density, yield_MPa": "typical filament data sheet values, as stress_and_modes has always used (tensile strength as yield)",
+    "uts_MPa": "same as yield_MPa: PLA breaks near its peak stress",
+    "k_W_mK, cte_um_mK": "est: typical PLA",
+    "max_service_C": "est: under its glass transition (55-60 C); a car in the sun exceeds it"
+   },
+   "printed": {"E_MPa": 2300, "nu": 0.36, "density": 1240, "yield_MPa": 51, "tangent_MPa": 50, "fail_strain": 0.02,
+               "source": "E and yield: Prusament PLA TDS v1.1 (ISO 527, printed flat); tangent and failure strain est (PLA breaks at 2-6 % strain)"}
+  },
+  "PETG": {
+   "kind": "plastic", "aliases": ["pet-g", "copolyester"],
+   "E_GPa": 2.1, "nu": 0.38, "density": 1270, "yield_MPa": 50, "uts_MPa": 50,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 0.2, "cte_um_mK": 60, "max_service_C": 65,
+   "machinability": "Printed. If machined: sharp tools, light cuts; it smears when hot.",
+   "sources": {
+    "endurance_MPa": "none published for this form here: fatigue_check uses 0.25 x UTS at 1e7 cycles, est (unfilled thermoplastics run 0.2-0.3; printed parts lower across the layers)",
+    "E_GPa, nu, density, yield_MPa": "typical filament data sheet values, as stress_and_modes has always used (tensile strength as yield)",
+    "uts_MPa": "same as yield_MPa",
+    "k_W_mK, cte_um_mK": "est: typical amorphous copolyester",
+    "max_service_C": "est: under its glass transition (about 80 C)"
+   },
+   "printed": {"E_MPa": 1900, "nu": 0.38, "density": 1270, "yield_MPa": 50, "tangent_MPa": 30, "fail_strain": 0.05,
+               "source": "E: CNC Kitchen's test of Prusament PETG; yield: PolyLite PETG TDS (50.8 MPa printed XY); tangent and failure strain est"}
+  },
+  "ASA": {
+   "kind": "plastic", "aliases": [],
+   "E_GPa": 2.17, "nu": 0.35, "density": 1070, "yield_MPa": 49, "uts_MPa": 49,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 0.17, "cte_um_mK": 95, "max_service_C": 85,
+   "machinability": "Printed. Machines like ABS: sharp tools, light cuts.",
+   "sources": {
+    "endurance_MPa": "none published for this form here: fatigue_check uses 0.25 x UTS at 1e7 cycles, est (unfilled thermoplastics run 0.2-0.3; printed parts lower across the layers)",
+    "E_GPa, yield_MPa": "colorFabb ASA TDS (ASTM D638): E 2170 MPa, yield 49 MPa",
+    "nu, density": "est, as crush_check uses",
+    "uts_MPa": "same as yield_MPa",
+    "k_W_mK, cte_um_mK, max_service_C": "est: typical ASA (Vicat about 95-100 C)"
+   },
+   "printed": {"E_MPa": 2170, "nu": 0.35, "density": 1070, "yield_MPa": 49, "tangent_MPa": 40, "fail_strain": 0.15,
+               "source": "colorFabb ASA TDS (ASTM D638): E 2170 MPa, yield 49 MPa, 20 % at break; density and tangent est"}
+  },
+  "TPU 95A": {
+   "kind": "plastic", "aliases": ["tpu", "tpu95", "flexible"],
+   "E_GPa": 0.026, "nu": 0.45, "density": 1220, "yield_MPa": 8.6, "uts_MPa": 39,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 0.2, "cte_um_mK": 150, "max_service_C": 60,
+   "machinability": "Printed. Does not machine: it deflects away from the tool.",
+   "sources": {
+    "endurance_MPa": "none published for this form here: fatigue_check uses 0.25 x UTS at 1e7 cycles, est (unfilled thermoplastics run 0.2-0.3; printed parts lower across the layers)",
+    "E_GPa, yield_MPa, uts_MPa": "Ultimaker TPU 95A TDS v3.005 (printed, ASTM D638): E 26 MPa, yield 8.6 MPa at 55 %, 39 MPa at 580 %",
+    "density": "PolyFlex TPU95 data sheet, as crush_check uses",
+    "nu": "est: rubbery, near incompressible; 0.45 as crush_check uses",
+    "k_W_mK, cte_um_mK, max_service_C": "est: typical TPU"
+   },
+   "printed": {"E_MPa": 26, "nu": 0.45, "density": 1220, "yield_MPa": 8.6, "tangent_MPa": 5.8, "fail_strain": 4.5,
+               "source": "Ultimaker TPU 95A TDS v3.005 (printed, ASTM D638): E 26 MPa, yield 8.6 MPa at 55 %, 39 MPa at 580 % (the tangent and failure strain follow from them); density PolyFlex TPU95; Poisson's ratio est. TPU is rubbery: as a plastic it rebounds too little"}
+  },
+  "PA12": {
+   "kind": "plastic", "aliases": ["nylon 12", "pa 12", "pa2200"],
+   "E_GPa": 1.65, "nu": 0.39, "density": 930, "yield_MPa": 48, "uts_MPa": 48,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 0.2, "cte_um_mK": 110, "max_service_C": 80,
+   "machinability": "Printed (SLS or MJF). Drills and taps cleanly with sharp tools; takes up water, so sizes drift a little.",
+   "sources": {
+    "endurance_MPa": "none published for this form here: fatigue_check uses 0.25 x UTS at 1e7 cycles, est (unfilled thermoplastics run 0.2-0.3; printed parts lower across the layers)",
+    "E_GPa, yield_MPa, density": "EOS PA 2200 material data sheet (laser-sintered): tensile modulus 1650 MPa, tensile strength 48 MPa, part density 930 kg/m3 (unverified)",
+    "uts_MPa": "same as yield_MPa (tensile strength)",
+    "nu": "est, as crush_check uses for nylon",
+    "k_W_mK, cte_um_mK, max_service_C": "est: typical PA12 (it softens well above 80 C under load)"
+   },
+   "printed": {"E_MPa": 1900, "nu": 0.39, "density": 1120, "yield_MPa": 55, "tangent_MPa": 100, "fail_strain": 0.10,
+               "source": "est (conditioned PA6/PA12 prints; PolyMide CoPA reaches 78 MPa dry and annealed); density PolyMide CoPA"}
+  },
+  "PC": {
+   "kind": "plastic", "aliases": ["polycarbonate", "lexan", "makrolon"],
+   "E_GPa": 2.4, "nu": 0.37, "density": 1200, "yield_MPa": 62, "uts_MPa": 65,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 0.2, "cte_um_mK": 65, "max_service_C": 115,
+   "machinability": "Machines well with sharp tools and air or water cooling; notch-sensitive, and solvents and some cutting oils craze it.",
+   "sources": {
+    "endurance_MPa": "none published for this form here: fatigue_check uses 0.25 x UTS at 1e7 cycles, est (unfilled thermoplastics run 0.2-0.3; printed parts lower across the layers)",
+    "E_GPa, density, yield_MPa, uts_MPa, k_W_mK, cte_um_mK": "typical moulded polycarbonate data sheet values (Covestro Makrolon / SABIC Lexan general-purpose grades) (unverified)",
+    "nu": "est",
+    "max_service_C": "est: well under its 145-150 C glass transition"
+   }
+  }
+ }
+}
