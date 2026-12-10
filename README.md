@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.18)
+## What it does (version 0.34)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -180,7 +180,7 @@ It runs on your own machine. Your design files never leave it.
   thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock.
   These are Highland's own quote-page checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.
-- **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_send_quote`): the instant price Highland's
+- **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_account`, `highland_send_quote`): the instant price Highland's
   quote page would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
   parts sent to Highland for a machinist's firm price. You pay later, from the quote's page on highlandmetal.ca.
 - **Shop finder** (`find_shops`): machine shops near you from Google Maps (through Highland's server), with a
@@ -213,14 +213,27 @@ You need [uv](https://docs.astral.sh/uv/) and, for the assembly step, [Blender](
 claude plugin install scotty --marketplace Highlandmetal/scotty
 ```
 
-**Any other tool that takes an MCP server** (Codex, VS Code with Copilot, Cursor): clone this repo and add this server
-command in the tool's MCP settings:
+**Any other tool that takes an MCP server** (Claude Desktop, Codex, VS Code with Copilot, Cursor, Gemini CLI, the
+OpenAI Agents SDK, Google ADK): start it with
 
 ```sh
-uv run --project /path/to/this/repo scotty
+uvx --from git+https://github.com/Highlandmetal/scotty@v0.34.0 scotty
 ```
 
-The skills are plain `SKILL.md` folders under `skills/`; copy them to wherever your tool reads skills from.
+The exact settings for each tool are in [docs/install.md](docs/install.md). The skills are plain `SKILL.md` folders
+under `skills/`; copy them to wherever your tool reads skills from. [AGENTS.md](AGENTS.md) is the short version for
+tools that read one.
+
+**Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
+
+1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.34.0 scotty login`),
+   or ask your AI to sign you in to Highland.
+2. Type the 6-digit code from the email into the terminal, or into the form your AI tool shows. If your tool has no
+   form, give the code to the AI.
+3. Ask for `highland_account` to check who you are signed in as, your credit, and where each sim runs.
+
+A rented machine is never started just because the AI asks for one. Your setting for that kind of sim must be
+Rented, or Scotty asks you and you say yes, with the most the job may cost shown.
 
 If Blender is not found, set `SCOTTY_BLENDER` to the full path of the Blender program, or set where `assemble` runs
 to rented in your Highland dashboard. For a machine with no internet, see [docs/offline.md](docs/offline.md).
