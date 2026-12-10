@@ -37,19 +37,10 @@ OC_SHA = "6cb419677ca36d73acb96218cc0cf5e4f7d50494d9c7812ba27935e3c0f8ec94"     
 EDGE_R = 2.0                                  # mm: the kerb's radius for onto="edge"
 # Printed plastics along the layers: E MPa, Poisson's ratio, density kg/m3, yield MPa, tangent (hardening) MPa, plastic
 # strain at failure, and where each number comes from. Across the layers a print breaks at a fraction of this (est).
-MATERIALS = {
-    "PLA": (2300, 0.36, 1240, 51, 50, 0.02, "E and yield: Prusament PLA TDS v1.1 (ISO 527, printed flat); tangent and "
-            "failure strain est (PLA breaks at 2-6 % strain)"),
-    "PETG": (1900, 0.38, 1270, 50, 30, 0.05, "E: CNC Kitchen's test of Prusament PETG; yield: PolyLite PETG TDS (50.8 "
-             "MPa printed XY); tangent and failure strain est"),
-    "ASA": (2170, 0.35, 1070, 49, 40, 0.15, "colorFabb ASA TDS (ASTM D638): E 2170 MPa, yield 49 MPa, 20 % at break; "
-            "density and tangent est"),
-    "TPU": (26, 0.45, 1220, 8.6, 5.8, 4.5, "Ultimaker TPU 95A TDS v3.005 (printed, ASTM D638): E 26 MPa, yield 8.6 MPa "
-            "at 55 %, 39 MPa at 580 % (the tangent and failure strain follow from them); density PolyFlex TPU95; "
-            "Poisson's ratio est. TPU is rubbery: as a plastic it rebounds too little"),
-    "nylon": (1900, 0.39, 1120, 55, 100, 0.10, "est (conditioned PA6/PA12 prints; PolyMide CoPA reaches 78 MPa dry and "
-              "annealed); density PolyMide CoPA"),
-}
+# From materials.json's printed rows, read by path: this file also runs as a script.
+TABLE = json.loads(Path(__file__).with_name("materials.json").read_text())["materials"]
+MATERIALS = {k: tuple(TABLE[row]["printed"][f] for f in ("E_MPa", "nu", "density", "yield_MPa", "tangent_MPa", "fail_strain", "source"))
+             for k, row in (("PLA", "PLA"), ("PETG", "PETG"), ("ASA", "ASA"), ("TPU", "TPU 95A"), ("nylon", "PA12"))}
 ALIASES = {"pla": "PLA", "petg": "PETG", "asa": "ASA", "abs": "ASA", "tpu": "TPU", "nylon": "nylon", "pa6": "nylon",
            "pa12": "nylon", "pa11": "nylon", "copa": "nylon", "pa": "nylon"}
 SAFETY = ("battery", "pack", "lipo", "cell", "prop")
