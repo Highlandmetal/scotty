@@ -31,7 +31,7 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | stress_and_modes | Cantilever first bending mode | 204.0 Hz | 204.8 Hz | +0.4 % | verification |
 | stress_and_modes | NAFEMS LE1, σyy at D | 92.7 MPa (unverified) | 92.73 MPa | +0.03 % | benchmark |
 | stress_and_modes | Plate with a hole, Kt (d/W 0.1) | 3.032 (unverified) | 3.053 | +0.7 % | verification |
-| stress_and_modes | Plate with a hole, Kt on the default mesh | 3.032 (unverified) | 2.96 | **-2.4 %**, and the mesh check reads 0.5 % | verification |
+| stress_and_modes | Plate with a hole, Kt on the default mesh | 3.032 (unverified) | 2.96; extrapolated 3.08 ± 16.5 % | **-2.4 %**; extrapolated +1.4 %; the mesh check now reads 7.4 % (was 0.5 %) | verification |
 | stress_and_modes | Lamé cylinder, hoop stress at the bore | 166.67 MPa | 166.69 MPa | +0.01 % | verification |
 | flutter_check | Goland wing, flutter speed | 137 m/s (unverified) | 137.3 m/s | +0.2 % (was +1.2 %) | benchmark |
 | flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 95.0 m/s | **-18.7 %** (was -20.7 %) | validation |
@@ -82,13 +82,15 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
   That is the model being more exact than the formula: the solid's root is held on its whole face, which also stops
   the Poisson contraction there and stiffens the root a little; beam theory has no such effect. A real bolted root is
   softer than either.
-- **A hole on the default mesh reads low, and the built-in mesh check does not catch it.** Run as a user would (no
-  `mesh_mm`), the plate's mesh is 3.7 mm and the hole's peak reads 2.96 (2.4 % under the settled 3.05); the tool's
-  mesh check compares it with a mesh 1.5 times coarser and reports the peak moved only 0.5 %, because gmsh sizes the
-  elements round a hole by its curvature (12 to a circle) on both meshes, so both are equally coarse there. At 4 mm
-  and coarser the peak reads 2.87 (6 % low). For a peak at a hole or fillet, give `mesh_mm` at a quarter of the
-  hole's radius or less, or read the stress from two runs at different `mesh_mm`. This is a limit of the mesh check,
-  recorded here for a future fix (refine the curvature setting with the size), not changed in this work.
+- **A hole on the default mesh reads low; the mesh check now says so.** Run as a user would (no `mesh_mm`), the
+  plate's mesh is 3.7 mm and the hole's peak reads 2.96 (2.4 % under the settled 3.05). Until 10 Dec 2026 the mesh
+  check compared it with a mesh 1.5 times coarser and reported the peak moved only 0.5 %, because gmsh sized the
+  elements round a hole by its curvature (12 to a circle) on both meshes. The curvature setting now scales with the
+  mesh size (8 to a circle on the coarser mesh, more below the default size), so the check reads 7.4 %, and each
+  checked quantity gets a Richardson value from the two meshes (order 2 assumed) with Roache's grid convergence index
+  as its band (safety factor 3): here 3.08 ± 16.5 %, which holds the settled 3.05 (re-run 10 Dec 2026, default mesh
+  only; the six-size study above was not re-run). For a peak at a hole or fillet, still give `mesh_mm` at a quarter of
+  the hole's radius or less.
 - **Kt is 0.7 % over the 2D handbook value at the mid-plane and 1.3 % under it on the faces.** That is real 3D
   behaviour in a plate of finite thickness (the mid-plane is more constrained), not an error: the handbook value is
   for plane stress.
