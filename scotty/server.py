@@ -10,7 +10,9 @@ from pathlib import Path
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cells, cfd, checks, crush, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, su2, supply
+from . import antenna, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, magnets, kicad, machining, papers, quotes, rotor, rotordyn, spice, su2, supply
+# these four share their names with the tools (or a tool's flight argument), which would hide the modules
+from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 SCRIPT = Path(__file__).with_name("blender_assemble.py")
@@ -178,7 +180,7 @@ def flight_margins(design_path: str, assembly_dir: str = "", params_path: str = 
     above, thrust_N at full throttle and a full pack}] in ArduPilot's motor order, and optionally mix {roll, pitch,
     yaw} for a frame scripted in Lua, kq_m (torque per thrust, 0.016), lag_s (the motor's, 0.045), rotor_inertia_kgm2
     and rpm_hover. A linear model to start the first hover from; an autotune and the log decide. Under a second."""
-    return flight.run(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight))
+    return flight_model.run(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flight sim on ArduPilot (start)", read_only_hint=False, destructive_hint=False,
@@ -199,7 +201,7 @@ def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", 
     drone's ArduPilot params (its own sensors, ports and radio are left out); lua: scripts for a scripted frame.
     Returns a run_dir at once; then call flight_sim_status. About a minute for all three; the first run fetches
     ArduPilot's own build on Linux (7 MB) or builds it on a Mac (1.4 GB, a few minutes). macOS and Linux (Windows: WSL)."""
-    return flight_sim.start(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight,
+    return flight_sim_model.start(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight,
                                  wind_ms=wind_ms, turbulence=turbulence, wind_from_deg=wind_from_deg, cases=cases, lua=lua,
                                  hold_s=hold_s, throw_ms=throw_ms, throw_deg=throw_deg))
 
@@ -211,7 +213,7 @@ def flight_sim_status(run_dir: str) -> dict:
     the modes after the radio was lost and where it landed, what a motor out did, any crash, findings and notes (a
     plane: the launch, the loiter's circle and height, the circuit's cross-track, stall time). Each case's log.csv
     (50 Hz) is in the run folder."""
-    return flight_sim.status(run_dir)
+    return flight_sim_model.status(run_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Fixed-wing stability and trim", read_only_hint=True, open_world_hint=True))
@@ -226,7 +228,7 @@ def fixed_wing(design_path: str, assembly_dir: str = "", flight: dict | None = N
     wing's elevons, symmetric (guessed)}] with the wing first, thrust_N, and optionally fuselage [[x, y, z, radius_mm],
     ...], cda_m2 (other drag), elevator_max_deg (20). speeds_ms: 1.3 and 1.8 x stall and 0.9 x top speed if not given.
     The first run fetches AeroSandbox and JSBSim (about 100 MB, through uv); then seconds."""
-    return fixed_wing.run(dict(design=design_path, assembly_dir=assembly_dir, flight=flight, speeds_ms=speeds_ms))
+    return fixed_wing_model.run(dict(design=design_path, assembly_dir=assembly_dir, flight=flight, speeds_ms=speeds_ms))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Plane sim on ArduPlane (start)", read_only_hint=False, destructive_hint=False,
@@ -247,7 +249,7 @@ def plane_sim(design_path: str, assembly_dir: str = "", params_path: str = "", f
     params_path (the plane's own ArduPilot params; outputs, airspeed and the flight controller's own sensors left out).
     Returns a run_dir at once; then call flight_sim_status. A minute or two for the four cases, the battery case
     longer; the first run fetches ArduPilot's own build on Linux (7 MB) or builds it on a Mac. macOS and Linux."""
-    return plane_sim.start(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight,
+    return plane_sim_model.start(dict(design=design_path, assembly_dir=assembly_dir, params_path=params_path, flight=flight,
                                 wind_ms=wind_ms, turbulence=turbulence, wind_from_deg=wind_from_deg, cases=cases,
                                 hold_s=hold_s, launch_ms=launch_ms, launch_deg=launch_deg))
 
