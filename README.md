@@ -183,6 +183,12 @@ It runs on your own machine. Your design files never leave it.
 - **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_account`, `highland_send_quote`): the instant price Highland's
   quote page would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
   parts sent to Highland for a machinist's firm price. You pay later, from the quote's page on highlandmetal.ca.
+- **Tool paths** (`toolpaths`): G-code for a 3-axis mill from a part's STEP: facing, adaptive pocket clearing, wall
+  and floor finishing, drilling with peck cycles, and 3D finishing (raster and waterline), with feeds from chip load,
+  surface speed and the machine's power. Posts for Grbl, LinuxCNC and Fanuc/Haas. The G-code is then cut on a
+  heightmap of the stock to look for gouges, stock left, holder and shank hits and rapids through metal, and timed with
+  acceleration; you get the findings and a preview picture. Always dry-run it on the machine first. See
+  [docs/toolpaths.md](docs/toolpaths.md).
 - **Shop finder** (`find_shops`): machine shops near you from Google Maps (through Highland's server), with a
   request-for-quote email drafted for each, for you to send from your own email.
 - **Shop quotes** (`add_shop_quote`): a machine shop's quote for a part, read from the PDF or email you have, goes
@@ -200,7 +206,7 @@ It runs on your own machine. Your design files never leave it.
 It has learnt from four real designs: a sub-250 g cinewhoop, a turbojet speed drone, a folding throw drone and a
 472 km/h electric speed quad.
 
-Not in this version yet: drops with the parts' own flex, tool paths for CNC machines,
+Not in this version yet: drops with the parts' own flex, 4- and 5-axis tool paths,
 and a library of papers to search by meaning. Those are next.
 
 ## Install
