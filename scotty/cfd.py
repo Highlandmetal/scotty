@@ -211,13 +211,10 @@ def place(spec, kind="airflow"):
     computer under the limit, counting what is already busy (the load average). A run goes out only when the call says
     where: rented or the user's setting for the kind is rented: auto (Ask me) never sends files out, it says a rented
     machine would be faster."""
+    from .highland import sims_settings
     s, credit = dict(max_local_cpu_pct=70, place={}), None
-    try:
-        from .highland import Site
-        o = Site().call("GET", "/api/portal/sims")
-        s, credit = o["settings"], o["credit_cents"]
-    except Exception:                                                    # not signed in, or offline: the defaults
-        pass
+    if o := sims_settings():                                             # else not signed in, or offline: the defaults
+        s, credit = {**s, **o.get("settings", {})}, o.get("credit_cents")
     pref = spec.get("where") or s["place"].get(kind) or "auto"
     n = os.cpu_count() or 2
     busy = busy_cores(n)
@@ -255,7 +252,10 @@ def send_out(run, job, kind="airflow", name=None, cores=32, ram_gb=64):
     """The case to Highland, and a rented machine for it (Highland bills the user's credit at cost + 40 %)."""
     import io
     import tarfile
-    from .highland import Site, SiteError
+    from .highland import Site, SiteError, may_rent
+    no, cap = may_rent(kind)                                             # the one place a rented run is let through
+    if no:
+        return {"error": f"rented machine: {no}"}
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as t:
         t.add(run / "job.json", "run/job.json")
@@ -264,7 +264,7 @@ def send_out(run, job, kind="airflow", name=None, cores=32, ram_gb=64):
     site = Site()
     try:
         j = site.call("POST", "/api/portal/sim-start", dict(kind=kind, name=name or Path(job["design"]).parent.name + f" {job['speed_ms']} m/s",
-                                                             size=len(data)))
+                                                             size=len(data), cap_cents=cap))
         site.put(j["upload"]["url"], j["upload"]["headers"], data)
         g = site.call("POST", "/api/portal/sim-go", dict(id=j["id"], token=j["token"], cores=cores, ram_gb=ram_gb))
     except SiteError as e:

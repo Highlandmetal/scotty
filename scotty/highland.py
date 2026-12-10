@@ -9,6 +9,8 @@ price within a business day; the customer pays from the quote's page, never here
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import functools
 import hashlib
 import hmac
@@ -33,6 +35,8 @@ try:
     AGENT = f"scotty/{metadata.version('scotty')}"     # the site tells Scotty from a browser by this (admins can't sign in)
 except metadata.PackageNotFoundError:
     AGENT = "scotty/0+unknown"
+DASHBOARD = "highlandmetal.ca/dashboard#sims"
+SIGN_IN_NOTE = "sign in to use your dashboard settings"
 
 
 def allowed(base):
@@ -178,6 +182,107 @@ def sign_in(email, code="", site=None):
             return dict(signed_in=False, error=str(e))
         raise
     return dict(signed_in=email)
+
+
+def login(email=None):
+    """scotty login: sign in from a terminal, so the code is typed here and never goes through a chat."""
+    email = email or input("Email for highlandmetal.ca: ").strip()
+    r = sign_in(email)
+    if "sent" not in r:
+        return r
+    print(f"A 6-digit code went to {email}.")
+    return sign_in(email, input("Code: ").strip())
+
+
+def session_expires(site):
+    """When the saved session ends (the cookie's own expiry, UTC), or None."""
+    import datetime
+    ends = [c.expires for c in site.jar if c.expires and "session" in c.name]
+    return datetime.datetime.fromtimestamp(max(ends), datetime.timezone.utc).isoformat(timespec="minutes") if ends else None
+
+
+def account(site=None):
+    """Who is signed in, the simulation credit and settings, and when the session ends: from the site's own /api/auth/me
+    and /api/portal/sims."""
+    site = site or Site()
+    try:
+        me = site.call("GET", "/api/auth/me")
+    except SiteError as e:
+        if e.status == 401:
+            return dict(signed_in=False, note=f"{SIGN_IN_NOTE}: highland_sign_in, or scotty login in a terminal")
+        raise
+    o = site.call("GET", "/api/portal/sims")
+    st = o.get("settings", {})
+    return dict(signed_in=True, email=me.get("email"), credit_cad=o.get("credit_cents", 0) / 100, currency=o.get("currency", "CAD"),
+                max_local_cpu_pct=st.get("max_local_cpu_pct"), place={k["kind"]: st.get("place", {}).get(k["kind"], "auto")
+                                                                     for k in o.get("kinds", [])} or st.get("place", {}),
+                can_rent=o.get("rented", []), job_cap_cad=st.get("job_cap_cents", 500) / 100,
+                session_expires_utc=session_expires(site), settings_page=f"https://{DASHBOARD}")
+
+
+# ------------------------------------------------------------------------------- one tool call, and rented machines
+CALL = contextvars.ContextVar("scotty_call", default=None)
+
+
+@contextlib.contextmanager
+def tool_call(ask=None):
+    """One tool call. ask(message) is True (yes), False (no) or None (the host can't ask the user); signed_in is set
+    once the site has been asked for the user's settings."""
+    c = dict(ask=ask, signed_in=None)
+    t = CALL.set(c)
+    try:
+        yield c
+    finally:
+        CALL.reset(t)
+
+
+def noted(out, call):
+    """The tool's answer, saying so when the user isn't signed in (their dashboard settings weren't used)."""
+    if isinstance(out, dict) and call["signed_in"] is False:
+        out.update(signed_in=False, sign_in_note=SIGN_IN_NOTE)
+    return out
+
+
+def sims_settings():
+    """The user's /api/portal/sims, or None when not signed in or offline."""
+    try:
+        o = Site().call("GET", "/api/portal/sims")
+    except SiteError as e:
+        o = None
+        signed_in = False if e.status in (None, 401, 403) else None
+    except (OSError, ValueError):
+        o, signed_in = None, None                                          # offline: not known
+    else:
+        signed_in = True
+    if (c := CALL.get()) is not None:
+        c["signed_in"] = signed_in
+    return o
+
+
+def rent_message(kind, cap):
+    """What the user is asked before a rented run: the kind and the most it may cost."""
+    return (f"Run this {kind} on a machine Highland rents? It may cost up to ${cap / 100:.2f} CAD from your simulation "
+            "credit. The files go to a machine in Canada or the US.")
+
+
+def may_rent(kind):
+    """(None, cap_cents) when a rented run may start, else (why not, None). A run is rented only when the user's
+    setting for the kind is Rented, or it is Ask me and the user says yes when Scotty asks them (through the host, not
+    the model). The tool's where: rented alone never spends; This computer never rents."""
+    o = sims_settings()
+    if o is None:
+        return "Not signed in to highlandmetal.ca: sign in (highland_sign_in, or scotty login) to rent a machine.", None
+    st = o.get("settings", {})
+    place, cap = st.get("place", {}).get(kind, "auto"), int(st.get("job_cap_cents") or 500)
+    if place == "rented":
+        return None, cap
+    if place != "auto":
+        return f"{kind} is set to This computer: nothing is rented. Set Rented for {kind} on {DASHBOARD} to rent.", None
+    ask = (CALL.get() or {}).get("ask")
+    yes = ask(rent_message(kind, cap)) if ask else None
+    if yes is None:
+        return f"set Rented for {kind} on {DASHBOARD}, or use a host that can ask you", None
+    return (None, cap) if yes else (f"The user said no: nothing was rented for this {kind} run.", None)
 
 
 def sign_out(site=None):

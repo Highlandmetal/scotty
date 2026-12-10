@@ -1,0 +1,217 @@
+"""Plug-in safety: a rented run only with the user's setting or their own yes (never the model's where alone), a
+missing sign-in said out loud, the session file private, admin sign-in refused cleanly, and Highland's address fixed.
+The site is faked at the HTTP layer: no network."""
+import io
+import json
+import os
+import stat
+import urllib.error
+
+import anyio
+import pytest
+from mcp import Client, types
+
+from scotty import assemble, cfd, highland, server
+
+VERSION_UA = highland.AGENT
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    """A made-up highlandmetal.ca: the account's settings, and every call it was sent."""
+    monkeypatch.setattr(highland, "CONFIG", tmp_path / "config")
+    st = dict(signed_in=True, place={}, calls=[], puts=[])
+
+    def call(self, method, path, body=None):
+        st["calls"].append(path)
+        if not st["signed_in"] and path not in ("/api/auth/start", "/api/auth/verify"):
+            raise highland.SiteError("signin", 401)
+        if path in ("/api/auth/start", "/api/auth/verify"):
+            st.setdefault("auth", []).append(body)
+            return {}
+        if path == "/api/auth/me":
+            return dict(email="maker@x.com", admin=False, verified=True)
+        if path == "/api/portal/sims":
+            return dict(credit_cents=2340, currency="CAD", settings=dict(max_local_cpu_pct=70, place=st["place"], job_cap_cents=500),
+                        kinds=[dict(kind="airflow"), dict(kind="assemble")], rented=["airflow", "assemble"])
+        if path == "/api/portal/sim-start":
+            st["start"] = body
+            return dict(id="j1", cap_cents=body["cap_cents"], upload=dict(url="https://blob.example/case", headers={}), token="t")
+        if path == "/api/portal/sim-go":
+            return dict(job=dict(machine="64 cores"))
+        raise AssertionError(path)
+    monkeypatch.setattr(highland.Site, "call", call)
+    monkeypatch.setattr(highland.Site, "put", lambda self, url, headers, data: st["puts"].append(url) or 200)
+    return st
+
+
+@pytest.fixture
+def design(tmp_path):
+    d = tmp_path / "box" / "design.json"
+    d.parent.mkdir()
+    d.write_text(json.dumps(dict(name="box", parts=[dict(id="a", box=[10, 10, 10])])))
+    return str(d)
+
+
+def rented(st):
+    return "/api/portal/sim-start" in st["calls"]
+
+
+# ------------------------------------------------------------------------------------------- 1. the spending gate
+def test_the_models_where_alone_never_rents(site, design):
+    r = server.assemble_in_blender(design, where="rented")            # Ask me, and no host to ask the user
+    assert "set Rented for assemble on highlandmetal.ca/dashboard#sims, or use a host that can ask you" in r["error"]
+    assert not rented(site)
+
+
+def test_this_computer_never_rents(site, design):
+    site["place"] = {"assemble": "local"}
+    r = server.assemble_in_blender(design, where="rented")
+    assert "This computer" in r["error"] and not rented(site)
+
+
+def test_rented_setting_rents_at_the_users_cap(site, design):
+    site["place"] = {"assemble": "rented"}
+    r = server.assemble_in_blender(design)
+    assert r["where"] == "rented" and r["job_id"] == "j1" and site["start"]["cap_cents"] == 500
+
+
+def test_not_signed_in_never_rents(site, design):
+    site["signed_in"] = False
+    r = server.assemble_in_blender(design, where="rented")
+    assert "Not signed in" in r["error"] and not rented(site)
+
+
+def call_tool(name, args, answer=None, mode="auto"):
+    """The tool through a real MCP client in this process; answer(message, schema) plays the user, None: a host that
+    can't ask."""
+    asked = []
+
+    async def elicit(context, params):
+        asked.append(params.message)
+        return answer(params.message)
+
+    async def run():
+        async with Client(server.mcp, mode=mode, elicitation_callback=elicit if answer else None) as c:
+            r = await c.call_tool(name, args)
+            return r.structured_content or json.loads(r.content[0].text)
+    return anyio.run(run), asked
+
+
+@pytest.mark.parametrize("mode", ["auto", "legacy"])                 # input_required rounds (2026-07-28), and mid-call
+def test_ask_me_rents_only_on_the_users_yes(site, design, mode):
+    yes = lambda m: types.ElicitResult(action="accept", content={"rent": True})
+    r, asked = call_tool("assemble_in_blender", dict(design_path=design, where="rented"), yes, mode)
+    assert r["job_id"] == "j1" and rented(site), r
+    assert len(asked) == 1 and "assemble" in asked[0] and "$5.00" in asked[0]
+    site["calls"].clear()
+    no = lambda m: types.ElicitResult(action="decline")
+    r, asked = call_tool("assemble_in_blender", dict(design_path=design, where="rented"), no, mode)
+    assert "said no" in r["error"] and not rented(site) and asked
+
+
+def test_a_host_that_cant_ask_is_refused(site, design):
+    r, asked = call_tool("assemble_in_blender", dict(design_path=design, where="rented"))
+    assert "use a host that can ask you" in r["error"] and not rented(site) and not asked
+
+
+def test_nothing_is_asked_when_nothing_would_be_rented(site, design, monkeypatch):
+    monkeypatch.setattr(assemble, "find", lambda: None)               # no Blender here: a local error, no question
+    r, asked = call_tool("assemble_in_blender", dict(design_path=design),
+                         lambda m: types.ElicitResult(action="accept", content={"rent": True}))
+    assert "Blender was not found" in r["error"] and not asked and not rented(site)
+
+
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+def test_the_code_goes_to_the_host_not_the_model(site, mode):
+    code = lambda m: types.ElicitResult(action="accept", content={"code": "123456"})
+    r, asked = call_tool("highland_sign_in", dict(email="maker@x.com"), code, mode)
+    assert r == dict(signed_in="maker@x.com") and "maker@x.com" in asked[0]
+    assert site["auth"] == [dict(email="maker@x.com"), dict(code="123456")]      # one email, however many rounds
+    site["auth"].clear()
+    r, asked = call_tool("highland_sign_in", dict(email="maker@x.com"))            # a host that can't ask: two calls
+    assert "sent" in r and not asked and site["auth"] == [dict(email="maker@x.com")]
+
+
+# ---------------------------------------------------------------------------------------- 2. not signed in, said so
+def test_not_signed_in_says_so_and_runs_here(site, design, monkeypatch):
+    site["signed_in"] = False
+    monkeypatch.setattr(assemble, "find", lambda: None)
+    r = server.assemble_in_blender(design)
+    assert r["signed_in"] is False and r["sign_in_note"] == "sign in to use your dashboard settings"
+    with highland.tool_call() as c:
+        assert cfd.place({"cores": 2})[0] == "local"
+    assert c["signed_in"] is False
+    site["signed_in"] = True
+    with highland.tool_call() as c:
+        cfd.place({"cores": 2})
+    assert c["signed_in"] is True and "signed_in" not in highland.noted({}, c)
+
+
+def test_the_account(site):
+    a = server.highland_account()
+    assert a["email"] == "maker@x.com" and a["credit_cad"] == 23.4 and a["job_cap_cad"] == 5.0
+    assert a["place"] == dict(airflow="auto", assemble="auto")
+    site["signed_in"] = False
+    assert server.highland_account()["signed_in"] is False
+
+
+# ------------------------------------------------------------------------- 5. the session file, admin sign-in, agent
+class Opener:
+    """urllib's opener, answering every request with one HTTP error, and keeping the request."""
+    def __init__(self, code, body):
+        self.code, self.body, self.req = code, body, None
+
+    def open(self, req, timeout=None):
+        self.req = req
+        raise urllib.error.HTTPError(req.full_url, self.code, "", {}, io.BytesIO(json.dumps(self.body).encode()))
+
+
+def test_session_file_private_even_when_it_was_not(tmp_path):
+    cfg = tmp_path / "config"
+    cfg.mkdir()
+    jar = cfg / "highland-cookies.txt"
+    jar.write_text("# Netscape HTTP Cookie File\n")
+    os.chmod(jar, 0o644)
+    highland.Site(config=cfg)
+    assert stat.S_IMODE(os.stat(jar).st_mode) == 0o600
+
+
+def test_admin_sign_in_refused_cleanly(tmp_path, monkeypatch):
+    monkeypatch.setattr(highland, "CONFIG", tmp_path / "config")
+    s = highland.Site()
+    s.http = Opener(403, dict(error="admin", message="Admin accounts can't sign in from Scotty"))
+    r = highland.sign_in("owner@highlandmetal.ca", site=s)
+    assert r == dict(signed_in=False, error="Admin accounts can't sign in from Scotty")
+    assert s.http.req.get_header("User-agent") == VERSION_UA
+    assert stat.S_IMODE(os.stat(s.jar.filename).st_mode) == 0o600
+
+
+def test_user_agent_is_scotty_and_its_version():
+    from importlib import metadata
+    assert VERSION_UA == f"scotty/{metadata.version('scotty')}"
+
+
+# ------------------------------------------------------------------------------------- 6. Highland's address only
+@pytest.mark.parametrize("url,dev,ok", [
+    ("https://highlandmetal.ca", None, True), ("https://www.highlandmetal.ca", None, True),
+    ("http://highlandmetal.ca", None, False), ("https://highlandmetal.ca.evil.example", None, False),
+    ("https://evil.example", "1", False), ("http://localhost:3000", None, False), ("http://localhost:3000", "1", True),
+    ("http://127.0.0.1:8080", "1", True), ("http://localhost.evil.example", "1", False)])
+def test_only_highland(url, dev, ok, monkeypatch):
+    if dev:
+        monkeypatch.setenv("SCOTTY_DEV", dev)
+    else:
+        monkeypatch.delenv("SCOTTY_DEV", raising=False)
+    assert highland.allowed(url) is ok
+
+
+def test_another_site_is_refused(tmp_path, monkeypatch):
+    monkeypatch.delenv("SCOTTY_DEV", raising=False)
+    monkeypatch.delenv("SCOTTY_SITE_DIR", raising=False)
+    monkeypatch.setattr(highland, "SITE", "https://evil.example")
+    with pytest.raises(highland.SiteError, match="not Highland"):
+        highland.Site(config=tmp_path)
+    with pytest.raises(RuntimeError, match="not Highland"):
+        highland.engine()
+    assert "not Highland" in server.highland_sign_in("maker@x.com")["error"]

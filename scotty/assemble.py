@@ -76,13 +76,8 @@ def local(blender, design, out, render=True):
 def where(pref):
     """local or rented, and why: the tool's own where, else the user's setting for assemble. Auto (Ask me) is this
     computer: files go out only when the call or the setting says rented."""
-    s = {}
-    try:
-        from .highland import Site
-        o = Site().call("GET", "/api/portal/sims")
-        s = o["settings"].get("place", {})
-    except Exception:                                  # not signed in, or offline
-        pass
+    from .highland import sims_settings
+    s = (sims_settings() or {}).get("settings", {}).get("place", {})     # {} when not signed in, or offline
     pref = pref or s.get("assemble") or "auto"
     if pref == "rented":
         return "rented", "Blender on a rented machine, as asked (billed from the simulation credit)"
@@ -114,6 +109,7 @@ def start(design, out, render=True, where_=""):
     (out / "result.json").unlink(missing_ok=True)
     geo = out / "geometry"
     shutil.rmtree(geo, ignore_errors=True)
+    geo.mkdir(parents=True)                             # a design of boxes only has no meshes to put in it
     d = json.loads(design.read_text())
     for f in files_of(d):
         src, to = (design.parent / f).resolve(), (geo / f).resolve()

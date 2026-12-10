@@ -6,8 +6,13 @@ import json
 import subprocess
 from pathlib import Path
 
-from mcp.server.mcpserver import MCPServer
+from typing import Annotated
+
+from mcp.server.elicitation import ElicitationResult
+from mcp.server.mcpserver import Context, MCPServer
+from mcp.server.mcpserver.resolve import Elicit, Resolve
 from mcp.types import ToolAnnotations
+from pydantic import BaseModel, Field
 
 from .record import recorded
 
@@ -19,6 +24,47 @@ mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 
 
 find_blender = assemble.find
+
+
+def can_ask(ctx):
+    """Can the host ask the user a question itself (MCP elicitation), so the answer doesn't go through the model?"""
+    try:
+        return bool(ctx and ctx.client_capabilities and ctx.client_capabilities.elicitation)
+    except ValueError:                                  # no request (called directly, as in the tests)
+        return False
+
+
+class RentYes(BaseModel):
+    rent: bool = Field(description="Rent the machine for this run")
+
+
+def rent_question(kind):
+    """The resolver that asks the user, before the tool runs, whether a rented run may go ahead: only when the run would
+    be rented (where: rented, or the setting) and the setting for the kind is auto (Ask me). The SDK asks mid-call or
+    by input_required rounds, whichever the host's protocol uses."""
+    def ask(where: str, ctx: Context):
+        o = highland.sims_settings()
+        place = ((o or {}).get("settings") or {}).get("place", {}).get(kind, "auto")
+        if not o or (where or place) != "rented" or place != "auto" or not can_ask(ctx):
+            return None                                 # nothing to ask: highland.may_rent decides alone
+        return Elicit(highland.rent_message(kind, int(o["settings"].get("job_cap_cents") or 500)), RentYes)
+    ask.__name__ = ask.__qualname__ = f"rent_{kind}"
+    return ask
+
+
+RENT = {k: rent_question(k) for k in ("airflow", "airflow_compressible", "antenna", "crush", "assemble")}
+Answer = ElicitationResult[RentYes]            # the whole outcome (yes, no or cancelled); None when called directly
+
+
+def sim(answer, start):
+    """A sim's start inside one tool call: a rented run needs the user's setting, or their yes to rent_question
+    (highland.may_rent), and the answer says when they aren't signed in (their dashboard settings weren't used)."""
+    if answer is None or (answer.action == "accept" and answer.data is None):
+        said = None                                     # nobody was asked
+    else:
+        said = answer.action == "accept" and answer.data.rent
+    with highland.tool_call(None if said is None else (lambda message: said)) as call:
+        return highland.noted(start(), call)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Check a design", read_only_hint=True))
@@ -90,7 +136,8 @@ def drop_study(design_path: str, assembly_dir: str = "", heights_m: list[float] 
                                       open_world_hint=True))
 @recorded
 def crush_check(design_path: str, part: str, impact: dict | None = None, material: str = "",
-                material_overrides: dict | None = None, crush_limit_mm: float = 0, mesh_mm: float = 0, where: str = "") -> dict:
+                material_overrides: dict | None = None, crush_limit_mm: float = 0, mesh_mm: float = 0, where: str = "",
+                rented: Annotated[Answer, Resolve(RENT["crush"])] = None) -> dict:
     """Start an explicit FEA crush of one printed part (its mesh STL) in OpenCourant, the live fork of OpenRadioss:
     10-node tetrahedra of an elastic-plastic plastic that cracks (PLA, PETG, ASA, TPU or nylon, from the part's material
     or material; material_overrides {E_MPa, nu, density, yield_MPa, tangent_MPa, fail_strain} over the table's),
@@ -99,10 +146,12 @@ def crush_check(design_path: str, part: str, impact: dict | None = None, materia
     as a rigid carriage; else the whole design's)}. crush_limit_mm (or part.drop.crush_limit_mm) flags a crush past it.
     Returns a run_dir at once (seconds to minutes); then call crush_status. Runs here on x86-64 Linux (the first run
     fetches OpenCourant, 84 MB); on macOS and Windows it goes to a machine Highland rents, paid from the user's
-    simulation credit (where: auto, local or rented)."""
-    return crush.start(dict(design=design_path, part=part, impact=impact, material=material or None,
-                            material_overrides=material_overrides, crush_limit_mm=crush_limit_mm or None,
-                            mesh_mm=mesh_mm or None, where=where or None))
+    simulation credit (where: auto, local or rented).
+    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
+    alone spends nothing."""
+    return sim(rented, lambda: crush.start(dict(design=design_path, part=part, impact=impact, material=material or None,
+                                             material_overrides=material_overrides, crush_limit_mm=crush_limit_mm or None,
+                                             mesh_mm=mesh_mm or None, where=where or None)))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Crush of a printed part (status and result)", read_only_hint=True))
@@ -119,7 +168,8 @@ def crush_status(run_dir: str) -> dict:
 @recorded
 def airflow(design_path: str, speed_ms: float, forward: list[float] | None = None, up: list[float] | None = None,
             alpha_deg: float = 0, beta_deg: float = 0, leave_out: list[str] | None = None, mesh: str = "normal",
-            iterations: int = 600, cores: int = 0, moment_about_mm: list[float] | None = None, where: str = "") -> dict:
+            iterations: int = 600, cores: int = 0, moment_about_mm: list[float] | None = None, where: str = "",
+            rented: Annotated[Answer, Resolve(RENT["airflow"])] = None) -> dict:
     """Start an airflow run on the design in OpenFOAM (steady RANS, k-omega SST, snappyHexMesh) on this machine: the
     parts' meshes (or boxes) at their pos, flying along forward ([1, 0, 0] by default; up [0, 0, 1]) at speed_ms,
     alpha_deg nose up and beta_deg nose left of the flight path. leave_out: part ids not in the air (props, for
@@ -128,10 +178,12 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
     airflow_status. Where it runs follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or
     rented overrides them): this computer on the cores that keep it under their CPU limit (70 % unless they set it),
     or a machine Highland rents, paid from their simulation credit, when too few are free. Needs OpenFOAM installed
-    for local runs (it says how if not)."""
-    return cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
-                          beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations, cores=cores or None,
-                          moment_about_mm=moment_about_mm, where=where or None))
+    for local runs (it says how if not).
+    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
+    alone spends nothing."""
+    return sim(rented, lambda: cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
+                                           beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations,
+                                           cores=cores or None, moment_about_mm=moment_about_mm, where=where or None)))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True))
@@ -150,7 +202,7 @@ def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_
                          forward: list[float] | None = None, up: list[float] | None = None,
                          leave_out: list[str] | None = None, mesh: str = "normal", airflow_run: str = "",
                          iterations: int = 1000, cores: int = 0, moment_about_mm: list[float] | None = None,
-                         where: str = "") -> dict:
+                         where: str = "", rented: Annotated[Answer, Resolve(RENT["airflow_compressible"])] = None) -> dict:
     """Start a compressible airflow run (Mach 0.3 and up; airflow is the tool below that) in SU2: the Euler equations
     on a gmsh tetrahedral mesh of the parts' meshes (or boxes) at their pos, in standard air at alt_m, flying along
     forward ([1, 0, 0]; up [0, 0, 1]) at mach, alpha_deg nose up and beta_deg nose left of the path, plus each part's
@@ -160,10 +212,13 @@ def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_
     leave_out: part ids not in the air. mesh: coarse, normal or fine; each run is first done one level coarser as the
     mesh check. The first run fetches SU2's release build (about 20 MB) and gmsh. Returns a run_dir at once (minutes
     for a part, up to an hour for a fine mesh on a laptop); then call airflow_compressible_status. Where it runs
-    follows the user's settings at highlandmetal.ca/dashboard#sims, as airflow does."""
-    return su2.start(dict(design=design_path, mach=mach, alt_m=alt_m, alpha_deg=alpha_deg, beta_deg=beta_deg,
-                          forward=forward, up=up, leave_out=leave_out, mesh=mesh, airflow_run=airflow_run or None,
-                          iterations=iterations, cores=cores or None, moment_about_mm=moment_about_mm, where=where or None))
+    follows the user's settings at highlandmetal.ca/dashboard#sims, as airflow does.
+    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
+    alone spends nothing."""
+    return sim(rented, lambda: su2.start(dict(design=design_path, mach=mach, alt_m=alt_m, alpha_deg=alpha_deg, beta_deg=beta_deg,
+                                           forward=forward, up=up, leave_out=leave_out, mesh=mesh, airflow_run=airflow_run or None,
+                                           iterations=iterations, cores=cores or None, moment_about_mm=moment_about_mm,
+                                           where=where or None)))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Compressible airflow (status and result)", read_only_hint=True))
@@ -385,7 +440,8 @@ def robot_check(design_path: str, robot: dict | None = None) -> dict:
 @mcp.tool(annotations=ToolAnnotations(title="Antennas in the body (start)", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
 @recorded
-def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: float = 1e4, cores: int = 0, where: str = "") -> dict:
+def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: float = 1e4, cores: int = 0, where: str = "",
+                  rented: Annotated[Answer, Resolve(RENT["antenna"])] = None) -> dict:
     """Start an antenna run in openEMS (FDTD): each radio part's antenna block {freq_MHz, at [x, y, z] mm (its pos
     if not given), axis x|y|z, length_mm (a half wave if not given)} becomes a wire dipole, run alone in free space and
     then installed among the design's parts with the other antennas terminated. Materials from each part's material
@@ -394,8 +450,11 @@ def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: fl
     run_dir at once; then antenna_status. Seconds for a small free dipole, minutes to an hour installed. Where it runs
     follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or rented overrides them); with
     no openEMS here it goes to a rented machine, paid from their simulation credit (python -m scotty.antenna setup
-    builds openEMS here)."""
-    return antenna.start(dict(design=design_path, antennas=antennas, sigma=sigma, cores=cores or None, where=where or None))
+    builds openEMS here).
+    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
+    alone spends nothing."""
+    return sim(rented, lambda: antenna.start(dict(design=design_path, antennas=antennas, sigma=sigma, cores=cores or None,
+                                               where=where or None)))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Antennas (status and result)", read_only_hint=True))
@@ -530,15 +589,19 @@ def screen_makers(design_path: str, refresh: bool = False) -> dict:
 
 @mcp.tool(annotations=ToolAnnotations(title="Assemble in Blender", read_only_hint=False, destructive_hint=False))
 @recorded
-def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True, where: str = "") -> dict:
+def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True, where: str = "",
+                        rented: Annotated[Answer, Resolve(RENT["assemble"])] = None) -> dict:
     """Build the design in Blender one part at a time, in the order the parts are listed, and report what floats,
     what passes through something else, and which bonds do not meet. Renders grey pictures (outside, inside, exploded)
     with faults in red. Look at the pictures before showing the design to anyone. Blender runs headless: this
     computer's (or its portable Linux build, SCOTTY_BLENDER), or a rented machine at Highland when the user's settings
     say so or there is no Blender here (where: auto, local or rented; billed from the simulation credit). A rented run
-    returns a run_dir: poll assemble_status until it gives the report."""
+    returns a run_dir: poll assemble_status until it gives the report.
+    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
+    alone spends nothing."""
     design = Path(design_path).resolve()
-    return assemble.start(design, Path(out_dir).resolve() if out_dir else design.parent / "assembly", render, where)
+    return sim(rented, lambda: assemble.start(design, Path(out_dir).resolve() if out_dir else design.parent / "assembly",
+                                           render, where))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Assembly (status and result)", read_only_hint=True))
@@ -613,12 +676,39 @@ def find_shops(near: str, what: str = "CNC machine shop") -> dict:
         return dict(error=str(e))
 
 
+class SignInCode(BaseModel):
+    code: str = Field(description="The 6-digit code from the email", min_length=6, max_length=6)
+
+
+def sign_in_code(email: str, code: str, ctx: Context):
+    """The resolver that has the site email the code and asks the user for it through the host, so it never passes
+    through the model. None (the two-call way) when the host can't ask or the site said no."""
+    if code or not can_ask(ctx):
+        return None
+    if ctx.input_responses is None:                     # the first round only: a retry carrying the answer sends no new email
+        try:
+            if "sent" not in highland.sign_in(email):
+                return None
+        except (OSError, highland.SiteError):
+            return None                                 # the tool's own call says why
+    return Elicit(f"Highland emailed a 6-digit code to {email}. Type it here to sign Scotty in.", SignInCode)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Sign in to Highland", read_only_hint=False, open_world_hint=True))
-def highland_sign_in(email: str, code: str = "") -> dict:
-    """Sign in to highlandmetal.ca, to send quotes: first with the user's email (the site emails them a 6-digit code),
-    then again with the code the user gives you. Never guess a code."""
+def highland_sign_in(email: str, code: str = "",
+                     typed: Annotated[ElicitationResult[SignInCode], Resolve(sign_in_code)] = None) -> dict:
+    """Sign in to highlandmetal.ca, to send quotes and use the user's simulation settings and credit. Call it with the
+    user's email: the site emails them a 6-digit code, and where the host can ask the user, Scotty asks them for it
+    itself (it never passes through you). Otherwise call again with the code the user gives you. Never guess a code.
+    The user can also run `scotty login` in a terminal."""
     try:
-        return highland.sign_in(email, code)
+        if typed is None or (typed.action == "accept" and typed.data is None):
+            return highland.sign_in(email, code)
+        if typed.action != "accept":
+            return dict(signed_in=False, note="No code entered. Call again to send a new one.")
+        if not typed.data.code.strip().isdigit():
+            return dict(signed_in=False, error="That isn't a 6-digit code. Call again to send a new one.")
+        return highland.sign_in(email, typed.data.code.strip())
     except (OSError, highland.SiteError) as e:
         return dict(error=str(e))
 
@@ -626,7 +716,22 @@ def highland_sign_in(email: str, code: str = "") -> dict:
 @mcp.tool(annotations=ToolAnnotations(title="Sign out of Highland", read_only_hint=False, open_world_hint=True))
 def highland_sign_out() -> dict:
     """Sign Scotty out of highlandmetal.ca: the session ends at the site and its copy on this computer is deleted."""
-    return highland.sign_out()
+    try:
+        return highland.sign_out()
+    except highland.SiteError as e:
+        return dict(error=str(e))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Highland account", read_only_hint=True, open_world_hint=True))
+def highland_account() -> dict:
+    """Who Scotty is signed in to highlandmetal.ca as, the simulation credit (CAD), where each kind of sim runs (place:
+    auto = ask the user, local = this computer, rented = a machine Highland rents), the most one rented job may cost,
+    the CPU limit for local runs, and when the saved session ends. The user changes these at
+    highlandmetal.ca/dashboard#sims."""
+    try:
+        return highland.account()
+    except (OSError, highland.SiteError) as e:
+        return dict(error=str(e))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Send parts to Highland for a firm price", read_only_hint=False,
@@ -690,6 +795,13 @@ def main():
     if sys.argv[1:2] == ["prefetch"]:
         from .offline import prefetch
         sys.exit(prefetch(sys.argv[2:]))
+    if sys.argv[1:2] == ["login"]:                     # the code is typed in this terminal, never in a chat
+        try:
+            r = highland.login(sys.argv[2] if len(sys.argv) > 2 else None)
+        except (OSError, highland.SiteError) as e:
+            r = dict(error=str(e))
+        print(json.dumps(r, indent=1))
+        sys.exit(0 if r.get("signed_in") else 1)
     if sys.argv[1:2] == ["check-records"]:
         from .record import check
         r = check(sys.argv[2] if len(sys.argv) > 2 else "records")
