@@ -40,6 +40,9 @@ In order, safety first. Each fix is checked against its benchmark, never tuned t
 1. **Airflow on smooth round bodies reads about half the drag** (sphere 0.25 vs 0.47): the turbulence model trips the
    flow at the nose. Add a transition model (k-omega SST LM / gamma-ReTheta) as an option, and warn on smooth bodies
    until then. Sharp-edged bodies are fine (cube -0.5 %).
+   Tried 10 Dec: transition (kOmegaSSTLM, the wall resolved) gets the laminar separation but closes the steady wake,
+   so the sphere reads lower still (0.05-0.15); it stays opt-in, and smooth bodies under Re 3e5 now get a
+   `smooth_body_low_re` finding. The real fix is scale-resolving (DES/LES) on a rented machine.
 2. **Bare-metal heat reads 19 % cold**, the unsafe side. Fix the bare-metal emissivity and film terms against
    Churchill-Chu; until then the tool should add margin and say so.
 3. **The mesh check misses errors at holes** (plate Kt 2.4 % low, check says 0.5 %): refine by a fixed factor, not

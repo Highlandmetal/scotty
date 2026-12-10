@@ -16,8 +16,12 @@ STRESS = dict(max_deflection_mm=dict(band_pct=truth(-0.87, -0.9), basis="cantile
               peak_away_MPa=dict(band_pct=truth(0.03, 0.7, -2.4, 0.01), basis="NAFEMS LE1, plate with a hole (default and settled "
                                  "mesh), Lame cylinder; a peak at a sharp inside corner has no settled value: see mesh_check"),
               first_mode_hz=dict(band_pct=truth(0.4, -0.4), basis="cantilever's first two modes against Euler-Bernoulli"))
-AIRFLOW = dict(drag_N=dict(band_pct=truth(-0.5, -46.8), basis="sharp-edged bluff body +0.5 % (cube, Cd 1.05); a smooth round "
-                           "body reads low, up to +88 % (sphere at Re 1.3e5, fully turbulent): the wide side is for round bodies"))
+AIRFLOW = dict(drag_N=dict(band_pct=truth(-0.6, -46.8, -52.6), basis="sharp-edged bluff body +0.6 % (cube, Cd 1.05); a smooth "
+                           "round body under Re 3e5 reads low, up to +111 % (sphere at Re 1.3e5, fully turbulent, finest and "
+                           "coarse meshes): the wide side is for round bodies (a smooth_body_low_re finding says so)"))
+AIRFLOW_TR = dict(drag_N=dict(band_pct=truth(-67.2, -82.3, -88.8), basis="transition: true, one benchmark: a sphere at Re 1.3e5 read "
+                              "0.154, 0.083, 0.053 and 0.083 on four meshes for 0.47 (the steady wake closes); untested on "
+                              "streamlined bodies"))
 SU2_SUB = dict(lift_N=dict(band_pct=truth(-3.8, -3.9, 3.4), basis="NACA 0012 at Mach 0.5, 2 deg, across meshes"))
 SU2_TRANS = dict(lift_N=dict(band_pct=truth(8.3), basis="NACA 0012 at Mach 0.8, 1.25 deg (shocks)"),
                  pressure_drag_N=dict(band_pct=truth(6.5), basis="NACA 0012 at Mach 0.8, wave drag"))
@@ -42,7 +46,7 @@ def uncertainty(tool: str, out: dict) -> dict:
                 if abs(s.get("sweep_deg") or 0) > 10 else dict(band_pct=truth(0.2), basis="Goland wing (unswept), one benchmark"))
         return u
     if tool == "airflow_status" and "drag_N" in out:
-        return dict(AIRFLOW)
+        return dict(AIRFLOW_TR if out.get("transition") else AIRFLOW)
     if tool == "airflow_compressible_status" and "drag_N" in out:
         return dict(SU2_TRANS if (out.get("mach") or 0) >= 0.7 else SU2_SUB)
     if tool == "rotor_hover" and out.get("curve"):

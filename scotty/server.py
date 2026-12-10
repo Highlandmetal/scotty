@@ -176,9 +176,11 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
     alpha_deg nose up and beta_deg nose left of the flight path. leave_out: part ids not in the air (props, for
     top-speed drag). mesh: coarse, normal or fine; each run is first done one level coarser as the mesh check, and
     the finer starts from its answer. iterations: the most a steady run takes (it stops once the drag settles; a drag
-    still swinging goes on in time and is averaged). transition: Langtry-Menter transition on a wall resolved to y+ 1,
-    for smooth round bodies (a ball, a canopy) at low Reynolds number; more cells and slower. An exact repeat (same
-    arguments, files, Scotty and solver versions) answers from the stored result at once; fresh: true runs it again.
+    still swinging goes on in time and is averaged). transition: Langtry-Menter transition on a wall resolved to y+ 1:
+    it places laminar separation and laminar skin friction, but on a bluff round body its steady wake closes and the
+    drag reads lower still (a sphere at Re 1.3e5: Cd 0.083 on the finest mesh, for 0.47), so it is not the fix there;
+    more cells and slower. A smooth body under Re 3e5 gets a finding either way. An exact repeat (same arguments,
+    files, Scotty and solver versions) answers from the stored result at once; fresh: true runs it again.
     Returns a run_dir at once: the run takes minutes for a small part, an hour or so for a drone. Then call
     airflow_status. Where it runs follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or
     rented overrides them): this computer on the cores that keep it under their CPU limit (70 % unless they set it),

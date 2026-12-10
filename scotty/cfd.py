@@ -1,8 +1,9 @@
 """Airflow round a design: steady RANS in OpenFOAM (simpleFoam, k-omega SST with wall functions) on its parts' surfaces,
 meshed by snappyHexMesh. Highland's method for the speed quad and the speed jet (its scripts/fpv/cfd.py), cut to what
-holds for any design. Spalding's wall function (right at any y+); transition: true for Langtry-Menter's kOmegaSSTLM on
-the wall resolved to y+ about 1 (smooth round bodies at low Reynolds number, where fully turbulent RANS misses the
-laminar separation). The finer run starts from the coarser one's answer (mapFields) and each steady run stops once its
+holds for any design. Spalding's wall function (right from y+ 1 up through the log layer, about 300); transition: true
+for Langtry-Menter's kOmegaSSTLM on the wall resolved to y+ about 1 (laminar separation and skin friction; on a bluff
+round body the steady wake behind the laminar separation closes and the drag reads lower than fully turbulent: see
+docs/validation.md). The finer run starts from the coarser one's answer (mapFields) and each steady run stops once its
 drag settles; a drag still swinging over 5 % goes on in time (pimpleFoam) and is averaged.
 
 The parts (their meshes, or boxes for stand-ins, at pos) are turned so the air comes along +x, then meshed in a box
@@ -29,7 +30,9 @@ from pathlib import Path
 
 RHO, NU, SOUND = 1.225, 1.5e-5, 343.0       # sea-level air: kg/m3, m2/s, m/s
 SWING = 5                          # % drag swing over the steady run's last fifth past which it goes on in time
-Y_PLUS = {False: 300, True: 2}     # the highest mean y+ each wall treatment holds to: Spalding's wall function, the transition model
+ST, CYCLES = 0.2, 8                # a bluff body's shedding (Strouhal number on its length), and the cycles a transient mean takes
+Y_PLUS = {False: (300, None), True: (2, 5)}   # the highest mean and max y+ each wall treatment holds to: Spalding's wall
+                                               # function (local peaks are fine), the transition model (a gap in the layers is not)
 LEVELS = {"coarse": (5, 6), "normal": (6, 7), "fine": (7, 8)}   # surface refinement on a background cell of L/1.5
 AHEAD, BEHIND, SIDE = 5, 8, 7      # the box round the design, in its lengths L: 2, 5 and 3 read a cube's Cd 14 % high
 ROOT = Path.home() / ".cache" / "scotty" / "airflow"
@@ -135,7 +138,8 @@ def start(spec: dict) -> dict:
                boxes={pid: [t.reshape(-1, 3).min(0).tolist(), t.reshape(-1, 3).max(0).tolist()] for pid, t in shapes.values()}, forward=f.tolist(), up=u.tolist(),
                right=r.tolist(), cavities=cavities(case_tris), moment_about_mm=[round(float(x), 2) for x in about],
                moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
-               iterations=int(spec.get("iterations") or 1000), transition=bool(spec.get("transition")), started=time.time())
+               iterations=int(spec.get("iterations") or 1000), transition=bool(spec.get("transition")),
+               smooth=not any(sharp_edges(t) for t in case_tris.values()), started=time.time())
     (run / "job.json").write_text(json.dumps(job, indent=1))
     out = dict(run_dir=str(run), status="started", where=where, why=why, parts=len(shapes), length_m=round(float((hi - lo).max()), 3),
                next="airflow_status with this run_dir: it says how far it has got, then gives the result")
@@ -148,6 +152,22 @@ def start(spec: dict) -> dict:
                                preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
     (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
     return {**out, "cores": int(cores)}
+
+
+def sharp_edges(tris, angle=30):
+    """How many edges the surface turns over angle degrees at (the mesher's own feature test): none on a smooth round
+    body. Triangles that wind both ways count as sharp, so a muddled file is never called smooth."""
+    import numpy as np
+    _, idx = np.unique(np.round(tris.reshape(-1, 3), 7), axis=0, return_inverse=True)
+    f = idx.reshape(-1, 3)
+    n = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+    n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-30
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1)
+    fi = np.tile(np.arange(len(f)), 3)
+    o = np.lexsort((e[:, 1], e[:, 0]))
+    e, fi = e[o], fi[o]
+    pair = (e[1:] == e[:-1]).all(1)                                      # an edge's two faces sit side by side once sorted
+    return int((np.einsum("ij,ij->i", n[fi[:-1][pair]], n[fi[1:][pair]]) < math.cos(math.radians(angle))).sum())
 
 
 def winding(p, tris):
@@ -363,11 +383,14 @@ boundary
         y1 = first_cell(job["speed_ms"], L)
         top = 0.5 * dx / 2 ** s1                                         # the stack ends at half a surface cell
         nl = max(2, math.ceil(math.log(1 + top / y1 * 0.2) / math.log(1.2)))
-        layers = (f"    relativeSizes false;\n    layers {{ \".*\" {{ nSurfaceLayers {nl}; }} }}\n    expansionRatio 1.2;\n"
+        layers = (f"    relativeSizes false;\n    layers {{ \"p_.*\" {{ nSurfaceLayers {nl}; }} }}\n    expansionRatio 1.2;\n"
                   f"    firstLayerThickness {y1:.4g};\n    minThickness {y1 / 4:.4g};")
+        # thin cells 50:1 fail the default determinant and stop at the snapped mesh's kinks: let them through
+        bend, quality = (180, 1, 130, 5, 5), "    minDeterminant 1e-6;\n    minTetQuality -1e30;\n"
     else:
-        layers = ("    relativeSizes true;\n    layers { \".*\" { nSurfaceLayers 2; } }\n    expansionRatio 1.2;\n"
+        layers = ("    relativeSizes true;\n    layers { \"p_.*\" { nSurfaceLayers 2; } }\n    expansionRatio 1.2;\n"
                   "    finalLayerThickness 0.4;\n    minThickness 0.1;")
+        bend, quality = (60, 0.3, 90, 1, 3), ""
     geo = "".join(f'    "{g}.stl" {{ type triSurfaceMesh; name {g}; }}\n' for g in names)
     ref = "".join(f"        {g} {{ level ({s0} {s1}); patchInfo {{ type wall; inGroups (design); }} }}\n" for g in names)
     fts = "".join(f'        {{ file "{g}.eMesh"; level {s1}; }}\n' for g in names)
@@ -427,15 +450,15 @@ addLayersControls
 {{
 {layers}
     nGrow 0;
-    featureAngle 60;
+    featureAngle {bend[0]};
     slipFeatureAngle 30;
     nRelaxIter 3;
-    nSmoothSurfaceNormals 1;
-    nSmoothNormals 3;
+    nSmoothSurfaceNormals {bend[3]};
+    nSmoothNormals {bend[4]};
     nSmoothThickness 10;
     maxFaceThicknessRatio 0.5;
-    maxThicknessToMedialRatio 0.3;
-    minMedialAxisAngle 90;
+    maxThicknessToMedialRatio {bend[1]};
+    minMedialAxisAngle {bend[2]};
     nBufferCellsNoExtrude 0;
     nLayerIter 50;
 }}
@@ -443,7 +466,7 @@ meshQualityControls
 {{
     #includeEtc "caseDicts/meshQualityDict"
     minFaceWeight 0.02;
-    nSmoothScale 4;
+{quality}    nSmoothScale 4;
     errorReduction 0.75;
 }}
 mergeTolerance 1e-6;
@@ -519,6 +542,8 @@ cache { grad(U); }
     tr = job.get("transition")
     k = 1.5 * (U * 0.002) ** 2                                           # 0.2 % turbulence, as Highland's runs
     om = max(10 * U / L, 1.0)
+    if tr:                                                               # eddy viscosity 2 nu: the 0.2 % reaches the body
+        om = k / (2 * NU)                                                # (10 U / L lets it decay to under 0.1 % on the way)
     fields = dict(
         U=("volVectorField", "[0 1 -1 0 0 0 0]", f"uniform ({U} 0 0)", "fixedValue; value $internalField",
            "inletOutlet; inletValue uniform (0 0 0); value $internalField", "noSlip"),
@@ -605,13 +630,15 @@ def watch(job, case, cmd, log, done):
 
 
 def transient(job, case, say, lv):
-    """The steady answer still swings: go on in time (pimpleFoam, from it, its clock restarted at 0) for 30 body
-    lengths of air and read the mean over the last 15. Returns the time the mean starts at."""
+    """The steady answer still swings: go on in time (pimpleFoam, from it, its clock restarted at 0): 10 body lengths
+    of air to wash out the steady start, then CYCLES shedding periods (St 0.2 on the length) to average over. Returns
+    the time the mean starts at."""
     n = job["cores"]
     mp, par = (f"mpirun -np {n} --oversubscribe", " -parallel") if n > 1 else ("", "")
     L = max(h - l for l, h in zip(job["lo"], job["hi"]))
     U = job["speed_ms"]
-    T, dt = 30 * L / U, 0.5 * L / 1.5 / 2 ** lv[1] / U
+    wash = 10 * L / U
+    T, dt = wash + CYCLES * L / (ST * U), 0.5 * L / 1.5 / 2 ** lv[1] / U
     for d in [case / p for p in os.listdir(case) if p.startswith("processor")] or [case]:
         last = max((x for x in os.listdir(d) if re.fullmatch(r"\d+(\.\d+)?", x)), key=float)
         if last != "0":
@@ -628,9 +655,11 @@ def transient(job, case, say, lv):
     ctl.write_text(c)
     sch = case / "system/fvSchemes"
     sch.write_text(sch.read_text().replace("default steadyState;", "default Euler;"))
+    sol = case / "system/fvSolution"                                     # 1e-7 on the last pass took 200 sweeps a step
+    sol.write_text(sol.read_text().replace("pFinal { $p; relTol 0; }", "pFinal { $p; tolerance 1e-6; relTol 0; }"))
     say("the drag still swings: going on in time (pimpleFoam)")
     watch(job, case, f"{mp} pimpleFoam{par}", "log.pimpleFoam", lambda F: False)
-    return T / 2
+    return wash
 
 
 def table(path):
@@ -661,7 +690,10 @@ def read(job, case, since=None):
         raise RuntimeError(f"no forces written: see {case / 'log.simpleFoam'}")
     last = (lambda A: A[A[:, 0] >= since]) if since is not None else (lambda A: A[-max(len(A) // 5, 1):])
     f, m = last(F)[:, 1:4].mean(0), last(Mo)[:, 1:4].mean(0)
-    spread = float(np.ptp(last(F)[:, 1]) / max(abs(f[0]), 1e-12) * 100)
+    d = last(F)[:, 1]
+    spread = float(np.ptp(d) / max(abs(f[0]), 1e-12) * 100)
+    half = len(d) // 2                                                   # a transient mean is settled when its halves agree
+    drift = float((d[half:].mean() - d[:half].mean()) / max(abs(f[0]), 1e-12) * 100) if since is not None and half else None
     parts = []
     for g, pid in job["parts"].items():
         r = np.array(dat(case, f"f_{g}", "force.dat"))
@@ -670,7 +702,7 @@ def read(job, case, since=None):
     yp = [r for f in sorted((case / "postProcessing").glob("yPlus/*/yPlus.dat")) for r in table(f) if len(r) >= 4]
     cm = re.search(r"cells:\s+(\d+)", (case / "log.checkMesh").read_text()) if (case / "log.checkMesh").is_file() else None
     return dict(force=f, moment=m, spread_pct=spread, iterations=int(F[-1, 0]) if since is None else len(F), parts=parts,
-                transient=since is not None,
+                transient=since is not None, std_pct=float(d.std() / max(abs(f[0]), 1e-12) * 100), drift_pct=drift,
                 y_plus=dict(min=round(min(r[-3] for r in yp), 1), max=round(max(r[-2] for r in yp), 1),
                             average=round(float(np.mean([r[-1] for r in yp])), 1)) if yp else None,
                 cells=int(cm.group(1)) if cm else None)
@@ -692,6 +724,7 @@ def report(job, fine, rough):
               for k, i in (("drag", 0), ("lift", 2))}                 # a lift near nothing: its change against a tenth of the drag
     out = dict(
         speed_ms=U, alpha_deg=job.get("alpha_deg", 0), beta_deg=job.get("beta_deg", 0), mach=round(mach, 3),
+        transition=bool(job.get("transition")),
         cells=fine["cells"], drag_N=round(drag, 3), lift_N=round(float(fc[2]), 3), side_N=round(float(fc[1]), 3),
         cda_m2=round(drag / q, 6), cla_m2=round(float(fc[2]) / q, 6),
         force_design_axes_N=[round(float(x), 3) for x in body_f],
@@ -701,7 +734,9 @@ def report(job, fine, rough):
         roll_right_Nm=round(float(body_m @ f), 4),
         parts=[dict(part=p, drag_N=round(dg, 3), pct=round(dg / drag * 100, 1) if drag else None, lift_N=round(lf, 3))
                for p, dg, lf in sorted(fine["parts"], key=lambda x: -abs(x[1]))],
-        settled=dict(iterations=fine["iterations"], drag_spread_pct=round(fine["spread_pct"], 2), transient=fine.get("transient", False)),
+        settled=dict(iterations=fine["iterations"], drag_spread_pct=round(fine["spread_pct"], 2), transient=fine.get("transient", False),
+                     drag_std_pct=round(fine.get("std_pct", 0), 2),
+                     **({"halves_differ_pct": round(fine["drift_pct"], 2), "cycles": CYCLES} if fine.get("drift_pct") is not None else {})),
         y_plus=fine["y_plus"],
         mesh_check=dict(coarse_cells=rough["cells"], change_pct=change),
         blockage_pct=None, minutes=round((time.time() - job["started"]) / 60, 1), run_dir=job["run"], findings=[], notes=[
@@ -709,18 +744,31 @@ def report(job, fine, rough):
              else "est: steady RANS, k-omega SST with Spalding's wall function") + ", sea-level air; props and anything moving are "
             "as drawn (leave_out the props for top-speed drag). A prediction until a tunnel, a coast-down or a flight log agrees"])
     if fine.get("transient"):
-        out["notes"].append(f"the steady drag swung over {SWING} %, so the run went on in time (pimpleFoam) for 30 lengths of air: "
-                            "forces are the mean over the last 15, and the swing is the flow's own shedding")
-    yp, top = fine.get("y_plus"), Y_PLUS[bool(job.get("transition"))]
-    if yp and yp["average"] > top:
+        out["notes"].append(f"the steady drag swung over {SWING} %, so the run went on in time (pimpleFoam): forces are the mean "
+                            f"over {CYCLES} shedding cycles (St {ST}) after 10 lengths of air; drag_spread_pct (peak to peak) and "
+                            "drag_std_pct are the flow's own unsteadiness, halves_differ_pct how far the mean has settled")
+        if abs(fine.get("drift_pct") or 0) > 2:
+            out["findings"].append(dict(code="not_settled", level="improve", where="airflow", msg=(
+                f"the time-averaged drag moved {fine['drift_pct']:+.1f} % between the halves of its {CYCLES} cycles: "
+                "a slow wake mode; read the drag as its mean, +- that")))
+    yp, (top, peak) = fine.get("y_plus"), Y_PLUS[bool(job.get("transition"))]
+    if yp and (yp["average"] > top or peak and yp["max"] > peak):
         out["findings"].append(dict(code="y_plus_out_of_range", level="improve", where="airflow", msg=(
-            f"mean y+ {yp['average']} is over the {top} the wall treatment holds to "
+            f"y+ {yp['average']} mean, {yp['max']} max, is over the {top}{f' (max {peak})' if peak else ''} the wall treatment holds to "
             + ("(the transition model needs the wall resolved): a finer mesh or a lower speed" if job.get("transition")
                else "(the first cell is past the log layer): run mesh=fine"))))
     if abs(fine["spread_pct"]) > 2 and not fine.get("transient"):
         out["findings"].append(dict(code="not_settled", level="improve", where="airflow", msg=(
             f"the drag still swings {fine['spread_pct']:.1f} % over the last fifth of the iterations: the flow sheds "
             "(a bluff part) or needs more iterations; read the drag as its mean, +- half that")))
+    re_l = U * L / NU
+    if job.get("smooth") and re_l < 3e5:                                 # subcritical: laminar separation, a wide wake
+        out["findings"].append(dict(code="smooth_body_low_re", level="improve", where="airflow", msg=(
+            f"no sharp edge on the design and Re {re_l:.2g} on its length: under about 3e5 a smooth round body's boundary "
+            "layer stays laminar and leaves early into a wide, unsteady wake, which RANS does not reproduce. Read this drag "
+            "as a lower bound: on a sphere at Re 1.3e5 it read Cd 0.25 fully turbulent and 0.08 with transition: true, "
+            "against 0.47 measured" + (" (transition places the laminar separation right, near 100 degrees, but the steady "
+            "wake behind it closes)" if job.get("transition") else "") + ". A tunnel, a coast-down or a flight log settles it")))
     if abs(change["drag"]) > 5:
         out["findings"].append(dict(code="mesh_unsettled", level="improve", where="airflow", msg=(
             f"the drag moved {change['drag']:+.1f} % from the coarser mesh: run mesh=fine before trusting it")))

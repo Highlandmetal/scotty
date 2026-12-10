@@ -1,0 +1,81 @@
+{
+ "case": "airflow_sphere_transition",
+ "rows": [
+  {
+   "quantity": "Cd (finest mesh)",
+   "published": 0.47,
+   "scotty": 0.0833,
+   "error_pct": -82.28
+  }
+ ],
+ "runtime_s": 2870.0,
+ "commit": "00e7b86",
+ "machine": "Darwin arm64",
+ "date": "2026-12-10",
+ "levels": [
+  {
+   "level": "coarse/check",
+   "cells": 62476,
+   "cd": 0.1543,
+   "iterations": 329,
+   "drag_spread_pct": 0.06
+  },
+  {
+   "level": "coarse/asked",
+   "cells": 150417,
+   "cd": 0.0834,
+   "iterations": 242,
+   "drag_spread_pct": 0.11,
+   "minutes": 2.4,
+   "y_plus": {
+    "min": 0.0,
+    "max": 0.7,
+    "average": 0.5
+   },
+   "settled": {
+    "iterations": 242,
+    "drag_spread_pct": 0.11,
+    "transient": false,
+    "drag_std_pct": 0.03
+   },
+   "findings": [
+    "mesh_unsettled",
+    "(smooth_body_low_re: added after this run)"
+   ]
+  },
+  {
+   "level": "fine/check",
+   "cells": 552463,
+   "cd": 0.0527,
+   "iterations": 309,
+   "drag_spread_pct": 0.07
+  },
+  {
+   "level": "fine/asked",
+   "cells": 2504013,
+   "cd": 0.0833,
+   "iterations": 657,
+   "drag_spread_pct": 3.21,
+   "minutes": 45.4,
+   "y_plus": {
+    "min": 0.0,
+    "max": 0.8,
+    "average": 0.5
+   },
+   "settled": {
+    "iterations": 657,
+    "drag_spread_pct": 3.21,
+    "transient": false,
+    "drag_std_pct": 0.57
+   },
+   "findings": [
+    "not_settled",
+    "smooth_body_low_re",
+    "mesh_unsettled"
+   ]
+  }
+ ],
+ "re": 133333,
+ "transition": true,
+ "note": "coarse levels from a separate run of the same code (5 cores, before the y+ max and smooth-body findings were added); fine from `airflow_sphere.py transition fine`. Going on in time (pimpleFoam) from the coarse/asked answer held Cd 0.080 for 8 lengths of air with no shedding growing (stopped there)"
+}

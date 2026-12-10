@@ -36,8 +36,8 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | flutter_check | Goland wing, flutter speed | 137 m/s (unverified) | 137.3 m/s | +0.2 % (was +1.2 %) | benchmark |
 | flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 95.0 m/s | **-18.7 %** (was -20.7 %) | validation |
 | flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 137.3 m/s | **-20.4 %** (was -19.6 %) | validation |
-| airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.045 | -0.5 % | validation |
-| airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250 | **-47 %**, not mesh-settled | validation |
+| airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.043 | -0.6 % | validation |
+| airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250; 0.083 with transition | **-47 %**, not mesh-settled; **-82 %** with transition | validation |
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.5, 2°, CL | 0.2864 | 0.2756 | -3.8 % (-3.9 to +3.4 % across meshes) | benchmark |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.8, 1.25°, CL / CD | 0.3529 / 0.02275 | 0.3823 / 0.02422 | **+8.3 %** / +6.5 % | benchmark |
@@ -136,31 +136,47 @@ elastic axis (1.044 m here), not the leading edge (1.11 m).
 - `free: true` (the whole plane) takes the normal speed on swept strips but not the bending-slope term, and keeps
   Jones's lags (it needs them as states).
 
-## airflow (OpenFOAM steady RANS, k-ω SST, snappyHexMesh)
+## airflow (OpenFOAM RANS, k-ω SST, snappyHexMesh)
 
 | Benchmark | Source | Published | Scotty (finest) | Error | Mesh and convergence | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| Smooth sphere, 100 mm at 20 m/s (Re 1.3e5, subcritical): Cd | The standard sphere drag curve, Cd about 0.47 for 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner, Fluid-Dynamic Drag, 1965) | 0.47 (unverified) | 0.250 | **-47 %** | 45k, 92k, 382k, 2.1M cells: 0.180, 0.200, 0.233, 0.250, still rising; the drag swings 5-20 % over the last fifth of the iterations (the wake is unsteady); y+ 6 on the finest | 73 min (two runs, the second on a shared machine) | `uv run python evals/validation/airflow_sphere.py` |
-| 100 mm cube face on at 20 m/s: Cd (from `evals/test_airflow.py`, not rerun here) | Hoerner, Fluid-Dynamic Drag, 1965 | 1.05 (unverified) | 1.045 (coarse mesh) | -0.5 % | one level (coarse) in that test | minutes | `uv run pytest -q evals/test_airflow.py -k cube` |
+| Smooth sphere, 100 mm at 20 m/s (Re 1.3e5, subcritical): Cd, fully turbulent (the default) | The standard sphere drag curve, Cd about 0.47 for 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner, Fluid-Dynamic Drag, 1965) | 0.47 (unverified) | 0.250 (0.34) | **-47 %** | 0.34: 45k, 92k, 382k, 2.1M cells: 0.180, 0.200, 0.233, 0.250, still rising, the drag swinging 5-20 %; y+ 6 on the finest. After 0.35 (coarse only): 40k, 87k cells: 0.223, 0.223 (the second the mean over 8 shedding cycles, std 1.8 %, its halves within 0.5 %); y+ 26 | 0.34: 73 min; after 0.35, coarse: 17 min on 3 cores | `uv run python evals/validation/airflow_sphere.py` |
+| same, `transition: true` (k-ω SST-LM, the wall resolved) | same | 0.47 (unverified) | 0.083 | **-82 %** | 62k, 150k, 552k, 2.5M cells: 0.154, 0.083, 0.053, 0.083: **no trend toward 0.47**, each level settled steady (spread 0.1-3 %); y+ 0.5 mean, 0.8 max (12-16 prism layers, all of the surface); laminar separation at 95-105° | fine 45 min (5 cores, a busy machine), coarse 2.4 min | `uv run python evals/validation/airflow_sphere.py transition` |
+| 100 mm cube face on at 20 m/s: Cd (from `evals/test_airflow.py`) | Hoerner, Fluid-Dynamic Drag, 1965 | 1.05 (unverified) | 1.043 (coarse mesh) | -0.6 % (was -0.5 %) | one level (coarse) in that test, settled steady | 3.4 min | `uv run pytest -q evals/test_airflow.py -k cube` |
 
 ### Where it is off and why
 
-- **On a smooth, round body it reads the drag about half of what it is, and the mesh study has not settled.** The
-  k-ω SST model treats the boundary layer as turbulent from the nose. On a real sphere at this Reynolds number the
-  boundary layer is laminar and separates early (near 80° from the nose) into a wide wake; a turbulent layer holds on
-  past 100° and leaves a narrow wake, which is the supercritical sphere's flow (Cd about 0.1-0.2 above Re 4e5). So
-  the tool is computing the wrong flow regime here, and a finer mesh moves it only slowly toward the right one.
-  This is the known limit of fully turbulent steady RANS. 0.35 adds `transition: true` (the k-ω SST-LM transition
-  model) for smooth bodies; it has not been run on the sphere yet, so it is untested here.
-- **0.35 re-run, not yet comparable:** with the Spalding wall function and the unsteady (pimpleFoam) fallback, one
-  coarse-mesh sphere run settled to a 2.3 % drag spread at Cd 0.218 (26 min). The finest mesh has not been re-run, so
-  the table above keeps 0.34's numbers. Expect no better than −47 % without transition.
+- **On a smooth, round body below Re 3e5 it reads the drag about half of what it is, and the transition model does
+  not fix it.** The k-ω SST model treats the boundary layer as turbulent from the nose. On a real sphere at this
+  Reynolds number the boundary layer is laminar and separates early (near 80° from the nose) into a wide, unsteady
+  wake; a turbulent layer holds on to about 120° here and leaves a narrow wake, the supercritical sphere's flow (Cd
+  about 0.1-0.2 above Re 4e5). So the default computes the wrong flow regime.
+- **With `transition: true` the boundary layer is right and the wake is wrong.** The γ-Reθ model keeps the layer
+  laminar (wall shear peaking near 57°, as laminar theory has it) and separates it at 95-105°, but it keeps the
+  separated shear layer laminar too (eddy viscosity about 10 ν in the near wake, against about 110 ν fully
+  turbulent), so the steady wake closes right behind the ball: the base pressure comes back to Cp +0.25 to +0.36,
+  where a real subcritical sphere holds about -0.4. The drag reads a third of fully turbulent's, and the mesh study
+  shows no trend toward the measured value. Going on in time (pimpleFoam, from the steady answer, coarse mesh) kept Cd 0.080 for 8 lengths of air with
+  no shedding growing, so the unsteady fallback does not rescue it either. The real wake is an unsteady, turbulent
+  one fed by the shear layer's own instability: that needs scale-resolving simulation (DES or LES, millions of cells
+  for many shedding cycles), not RANS.
+- So `transition: true` stays an option, not the default, and no setting of it is suggested for a bluff round body.
+  It is untested on streamlined bodies (an airfoil, a fuselage nose), where laminar skin friction is what it is for.
+- **The tool now says so itself:** a design with no edge sharper than 30° (the mesher's own feature test) at Re under
+  3e5 gets a `smooth_body_low_re` finding: read the drag as a lower bound. The sphere gets it; the cube does not.
+- **y+:** the finding fires only outside the wall treatment's range. Spalding's wall function holds from y+ 1 up
+  through the log layer (mean y+ up to about 300), so the default sphere's mean y+ 26 raises nothing, rightly. The
+  transition model needs every wall cell resolved: over a mean of 2 or a max of 5 is a finding. Until now its
+  prism layers failed (they also went on the inlet, outlet and slip sides, and the 14 µm cells failed the mesher's
+  determinant check: 0.6 % coverage, y+ 30-43); they now go on the design only, with relaxed extrusion controls,
+  and cover all of it.
+- **Unsteady wake:** when the steady drag swings over 5 %, the run now goes on in time for 10 lengths of air plus 8
+  shedding cycles (St 0.2 on the length) and reports the mean, its peak-to-peak and standard deviation, and how far
+  the two halves of the window differ (a finding over 2 %). On a fine mesh that is hours on a laptop.
 - Where the edges fix the separation (a cube, a box, a plate, most drone frames and housings) the regime question
-  does not arise, and the cube reads within 0.5 %. **Trust airflow for sharp-edged bluff bodies; for smooth round
+  does not arise, and the cube reads within 0.6 %. **Trust airflow for sharp-edged bluff bodies; for smooth round
   bodies (a ball, a canopy, a round fuselage at low Reynolds number) treat its drag as a lower bound** until a tunnel
-  or flight test agrees, or a transition model is added.
-- Its built-in mesh check said so: each run's `mesh_unsettled` finding and drag spread flagged this case as not to be
-  trusted.
+  or flight test agrees.
 
 ## airflow_compressible (SU2 Euler on gmsh tetrahedra)
 
