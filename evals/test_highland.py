@@ -91,6 +91,7 @@ def fake(tmp_path, monkeypatch):
     threading.Thread(target=s.serve_forever, daemon=True).start()
     base = f"http://127.0.0.1:{s.server_port}"
     monkeypatch.setattr(highland, "SITE", base)
+    monkeypatch.setenv("SCOTTY_DEV", "1")                  # the made-up site is on this computer
     monkeypatch.setattr(highland, "price", lambda parts, *a: dict(
         estimate=dict(total=1320), item=dict(lines=[dict(file=Path(p["path"]).name) for p in parts]),
         state=dict(v=2, lines=[dict(fileId=None, name=Path(p["path"]).name) for p in parts])))

@@ -15,11 +15,13 @@ import hmac
 import http.cookiejar
 import json
 import os
+import re
 import secrets
 import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
+from importlib import metadata
 from pathlib import Path
 
 from . import machining
@@ -27,21 +29,38 @@ from . import machining
 SITE = os.environ.get("SCOTTY_HIGHLAND", "https://highlandmetal.ca").rstrip("/")
 CONFIG = Path(os.environ.get("SCOTTY_CONFIG") or Path.home() / ".config" / "scotty")
 PRICER = Path(__file__).with_name("dfm") / "price.mjs"
-AGENT = "scotty"
+try:
+    AGENT = f"scotty/{metadata.version('scotty')}"     # the site tells Scotty from a browser by this (admins can't sign in)
+except metadata.PackageNotFoundError:
+    AGENT = "scotty/0+unknown"
+
+
+def allowed(base):
+    """Sign-in, uploads and rented runs go only to Highland; SCOTTY_DEV=1 adds a site on this computer, for testing."""
+    if base in ("https://highlandmetal.ca", "https://www.highlandmetal.ca"):
+        return True
+    return os.environ.get("SCOTTY_DEV") == "1" and re.fullmatch(r"http://(localhost|127\.0\.0\.1)(:\d+)?", base) is not None
 
 
 class SiteError(Exception):
-    pass
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
 
 
 class Site:
     """highlandmetal.ca's API as the dashboard calls it, with its cookies kept between calls."""
 
-    def __init__(self, base=SITE, config=CONFIG):
-        self.base = base
-        config.mkdir(parents=True, exist_ok=True)
+    def __init__(self, base=None, config=None):
+        self.base = (base or SITE).rstrip("/")
+        if not allowed(self.base):
+            raise SiteError(f"SCOTTY_HIGHLAND={self.base} is not Highland: only https://highlandmetal.ca is used "
+                            "(SCOTTY_DEV=1 also allows http://localhost)")
+        config = config or CONFIG
+        config.mkdir(parents=True, exist_ok=True, mode=0o700)
         self.jar = http.cookiejar.MozillaCookieJar(str(config / "highland-cookies.txt"))
         if Path(self.jar.filename).exists():
+            os.chmod(self.jar.filename, 0o600)             # a session saved by an older Scotty may be readable by others
             self.jar.load(ignore_discard=True)
         self.http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
 
@@ -57,7 +76,7 @@ class Site:
                 err = json.loads(e.read() or b"{}")
             except ValueError:
                 err = {}
-            raise SiteError(err.get("message") or err.get("error") or f"{path}: HTTP {e.code}") from None
+            raise SiteError(err.get("message") or err.get("error") or f"{path}: HTTP {e.code}", e.code) from None
         finally:
             old = os.umask(0o077)                          # the session is a key to the user's account
             try:
@@ -86,6 +105,8 @@ def engine():
     local = os.environ.get("SCOTTY_SITE_DIR")
     if local:
         return Path(local) / "quote-engine.js"
+    if not allowed(SITE):
+        raise RuntimeError(f"SCOTTY_HIGHLAND={SITE} is not Highland: the price is fetched only from https://highlandmetal.ca")
     f = Path.home() / ".cache" / "scotty" / "site" / "quote-engine.js"    # the user's own folder, not a shared temp one
     f.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     f.write_bytes(fetch(SITE + "/quote-engine.js"))
@@ -145,12 +166,17 @@ def shops(near, what="CNC machine shop", site=None):
 
 
 def sign_in(email, code="", site=None):
-    """Without code: the site emails one. With it: signed in."""
+    """Without code: the site emails one. With it: signed in. The site refuses admin accounts from Scotty (403)."""
     site = site or Site()
-    if not code:
-        site.call("POST", "/api/auth/start", dict(email=email))
-        return dict(sent=f"A 6-digit code went to {email}. Ask the user for it, then call again with code.")
-    site.call("POST", "/api/auth/verify", dict(code=str(code).strip()))
+    try:
+        if not code:
+            site.call("POST", "/api/auth/start", dict(email=email))
+            return dict(sent=f"A 6-digit code went to {email}. Ask the user for it, then call again with code.")
+        site.call("POST", "/api/auth/verify", dict(code=str(code).strip()))
+    except SiteError as e:
+        if e.status == 403:
+            return dict(signed_in=False, error=str(e))
+        raise
     return dict(signed_in=email)
 
 
