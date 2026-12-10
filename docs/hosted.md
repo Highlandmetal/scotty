@@ -17,7 +17,7 @@ with your email code and choose Allow.
 The consent screen lists only what the app asked for:
 
 - **quotes:price**: price parts, find machine shops.
-- **sims:run**: start rented sims, each up to your job cap, paid from your simulation credit.
+- **sims:run**: start sims on Highland's computers, each up to your job cap, paid from your simulation credit.
 - **sims:read**: read your sims, credit and settings.
 
 You can disconnect an app at any time from [Settings → Connected apps](https://highlandmetal.ca/settings). Admin
@@ -31,14 +31,14 @@ accounts can't connect.
 | `highland_price` | quotes:price | Gives the instant price and design checks for uploaded STEP or IGES files. |
 | `find_shops` | quotes:price | Finds machine shops near a place, from Google Maps. |
 | `highland_account` | sims:read | Shows your credit, where each sim runs, your job cap, and your recent runs. |
-| `rented_sim_start` | sims:run | Runs an airflow (OpenFOAM) or assembly (Blender) case on a rented machine, from an uploaded file. |
+| `rented_sim_start` | sims:run | Runs an airflow (OpenFOAM) or assembly (Blender) case on Highland's computers, from an uploaded file. |
 | `rented_sim_status` | sims:read | Shows how far a run has got, then its numbers and a 15-minute link to the result. |
-| `rented_sim_stop` | sims:run | Stops a rented run. |
+| `rented_sim_stop` | sims:run | Stops a run on Highland's computers. |
 | `search_papers`, `find_open_pdf`, `read_paper` | (any) | Search and read papers. Links and ids only, never a file path. |
 | `show_model` | quotes:price or sims:run | Shows an uploaded STEP, IGES or STL file in 3D in the chat. |
 
-A rented run goes ahead only when your [dashboard](https://highlandmetal.ca/dashboard#sims) sets that kind to
-**Rented**. If it's set to **Ask me**, you must say yes when Scotty asks you directly. The model can't say yes for
+A run on Highland's computers goes ahead only when your [dashboard](https://highlandmetal.ca/dashboard#sims) sets
+that kind to **Highland's computers**. If it's set to **Ask me**, you must say yes when Scotty asks you directly. The model can't say yes for
 you. Highland checks this again on its side. Where the app can't ask you, an Ask me run doesn't start.
 
 ## 3D viewer

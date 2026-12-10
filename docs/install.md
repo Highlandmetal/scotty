@@ -18,9 +18,9 @@ starting the server from the tag and from a clone. The Claude Code `claude mcp a
 the snippet below. The other snippets were not run in their tools.
 
 **Questions asked straight to you.** Scotty sometimes needs to ask you something without the AI seeing it: the
-6-digit sign-in code, and whether to pay for a rented machine. Tools that support MCP elicitation show these as a
+6-digit sign-in code, and whether to pay for a run on Highland's computers. Tools that support MCP elicitation show these as a
 form. Claude Code, VS Code with Copilot, Cursor and Codex support it (Codex needs it turned on, below). If your tool
-can't ask, sign in with `scotty login` in a terminal, and set rented runs to **Rented** on
+can't ask, sign in with `scotty login` in a terminal, and set those sims to **Highland's computers** on
 [highlandmetal.ca/dashboard#sims](https://highlandmetal.ca/dashboard#sims) instead.
 
 ## Claude Code
@@ -159,7 +159,7 @@ Or just the server, in `~/.gemini/settings.json` (or `.gemini/settings.json` in 
 }
 ```
 
-Gemini CLI's docs don't list elicitation support, so use `scotty login` and the dashboard setting for rented runs.
+Gemini CLI's docs don't list elicitation support, so use `scotty login` and the dashboard setting for runs on Highland's computers.
 
 ## OpenAI Agents SDK (Python)
 
@@ -201,7 +201,7 @@ root_agent = LlmAgent(
 ```
 
 In both SDKs, the program you write is the host. Neither documents elicitation, so sign in with `scotty login`
-first, and set rented runs to Rented on the dashboard if you want them.
+first, and set sims to Highland's computers on the dashboard if you want them there.
 
 ## ChatGPT and claude.ai on the web
 

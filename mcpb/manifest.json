@@ -5,7 +5,7 @@
   "display_name": "Scotty",
   "version": "0.35.1",
   "description": "Engineering agent: design checks, piece-by-piece Blender assembly, sims, and Highland's instant machining price",
-  "long_description": "Scotty checks designs lead by lead, builds them part by part in Blender, runs airflow, stress, drop, heat, antenna and flight sims on your computer (or on a machine Highland rents, only when you say so), and prices machined parts with Highland's own quote engine. Everything runs on your computer and is free. For your Highland account (sending quotes, rented sims), Scotty opens your browser: click Approve on highlandmetal.ca and it carries on.",
+  "long_description": "Scotty checks designs lead by lead, builds them part by part in Blender, runs airflow, stress, drop, heat, antenna and flight sims on your computer (or on Highland's computers, paid from your credit, only when you say so), and prices machined parts with Highland's own quote engine. Everything runs on your computer and is free. For your Highland account (sending quotes, sims on Highland's computers), Scotty opens your browser: click Approve on highlandmetal.ca and it carries on.",
   "author": { "name": "Highland", "url": "https://highlandmetal.ca" },
   "homepage": "https://highlandmetal.ca/scotty",
   "documentation": "https://github.com/Highlandmetal/scotty#readme",

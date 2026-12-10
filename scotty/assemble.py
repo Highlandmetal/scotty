@@ -80,7 +80,7 @@ def where(pref):
     s = (sims_settings() or {}).get("settings", {}).get("place", {})     # {} when not signed in, or offline
     pref = pref or s.get("assemble") or "auto"
     if pref == "rented":
-        return "rented", "Blender on a rented machine, as asked (billed from the simulation credit)"
+        return "rented", "Blender on Highland's computers, as asked (paid from the simulation credit)"
     return "local", "Blender on this computer"
 
 
@@ -101,7 +101,7 @@ def start(design, out, render=True, where_=""):
         if not blender:
             from .cfd import ASK
             return dict(error="Blender was not found. Install it from blender.org, set SCOTTY_BLENDER to its path, or "
-                              + ASK + ". The user can also set assemble to Rented machine at highlandmetal.ca/dashboard#sims")
+                              + ASK + ". The user can also set assemble to Highland's computers (rented) at highlandmetal.ca/dashboard#sims")
         return local(blender, design, out, render)
     from .cfd import send_out
     out.mkdir(parents=True, exist_ok=True)

@@ -11,16 +11,15 @@ Please include what an attacker could do, the steps to show it, and the Scotty v
 
 - Scotty itself: the MCP server, its tools, and the solvers and files it fetches (each pinned by version, commit or
   sha256; see the run record's `solvers`).
-- The rented-machine path: what Scotty sends to highlandmetal.ca and what comes back.
+- Runs on Highland's computers: what Scotty sends to highlandmetal.ca and what comes back.
 
 Highland's hosted service (highlandmetal.ca) has its own report address on the site.
 
 ## How Scotty is kept safe
 
-- Everything runs on your computer. A run goes to a rented machine only when you set that kind to Rented machine or
+- Everything runs on your computer. A run goes to Highland's computers only when you set that kind to run there or
   say yes when Scotty asks; `SCOTTY_OFFLINE=1` refuses the network ([docs/offline.md](docs/offline.md)).
-- Rented machines are third-party hosts in Canada or the US. They run a pinned Scotty commit with its locked, hashed
-  packages, uv and Ubuntu pinned by hash. What comes back is cleaned and marked untrusted before the agent sees it.
+- Highland's computers run a pinned Scotty commit with its locked, hashed packages, uv and Ubuntu pinned by hash. What comes back is cleaned and marked untrusted before the agent sees it.
 - Downloads are checked against the sha256 Scotty was tested with; git sources against a commit.
 - Highland's quote engine, fetched from the site to price parts, runs under Node's permission model: it can read
   only the pricer and the parts, and can't write files or start programs.

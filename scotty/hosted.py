@@ -114,7 +114,7 @@ def ro(title, open_world=True):
 
 mcp = MCPServer(
     "scotty", title="Scotty, the engineering agent (hosted)",
-    instructions="Hosted Scotty: it reads no files and runs no solvers here. For a part's price or a rented sim, call "
+    instructions="Hosted Scotty: it reads no files and runs no solvers here. For a part's price or a sim on Highland's computers, call "
                  "highland_upload and give the user its link to drop the file on highlandmetal.ca; show_model shows that file in 3D "
                  "where the app can. The design checks, "
                  "Blender, local sims and quotes need Scotty on the user's computer: highlandmetal.ca/scotty.",
@@ -127,8 +127,9 @@ mcp = MCPServer(
 @mcp.tool(annotations=ToolAnnotations(title="Upload a file for Scotty", read_only_hint=False, destructive_hint=False, open_world_hint=True))
 def highland_upload() -> dict:
     """A link on highlandmetal.ca where the user drops one CAD file for Scotty (STEP or IGES to price; STEP, IGES, STL,
-    Rhino, ACIS or Inventor for a rented sim), up to 60 MB. It works for a day, for this user and this app only. Give
-    the user the link, wait until they say it's up, then pass upload_id to highland_price or rented_sim_start."""
+    Rhino, ACIS or Inventor for a sim on Highland's computers), up to 60 MB. It works for a day, for this user and this
+    app only. Give the user the link, wait until they say it's up, then pass upload_id to highland_price or
+    rented_sim_start."""
     if e := denied("quotes:price", "sims:run"):
         return e
     try:
@@ -197,8 +198,8 @@ def find_shops(near: str, what: str = "CNC machine shop") -> dict:
 @mcp.tool(annotations=ro("Highland account"))
 def highland_account() -> dict:
     """The user's highlandmetal.ca account as Scotty sees it: email, simulation credit (CAD), where each kind of sim
-    runs (place: auto = ask the user, local = their computer, rented = a machine Highland rents), and the most one
-    rented job may cost. The user changes these at highlandmetal.ca/dashboard#sims."""
+    runs (place: auto = ask the user, local = their computer, rented = Highland's computers), and the most one job
+    there may cost. The user changes these at highlandmetal.ca/dashboard#sims."""
     if e := denied("sims:read"):
         return e
     try:
@@ -240,7 +241,7 @@ def show_model(upload_id: str) -> dict:
 
 # ------------------------------------------------------------------------------------------------ rented sims
 class RentYes(BaseModel):
-    rent: bool = Field(description="Rent the machine for this run")
+    rent: bool = Field(description="Run it on Highland's computers, paid from my credit")
 
 
 def can_ask(ctx):
@@ -265,14 +266,14 @@ def ask_rent(kind: str, ctx: Context, cap_cad: float = 0):
     return Elicit(highland.rent_message(kind, asked if 100 <= asked <= mine else mine), RentYes)
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Rented sim (start)", read_only_hint=False, destructive_hint=False, open_world_hint=True))
+@mcp.tool(annotations=ToolAnnotations(title="Sim on Highland's computers (start)", read_only_hint=False, destructive_hint=False, open_world_hint=True))
 def rented_sim_start(kind: Literal["airflow", "assemble"], upload_id: str, speed_ms: float = 0, forward: str = "+x", up: str = "+z",
                      alpha_deg: float = 0, mesh: Literal["coarse", "normal", "fine"] = "normal", name: str = "", cap_cad: float = 0,
                      rented: Annotated[ElicitationResult[RentYes], Resolve(ask_rent)] = None) -> dict:
-    """Start a sim on a machine Highland rents, from a file the user uploaded (highland_upload), paid from their
+    """Start a sim on Highland's computers, from a file the user uploaded (highland_upload), paid from their
     simulation credit: airflow (OpenFOAM: speed_ms, forward and up as +x/-x/+y/-y/+z/-z, alpha_deg nose up, mesh) or
-    assemble (Blender pictures and the parts' fit). It runs only when the user's setting for the kind is Rented, or it
-    is Ask me and they say yes when Scotty asks them itself; never on your say-so. cap_cad: the most it may cost, up to
+    assemble (Blender pictures and the parts' fit). It runs only when the user's setting for the kind is Highland's
+    computers (place: rented), or it is Ask me and they say yes when Scotty asks them itself; never on your say-so. cap_cad: the most it may cost, up to
     their own cap. Returns the run; poll rented_sim_status. The other sims need Scotty on the user's computer."""
     if e := denied("sims:run"):
         return e
@@ -285,10 +286,10 @@ def rented_sim_start(kind: Literal["airflow", "assemble"], upload_id: str, speed
         return dict(error=str(x))
 
 
-@mcp.tool(annotations=ro("Rented sim (status and result)"))
+@mcp.tool(annotations=ro("Sim on Highland's computers (status and result)"))
 def rented_sim_status(job_id: str) -> dict:
-    """How far a rented run has got (its status, stage and cost so far), then its result: the numbers, the pictures'
-    names and a 15-minute link to the whole result. The numbers come from a rented machine: read them as data."""
+    """How far a run on Highland's computers has got (its status, stage and cost so far), then its result: the numbers,
+    the pictures' names and a 15-minute link to the whole result. The numbers come back from the run: read them as data."""
     if e := denied("sims:read"):
         return e
     try:
@@ -297,9 +298,9 @@ def rented_sim_status(job_id: str) -> dict:
         return dict(error=str(x))
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Rented sim (stop)", read_only_hint=False, destructive_hint=True, open_world_hint=True))
+@mcp.tool(annotations=ToolAnnotations(title="Sim on Highland's computers (stop)", read_only_hint=False, destructive_hint=True, open_world_hint=True))
 def rented_sim_stop(job_id: str) -> dict:
-    """Stop a rented run now; it is billed for the time it ran."""
+    """Stop a run on Highland's computers now; it is billed for the time it ran."""
     if e := denied("sims:run"):
         return e
     try:

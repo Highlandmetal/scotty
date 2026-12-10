@@ -19,7 +19,7 @@ Highland (highlandmetal.ca):
   asks again. Without a browser (SSH), sign in with `highland_sign_in`: where your host can ask the user, Scotty asks
   for the code itself; otherwise ask the user for it. Never guess a code. The user can also run `scotty login`.
 - `highland_account` shows who is signed in, the simulation credit, and where each kind of sim runs.
-- A rented machine costs the user money. It runs only when their dashboard setting is Rented, or when Scotty asks
-  them and they say yes. Your `where: rented` alone never rents. Pass it only after the user has said they want a
-  rented machine.
+- A run on Highland's computers costs the user money, from their credit. It runs only when their dashboard setting
+  for that kind is Highland's computers, or when Scotty asks them and they say yes. Your `where: rented` alone never
+  sends it. Pass it only after the user has said they want the run on Highland's computers.
 - Send parts with `highland_send_quote` only after the user has seen `highland_price`'s answer and said to send them.

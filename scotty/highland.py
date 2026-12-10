@@ -287,8 +287,8 @@ def sims_settings():
 
 def rent_message(kind, cap):
     """What the user is asked before a rented run: the kind and the most it may cost."""
-    return (f"Run this {kind} on a machine Highland rents? It may cost up to ${cap / 100:.2f} CAD from your simulation "
-            "credit. The files go to a machine in Canada or the US.")
+    return (f"Run this {kind} on Highland's computers? It may cost up to ${cap / 100:.2f} CAD from your simulation "
+            "credit. The files go to Highland for the run.")
 
 
 def may_rent(kind):
@@ -302,18 +302,18 @@ def may_rent(kind):
         if o is None:
             return note or "Not signed in to highlandmetal.ca: sign in, then ask again.", None
     if o is None:
-        return "Not signed in to highlandmetal.ca: sign in (scotty login, or highland_sign_in) to rent a machine.", None
+        return "Not signed in to highlandmetal.ca: sign in (scotty login, or highland_sign_in) to run on Highland's computers.", None
     st = o.get("settings", {})
     place, cap = st.get("place", {}).get(kind, "auto"), int(st.get("job_cap_cents") or 500)
     if place == "rented":
         return None, cap
     if place != "auto":
-        return f"{kind} is set to This computer: nothing is rented. Set Rented for {kind} on {DASHBOARD} to rent.", None
+        return f"{kind} is set to This computer: nothing goes to Highland. Set {kind} to Highland's computers (rented) on {DASHBOARD} to send it.", None
     ask = (CALL.get() or {}).get("ask")
     yes = ask(rent_message(kind, cap)) if ask else None
     if yes is None:
-        return f"set Rented for {kind} on {DASHBOARD}, or use a host that can ask you", None
-    return (None, cap) if yes else (f"The user said no: nothing was rented for this {kind} run.", None)
+        return f"set {kind} to Highland's computers (rented) on {DASHBOARD}, or use a host that can ask you", None
+    return (None, cap) if yes else (f"The user said no: this {kind} run was not sent to Highland's computers.", None)
 
 
 def sign_out(site=None):

@@ -13,8 +13,8 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 - **Simulate the whole thing.** The geometry in the run is the geometry in the CAD. If something is left out (pods,
   a landing skid, a cover), list it in the report; a drag number without the pods is not the drag.
 - **Estimate first by hand.** A one-line estimate tells you whether the answer is believable.
-- **Say where it runs and what it costs.** Small runs go on the owner's machine. Anything long goes on a rented
-  machine, with the price agreed before it starts.
+- **Say where it runs and what it costs.** Small runs go on the owner's machine. Anything long goes on Highland's
+  computers, with the price agreed before it starts.
 - **Freeze the revision.** Copy the committed design files into the run's own input folder and run only from that;
   name the commit in the report. Designs change while long runs go (the Scout's drop study started while its CAD was
   being edited; the frozen copy kept the results tied to one revision).

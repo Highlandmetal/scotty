@@ -8,8 +8,8 @@ What Scotty trusts, where data goes, and what stops each way it could go wrong. 
  the user ── their AI agent ── Scotty (MCP server, on the user's computer)
                                  │  reads design files, runs solvers locally
                                  │  fetches solvers once (pinned by sha256 or commit)
-                                 ├── highlandmetal.ca  (only when signed in: price lists, quotes, rented runs)
-                                 │      └── Vast.ai host in CA/US (a rented run: the case, then the result)
+                                 ├── highlandmetal.ca  (only when signed in: price lists, quotes, runs on Highland's computers)
+                                 │      └── Highland's computers (a run there: the case, then the result)
                                  └── OpenAlex, Semantic Scholar, Unpaywall (paper searches: the search words only)
 ```
 
@@ -21,8 +21,8 @@ What Scotty trusts, where data goes, and what stops each way it could go wrong. 
 
 ## What is not trusted
 
-- The text in papers, web pages, shop quotes and rented results. It goes to the agent as data, labelled as such.
-- A rented machine's host. The host has root on the machine, so it can read the case and write any result.
+- The text in papers, web pages, shop quotes and results from Highland's computers. It goes to the agent as data, labelled as such.
+- The host of a machine a run goes to. The host has root on the machine, so it can read the case and write any result.
 - Anything a prompt might make the agent do: tools that spend money or send files check for the user's say-so in
   ways a prompt can't fake.
 
@@ -30,13 +30,13 @@ What Scotty trusts, where data goes, and what stops each way it could go wrong. 
 
 | Threat | What stops it |
 |---|---|
-| A design leaves the user's computer without them knowing | Runs go out only when the user sets a kind to Rented machine or says yes (`where: rented`). The default never sends. `SCOTTY_OFFLINE=1` blocks the network inside Scotty's Python. |
-| Controlled data (ITAR, CGP, nuclear) on a foreign host | Rented hosts only in Canada or the US, the country recorded on the job. The dashboard and README say not to send controlled designs. For controlled work, use offline mode. |
+| A design leaves the user's computer without them knowing | Runs go out only when the user sets a kind to Highland's computers or says yes (`where: rented`). The default never sends. `SCOTTY_OFFLINE=1` blocks the network inside Scotty's Python. |
+| Controlled data (ITAR, CGP, nuclear) on a foreign host | Highland's computers are only in Canada or the US, the country recorded on the job. The dashboard and README say not to send controlled designs. For controlled work, use offline mode. |
 | Highland keeps customer files | The case is deleted once the machine has it, or when the job ends. The result is deleted 7 days after the run. |
-| A tampered solver or package | Every download is checked by sha256 or by git commit. Rented machines run a fixed Scotty commit with `uv sync --frozen` (hashed lock), and pinned uv and Ubuntu. |
+| A tampered solver or package | Every download is checked by sha256 or by git commit. Highland's computers run a fixed Scotty commit with `uv sync --frozen` (hashed lock), and pinned uv and Ubuntu. |
 | A bad Scotty release | Releases come from tags only, built by GitHub Actions, with signed provenance and an SBOM. CodeQL and a package audit run on every push. |
-| A rented host injects instructions into the agent | Results are reduced to numbers and short one-line text, with control characters removed, and marked `untrusted`. |
-| A rented host forges a result | Not prevented: the host computes the result. For work that matters, rerun locally; the run record says where it ran. |
+| A run's host injects instructions into the agent | Results are reduced to numbers and short one-line text, with control characters removed, and marked `untrusted`. |
+| A run's host forges a result | Not prevented: the host computes the result. For work that matters, rerun locally; the run record says where it ran. |
 | A compromised highlandmetal.ca runs code on users | Its quote engine runs under Node's permission model: it reads only the pricer and the parts, and can't write or start programs. It can still use the network. |
 | A prompt makes the agent send a quote | The send needs a token from the price of exactly those files and options, keyed by a secret on the user's computer. The client also asks the user before any tool that isn't read-only. |
 | Records altered after the fact | Each record holds the sha256 of the one before; `scotty check-records` finds a break. Records are readable by the user only. |
@@ -66,7 +66,7 @@ What is trusted here differs from local Scotty:
 | A forged consent (CSRF) | The consent form needs the site as Origin. It carries the request signed by Highland and bound to the signed-in customer, for 10 minutes. |
 | A token for another service used here, or ours used elsewhere | Scotty accepts a token only when Highland's introspection says it is active, from highlandmetal.ca, and for this server (its audience). Highland accepts the user's token only at its `host-*` actions, and only together with the server's secret. |
 | The model widens its own permissions | Each tool checks its scope, and Highland checks it again for every action. A refresh can narrow the scope but never widen it. |
-| The model spends money | A rented run starts only when the dashboard place is Rented, or it is Ask me and the user says yes through the host's own question (MCP elicitation, never a tool argument). Highland checks this again, and the job cap applies. Hosted Scotty can't send quotes or pay. |
+| The model spends money | A run on Highland's computers starts only when the dashboard place is set to them (rented), or it is Ask me and the user says yes through the host's own question (MCP elicitation, never a tool argument). Highland checks this again, and the job cap applies. Hosted Scotty can't send quotes or pay. |
 | A revoked connection keeps working | Scotty caches introspection for 60 s, so a revoked or expired token works here for at most a minute. |
 | A user path read on the server | No hosted tool takes a path. `read_paper` refuses file paths (`files=False`). Uploaded parts are fetched only from Highland's private store, into a temp folder named by the server, and deleted after pricing. Uploads belong to one customer and one app, and last a day. |
 | An admin account exposed through a chat app | Admin emails can't authorize, and their tokens stop working if they become admin. |
@@ -76,7 +76,7 @@ What is trusted here differs from local Scotty:
 
 - Child programs (solvers) aren't covered by the offline guard. Offline mode relies on them not needing the network;
   for a hard guarantee, use a machine with no network.
-- A rented host sees the case in full. That is the nature of a rented computer; opting in is the control.
+- A run's host sees the case in full. That is the nature of running on another computer; opting in is the control.
 - The local Highland session (a cookie) can both spend simulation credit and send quotes; only hosted Scotty's OAuth
   tokens are scoped.
 - Hosted: a stolen `SCOTTY_HOST_SECRET` alone can't act for anyone (each call also needs a user's live token), but it

@@ -11,7 +11,7 @@ the proof that the numbers are right, support, and tools built for them.
 | Their parts are STEP files from CATIA, NX, SolidWorks | `import_step`: a STEP assembly becomes a design file plus meshes | Started |
 | Controlled data can't leave the building (ITAR, Controlled Goods, nuclear export rules) | Offline mode: fetch every solver once, then a switch that refuses any network call | Started |
 | Results need to be evidence | A run record beside every result: inputs, file hashes, Scotty and solver versions, settings | Started |
-| Company IT won't install Blender | Blender stays, headless. A dashboard setting (where `assemble` runs: auto, local, rented) sends it to Highland's rented machine when they don't want to install it; that costs compute from their credit. Controlled work: the customer's own VM, with Blender's portable Linux build in the offline bundle | Started |
+| Company IT won't install Blender | Blender stays, headless. A dashboard setting (where `assemble` runs: auto, local, rented) sends it to Highland's computers when they don't want to install it, paid from their credit. Controlled work: the customer's own VM, with Blender's portable Linux build in the offline bundle | Started |
 | Nuclear needs neutronics, thermal-hydraulics, shielding, seismic | OpenMC and friends, only after one or two nuclear firms say they would pay | Waiting on buyer calls |
 
 ## Phases
@@ -28,7 +28,7 @@ the proof that the numbers are right, support, and tools built for them.
 
 ## Rules for this work
 
-- Rented machines (Vast) are for uncontrolled work only. Nothing in the enterprise path may need them.
+- Highland's computers are for uncontrolled work only. Nothing in the enterprise path may need them.
 - Validation states the error honestly, including cases where Scotty is off; nothing is tuned to hit a published number.
 - No customer files in tests: validation cases are public benchmarks built from their published geometry.
 - Results support an engineer's decision. The run record and report say so.
@@ -42,7 +42,7 @@ In order, safety first. Each fix is checked against its benchmark, never tuned t
    until then. Sharp-edged bodies are fine (cube -0.5 %).
    Tried 10 Dec: transition (kOmegaSSTLM, the wall resolved) gets the laminar separation but closes the steady wake,
    so the sphere reads lower still (0.05-0.15); it stays opt-in, and smooth bodies under Re 3e5 now get a
-   `smooth_body_low_re` finding. The real fix is scale-resolving (DES/LES) on a rented machine.
+   `smooth_body_low_re` finding. The real fix is scale-resolving (DES/LES) on Highland's computers.
 2. **Bare-metal heat reads 19 % cold**, the unsafe side. Fix the bare-metal emissivity and film terms against
    Churchill-Chu; until then the tool should add margin and say so.
 3. **The mesh check misses errors at holes** (plate Kt 2.4 % low, check says 0.5 %): refine by a fixed factor, not
@@ -50,11 +50,11 @@ In order, safety first. Each fix is checked against its benchmark, never tuned t
 4. **Flutter on swept wings reads 20 % low** (AGARD 445.6, the safe side): add sweep to the strip theory (or a
    doublet-lattice option) so swept wings aren't over-penalised.
 5. **SU2 airfoil lift jumps 4-8 % between meshes**: a mesh study built into the tool, as stress_and_modes has, and
-   the ONERA M6 wing on a rented machine.
+   the ONERA M6 wing on Highland's computers.
 6. **Rotor power reads 5-18 % low**: calibrate the profile-drag term against UIUC data across more props, and report
    the band.
 7. **Every tool through the server in tests** (the validation found four flight tools broken that way): evals/test_server.py
    now covers them; extend it to every tool.
 
 Robotics is mapped in docs/robotics-sims.md: arm, grasp, balance and fall checks run on a laptop (MuJoCo, Pinocchio,
-Crocoddyl); RL policy training is a rented GPU kind. Isaac Sim's licence bars running it for others on rented machines.
+Crocoddyl); RL policy training is a GPU kind on Highland's computers. Isaac Sim's licence bars running it as a service for others.

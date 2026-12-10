@@ -12,7 +12,7 @@ and still describe an object nobody could put together.
 
 1. Export every part from CAD as an STL in assembly coordinates, in millimetres.
 2. List the parts in `design.json` in the order a person would assemble them.
-3. Run `assemble_in_blender`. If it went to a rented machine (no Blender here, or the user's settings say so), it
+3. Run `assemble_in_blender`. If it went to Highland's computers (no Blender here, or the user's settings say so), it
    returns a `run_dir`: poll `assemble_status` until the report comes. It places one part at a time and reports:
    - `floating`: touches nothing that leads back to the root part;
    - `passes_through`: two parts occupy the same space;
@@ -45,4 +45,4 @@ Grey pictures come first, every time, and they are free. Final renders come only
 
 - real materials and real colours per part, from the maker's photos and data;
 - the same set of shots each time, so revisions can be compared: hero, inside, exploded, wiring only;
-- heavy renders belong on a rented machine, not the owner's computer. Say what it will cost before starting.
+- heavy renders belong on Highland's computers, not the owner's computer. Say what it will cost before starting.

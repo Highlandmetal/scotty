@@ -35,7 +35,7 @@ def can_ask(ctx):
 
 
 class RentYes(BaseModel):
-    rent: bool = Field(description="Rent the machine for this run")
+    rent: bool = Field(description="Run it on Highland's computers, paid from my credit")
 
 
 def rent_question(kind):
@@ -145,10 +145,10 @@ def crush_check(design_path: str, part: str, impact: dict | None = None, materia
     direction (the way the part moves as it hits, [0, 0, -1]), mass_kg (the mass behind it, riding on the part's back
     as a rigid carriage; else the whole design's)}. crush_limit_mm (or part.drop.crush_limit_mm) flags a crush past it.
     Returns a run_dir at once (seconds to minutes); then call crush_status. Runs here on x86-64 Linux (the first run
-    fetches OpenCourant, 84 MB); on macOS and Windows it goes to a machine Highland rents, paid from the user's
-    simulation credit (where: auto, local or rented).
-    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
-    alone spends nothing."""
+    fetches OpenCourant, 84 MB); on macOS and Windows it runs on Highland's computers, paid from the user's
+    simulation credit (where: auto, local or rented, rented being Highland's computers).
+    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
+    itself; where: rented alone spends nothing."""
     return sim(rented, lambda: crush.start(dict(design=design_path, part=part, impact=impact, material=material or None,
                                              material_overrides=material_overrides, crush_limit_mm=crush_limit_mm or None,
                                              mesh_mm=mesh_mm or None, where=where or None)))
@@ -184,10 +184,10 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
     Returns a run_dir at once: the run takes minutes for a small part, an hour or so for a drone. Then call
     airflow_status. Where it runs follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or
     rented overrides them): this computer on the cores that keep it under their CPU limit (70 % unless they set it),
-    or a machine Highland rents, paid from their simulation credit, when too few are free. Needs OpenFOAM installed
+    or Highland's computers (place: rented), paid from their simulation credit, when too few are free. Needs OpenFOAM installed
     for local runs (it says how if not). An exact repeat answers from the stored result at once; fresh: true runs it again.
-    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
-    alone spends nothing."""
+    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
+    itself; where: rented alone spends nothing."""
     return sim(rented, lambda: cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
                                            beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations,
                                            cores=cores or None, moment_about_mm=moment_about_mm, where=where or None,
@@ -223,8 +223,8 @@ def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_
     for a part, up to an hour for a fine mesh on a laptop); then call airflow_compressible_status. Where it runs
     follows the user's settings at highlandmetal.ca/dashboard#sims, as airflow does. An exact repeat answers from the
     stored result at once; fresh: true runs it again.
-    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
-    alone spends nothing."""
+    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
+    itself; where: rented alone spends nothing."""
     return sim(rented, lambda: su2.start(dict(design=design_path, mach=mach, alt_m=alt_m, alpha_deg=alpha_deg, beta_deg=beta_deg,
                                            forward=forward, up=up, leave_out=leave_out, mesh=mesh, airflow_run=airflow_run or None,
                                            iterations=iterations, cores=cores or None, moment_about_mm=moment_about_mm,
@@ -461,10 +461,10 @@ def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: fl
     rf overrides: pec, carbon, air, {eps_r, tan_d} or {sigma}). antennas: the ids to excite (all by default). Returns a
     run_dir at once; then antenna_status. Seconds for a small free dipole, minutes to an hour installed. Where it runs
     follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or rented overrides them); with
-    no openEMS here it goes to a rented machine, paid from their simulation credit (python -m scotty.antenna setup
+    no openEMS here it runs on Highland's computers (place: rented), paid from their simulation credit (python -m scotty.antenna setup
     builds openEMS here). An exact repeat answers from the stored result at once; fresh: true runs it again.
-    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
-    alone spends nothing."""
+    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
+    itself; where: rented alone spends nothing."""
     return sim(rented, lambda: antenna.start(dict(design=design_path, antennas=antennas, sigma=sigma, cores=cores or None,
                                                where=where or None)))
 
@@ -703,11 +703,11 @@ def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True
     """Build the design in Blender one part at a time, in the order the parts are listed, and report what floats,
     what passes through something else, and which bonds do not meet. Renders grey pictures (outside, inside, exploded)
     with faults in red. Look at the pictures before showing the design to anyone. Blender runs headless: this
-    computer's (or its portable Linux build, SCOTTY_BLENDER), or a rented machine at Highland when the user's settings
-    say so or there is no Blender here (where: auto, local or rented; billed from the simulation credit). A rented run
-    returns a run_dir: poll assemble_status until it gives the report.
-    A rented run needs the user's setting for it to be Rented, or their yes when Scotty asks them itself; where: rented
-    alone spends nothing."""
+    computer's (or its portable Linux build, SCOTTY_BLENDER), or Highland's computers when the user's settings say so
+    or there is no Blender here (where: auto, local or rented; paid from the simulation credit). A run on Highland's
+    computers returns a run_dir: poll assemble_status until it gives the report.
+    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
+    itself; where: rented alone spends nothing."""
     design = Path(design_path).resolve()
     return sim(rented, lambda: assemble.start(design, Path(out_dir).resolve() if out_dir else design.parent / "assembly",
                                            render, where))
@@ -716,7 +716,7 @@ def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True
 @mcp.tool(annotations=ToolAnnotations(title="Assembly (status and result)", read_only_hint=True))
 @recorded
 def assemble_status(run_dir: str) -> dict:
-    """How far a rented assembly has got, then its report; assembly.json is written in run_dir for the sims."""
+    """How far an assembly on Highland's computers has got, then its report; assembly.json is written in run_dir for the sims."""
     return assemble.status(run_dir)
 
 
@@ -860,7 +860,7 @@ def highland_sign_out() -> dict:
 @mcp.tool(annotations=ToolAnnotations(title="Highland account", read_only_hint=True, open_world_hint=True))
 def highland_account() -> dict:
     """Who Scotty is signed in to highlandmetal.ca as, the simulation credit (CAD), where each kind of sim runs (place:
-    auto = ask the user, local = this computer, rented = a machine Highland rents), the most one rented job may cost,
+    auto = ask the user, local = this computer, rented = Highland's computers), the most one job there may cost,
     the CPU limit for local runs, and when the saved session ends. The user changes these at
     highlandmetal.ca/dashboard#sims."""
     try:

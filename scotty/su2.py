@@ -60,7 +60,7 @@ def su2_cfd() -> tuple[str | None, str]:
     b = build()
     if not b:
         return None, (f"SU2 {VERSION} has no release build for {sys.platform} {platform.machine()} (only Linux x86-64, "
-                      "macOS and Windows x86-64): build it from github.com/su2code/SU2, or run this on a rented machine")
+                      "macOS and Windows x86-64): build it from github.com/su2code/SU2, or run this on Highland's computers (where: rented)")
     exe = HOME / VERSION / Path(b[1]).name
     note = f"SU2 {VERSION} ({b[0]}) at {exe}"
     if not exe.is_file() and os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):

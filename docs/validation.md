@@ -415,9 +415,9 @@ Inputs in kpsi are turned to MPa and the answers back.
 
 | Tool or case | Why | Next step |
 |---|---|---|
-| ONERA M6 wing (airflow_compressible) | About 1-3 M cells to be meaningful: hours on one Rosetta core on this laptop | Next, on a rented machine (Highland's rented runs) |
-| NACA 0012 or a flat plate in airflow (OpenFOAM) | The tool meshes 3D bodies with no symmetry planes, so a 2D airfoil would be a finite wing with tip effects; a long-span wing at 30 min a level is past the laptop budget | A 3D wing with a published lift slope, rented |
-| crush_check (OpenCourant) | x86-64 Linux only; this Mac has no Linux VM set up for it. Its existing checks (README): a bar hitting a wall within 4 % of ρcvA, a plastic block within 2 % of the closed form | Run the same cases plus a published Taylor-bar test on a rented Linux machine |
+| ONERA M6 wing (airflow_compressible) | About 1-3 M cells to be meaningful: hours on one Rosetta core on this laptop | Next, on Highland's computers |
+| NACA 0012 or a flat plate in airflow (OpenFOAM) | The tool meshes 3D bodies with no symmetry planes, so a 2D airfoil would be a finite wing with tip effects; a long-span wing at 30 min a level is past the laptop budget | A 3D wing with a published lift slope, on Highland's computers |
+| crush_check (OpenCourant) | x86-64 Linux only; this Mac has no Linux VM set up for it. Its existing checks (README): a bar hitting a wall within 4 % of ρcvA, a plastic block within 2 % of the closed form | Run the same cases plus a published Taylor-bar test on Highland's Linux computers |
 | flight_margins, flight_sim, plane_sim | They fly ArduPilot's own firmware; the existing tests are behaviour checks (holds position, lands home, motor out) rather than a published dataset. The ArduPilot build on a Mac is 1.4 GB | Against a published log of a real multirotor and its params |
 | vibration_check | Its gyroscopic splitting is checked against an exact 4-degree-of-freedom model in evals/test_fea.py (within 1.5 %); no measured Campbell diagram was found cheaply | A tap test on a frame with a spinning prop |
 | ducted_rotor against measurement | No public duct geometry with measured hover data found | A bench test of Highland's whoop duct |

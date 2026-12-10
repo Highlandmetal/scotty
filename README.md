@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.35)
+## What it does (version 0.36)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -19,8 +19,8 @@ It runs on your own machine. Your design files never leave it.
   that float, pass through each other, or do not meet the part that holds them; parts that cannot get in the way they
   come; leads drawn through parts or too near hot ones; screws that miss (one drawn without threads may sit a thread's
   depth, 0.4 mm, off its hole); the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
-  Blender runs headless: yours, its portable Linux build (`scotty prefetch blender`), or a rented machine at Highland
-  if you'd rather not install it (your dashboard settings; it costs compute from your credit; `assemble_status`).
+  Blender runs headless: yours, its portable Linux build (`scotty prefetch blender`), or Highland's computers if you'd
+  rather not install it (your dashboard settings; paid from your credit; `assemble_status`).
 - **Run records**: every engineering tool writes a record beside its result: the request, the sha256 of every input
   file and of Scotty's own code, every solver version, the machine, and the result. For a firm's quality records.
 - **Offline**: `scotty prefetch` fetches every solver once; `SCOTTY_OFFLINE=1` then refuses every network call. For
@@ -62,7 +62,7 @@ It runs on your own machine. Your design files never leave it.
   `drop.k_n_mm`. Checked: a bar hitting a wall end on presses ρcvA (within 4 %) for 2L/c (within 2 %), a perfectly
   plastic block squashes as the closed form says (within 2 %), energy in against out within 1.5 %, and a PLA rod at
   60 m/s cracks. The failure strains are estimates. It runs on x86-64 Linux only (OpenCourant's closed input reader
-  has no macOS build), so on a Mac or Windows it goes to a machine Highland rents. Seconds to a minute for a small
+  has no macOS build), so on a Mac or Windows it runs on Highland's computers. Seconds to a minute for a small
   part.
 - **Airflow** (`airflow`, `airflow_status`): the design's drag, lift, side force and the moments about its centre of
   mass at a speed and attitude, with each part's share of the drag, from [OpenFOAM](https://www.openfoam.com) (GPL,
@@ -72,7 +72,7 @@ It runs on your own machine. Your design files never leave it.
   or a board inside a shell) is kept out of the mesh, so seams between shell halves are sealed rather than letting the
   air in; an opening is left open. It runs in the background: minutes for a small part, about an hour for a drone. It
   stays under your CPU limit (70 % unless you set another in your Highland account) and, past it or when you ask,
-  runs on a machine Highland rents, paid from your prepaid credit. Incompressible, so above Mach 0.3 it says the
+  runs on Highland's computers, paid from your prepaid credit. Incompressible, so above Mach 0.3 it says the
   pressure forces read low.
 - **Compressible airflow** (`airflow_compressible`, `airflow_compressible_status`): drag, lift, side force and the
   moments from Mach 0.3 up, at an altitude, with the highest Mach on the surface and a finding where a shock forms, from
@@ -82,7 +82,7 @@ It runs on your own machine. Your design files never leave it.
   Checked: NACA 0012 at Mach 0.8 and 1.25° reads CL 0.362 and CD 0.02276 against the published 0.353 and 0.02275; a
   sphere stays subsonic at Mach 0.5 and forms a shock at 0.65, either side of its published critical Mach of 0.562,
   with its stagnation pressure 4 % under the exact one on the coarse mesh and 1 % under on the fine one. Each run is
-  first done on a coarser mesh, like airflow, and runs locally or on a rented machine the same way. About a minute
+  first done on a coarser mesh, like airflow, and runs locally or on Highland's computers the same way. About a minute
   for a small part on a laptop, longer for a drone. The first run fetches SU2's own release build (18-26 MB; the Mac
   build is Intel-only, so Apple silicon runs it under Rosetta, on one core) and gmsh.
 - **Circuits** (`run_spice`): runs a SPICE netlist in ngspice and returns its measurements.
@@ -159,8 +159,8 @@ It runs on your own machine. Your design files never leave it.
   [openEMS](https://openems.de) (FDTD, GPL-3): what the body costs it at the horizon and over the sky, a blind side,
   the detuning, and how much reaches each other antenna. Checked: a free half-wave dipole at 73-77 ohm and 2.17 dBi
   (theory 2.15), and the same dipole sealed in a 1 mm carbon box flagged at over 100 dB down. Seconds for a free
-  dipole, minutes to an hour installed; `python -m scotty.antenna setup` builds openEMS here, or it runs on a
-  rented machine.
+  dipole, minutes to an hour installed; `python -m scotty.antenna setup` builds openEMS here, or it runs on
+  Highland's computers.
 - **Rotor in hover** (`rotor_hover`): a prop's hover rpm, power, figure of merit and a first noise estimate, from its
   blade stations and NeuralFoil airfoil polars. Checked against UIUC's measured props; it reads power 5–18 % low.
 - **Ducted rotor** (`ducted_rotor`): the same blades inside a duct, hovering, with
@@ -264,11 +264,11 @@ tools that read one.
    Scotty carries on. On a computer without a browser (SSH), `scotty login` asks for the emailed code instead.
 3. `scotty whoami` says who Scotty is signed in as; `scotty logout` signs it out. Or ask for `highland_account` to check who you are signed in as, your credit, and where each sim runs.
 
-A rented machine is never started just because the AI asks for one. Your setting for that kind of sim must be
-Rented, or Scotty asks you and you say yes, with the most the job may cost shown.
+Nothing runs on Highland's computers just because the AI asks for it. Your setting for that kind of sim must be
+Highland's computers, or Scotty asks you and you say yes, with the most the job may cost shown.
 
 If Blender is not found, set `SCOTTY_BLENDER` to the full path of the Blender program, or set where `assemble` runs
-to rented in your Highland dashboard. For a machine with no internet, see [docs/offline.md](docs/offline.md).
+to Highland's computers in your Highland dashboard. For a machine with no internet, see [docs/offline.md](docs/offline.md).
 
 On Linux, the stress and compressible airflow tools' mesher (gmsh) needs a few system libraries: `sudo apt-get install libglu1-mesa libxcursor1
 libxft2 libxinerama1 libgl1`.
@@ -301,12 +301,12 @@ uv run python -m scotty.checks design.json
   another section of it doesn't fetch it again.
 - The tools read the design file you point them at and write pictures next to it, and a run record in `records/`
   beside it (or in `SCOTTY_RECORDS`).
-- A run goes to a rented machine (airflow, compressible airflow, antennas, assembly) only when your Highland settings
-  say Rented machine for that kind, or you say yes when Scotty asks (`where: rented`). The default, Ask me, never
-  sends anything by itself. A rented run uploads that run's case to Highland: the design file and the meshes it names.
-  It runs on a third-party machine in Canada or the US rented through Vast.ai, destroyed when the run ends. Highland
-  deletes the case once the machine has it, and the result 7 days after the run. Rented results come back marked
-  untrusted, their text cleaned. Don't send export-controlled designs (ITAR, Controlled Goods) to a rented machine.
+- A run goes to Highland's computers (airflow, compressible airflow, antennas, assembly) only when your Highland
+  settings say so for that kind, or you say yes when Scotty asks (`where: rented`). The default, Ask me, never sends
+  anything by itself. Such a run uploads that run's case to Highland: the design file and the meshes it names. The
+  machine is wiped when the run ends. Highland deletes the case once the machine has it, and the result 7 days after
+  the run. Results come back marked untrusted, their text cleaned. Don't send export-controlled designs (ITAR,
+  Controlled Goods) to Highland's computers.
   Set a kind to Your computer and nothing of it leaves your computer. `SCOTTY_OFFLINE=1` stops every upload.
 
 ## Contributing
