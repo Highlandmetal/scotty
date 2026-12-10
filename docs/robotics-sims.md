@@ -1,6 +1,6 @@
 # Robotics simulation tools for Scotty: arms, hands and humanoids
 
-Written 9 Dec 2026. This is research only: nothing was installed, run or changed. Versions, licences and prices were read on 9 Dec 2026 from the projects' repositories, licence files, PyPI and docs, and from Vast.ai's public offer search.
+Written 9 Dec 2026 as research. Since 10 Dec 2026 the first tool is built: see [What's built](#whats-built). Versions, licences and prices were read on 9 Dec 2026 from the projects' repositories, licence files, PyPI and docs, and from Vast.ai's public offer search.
 
 Marks used below (the same as [sim-tools.md](sim-tools.md)):
 - **(est)**: my own estimate, not a measurement.
@@ -182,6 +182,20 @@ rented machines for paying users.
 Still never: Isaac Sim on rented machines (a user may run it on their own RTX card, accepting NVIDIA's terms
 themselves), NVIDIA's USD assets, AMASS, SMPL, LAFAN1, OpenPose.
 
+## What's built
+
+**`robot_check` (Scotty 0.34, 10 Dec 2026)** covers the first build step, `arm_torques` and `arm_reach` below, as one tool. It runs on MuJoCo 4.1 (Apache-2.0), which Scotty already fetches through uv for the drop studies, rather than Pinocchio: one engine, no new download. Local CPU only, a few seconds.
+
+- **Input:** the robot's MJCF or URDF next to the design (Menagerie's models work as they are), the end effector (a site or body), a payload in kg, each joint's motor ratings (continuous and peak N·m, max rad/s, at the joint after the gearbox; a missing peak falls back to the model's actuator forcerange × gear, or a URDF's effort limit), and a move as waypoints and times.
+- **Holding torque:** the torque each joint needs against gravity at its worst pose, from 2,000 sampled poses plus the move's own, then refined joint by joint across each range (est: a worse pose may exist).
+- **The move:** a clamped cubic spline through the waypoints, still at both ends; inverse dynamics (`mj_inverse`) at about 2 ms steps gives each joint's peak and RMS torque and peak speed.
+- **Reach:** the furthest the end effector gets from the first joint, and the workspace box, from the same poses.
+- **Collisions:** what the move drives into, the robot itself (safety) or the world (function), with depth and time.
+- **Pass/fail:** PASS/FAIL lines with margins, and findings: over a peak rating (safety), over a continuous or speed rating (function), under 20 % margin (improve).
+- **Checked:** a two-link arm's holding torques against m g r (within 0.5 %) and its reach against the link lengths; a turntable's peak and RMS torque and peak speed against the cubic's closed form (within 1 %); a move into a post.
+
+**Not in it yet:** time-optimal timing (TOPP-RA, Ruckig), gearbox friction and drive current, reflected rotor inertia unless the model has armature, power and thermal models beyond RMS torque, manipulability and payload-at-reach maps, collision-free filtering of the reach, and the Franka and UR datasheet checks. A floating base (a humanoid) is held where the model puts it.
+
 ## The proposed Scotty tools
 
 Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie can supply it. Each also takes the motor and gearbox data, plus a move, a gait or a task.
@@ -311,7 +325,7 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
 
 ## Build order
 
-1. **`arm_torques` and `arm_reach`.** Pip-only (Pinocchio, Coal, TOPP-RA), laptop, the checks every arm needs, and quick to validate against Franka and UR data.
+1. **`arm_torques` and `arm_reach`:** built as `robot_check` on MuJoCo (above); the Franka and UR checks are still to do. Planned as pip-only (Pinocchio, Coal, TOPP-RA), laptop, the checks every arm needs, and quick to validate against Franka and UR data.
 2. **`grasp_check` and `hand_forces`** on MuJoCo, which Scotty already installs for drop studies.
 3. **`robot_fall`:** reuse the drop study and `crush_check` almost unchanged.
 4. **`humanoid_balance`, then `humanoid_walk`** (Crocoddyl).

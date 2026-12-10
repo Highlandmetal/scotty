@@ -133,6 +133,11 @@ It runs on your own machine. Your design files never leave it.
   API 684 and the response to an ISO 1940 G2.5 unbalance. Checked: a Jeffcott rotor's critical within 0.2 % of
   sqrt(k/m) and its unbalance response within 1 % of the closed form, a pinned shaft within 1 % of beam theory, and
   Friswell's Example 5.9.5 within 0.1 % of ROSS's documented 834 and 2891 rpm. Seconds; the first run fetches ROSS.
+- **Robot arms** (`robot_check`): a robot's MJCF or URDF (MuJoCo Menagerie's models as they are) in
+  [MuJoCo](https://github.com/google-deepmind/mujoco) (Apache-2.0): the torque each joint needs to hold the arm and its
+  payload at the worst pose, the peak and RMS torque and peak speed along a move (inverse dynamics), the reach and
+  workspace, and what the move hits, each judged against the motor's ratings with its margin. Checked: a two-link arm
+  within 0.5 % of m g r and a turntable within 1 % of the closed form. Seconds; the first run fetches MuJoCo.
 - **Field at the compass** (`compass_field`): the magnets (by their real shape and direction), steel and currents
   at each compass as vectors, with [Magpylib](https://github.com/magpylib/magpylib) (BSD-2): the offset calibration
   takes out against ArduPilot's limit, what swings in flight and the heading error it causes. Checked against a disc

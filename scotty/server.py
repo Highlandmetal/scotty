@@ -12,8 +12,8 @@ from mcp.types import ToolAnnotations
 from .record import recorded
 
 from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, magnets, kicad, machining, papers, quotes, rotor, rotordyn, spice, step_import, su2, supply
-# these four share their names with the tools (or a tool's flight argument), which would hide the modules
-from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model
+# these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
+from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
 
@@ -361,6 +361,25 @@ def rotor_dynamics(design_path: str, rotor: dict | None = None, speeds_rpm: list
     diagram as SVG. Checked on a Jeffcott rotor (sqrt(k/m) within 0.2 %), a pinned shaft against beam theory and
     Friswell's Example 5.9.5. The first run fetches ROSS (through uv, with Python 3.12); then about ten seconds."""
     return rotordyn.run(dict(design=design_path, rotor=rotor, speeds_rpm=speeds_rpm, plot=plot or None))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Robot arm torques, reach and moves", read_only_hint=True, open_world_hint=True))
+@recorded
+def robot_check(design_path: str, robot: dict | None = None) -> dict:
+    """A robot arm in MuJoCo (Apache-2.0), from its MJCF or URDF file (Menagerie's models work as they are). Reads the
+    design's robot block, or robot: {model (the .xml or .urdf, relative to the design), end_effector (a site or body;
+    the last body if not given), payload_kg (a point mass there), motors {joint: {continuous_Nm, peak_Nm,
+    max_speed_rad_s}} at the joint after any gearbox (a joint with no peak_Nm takes its actuator's forcerange x gear, or a
+    URDF's effort limit),
+    trajectory {times_s, waypoints (degrees; mm for slides), joints (all hinge and slide joints if not given)}, samples
+    (2000)}. Returns per joint: the torque to hold the arm against gravity at its worst pose (est: sampled, then refined
+    joint by joint) and that pose; along the move (a clamped cubic through the waypoints, inverse dynamics) the peak
+    and RMS torque and the peak speed; the reach from the first joint to the end effector and the workspace box; what
+    the move hits (the robot itself, or the world); checks: PASS/FAIL lines with margins; findings: over a peak rating
+    (safety), over a continuous or speed rating (function), a collision (safety), under 20 % margin (improve). No
+    friction or gearbox losses. Checked on a two-link arm against m g r and a turntable against the cubic's closed
+    form. Under a few seconds; the first run fetches MuJoCo (through uv)."""
+    return robot_model.run(dict(design=design_path, robot=robot))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Antennas in the body (start)", read_only_hint=False, destructive_hint=False,
