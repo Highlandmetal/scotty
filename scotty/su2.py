@@ -60,6 +60,8 @@ def su2_cfd() -> tuple[str | None, str]:
                       "macOS and Windows x86-64): build it from github.com/su2code/SU2, or run this on a rented machine")
     exe = HOME / VERSION / Path(b[1]).name
     note = f"SU2 {VERSION} ({b[0]}) at {exe}"
+    if not exe.is_file() and os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
+        return None, f"SU2 {VERSION} is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)"
     if not exe.is_file():
         from .highland import fetch
         url = f"https://github.com/su2code/SU2/releases/download/v{VERSION}/SU2_v{VERSION}_{b[0]}.zip"

@@ -11,12 +11,11 @@ import json
 import os
 import shutil
 import subprocess
-import tempfile
 from pathlib import Path
 
 RUNNER = Path(__file__).with_name("dfm") / "check.mjs"
 OCCT = "occt-import-js@0.0.23"                         # the version highlandmetal.ca reads uploads with
-CACHE = Path(os.environ.get("SCOTTY_CACHE") or Path(tempfile.gettempdir()) / "scotty_occt")
+CACHE = Path(os.environ.get("SCOTTY_CACHE") or Path.home() / ".cache" / "scotty" / "occt")   # kept: the offline bundle copies ~/.cache/scotty
 READS = (".step", ".stp", ".iges", ".igs")
 LEVEL = {"fail": "function", "warn": "improve"}
 
@@ -31,6 +30,8 @@ def reader():
         return f[0][0], f[1][0]
     dist = CACHE / "node_modules" / "occt-import-js" / "dist"
     if not (dist / "occt-import-js.wasm").exists():
+        if os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
+            raise FileNotFoundError("The OpenCascade reader is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)")
         npm = shutil.which("npm")
         if not npm:
             raise FileNotFoundError("npm was not found: install Node.js from nodejs.org")

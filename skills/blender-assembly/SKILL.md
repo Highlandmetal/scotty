@@ -12,7 +12,8 @@ and still describe an object nobody could put together.
 
 1. Export every part from CAD as an STL in assembly coordinates, in millimetres.
 2. List the parts in `design.json` in the order a person would assemble them.
-3. Run `assemble_in_blender`. It places one part at a time and reports:
+3. Run `assemble_in_blender`. If it went to a rented machine (no Blender here, or the user's settings say so), it
+   returns a `run_dir`: poll `assemble_status` until the report comes. It places one part at a time and reports:
    - `floating`: touches nothing that leads back to the root part;
    - `passes_through`: two parts occupy the same space;
    - `bond_open`: the design says A is held by B, but they do not touch;

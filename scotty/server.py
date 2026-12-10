@@ -2,30 +2,24 @@
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import subprocess
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from . import antenna, cells, cfd, checks, crush, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, su2, supply
+from .record import recorded
+
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, fixed_wing, flight, flutter, turbojet, flight_sim, heat, highland, magnets, kicad, machining, papers, plane_sim, quotes, rotor, rotordyn, spice, su2, supply
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent")
-SCRIPT = Path(__file__).with_name("blender_assemble.py")
 
 
-def find_blender():
-    for c in (os.environ.get("SCOTTY_BLENDER"), shutil.which("blender"),
-              "/Applications/Blender.app/Contents/MacOS/Blender",
-              r"C:\Program Files\Blender Foundation\Blender\blender.exe"):
-        if c and Path(c).exists():
-            return c
-    return None
+find_blender = assemble.find
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Check a design", read_only_hint=True))
+@recorded
 def check_design(design_path: str) -> dict:
     """Check a design.json without geometry: every lead pin by pin and its route, what holds each part, the parts list
     (real parts, prices, stand-ins) and the requirements. Returns findings (safety, function, improve) and a scorecard.
@@ -35,6 +29,7 @@ def check_design(design_path: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Board pins from KiCad", read_only_hint=True))
+@recorded
 def board_from_kicad(schematic_path: str) -> dict:
     """Read a KiCad schematic (.kicad_sch) and return the board as a design.json device: each connector pin ("J3-2")
     with its kind guessed from its net's name, the pins on real nets as its needs, and the parts whose pin numbers are
@@ -44,6 +39,7 @@ def board_from_kicad(schematic_path: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Check a board's fill", read_only_hint=True))
+@recorded
 def check_board(pcb_path: str) -> dict:
     """Read a KiCad board (.kicad_pcb): parts and courtyard fill on each side against the board's outline, and the
     footprints with no courtyard. Over 70 % of a side under courtyards is flagged: routing gets hard."""
@@ -51,6 +47,7 @@ def check_board(pcb_path: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Run a circuit in ngspice", read_only_hint=True))
+@recorded
 def run_spice(netlist_path: str) -> dict:
     """Run a SPICE netlist (.cir) in ngspice in batch mode and return every .meas result it declares, any errors, and
     the end of the log. Put a .meas in the netlist for each number the question needs (a rail's peak, a ripple, a
@@ -59,6 +56,7 @@ def run_spice(netlist_path: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Estimate a drop", read_only_hint=True))
+@recorded
 def drop_estimate(design_path: str, assembly_dir: str = "") -> dict:
     """A first drop estimate after assemble_in_blender: the design as one rigid body dropped on each of its 26 faces,
     edges and corners (requirements.drop: height_m, k_n_mm per face/edge/corner). Returns each hit's peak force, every
@@ -70,6 +68,7 @@ def drop_estimate(design_path: str, assembly_dir: str = "") -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Drop study", read_only_hint=True, open_world_hint=True))
+@recorded
 def drop_study(design_path: str, assembly_dir: str = "", heights_m: list[float] | None = None,
                grounds: list[str] | None = None, attitudes: str | list[dict] = "all") -> dict:
     """The drop study after assemble_in_blender: the design as one rigid body (MuJoCo) dropped through every hit, each
@@ -86,6 +85,7 @@ def drop_study(design_path: str, assembly_dir: str = "", heights_m: list[float] 
 
 @mcp.tool(annotations=ToolAnnotations(title="Crush of a printed part (start)", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
+@recorded
 def crush_check(design_path: str, part: str, impact: dict | None = None, material: str = "",
                 material_overrides: dict | None = None, crush_limit_mm: float = 0, mesh_mm: float = 0, where: str = "") -> dict:
     """Start an explicit FEA crush of one printed part (its mesh STL) in OpenCourant, the live fork of OpenRadioss:
@@ -103,6 +103,7 @@ def crush_check(design_path: str, part: str, impact: dict | None = None, materia
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Crush of a printed part (status and result)", read_only_hint=True))
+@recorded
 def crush_status(run_dir: str) -> dict:
     """How far a crush run has got, then its result: peak and mean force, contact time, crush (mm), energy in,
     plastic, absorbed and given back (J) with the energy balance, the force against crush, the worst plastic strain,
@@ -112,6 +113,7 @@ def crush_status(run_dir: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (start)", read_only_hint=False, destructive_hint=False))
+@recorded
 def airflow(design_path: str, speed_ms: float, forward: list[float] | None = None, up: list[float] | None = None,
             alpha_deg: float = 0, beta_deg: float = 0, leave_out: list[str] | None = None, mesh: str = "normal",
             iterations: int = 600, cores: int = 0, moment_about_mm: list[float] | None = None, where: str = "") -> dict:
@@ -130,6 +132,7 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True))
+@recorded
 def airflow_status(run_dir: str) -> dict:
     """How far an airflow run has got (its stage, iteration and drag so far), then its result: drag, lift and side
     force, CdA, the moments about the centre of mass (pitch up, yaw left, roll right), each part's drag and share,
@@ -139,6 +142,7 @@ def airflow_status(run_dir: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Compressible airflow (start)", read_only_hint=False, destructive_hint=False))
+@recorded
 def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_deg: float = 0, beta_deg: float = 0,
                          forward: list[float] | None = None, up: list[float] | None = None,
                          leave_out: list[str] | None = None, mesh: str = "normal", airflow_run: str = "",
@@ -160,6 +164,7 @@ def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Compressible airflow (status and result)", read_only_hint=True))
+@recorded
 def airflow_compressible_status(run_dir: str) -> dict:
     """How far a compressible airflow run has got (stage, iteration, drag coefficient so far), then its result: drag
     (pressure from SU2 plus the friction estimate), lift, side force, CdA, moments about the centre of mass, each
@@ -169,6 +174,7 @@ def airflow_compressible_status(run_dir: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flight control margins", read_only_hint=True))
+@recorded
 def flight_margins(design_path: str, assembly_dir: str = "", params_path: str = "", flight: dict | None = None) -> dict:
     """A multirotor's rate loops as ArduPilot flies them, after assemble_in_blender: mass, centre of mass and inertia
     from the placed parts, each rotor's roll, pitch and yaw factor, its hover thrust and throttle, and per axis the
@@ -183,6 +189,7 @@ def flight_margins(design_path: str, assembly_dir: str = "", params_path: str = 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flight sim on ArduPilot (start)", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
+@recorded
 def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", flight: dict | None = None,
                wind_ms: float = 5, turbulence: str = "light", wind_from_deg: float = 0, cases: list[str] | None = None,
                lua: list[str] | None = None, hold_s: float = 60, throw_ms: float = 6, throw_deg: float = 45) -> dict:
@@ -205,6 +212,7 @@ def flight_sim(design_path: str, assembly_dir: str = "", params_path: str = "", 
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flight sim (status and result)", read_only_hint=True))
+@recorded
 def flight_sim_status(run_dir: str) -> dict:
     """How far a flight_sim or plane_sim run has got (building ArduPilot, or each case's sim time and mode), then its
     result: per case how far it wandered holding, tilt, throttle and time the motors spent pinned, speed into the wind,
@@ -215,6 +223,7 @@ def flight_sim_status(run_dir: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Fixed-wing stability and trim", read_only_hint=True, open_world_hint=True))
+@recorded
 def fixed_wing(design_path: str, assembly_dir: str = "", flight: dict | None = None, speeds_ms: list[float] | None = None) -> dict:
     """A plane's static margin, stall, trim (alpha, elevator, thrust) at each speed and its modes (short period,
     phugoid, dutch roll, roll, spiral) against MIL-F-8785C level 1, after assemble_in_blender: mass, centre of mass and
@@ -231,6 +240,7 @@ def fixed_wing(design_path: str, assembly_dir: str = "", flight: dict | None = N
 
 @mcp.tool(annotations=ToolAnnotations(title="Plane sim on ArduPlane (start)", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
+@recorded
 def plane_sim(design_path: str, assembly_dir: str = "", params_path: str = "", flight: dict | None = None,
               wind_ms: float = 5, turbulence: str = "light", wind_from_deg: float = 0, cases: list[str] | None = None,
               hold_s: float = 120, launch_ms: float = 0, launch_deg: float = 10) -> dict:
@@ -253,6 +263,7 @@ def plane_sim(design_path: str, assembly_dir: str = "", params_path: str = "", f
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Flutter of wings and tails", read_only_hint=True))
+@recorded
 def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float = 0, v_dive_ms: float = 0, rho: float = 1.225,
                   free: bool = False, assembly_dir: str = "") -> dict:
     """The flutter speed of each lifting surface in the design's flight block (fixed_wing's sections) that has a
@@ -271,6 +282,7 @@ def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float 
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Turbojet cycle and flame", read_only_hint=True, open_world_hint=True))
+@recorded
 def turbojet_cycle(design_path: str = "", engine: dict | None = None) -> dict:
     """A turbojet's cycle in pyCycle (NASA's, checked against NPSS) and its combustor in Cantera. The engine block (the
     design's "engine", or the engine argument over it): thrust_N and PR (the compressor's pressure ratio) at the design
@@ -286,6 +298,7 @@ def turbojet_cycle(design_path: str = "", engine: dict | None = None) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True))
+@recorded
 def heat_check(design_path: str, assembly_dir: str = "", phases: list[dict] | None = None) -> dict:
     """Every part's temperature over a mission, as a lumped heat network: each part with mass a node, the air in each
     enclosure (a part whose box holds others: a skin, a case) a node, joined by the held_by joints (W_K, or by how:
@@ -299,6 +312,7 @@ def heat_check(design_path: str, assembly_dir: str = "", phases: list[dict] | No
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Battery cells in the cold", read_only_hint=True, open_world_hint=True))
+@recorded
 def battery_cells(design_path: str, profile: list[list[float]] | None = None, ambient_c: list[float] | None = None,
                   required_min: float = 0) -> dict:
     """The design's pack (flight.pack: series, parallel, capacity_mah a cell, cell li-ion|lipo|lihv; cutoff_v, charge)
@@ -315,6 +329,7 @@ def battery_cells(design_path: str, profile: list[list[float]] | None = None, am
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Field at the compass", read_only_hint=True, open_world_hint=True))
+@recorded
 def compass_field(design_path: str, earth_ut: float = 50, inclination_deg: float = 67) -> dict:
     """The magnetic field at each compass (a device with compass: true and its at, mm) from the design's magnets, steel
     and currents, as vectors with Magpylib: magnets by their real shape (part.magnet {shape disc|block|ring, dim_mm,
@@ -328,6 +343,7 @@ def compass_field(design_path: str, earth_ut: float = 50, inclination_deg: float
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor dynamics on its bearings", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
+@recorded
 def rotor_dynamics(design_path: str, rotor: dict | None = None, speeds_rpm: list[float] | None = None, plot: str = "") -> dict:
     """Critical speeds of a spinning shaft on its bearings, in ROSS (Petrobras, Apache-2.0): a turbojet's spool, a motor
     shaft, a long prop shaft. Reads the design's rotor block, or rotor: shaft [{L_mm, od_mm, id_mm, material (a name
@@ -346,6 +362,7 @@ def rotor_dynamics(design_path: str, rotor: dict | None = None, speeds_rpm: list
 
 @mcp.tool(annotations=ToolAnnotations(title="Antennas in the body (start)", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
+@recorded
 def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: float = 1e4, cores: int = 0, where: str = "") -> dict:
     """Start an antenna run in openEMS (FDTD): each radio part's antenna block {freq_MHz, at [x, y, z] mm (its pos
     if not given), axis x|y|z, length_mm (a half wave if not given)} becomes a wire dipole, run alone in free space and
@@ -360,6 +377,7 @@ def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: fl
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Antennas (status and result)", read_only_hint=True))
+@recorded
 def antenna_status(run_dir: str) -> dict:
     """How far an antenna run has got, then per antenna, free space against installed: resonance, match (S11, input
     impedance), radiation efficiency, realised gain at the horizon (mean and its worst direction) and over the sky,
@@ -368,6 +386,7 @@ def antenna_status(run_dir: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))
+@recorded
 def rotor_hover(diameter_mm: float, stations: list[list[float]], blades: int = 2, airfoil: str = "sd7037",
                 thrust_g: float = 0, rpm: list[float] | None = None, rotors: int = 1, noise_at_m: list[float] | None = None,
                 transition: str = "rotor", observer_deg: float = 35, te_thickness_mm: float | None = None,
@@ -387,6 +406,7 @@ def rotor_hover(diameter_mm: float, stations: list[list[float]], blades: int = 2
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Ducted rotor in hover", read_only_hint=True, open_world_hint=True))
+@recorded
 def ducted_rotor(diameter_mm: float, stations: list[list[float]], duct: list[list[float]], hub: list[list[float]],
                  rotor_z_mm: float, blades: int = 2, airfoil: str = "sd7037", thrust_g: float = 0,
                  rpm: list[float] | None = None, transition: str = "rotor") -> dict:
@@ -404,6 +424,7 @@ def ducted_rotor(diameter_mm: float, stations: list[list[float]], duct: list[lis
 
 
 @mcp.tool(annotations=ToolAnnotations(title="A part's faces", read_only_hint=True, open_world_hint=True))
+@recorded
 def part_faces(step: str) -> dict:
     """The faces of a part's or an assembly's STEP file, for picking where stress_and_modes holds and loads it: each
     face's id, solid, kind (plane, cylinder...), area, centre, and a plane's outward normal or a cylinder's radius and
@@ -412,6 +433,7 @@ def part_faces(step: str) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Stress and vibration modes", read_only_hint=True, open_world_hint=True))
+@recorded
 def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] | None = None,
                      loads: list[dict] | None = None, accel_g: list[float] | None = None, masses: list[dict] | None = None,
                      modes: int = 6, mesh_mm: float | None = None, mesh_check: bool = True,
@@ -445,6 +467,7 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Vibration against the rotors", read_only_hint=False, open_world_hint=False))
+@recorded
 def vibration_check(modes: list[float | dict], hover_rpm: float, full_rpm: float | None = None, blades: int = 2,
                     pole_pairs: int | None = None, rotors: list[dict] | None = None, motor: dict | None = None,
                     hover_shaft_W: float | None = None, plot: str | None = None) -> dict:
@@ -469,28 +492,27 @@ def screen_makers(design_path: str, refresh: bool = False) -> dict:
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Assemble in Blender", read_only_hint=False, destructive_hint=False))
-def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True) -> dict:
+@recorded
+def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True, where: str = "") -> dict:
     """Build the design in Blender one part at a time, in the order the parts are listed, and report what floats,
     what passes through something else, and which bonds do not meet. Renders grey pictures (outside, inside, exploded)
-    with faults in red. Look at the pictures before showing the design to anyone. Needs Blender installed."""
-    blender = find_blender()
-    if not blender:
-        return dict(error="Blender was not found. Install it from blender.org, or set SCOTTY_BLENDER to its path.")
+    with faults in red. Look at the pictures before showing the design to anyone. Blender runs headless: this
+    computer's (or its portable Linux build, SCOTTY_BLENDER), or a rented machine at Highland when the user's settings
+    say so or there is no Blender here (where: auto, local or rented; billed from the simulation credit). A rented run
+    returns a run_dir: poll assemble_status until it gives the report."""
     design = Path(design_path).resolve()
-    out = Path(out_dir).resolve() if out_dir else design.parent / "assembly"
-    cmd = [blender, "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(SCRIPT), "--",
-           str(design), str(out)]
-    result = out / "assembly.json"
-    result.unlink(missing_ok=True)                     # a crash must not hand back the last run's answer
-    r = subprocess.run(cmd + ([] if render else ["--no-render"]), capture_output=True, text=True, timeout=1800)
-    if r.returncode or not result.exists():
-        return dict(error="Blender did not finish", log=(r.stdout + r.stderr)[-2000:])
-    res = json.loads(result.read_text())
-    res["images"] = [str(out / i) for i in res["images"]]
-    return res
+    return assemble.start(design, Path(out_dir).resolve() if out_dir else design.parent / "assembly", render, where)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Assembly (status and result)", read_only_hint=True))
+@recorded
+def assemble_status(run_dir: str) -> dict:
+    """How far a rented assembly has got, then its report; assembly.json is written in run_dir for the sims."""
+    return assemble.status(run_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Check machined parts", read_only_hint=True))
+@recorded
 def check_machining(path: str, material: str = "") -> dict:
     """Check machined parts as a machinist does before cutting: thin walls, hole depth, faces a cutter can't reach and
     how many setups, sharp inside corners, tapped holes, the stock it's cut from. path: a design.json (every made part
@@ -616,6 +638,10 @@ def read_paper(paper: str, section: str = "") -> dict:
 
 
 def main():
+    import sys
+    if sys.argv[1:2] == ["prefetch"]:
+        from .offline import prefetch
+        sys.exit(prefetch(sys.argv[2:]))
     mcp.run()
 
 

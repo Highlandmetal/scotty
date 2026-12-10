@@ -197,6 +197,8 @@ def ccx_program() -> str:
     def find():
         return next((str(p) for p in (CCX_ENV / "bin" / "ccx", CCX_ENV / "Library" / "bin" / "ccx.exe",
                                       CCX_ENV / "bin" / "ccx.exe") if p.is_file()), None)
+    if not find() and os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
+        done({"error": "CalculiX is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)"})
     if not find():
         import asyncio
         from rattler import VirtualPackage, install, solve
@@ -323,6 +325,9 @@ def read_modes(path, total):
 
 def main():
     import tempfile
+
+    if sys.argv[1:] == ["fetch"]:                      # scotty prefetch
+        done({"ccx": ccx_program()})
 
     import gmsh
     import numpy as np

@@ -180,6 +180,8 @@ def opencourant():
     if not arch:
         raise RuntimeError("OpenCourant runs here on x86-64 Linux only")
     ex = OC_DIR / "exec"
+    if not (ex / f"starter_{arch}_gf").is_file() and os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
+        raise RuntimeError("OpenCourant is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)")
     if not (ex / f"starter_{arch}_gf").is_file():
         import hashlib
         import io

@@ -19,6 +19,12 @@ It runs on your own machine. Your design files never leave it.
   that float, pass through each other, or do not meet the part that holds them; parts that cannot get in the way they
   come; leads drawn through parts or too near hot ones; screws that miss (one drawn without threads may sit a thread's
   depth, 0.4 mm, off its hole); the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
+  Blender runs headless: yours, its portable Linux build (`scotty prefetch blender`), or a rented machine at Highland
+  if you'd rather not install it (your dashboard settings; it costs compute from your credit; `assemble_status`).
+- **Run records**: every engineering tool writes a record beside its result: the request, the sha256 of every input
+  file and of Scotty's own code, every solver version, the machine, and the result. For a firm's quality records.
+- **Offline**: `scotty prefetch` fetches every solver once; `SCOTTY_OFFLINE=1` then refuses every network call. For
+  work that can't leave the building: [docs/offline.md](docs/offline.md).
 - **Drop estimate** (`drop_estimate`): the assembled design dropped on its 26 faces, edges and corners as a rigid body:
   peak forces, each part's peak g, and the safety factor of every joint that gives its strength.
 - **Drop study** (`drop_study`): the same drops run in time with [MuJoCo](https://mujoco.org) (Apache-2.0, fetched by
@@ -205,7 +211,8 @@ uv run --project /path/to/this/repo scotty
 
 The skills are plain `SKILL.md` folders under `skills/`; copy them to wherever your tool reads skills from.
 
-If Blender is not found, set `SCOTTY_BLENDER` to the full path of the Blender program.
+If Blender is not found, set `SCOTTY_BLENDER` to the full path of the Blender program, or set where `assemble` runs
+to rented in your Highland dashboard. For a machine with no internet, see [docs/offline.md](docs/offline.md).
 
 On Linux, the stress and compressible airflow tools' mesher (gmsh) needs a few system libraries: `sudo apt-get install libglu1-mesa libxcursor1
 libxft2 libxinerama1 libgl1`.
@@ -236,7 +243,11 @@ uv run python -m scotty.checks design.json
   paper from arXiv, Europe PMC or the site holding its free copy. `SCOTTY_CONTACT_EMAIL`, if you set it, goes only to
   OpenAlex and Unpaywall, as they ask. Nothing goes to Highland. A paper's text is kept in your temp folder so reading
   another section of it doesn't fetch it again.
-- The tools read the design file you point them at and write pictures next to it.
+- The tools read the design file you point them at and write pictures next to it, and a run record in `records/`
+  beside it (or in `SCOTTY_RECORDS`).
+- A run on a rented machine (airflow, compressible airflow, antennas, assembly: when your settings say rented, or auto
+  and this computer can't) uploads that run's case to Highland: the design file and the meshes it names. Set a kind to
+  local and nothing of it leaves your computer. `SCOTTY_OFFLINE=1` stops every upload.
 
 ## Contributing
 

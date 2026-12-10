@@ -265,6 +265,8 @@ def build(run, uv, vehicle="copter"):
     ~/.cache/scotty/ardupilot): on Linux x86-64 ArduPilot's own build of AP_TAG, elsewhere (or if that fails) a clone at
     AP_TAG built here."""
     tree = Path(os.environ.get("SCOTTY_ARDUPILOT") or built() or CACHE / "ardupilot")    # a plane joins the copter's tree
+    if os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0") and not (tree / "build" / "sitl" / "bin" / f"ardu{vehicle}").is_file():
+        raise RuntimeError("ArduPilot is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)")
     with open(run / "build.log", "w") as log:
         def sh(*cmd, cwd=None, check=True):
             log.write("$ " + " ".join(map(str, cmd)) + "\n")

@@ -11,7 +11,7 @@ the proof that the numbers are right, support, and tools built for them.
 | Their parts are STEP files from CATIA, NX, SolidWorks | `import_step`: a STEP assembly becomes a design file plus meshes | Started |
 | Controlled data can't leave the building (ITAR, Controlled Goods, nuclear export rules) | Offline mode: fetch every solver once, then a switch that refuses any network call | Started |
 | Results need to be evidence | A run record beside every result: inputs, file hashes, Scotty and solver versions, settings | Started |
-| Company IT won't install Blender | Blender stays: it runs headless on a virtual machine. Hosted users: ours (a rented `assemble` job). Controlled work: the customer's own VM, with Blender's portable Linux build in the offline bundle | Started |
+| Company IT won't install Blender | Blender stays, headless. A dashboard setting (where `assemble` runs: auto, local, rented) sends it to Highland's rented machine when they don't want to install it; that costs compute from their credit. Controlled work: the customer's own VM, with Blender's portable Linux build in the offline bundle | Started |
 | Nuclear needs neutronics, thermal-hydraulics, shielding, seismic | OpenMC and friends, only after one or two nuclear firms say they would pay | Waiting on buyer calls |
 
 ## Phases

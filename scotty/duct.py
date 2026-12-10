@@ -70,6 +70,9 @@ def main():
     juliapkg.resolve()
     from juliacall import Main as jl
     jl.seval("using DuctAPE")
+    if sys.argv[1:] == ["fetch"]:                      # scotty prefetch
+        print("{}")
+        return
 
     s = json.load(sys.stdin)
     R, B = s["diameter_mm"] / 2000, int(s.get("blades", 2))

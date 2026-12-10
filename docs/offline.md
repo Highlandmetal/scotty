@@ -1,0 +1,50 @@
+# Running Scotty offline
+
+For work that can't leave the building (ITAR, Controlled Goods, nuclear export rules). The real guarantee is the network:
+run Scotty on a machine or VM with no route out. Scotty's offline switch makes sure it never tries to reach anything,
+and tells you what is missing instead of hanging.
+
+## 1. Fetch everything once, on a connected machine
+
+Use the same operating system and CPU as the offline machine (for example x86-64 Ubuntu 24.04).
+
+```sh
+git clone https://github.com/Highlandmetal/scotty && cd scotty
+uv run scotty prefetch            # everything; or name steps: uv run scotty prefetch uv calculix su2 blender
+uv run scotty prefetch --list     # what each step fetches
+```
+
+It prints a line per step and, at the end, the folders to copy. Usually:
+
+| Folder | What is in it |
+|---|---|
+| `~/.cache/scotty` | CalculiX, SU2, Julia and DuctAPE, ArduPilot, OpenCourant, the OpenCascade reader and the CAD converters' kernels, Blender's portable build |
+| uv's cache (`uv cache dir`) and Pythons (`uv python dir`) | gmsh, MuJoCo, PyBaMM, pyCycle, ROSS, Magpylib, NeuralFoil, JSBSim, pymavlink |
+| `~/opt/openEMS` | openEMS, if you use antenna checks |
+
+OpenFOAM (airflow) is your own install: install its package on the offline machine from your internal mirror.
+
+## 2. Copy and switch it on
+
+Copy the Scotty folder and those folders to the same paths on the offline machine, then run Scotty with
+`SCOTTY_OFFLINE=1` in its environment (in your MCP client's server settings, or the shell that starts it).
+
+With the switch on:
+- Scotty opens no connection off the machine, and looks up no names (only localhost, which the flight sims use).
+- uv, npm and Julia run in their own offline modes.
+- A tool whose solver was not fetched answers with what is missing and how to fetch it.
+- Tools that need Highland or the internet (prices, quotes, shop finder, paper search) answer with an error.
+
+## Blender
+
+Blender stays required for assembly checks and pictures and runs headless. Offline, use your own Blender install
+(`SCOTTY_BLENDER=/path/to/blender`) or the portable Linux build that `scotty prefetch blender` fetched. Mesa's GL
+libraries draw the pictures without a GPU (Ubuntu: `libegl-mesa0 libgl1-mesa-dri libglu1-mesa libxkbcommon0 libsm6
+libxi6 libxxf86vm1`).
+
+## Run records
+
+Every engineering tool writes a run record beside its result (`records/` next to the design, or `SCOTTY_RECORDS` for
+one central folder). It holds the request, the sha256 of every input file and of Scotty's own code, every solver
+version Scotty pins, the machine, whether it ran offline, and the result. Keep them with the design's quality records.
+Results support an engineer's decision; they do not replace one.

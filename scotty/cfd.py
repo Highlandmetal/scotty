@@ -248,7 +248,7 @@ def busy_cores(n):
     return os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
 
 
-def send_out(run, job, kind="airflow", name=None):
+def send_out(run, job, kind="airflow", name=None, cores=32, ram_gb=64):
     """The case to Highland, and a rented machine for it (Highland bills the user's credit at cost + 40 %)."""
     import io
     import tarfile
@@ -263,7 +263,7 @@ def send_out(run, job, kind="airflow", name=None):
         j = site.call("POST", "/api/portal/sim-start", dict(kind=kind, name=name or Path(job["design"]).parent.name + f" {job['speed_ms']} m/s",
                                                              size=len(data)))
         site.put(j["upload"]["url"], j["upload"]["headers"], data)
-        g = site.call("POST", "/api/portal/sim-go", dict(id=j["id"], token=j["token"], cores=32, ram_gb=64))
+        g = site.call("POST", "/api/portal/sim-go", dict(id=j["id"], token=j["token"], cores=cores, ram_gb=ram_gb))
     except SiteError as e:
         return {"error": f"rented machine: {e}"}
     (run / "rented.json").write_text(json.dumps(dict(id=j["id"], cap_cents=j["cap_cents"])))

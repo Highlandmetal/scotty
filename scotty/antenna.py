@@ -65,6 +65,9 @@ def openems_python():
 
 def setup():
     """Builds openEMS from source at OPENEMS_REF into ~/opt/openEMS (installs its build tools with apt or brew)."""
+    if os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
+        print("openEMS is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)")
+        return 1
     if sys.platform == "win32":
         print(INSTALL)
         return 1
