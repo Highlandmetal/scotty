@@ -142,3 +142,25 @@ def test_a_crashed_worker_is_not_running():
     with pytest.raises(OSError):
         cfd.running(p.pid)
     cfd.running(os.getpid())                                              # this process is alive
+
+
+def test_a_settled_drag_stops_the_run_and_a_swinging_one_does_not():
+    rng = np.random.default_rng(0)
+    it = np.arange(400)
+    assert cfd.settled(10 + 5 * np.exp(-it / 40))                               # decayed to within 0.2 %
+    assert not cfd.settled(10 + 5 * np.exp(-it / 400))                          # still falling
+    assert not cfd.settled(10 + 0.5 * np.sin(it / 3) + 0.01 * rng.standard_normal(400))   # shedding: never settles
+    assert not cfd.settled(np.full(150, 10.0))                                  # too few iterations to say
+
+
+def test_y_plus_out_of_the_wall_treatments_range_is_a_finding():
+    """Spalding's wall function holds to a mean y+ of about 300; the transition model needs the wall resolved (y+ 1)."""
+    job = dict(axes=np.eye(3).tolist(), speed_ms=20, forward=[1, 0, 0], up=[0, 0, 1], right=[0, -1, 0], lo=[0, 0, 0],
+               hi=[0.1, 0.1, 0.1], moment_about_mm=[0, 0, 0], moment_about="given", run=".", started=time.time(),
+               boxes=dict(ball=[[0, 0, 0], [100, 100, 100]]))
+    run = lambda yp: dict(force=np.array([1.0, 0, 0]), moment=np.zeros(3), spread_pct=0.1, iterations=600, cells=1000,
+                          parts=[("ball", 1.0, 0)], y_plus=dict(min=1, max=2 * yp, average=yp))
+    codes = lambda j, yp: {f["code"] for f in cfd.report(j, run(yp), run(yp))["findings"]}
+    assert "y_plus_out_of_range" in codes(job, 400) and "y_plus_out_of_range" not in codes(job, 30)
+    assert "y_plus_out_of_range" in codes(dict(job, transition=True), 6)
+    assert 1e-5 < cfd.first_cell(20, 0.1) < 3e-5                               # y+ 1 on a 100 mm ball at 20 m/s
