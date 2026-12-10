@@ -150,7 +150,11 @@ elastic axis (1.044 m here), not the leading edge (1.11 m).
   boundary layer is laminar and separates early (near 80° from the nose) into a wide wake; a turbulent layer holds on
   past 100° and leaves a narrow wake, which is the supercritical sphere's flow (Cd about 0.1-0.2 above Re 4e5). So
   the tool is computing the wrong flow regime here, and a finer mesh moves it only slowly toward the right one.
-  Nothing in the tool sets transition; this is the known limit of fully turbulent steady RANS.
+  This is the known limit of fully turbulent steady RANS. 0.35 adds `transition: true` (the k-ω SST-LM transition
+  model) for smooth bodies; it has not been run on the sphere yet, so it is untested here.
+- **0.35 re-run, not yet comparable:** with the Spalding wall function and the unsteady (pimpleFoam) fallback, one
+  coarse-mesh sphere run settled to a 2.3 % drag spread at Cd 0.218 (26 min). The finest mesh has not been re-run, so
+  the table above keeps 0.34's numbers. Expect no better than −47 % without transition.
 - Where the edges fix the separation (a cube, a box, a plate, most drone frames and housings) the regime question
   does not arise, and the cube reads within 0.5 %. **Trust airflow for sharp-edged bluff bodies; for smooth round
   bodies (a ball, a canopy, a round fuselage at low Reynolds number) treat its drag as a lower bound** until a tunnel
