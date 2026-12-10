@@ -590,6 +590,26 @@ def vibration_check(modes: list[float | dict], hover_rpm: float, full_rpm: float
     return fea.campbell(modes, hover_rpm, full_rpm, blades, pole_pairs, rotors, motor, hover_shaft_W, plot)
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Fatigue life and safety factor", read_only_hint=True))
+@recorded
+def fatigue_check(parts: list[dict], spectrum: list[dict] | None = None, vibration: dict | str | None = None,
+                  reliability: float = 0.99, life_hours_required: float = 0) -> dict:
+    """Fatigue of each part under a steady (mean) and an alternating stress, the stress-life way of Shigley's
+    Mechanical Engineering Design (10th ed., ch. 6). parts: [{id, material (a name in materials.json, or {uts_MPa,
+    yield_MPa, endurance_MPa, endurance_cycles, kind: metal|plastic|composite}), alt and mean: MPa, a stress_and_modes
+    result or its run record's path (its peak von Mises away from the held faces; solid: which solid of an assembly),
+    alt_scale / mean_scale (a unit-load run times the real load), surface: polished, ground, machined (default),
+    cold-drawn, hot-rolled or as-forged, diameter_mm (rotating: true for a turning shaft) or section_mm [h, b] for the
+    size factor, loading: bending (default; von Mises from combined loads), axial or torsion, Kf (1 for an FEA peak),
+    hz (its cycles a second, for hours)}]. Gives the endurance limit with its Marin factors, the modified Goodman and (for
+    ductile metals) Gerber safety factors, Langer's first-cycle yield factor, the S-N line and the life in cycles.
+    spectrum: [{name, cycles, or hours with hz, or hours with order ("1P", "blade pass"...) and throttle hover|full
+    from vibration (vibration_check's result or record), alt_scale, mean_scale, parts: [ids] (all if left out)}]:
+    Miner's damage sum, the passes of the spectrum to a crack and its hours. life_hours_required flags a shorter life."""
+    from . import fatigue
+    return fatigue.check(parts, spectrum, vibration, reliability, life_hours_required)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Screen the makers", read_only_hint=True, open_world_hint=True))
 def screen_makers(design_path: str, refresh: bool = False) -> dict:
     """Screen every bought part's maker (and its maker_group: parent, brands) against the US, Canadian, EU and UK
