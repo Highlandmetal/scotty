@@ -547,7 +547,8 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
                      joints: list[dict] | None = None, fresh: bool = False) -> dict:
     """A part's or an assembly's stress, deflection and natural frequencies: gmsh meshes its STEP, CalculiX solves
     (linear elastic). material: a name in materials.json (6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, 17-4 PH H900,
-    carbon/epoxy quasi-iso, PLA, PETG, ASA, TPU 95A, PA12, PC), or {E_GPa, nu, density (kg/m3), yield_MPa}; for an assembly one for all, or a list with one a solid in part_faces' order. An assembly's solids are
+    carbon/epoxy quasi-iso, PLA, PETG, ASA, TPU 95A, PA12, PC), or {E_GPa, nu, density (kg/m3), yield_MPa}; for an
+    assembly one for all, or a list with one a solid in part_faces' order. An assembly's solids are
     bonded where they touch, except where a bolt clamps them: there they are in contact (no friction; they can open).
     joints: [{solids: [a, b], kind: bonded or contact}] to choose otherwise. bolts: [{at: a point on its axis at or near
     the head, axis: from the head toward the nut, size: M2-M10, grade: 8.8 (default), 10.9, 12.9, A2-70, A4-70 or
