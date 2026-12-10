@@ -36,8 +36,8 @@ def stations(table, d_mm):
 
 @needs_uv
 @pytest.mark.parametrize("name, table, d_mm, measured, ct_tol, cp_tol", [
-    ("APC 10x5", APC_10x5, 254, {3093: (0.0937, 0.0371), 5025: (0.0964, 0.0369), 6708: (0.0994, 0.0379)}, 0.06, 0.12),
-    ("DA4002 5x3.75", DA4002_5x375, 127, {3060: (0.1225, 0.0934), 4967: (0.1248, 0.0905), 6913: (0.1296, 0.0893)}, 0.14, 0.21),
+    ("APC 10x5", APC_10x5, 254, {3093: (0.0937, 0.0371), 5025: (0.0964, 0.0369), 6708: (0.0994, 0.0379)}, 0.10, 0.06),     # swirl: thrust
+    ("DA4002 5x3.75", DA4002_5x375, 127, {3060: (0.1225, 0.0934), 4967: (0.1248, 0.0905), 6913: (0.1296, 0.0893)}, 0.24, 0.09),  # low, power close
 ])
 def test_static_thrust_and_power_against_measured_props(name, table, d_mm, measured, ct_tol, cp_tol):
     r = server.rotor_hover(d_mm, stations(table, d_mm), blades=2, airfoil="clarky", rpm=list(measured))

@@ -41,9 +41,9 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.5, 2°, CL | 0.2864 | 0.2756 | -3.8 % (-3.9 to +3.4 % across meshes) | benchmark |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.8, 1.25°, CL / CD | 0.3529 / 0.02275 | 0.3823 / 0.02422 | **+8.3 %** / +6.5 % | benchmark |
-| rotor_hover | APC 10x5, CT (3 rpm) | 0.094-0.099 | | -1.7 to +3.2 % | validation |
-| rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | **-5.4 to -9.2 %** | validation |
-| rotor_hover | DA4002 5x3.75, CT / CP (3 rpm) | | | CT -11.7 to +2.2 %, **CP -17.6 to -18.5 %** | validation |
+| rotor_hover | APC 10x5, CT (3 rpm) | 0.094-0.099 | | **-9.3 to -3.0 %** (was -1.7 to +3.2 %) | validation |
+| rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | -4.8 to +4.6 % (was -5.4 to -9.2 %; fitted here) | calibration |
+| rotor_hover | DA4002 5x3.75, CT / CP (3 rpm), held out | | | **CT -23.4 to -9.0 %** (was -11.7 to +2.2 %), CP -8.0 to -2.4 % (was -17.6 to -18.5 %) | validation |
 | rotor_hover (noise) | BPM airfoil self-noise, 3 figures | measured spectra | | within 0.95 dB | validation |
 | ducted_rotor | Blades' share of thrust | 0.468 | 0.470 | +0.4 % | verification (ideal theory) |
 | rotor_dynamics | Jeffcott critical speed | 2374 rpm | 2370 rpm | -0.2 % | verification |
@@ -191,23 +191,32 @@ builds, because the tool's entry point meshes 3D bodies only. The airfoil has th
 
 ## rotor_hover (blade-element momentum on NeuralFoil polars; BPM broadband noise)
 
+Re-run 10 Dec 2026 with swirl (the tangential induction), Prandtl's hub loss, Prandtl-Glauert on each element's lift,
+and NeuralFoil's profile drag x 1.6, that factor fitted to the APC 10x5's three measured powers (so its CP row is a
+calibration, not a test); the DA4002 was held out of the fit. Before: thrust within 4 % on the APC, power 5-18 % low.
+
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| APC Thin Electric 10x5, static, 3093 / 5025 / 6708 rpm: CT | UIUC Propeller Data Site (Brandt & Selig, AIAA 2011-1255), apce_10x5 geometry and static_pg0819 | 0.0937 / 0.0964 / 0.0994 | 0.0921 / 0.0995 / 0.1021 | -1.7 / +3.2 / +2.7 % | the measured stations, the model's own elements | 4 s (all) | `uv run python evals/validation/rotor_hover.py` |
-| same: CP | same | 0.0371 / 0.0369 / 0.0379 | 0.0351 / 0.0346 / 0.0344 | **-5.4 / -6.2 / -9.2 %** | | | |
-| DA4002 5x3.75 (printed), 3060 / 4967 / 6913 rpm: CT | UIUC, volume 2, da4002_5x3.75 geometry and static_1121md | 0.1225 / 0.1248 / 0.1296 | 0.1082 / 0.1198 / 0.1324 | -11.7 / -4.0 / +2.2 % | | | |
-| same: CP | same | 0.0934 / 0.0905 / 0.0893 | 0.0761 / 0.0745 / 0.0736 | **-18.5 / -17.7 / -17.6 %** | | | |
+| APC Thin Electric 10x5, static, 3093 / 5025 / 6708 rpm: CT | UIUC Propeller Data Site (Brandt & Selig, AIAA 2011-1255), apce_10x5 geometry and static_pg0819 | 0.0937 / 0.0964 / 0.0994 | | -9.3 / -3.3 / -3.0 % (was -1.7 / +3.2 / +2.7 %) | the measured stations, the model's own elements | 4 s (all) | `uv run python evals/validation/rotor_hover.py` |
+| same: CP (the drag factor is fitted to these) | same | 0.0371 / 0.0369 / 0.0379 | | +4.6 / -0.5 / -4.8 % (was -5.4 / -6.2 / -9.2 %) | | | |
+| DA4002 5x3.75 (printed), 3060 / 4967 / 6913 rpm: CT, held out | UIUC, volume 2, da4002_5x3.75 geometry and static_1121md | 0.1225 / 0.1248 / 0.1296 | | **-23.4 / -15.9 / -9.0 %** (was -11.7 / -4.0 / +2.2 %) | | | |
+| same: CP, held out | same | 0.0934 / 0.0905 / 0.0893 | | -2.4 / -4.3 / -8.0 % (was -18.5 / -17.7 / -17.6 %) | | | |
 | BPM airfoil self-noise, figures 12a (tripped), 45a and 54a (untripped): largest deviation over each figure's 1/3-octave points | Brooks, Pope & Marcolini, NASA RP-1218, 1989, as digitized in AcousticAnalogies.jl's test data | measured spectra | 0.52, 0.95, 0.94 dB | | | | |
 
 ### Where it is off and why
 
-- **Power reads low: 5-9 % on the APC, 18 % on the printed DA4002.** Neither prop states its airfoil, so Clark-Y is
-  assumed; a printed blade's rough surface, thick trailing edge and real section raise its drag well above a smooth
-  Clark-Y's. Blade-element momentum also leaves out the hub, the root's 3D flow and swirl losses past the simple
-  tip-loss factor. Size the motor and pack on power with at least a 10 % allowance, 20 % for a printed prop, or from
-  a bench test.
-- Thrust is within 4 % on the APC; the DA4002 at its lowest rpm (Re about 30,000 at the blade) reads 12 % low, where
-  the polars are least certain.
+- **Power is now close (within 5 % on the APC it was fitted to, 2-8 % low on the held-out printed prop), but thrust
+  got worse: 3-9 % low on the APC, 9-23 % low on the DA4002.** Swirl is real and takes 5-8 % off the thrust at a
+  given rpm, mostly on the inner blade, where the sections run at 15-20° and stall in these polars. Real rotating
+  blades hold their lift well past that (stall delay from rotation), which the model does not have; that is the most
+  likely reason the measured thrust is higher. The error is on the safe side for sizing: the model needs more rpm
+  and so more power for a given thrust. Without swirl the thrust matched better (within 4 % on the APC) but for a
+  reason the physics does not support; it was kept out.
+- The drag factor (1.6) stands for what a smooth Clark-Y at these Reynolds numbers leaves out: the real, unstated
+  airfoils, surface roughness and thick trailing edges. It rests on one prop; two props are all the measured
+  geometry in the repository. UIUC's site has many more (free with a citation), not fetched here.
+- Hub loss changed the answer by under 0.2 %; Prandtl-Glauert added about 1 % to thrust at these tip Mach numbers
+  (0.12-0.26).
 - The noise model matches the measured airfoil spectra within 1 dB. It is an isolated rotor's noise: tones from an arm,
   a duct or another rotor, often louder on a small drone, are not modelled.
 
