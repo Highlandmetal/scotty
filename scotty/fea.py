@@ -125,7 +125,7 @@ def campbell(modes, hover_rpm, full_rpm=None, blades=2, pole_pairs=None, rotors=
                                        hover_shaft_W)
         notes.append(f"est: full throttle {full_rpm:.0f} rpm at {amps:.1f} A a motor, from the motor's KV, Rm and I0 and "
                      "the prop's torque scaled from hover; volts should be the pack's under load (about 3.5-3.7 V a cell, "
-                     "est). rotor_hover reads power low, so this reads a few % high: measure it with a tachometer")
+                     "est). rotor_hover's power is within -10 to +20 % on measured props, which moves this a few %: measure it with a tachometer")
     hz = np.array([float(m["hz"] if isinstance(m, dict) else m) for m in modes])
     rpms = np.linspace(0, full_rpm, 241)
     spin = bool(rotors) and all(isinstance(m, dict) and "tilt" in m for m in modes)
