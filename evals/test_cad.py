@@ -152,3 +152,14 @@ def test_no_writes_outside_the_output_folder(tmp_path):
     r = server.build_cad(script(tmp_path, "open('note.txt', 'w').write('x')\nfrom build123d import Box\n"
                                           "parts = {'b': Box(1, 2, 3)}\n"), str(tmp_path / "out"))
     assert "error" not in r and (tmp_path / "out" / "note.txt").exists()
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec is macOS's")
+def test_the_script_cannot_read_scottys_sign_in(tmp_path, monkeypatch):
+    from scotty import highland
+    monkeypatch.setattr(highland, "CONFIG", tmp_path / "config")
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "highland-token.json").write_text("secret")
+    r = server.build_cad(script(tmp_path, f"print(open({str(tmp_path / 'config' / 'highland-token.json')!r}).read())\n"),
+                         str(tmp_path / "out"))
+    assert "PermissionError" in r["error"] and "secret" not in json.dumps(r)
