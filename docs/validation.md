@@ -1,6 +1,6 @@
 # Validation
 
-Written 9 Dec 2026. Every number here comes from a script in `evals/validation/` that builds a public benchmark's
+Written 9 Dec 2026; every tool covered 11 Dec 2026. Every number here comes from a script in `evals/validation/` that builds a public benchmark's
 geometry itself, runs the Scotty tool through its normal entry point, and writes what it got to
 `evals/validation/results/<case>.json` beside the published value. Nothing was tuned to hit a published number: where
 Scotty is off, the error is reported with its likely cause.
@@ -62,10 +62,20 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | antenna_check | Half-wave dipole, input resistance | 73.1 Ω | 75.6-77.4 Ω | +3.4 to +5.9 % | verification |
 | fatigue_check | Shigley 10th ed. Ex. 6-2, 6-3, 6-4, 6-10: S-N line, life, Marin factors, Gerber and Langer factors (13 values) | the book's answers (unverified) | | within 0.2 % | textbook |
 | fatigue_check | Miner's sum, two blocks on Ex. 6-2's line | 0.51145 (by hand) | 0.51152 | +0.01 % | verification |
+| run_spice | RC, series RLC, Sallen-Key, diode, RMS: 7 values (new 11 Dec) | closed forms | | within 0.04 % | verification |
+| check_board | Raspberry Pi HAT outline with KiCad library parts: top-side fill | 11.71 % | 11.8 % | +0.7 % (its rounding; was **+9.3 %** with a part turned 45°) | verification |
+| drop_estimate | Flat and edge hits, a part's peak g (3) | closed forms | | within 0.03 % | verification |
+| drop_estimate | Edge hit sliding with friction 0.3 (drop_study's case) | 3816 N | 3269 N | **-14.4 %** (no friction in the estimate) | verification |
+| robot_check | Two-link arm: holding, peak and RMS torque, speed, reach (9 values) | Spong's closed form | | within 0.03 % | verification |
+| check_machining | Walls, holes, stock removed (11 values) | the drawn sizes | | exact (stock removed -0.4 %: whole %) | verification |
+| check_machining | Inside corners a round cutter cannot make | 4 / 0 | 4 / 0 | exact (read 8 / 4 **until 11 Dec**) | verification |
+| build_cad, part_faces, import_step, make_drawing | A flanged tube: volume, mass, faces, sizes, ISO 2768 tolerances (12 values) | closed forms, ISO 2768 | | exact (part_faces' cylinders were **wrong until 11 Dec**) | verification |
+| toolpaths | Test block: holes found, drill depth, fillet clearance, cut back in a z-map | the drawn part | | within 0.007 mm; worst stock left 0.018 mm | verification |
 
 Bold: an error an engineer must allow for. Each is explained in its section.
 
-Not yet validated, with the reason, is [at the end](#not-yet-validated).
+Not yet validated, with the reason, is [at the end](#not-yet-validated). Tools that do not calculate anything physical
+are listed [after it](#tools-that-do-not-calculate), each with what it does.
 
 ---
 
@@ -559,6 +569,160 @@ Inputs in kpsi are turned to MPa and the answers back.
   life, the Marin factors are fitted to steel (applied to aluminium and titanium as is usual), and the plastics' and
   composites' endurance limits are estimates unless the user gives a measured one. A fatigue test on the part settles it.
 
+## run_spice (ngspice 47, batch mode)
+
+New 11 Dec 2026. Each circuit's number comes back through the tool's own reading of ngspice's `.meas` lines.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| 1 k, 1 µF, 1 V step: voltage at one time constant; time to half | 1 - 1/e; τ ln 2 | 0.632121 V; 0.693148 ms | 0.632121 V; 0.693148 ms | 0.0 / 0.0 % | ngspice's own time step | 0.6 s (all) | `uv run python evals/validation/spice.py` |
+| Series RLC, 10 Ω, 1 mH, 1 µF (ζ 0.158), step: overshoot; first time through the final value | exp(-πζ/√(1-ζ²)); (π - atan(√(1-ζ²)/ζ))/ω_d (Ogata, Modern Control Engineering, 5th ed. 2010, sec. 5-3) | 0.604679; 55.391 µs | 0.60468; 55.391 µs | 0.0 / 0.0 % | | | |
+| Unity-gain Sallen-Key low-pass, 10 k, 10 k, 20 n, 10 n (Butterworth): -3 dB frequency | 1/(2π√(R1R2C1C2)) (Sallen & Key, IRE Trans. Circuit Theory 2(1), 1955) | 1125.40 Hz | 1125.39 Hz | -0.0 % | 2000 points a decade | | |
+| Diode at 10 mA, IS 2.52 nA, N 1.752, 27 °C | Shockley, N Vt ln(I/IS + 1) | 0.688514 V | 0.688774 V | +0.04 % | | | |
+| 1 V, 1 kHz sine over ten cycles: RMS | 1/√2 | 0.707107 V | 0.707107 V | 0.0 % | | | |
+
+### Where it is off and why
+
+- **The diode reads 0.26 mV high** at the middle point of a .dc sweep (9, 10, 11 mA), while the two ends are within
+  10 µV and the same diode in an .op reads exact. ngspice stops its Newton iterations at RELTOL 1e-3 (0.1 %), so a
+  sweep point can sit anywhere inside that band. Tighten `.options reltol` when a fraction of a millivolt matters.
+- **Two traps found while building the cases**, now in the tool's description so the agent writes netlists that avoid
+  them: in an `.ac` `.meas`, a bare `v(out)` is the real part, not the magnitude (the Sallen-Key read 561.6 Hz,
+  half the right answer, that way), and `vdb()` or `vm()` there needs a `.save all` line or ngspice 47 runs no
+  `.ac` at all. There is no `.meas op`: sweep a `.dc` over the one point.
+- This checks ngspice and the tool's reading of it on circuits with exact answers. A real board's answer rests on the
+  part models (a maker's SPICE model, or one built from the data sheet); none is validated here against a measured
+  board.
+
+## check_board (courtyard fill from the .kicad_pcb)
+
+New 11 Dec 2026. A Raspberry Pi HAT outline (65 x 56.5 mm, 3 mm corner radius, four 2.75 mm mounting holes; Raspberry
+Pi's HAT+ specification, unverified here) holding KiCad 10.0.6 library footprints with their own courtyards: a 2 x 20
+pin header, a QFN-32 and two SOIC-8 (stepped courtyards, as KiCad's IPC-7351 generator draws them) on top, ten 0603
+resistors underneath.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| Board area | W H - (4 - π) r² | 3664.77 mm² | 3672.5 mm² | +0.21 % | | under 1 s | `uv run python evals/validation/board_fill.py` |
+| Top fill, parts square to the board | each courtyard's own polygon area (shoelace) over the board's | 11.71 % | 11.8 % | +0.7 % (0.09 points) | the tool gives 0.1 % | | |
+| Bottom fill | same | 1.18 % | 1.2 % | +1.8 % (0.02 points: its rounding) | | | |
+| Top fill, one SOIC-8 turned 45° | same (a turn does not change an area) | 11.71 % | 11.8 % (was 12.8 %) | +0.7 % (was **+9.3 %**) | | | |
+
+### Where it is off and why
+
+- **A part turned off the board's axes counted as its box on the board, until 11 Dec 2026.** The SOIC-8 turned 45°
+  added 1.1 points to the side's fill on its own (its courtyard's box on the board is twice its area). The tool
+  now takes each courtyard's box in the footprint's own frame, so a turn changes nothing.
+- What remains is the tool's stated shortcut: a courtyard's box, not its outline (a stepped SOIC-8 courtyard reads
+  3.7 % over its area), and the outline's box (the HAT's round corners: +0.2 %). They partly cancel; on this board
+  the fill is within 0.1 point. A notched or round board reads emptier than it is.
+- The 70 % "crowded" line is a rule of thumb, not a validated limit.
+
+## drop_estimate (one rigid body, one contact spring a hit)
+
+New 11 Dec 2026, on drop_study's own bodies so the two can be read side by side.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| 700 g box flat from 2 m, 2000 N/mm | v√(Km) (Goldsmith, Impact, 1960) | 7412 N | 7412 N | 0.0 % | closed form | 0.1 s (all) | `uv run python evals/validation/drop_estimate.py` |
+| 1 kg bar 200 x 20 x 20 mm on its end's lower edge at 45°, 600 N/mm, frictionless | v√(K m_eff), m_eff from the bar's inverse inertia at the contact (Stronge, Impact Mechanics, 2000) | 3269 N | 3269 N | 0.0 % | | | |
+| The bar's end, its hardest edge hit (+x -y) | F/m + α x r, α = I⁻¹(r x F) | 896.8 g | 897 g | +0.03 % | | | |
+| The 45° edge hit with friction 0.3, sliding through it (drop_study's case) | √(1 + µ²) v √(K / (W_nn - µ\|W_tn\|)) (Stronge) | 3816 N | 3269 N | **-14.4 %** | | | |
+
+### Where it is off and why
+
+- **It reads an edge or corner hit that slides 14 % low**: the estimate has no friction, by design. drop_study, which
+  has it, reads the same hit at 3795 N (-0.6 %). Use the estimate to choose which hits to run, not as the answer.
+- The contact stiffness (`requirements.drop.k_n_mm`) is still the big unknown: the defaults are the Scout's carbon box
+  on concrete and the tool says so. Rebounds, a second strike and the parts' own flex are not in it.
+
+## robot_check (MuJoCo inverse dynamics)
+
+New 11 Dec 2026.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| Two-link arm in a vertical plane (2 kg, 0.5 m and 1 kg, 0.4 m slender links), stretched level: shoulder and elbow holding torque | (m1 lc1 + m2 l1) g + m2 lc2 g; m2 lc2 g | 11.772 / 1.962 N m | 11.772 / 1.962 N m | 0.0 / 0.0 % | | 3.1 s | `uv run python evals/validation/robot_arm.py` |
+| Both joints moving at once, -30 → 60° and 90 → -45° in 0.8 s, still at both ends: peak torque | Spong, Hutchinson & Vidyasagar, Robot Modeling and Control (2006), sec. 7.4.2: inertia, Coriolis and gravity terms, on the same cubic | 15.220 / 2.087 N m | 15.22 / 2.087 N m | 0.0 / 0.0 % | the tool's 2000 samples; the reference 200,001 | | |
+| same: RMS torque | same | 10.715 / 1.483 N m | 10.716 / 1.483 N m | +0.01 / -0.03 % | | | |
+| same: peak speed | the cubic's 1.5 Δq / T | 2.945 / 4.418 rad/s | 2.945 / 4.418 rad/s | 0.0 / 0.0 % | | | |
+| Reach, shoulder to tool | l1 + l2 | 900 mm | 900 mm | 0.0 % | | | |
+
+### Where it is off and why
+
+- The dynamics are exact for the model given. What the model leaves out is what decides a real arm: no joint
+  friction, no gearbox efficiency or reflected rotor inertia, rigid links, and the masses and inertias as the MJCF or
+  URDF states them (a maker's URDF often has them rough). Allow a margin, or measure the current on a move.
+
+## check_machining (Highland's quote checks, run here)
+
+New 11 Dec 2026. Parts built with gmsh's OpenCascade kernel to known sizes: 40 x 30 x 20 mm cups (3 mm floor, walls
+0.5, 1 and 2 mm; pocket corners sharp and R3) and a block with blind Ø6 x 15 and Ø3 x 18 holes and a Ø4 hole through
+its 40 mm length.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| Thinnest wall, three cups | as drawn | 0.5 / 1 / 2 mm | 0.5 / 1 / 2 mm | 0.0 % | | 15 s (all) | `uv run python evals/validation/machining.py` |
+| Stock removed, 1 mm cup, from the 46 x 36 x 26 mm stock it picks | 1 - V_part / V_stock | 86.3 % | 86 % | -0.4 % (it gives whole %) | | | |
+| Each hole's diameter and depth (three holes) | as drawn | Ø3 x 18, Ø4 x 40, Ø6 x 15 | the same | 0.0 % | | | |
+| Deepest hole over its diameter | the through hole, 40 / 4 | 10 | 10 | 0.0 % | | | |
+| Inside corners a round cutter cannot make, sharp pocket / R3 pocket | the four vertical pocket corners / none | 4 / 0 | 4 / 0 | 0.0 % (8 / 4 before the 11 Dec fix) | | | |
+
+### Where it is off and why
+
+- **Until 11 Dec it counted a pocket's floor-to-wall edges as sharp inside corners** (8 / 4 here), so an R3 pocket
+  was told to "add a radius". A flat end mill coming in along either face's normal leaves such an edge sharp, so an
+  edge now counts only when a ray along each face's normal is blocked. Fixed on highlandmetal.ca's file first, copied
+  here identical. The casting check still counts every valley: sharp edges there crack the shell either way.
+- The sizes it reads (walls, holes, stock) are exact on these parts. Where its limits sit (0.8 mm walls, 6 x diameter
+  holes) is a shop's judgement, not checked here.
+
+## build_cad, part_faces, import_step, make_drawing (the geometry tools)
+
+New 11 Dec 2026. A flanged tube written in build123d: an 80 x 80 x 8 mm flange with four Ø6.6 holes on a 60 mm square,
+a tube 40 mm outside, 30 mm bore, 60 mm above it, the bore through both. Volume 80² x 8 - 4π 3.3² x 8 + π(20² - 15²) x
+60 - π 15² x 8.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| build_cad: volume; mass at 6061-T6's 2.70 g/cm³ | closed form; Aluminum Association, Aluminum Standards and Data | 77,437.07 mm³; 209.08 g | 77,437.07 mm³; 209.08 g | 0.0 / 0.0 % | OpenCascade's exact solid | 25 s (all) | `uv run python evals/validation/geometry.py` |
+| part_faces: the bore's radius and axis; the flange's top face; the underside's normal | closed form | 15 mm, z; 5006.52 mm²; -z | 15 mm, z; 5006.52 mm²; -z | 0.0 % | | | |
+| import_step: the STEP read back: volume and size | closed form | 77,437.07 mm³, 80 x 80 x 68 mm | the same | 0.0 % | | | |
+| make_drawing: overall sizes, hole callout | as drawn | 80, 68; 4× Ø6.6 THRU | the same | | | | |
+| make_drawing: hole pattern position; flatness on datum A | ISO 2768-1 class m, ±0.3 mm for 30-120 mm, so position Ø0.6; ISO 2768-2 class K, 0.2 mm for 30-100 mm | Ø0.6; 0.2 mm | Ø0.6; 0.2 mm | 0.0 % | | | |
+
+### Where it is off and why
+
+- **part_faces gave every cylinder a radius of infinity and a tangent for its axis, until 11 Dec 2026.** gmsh signs a
+  surface's principal curvatures, so for a cylinder the "largest" came back as 0 and 1/r as the smallest (negative).
+  The tool now takes the larger in size, and the axis from the other. Faces were picked by their ids, centres and
+  areas, which were right, so no stress result was wrong; an agent reading the radius to size a bolt would have been
+  misled. `evals/test_fea.py::test_part_faces_gives_a_holes_radius_and_axis` holds it.
+- The rest is exact: these tools read OpenCascade's own solid. The drawing's GD&T is a starting point an engineer
+  checks (its description says so); the tolerance values themselves follow ISO 2768.
+
+## toolpaths (3-axis CAM and a z-map cut of its own G-code)
+
+New 11 Dec 2026, on `evals/test_toolpaths.py`'s block (70 x 50 x 20 mm, R3 fillets on the top edges, a pocket with R4
+corners, five through holes and a blind Ø6 hole with a 140° drill point).
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| Holes it finds to drill | as drawn | Ø3, 4 x Ø5 through; Ø6 blind | the same | | | 39 s | `uv run python evals/validation/toolpaths.py` |
+| The blind hole's drilling depth, to the drill point's tip | 10 - 3/tan 70° above the base: -12.092 mm from the stock's top | -12.092 mm | -12.092 mm | 0.000 mm | | | |
+| The ball end mill's centre along the front R3 fillet: least distance from the fillet's axis | 3 + 3 mm, or it cuts into the fillet | 6.0 mm | 5.9932 mm | -0.007 mm (inside the 0.01 mm tolerance) | | | |
+| Its own G-code cut back in a z-map: gouges; stock left on the part, 99th percentile and worst cell | none; under the 0.01 mm tolerance | 0; 0.01 mm | 0; 0.0071 mm; 0.0179 mm | worst cell 0.008 mm over | 0.1 mm cells | | |
+| The z-map's sweep of a ball and a flat end mill along a sloped move | the tool placed point by point, 2001 places (`evals/test_toolpaths.py::test_sweep_matches_the_hand_answer`) | | | within 0.002 mm | 0.1 mm cells | | `uv run pytest -q evals/test_toolpaths.py -k sweep` |
+
+### Where it is off and why
+
+- On the drawn part it is true to 0.01 mm at the 99th percentile; the worst cell left 0.018 mm, 0.008 mm over
+  the tolerance. The check is of its own G-code against its own z-map; the z-map is checked
+  against the tool placed point by point.
+- **Not checked: cycle time (20.9 min for this block), speeds and feeds** (starting values from Harvey Tool's and
+  Haas's published guidelines), the machine's own acceleration and look-ahead. No measured run on a machine yet. The
+  vise and clamps are not modelled. Run it first above the part (a dry run), as the tool says.
+
 ---
 
 ## Not yet validated
@@ -573,13 +737,39 @@ Inputs in kpsi are turned to MPa and the answers back.
 | ducted_rotor against measurement | No public duct geometry with measured hover data found | A bench test of Highland's whoop duct |
 | turbojet_cycle against an engine | No public small-turbojet dataset with its maps | A hobby engine on a thrust stand |
 | heat_check, battery_cells against measurement | No measured case was run | A thermocouple on a hovering ESC; a discharge log at high C and in the cold |
-| check_design, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | |
+| check_design, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
+
+## Tools that do not calculate
+
+These give no number to validate: they report a run's progress, read or move data, or keep records. Each is tested for
+what it does by its cases in evals/. A status tool's accuracy is its tool's.
+
+| Tool | What it does | Accuracy |
+|---|---|---|
+| airflow_status | The progress and result of an airflow run | airflow's, [above](#airflow-openfoam-rans-k-ω-sst-snappyhexmesh) |
+| airflow_compressible_status | The progress and result of an airflow_compressible run | airflow_compressible's, [above](#airflow_compressible-su2-euler-on-gmsh-tetrahedra) |
+| antenna_status | The progress and result of an antenna_check run | antenna_check's, [above](#antenna_check-openems-fdtd) |
+| crush_status | The progress and result of a crush_check run | crush_check's: [not yet validated](#not-yet-validated) |
+| flight_sim_status | The progress and result of a flight_sim or plane_sim run | theirs: [not yet validated](#not-yet-validated) |
+| assemble_status | The progress and report of assemble_in_blender on Highland's computers | assemble_in_blender's: it places parts, it does not simulate |
+| board_from_kicad | Reads a KiCad schematic's connector pins and guesses each pin's kind from its net's name | A parser: tested on a made-up netlist (`evals/test_kicad.py`). The guessed kinds are guesses, and the tool says to check them |
+| show_model | Shows an STL, STEP or design in 3D in the chat | A viewer: its size and triangle count are read off the mesh |
+| fmea | A design FMEA: one row per finding and per part, severity, occurrence and detection, RPN = S x O x D | The scores are suggestions for an engineer to edit, not predictions |
+| requirements_report | Each requirement in design.json against the run record that proves it: pass, fail or unproven | Bookkeeping: it reports other tools' results, whose accuracy is theirs |
+| screen_makers | Screens every bought part's maker against the US, Canadian, EU and UK sanctions and export lists | A name match against the governments' lists: a hit needs reading, a miss is not a clearance |
+| log_test | Keeps a measurement against the run that predicted it; with three or more, later results carry measured / predicted and its band | Arithmetic on the user's own measurements: it is how a tool's error gets measured on real parts |
+| highland_price | The price highlandmetal.ca's quote page would show for machined parts, worked out here | A price, not a physical prediction; its design checks are check_machining's |
+| highland_send_quote | Sends priced parts to Highland for a machinist's firm price, after the user says yes | Moves files; nothing calculated |
+| add_shop_quote | Puts another shop's quote for a part on the parts list | Records the user's numbers |
+| find_shops | Machine shops near a place, from Google Maps | A search |
+| highland_sign_in, highland_sign_out, highland_account | Signing in and out of highlandmetal.ca; the account's simulation credit and settings | Account tools |
+| search_papers, find_open_pdf, read_paper | Finding papers (OpenAlex, Semantic Scholar), their free legal copies (Unpaywall) and their text | Search and reading: a paper's numbers are its authors' |
 
 ## Running it all
 
 Each script is standalone. pytest (testpaths = evals) collects only `test_*.py`, so none of these runs in the default
-suite or in CI. Total runtime of every case here, added up: 2 h 52 min of script time on the laptop (the OpenFOAM sphere 73 min,
-the NACA 0012 49 min, the SU2 sphere 40 min, everything else 10 min). The CFD cases overlapped, so the wall-clock time
+suite or in CI. Total runtime of every case here, added up: 2 h 54 min of script time on the laptop (the OpenFOAM sphere 73 min,
+the NACA 0012 49 min, the SU2 sphere 40 min, everything else 12 min). The CFD cases overlapped, so the wall-clock time
 was about 1 h 50 min, and their times are on a busy machine.
 
 ```sh

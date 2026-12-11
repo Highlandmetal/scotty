@@ -1,0 +1,36 @@
+{
+ "case": "board_fill",
+ "rows": [
+  {
+   "quantity": "board area, HAT outline (mm2)",
+   "published": 3664.77,
+   "scotty": 3672.5,
+   "error_pct": 0.21
+  },
+  {
+   "quantity": "top fill, parts square to the board (%)",
+   "published": 11.71,
+   "scotty": 11.8,
+   "error_pct": 0.74,
+   "difference_points": 0.09
+  },
+  {
+   "quantity": "bottom fill, parts square to the board (%)",
+   "published": 1.18,
+   "scotty": 1.2,
+   "error_pct": 1.76,
+   "difference_points": 0.02
+  },
+  {
+   "quantity": "top fill, one SOIC-8 turned 45 degrees (%)",
+   "published": 11.71,
+   "scotty": 11.8,
+   "error_pct": 0.74,
+   "difference_points": 0.09
+  }
+ ],
+ "runtime_s": 0.1,
+ "commit": "9066537",
+ "machine": "Darwin arm64",
+ "date": "2026-12-11"
+}

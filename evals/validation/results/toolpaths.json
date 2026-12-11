@@ -1,0 +1,102 @@
+{
+ "case": "toolpaths",
+ "rows": [
+  {
+   "quantity": "holes to drill (diameter, through)",
+   "published": [
+    [
+     3.0,
+     true
+    ],
+    [
+     5.0,
+     true
+    ],
+    [
+     5.0,
+     true
+    ],
+    [
+     5.0,
+     true
+    ],
+    [
+     5.0,
+     true
+    ],
+    [
+     6.0,
+     false
+    ]
+   ],
+   "scotty": [
+    [
+     3.0,
+     true
+    ],
+    [
+     5.0,
+     true
+    ],
+    [
+     5.0,
+     true
+    ],
+    [
+     5.0,
+     true
+    ],
+    [
+     5.0,
+     true
+    ],
+    [
+     6.0,
+     false
+    ]
+   ],
+   "difference_mm": null
+  },
+  {
+   "quantity": "blind \u00d86 hole: drilled to (mm, stock's top = 0)",
+   "published": -12.092,
+   "scotty": -12.092,
+   "difference_mm": -0.0
+  },
+  {
+   "quantity": "ball centre's least distance from the R3 fillet's axis (mm; 6 or more)",
+   "published": 6.0,
+   "scotty": 5.9932,
+   "difference_mm": -0.0068
+  },
+  {
+   "quantity": "gouges in the z-map (cells)",
+   "published": 0,
+   "scotty": 0,
+   "difference_mm": null
+  },
+  {
+   "quantity": "stock left on the part, 99th percentile (mm; under 0.01)",
+   "published": 0.01,
+   "scotty": 0.0071,
+   "difference_mm": null
+  },
+  {
+   "quantity": "stock left on the part, worst cell (mm)",
+   "published": 0.01,
+   "scotty": 0.0179,
+   "difference_mm": null
+  }
+ ],
+ "runtime_s": 42.5,
+ "commit": "9066537",
+ "machine": "Darwin arm64",
+ "date": "2026-12-11",
+ "cycle": {
+  "minutes": 20.89,
+  "cut_m": 31.96,
+  "rapid_m": 7.01,
+  "tool_changes": 7
+ },
+ "resolution_mm": 0.1
+}

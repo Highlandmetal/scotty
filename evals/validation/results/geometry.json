@@ -1,0 +1,111 @@
+{
+ "case": "geometry",
+ "rows": [
+  {
+   "quantity": "build_cad: volume (mm3)",
+   "published": 77437.074,
+   "scotty": 77437.074,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "build_cad: mass at 2.70 g/cm3 (g)",
+   "published": 209.08,
+   "scotty": 209.08,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "part_faces: the bore's radius (mm)",
+   "published": 15.0,
+   "scotty": 15.0,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "part_faces: the bore's axis",
+   "published": [
+    0,
+    0,
+    1
+   ],
+   "scotty": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "error_pct": null
+  },
+  {
+   "quantity": "part_faces: the flange's top face (mm2)",
+   "published": 5006.515,
+   "scotty": 5006.52,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "part_faces: the underside's outward normal",
+   "published": [
+    0,
+    0,
+    -1
+   ],
+   "scotty": [
+    0,
+    0,
+    -1
+   ],
+   "error_pct": null
+  },
+  {
+   "quantity": "import_step: volume (mm3)",
+   "published": 77437.074,
+   "scotty": 77437.074,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "import_step: size (mm)",
+   "published": [
+    80,
+    80,
+    68
+   ],
+   "scotty": [
+    80.0,
+    80.0,
+    68.0
+   ],
+   "error_pct": null
+  },
+  {
+   "quantity": "make_drawing: overall sizes dimensioned (80, 68)",
+   "published": [
+    "68",
+    "80"
+   ],
+   "scotty": [
+    "68",
+    "80"
+   ],
+   "error_pct": null
+  },
+  {
+   "quantity": "make_drawing: hole callout",
+   "published": "4\u00d7 \u00d86.6 THRU",
+   "scotty": "4\u00d7 \u00d86.6 THRU",
+   "error_pct": null
+  },
+  {
+   "quantity": "make_drawing: hole pattern position, ISO 2768-m at 60-80 mm (\u00d8 mm)",
+   "published": 0.6,
+   "scotty": 0.6,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "make_drawing: flatness on datum A, ISO 2768-K at 80 mm (mm)",
+   "published": 0.2,
+   "scotty": 0.2,
+   "error_pct": 0.0
+  }
+ ],
+ "runtime_s": 31.1,
+ "commit": "9066537",
+ "machine": "Darwin arm64",
+ "date": "2026-12-11"
+}

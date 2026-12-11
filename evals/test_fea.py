@@ -112,6 +112,14 @@ def test_a_beam_in_two_bonded_pieces_bends_and_rings_as_one():
 
 
 @needs_uv
+def test_part_faces_gives_a_holes_radius_and_axis():
+    """The M4 clearance hole (Ø4.5) through both blocks. gmsh signs a cylinder's curvature, so 1/r can come back as
+    either principal curvature: until 11 Dec 2026 every cylinder read radius inf and a tangent for its axis."""
+    holes = [f for f in server.part_faces(str(CASES / "bolted-blocks.step"))["faces"] if f["kind"] == "cylinder"]
+    assert [(f["radius_mm"], f["axis"]) for f in holes] == [(2.25, [0, 0, 1])] * 2, holes
+
+
+@needs_uv
 def test_a_bolted_joint_holds_its_preload_carries_its_shear_and_all_of_a_load_that_opens_it():
     """Two 30 x 30 x 5 mm blocks and an M4 at 2000 N, the lower block held by its sides. With no friction the bolt
     carries all of a sideways load; pulled apart at three times the preload the joint opens and the bolt carries the

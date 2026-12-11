@@ -1,0 +1,63 @@
+{
+ "case": "robot_arm",
+ "rows": [
+  {
+   "quantity": "shoulder holding torque, stretched level (N m)",
+   "published": 11.772,
+   "scotty": 11.772,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "elbow holding torque, stretched level (N m)",
+   "published": 1.962,
+   "scotty": 1.962,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "shoulder: peak torque along the move (N m)",
+   "published": 15.2199,
+   "scotty": 15.22,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "shoulder: RMS torque along the move (N m)",
+   "published": 10.7154,
+   "scotty": 10.716,
+   "error_pct": 0.01
+  },
+  {
+   "quantity": "shoulder: peak speed (rad/s)",
+   "published": 2.9452,
+   "scotty": 2.9452,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "elbow: peak torque along the move (N m)",
+   "published": 2.087,
+   "scotty": 2.087,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "elbow: RMS torque along the move (N m)",
+   "published": 1.4834,
+   "scotty": 1.483,
+   "error_pct": -0.03
+  },
+  {
+   "quantity": "elbow: peak speed (rad/s)",
+   "published": 4.4179,
+   "scotty": 4.4178,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "reach, shoulder to tool (mm)",
+   "published": 900.0,
+   "scotty": 900.0,
+   "error_pct": 0.0
+  }
+ ],
+ "runtime_s": 1.2,
+ "commit": "9066537",
+ "machine": "Darwin arm64",
+ "date": "2026-12-11"
+}

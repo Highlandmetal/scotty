@@ -1,0 +1,33 @@
+{
+ "case": "drop_estimate",
+ "rows": [
+  {
+   "quantity": "flat hit, peak force (N)",
+   "published": 7411.9,
+   "scotty": 7412,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "edge hit at 45 degrees, frictionless, peak force (N)",
+   "published": 3269.2,
+   "scotty": 3269,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "edge hits: the bar end's peak acceleration (+x -y, the hit on its own end) (g)",
+   "published": 896.8,
+   "scotty": 897,
+   "error_pct": 0.03
+  },
+  {
+   "quantity": "the 45 degree edge hit with friction 0.3, sliding (drop_study's case; not in the estimate) (N)",
+   "published": 3816.5,
+   "scotty": 3269,
+   "error_pct": -14.35
+  }
+ ],
+ "runtime_s": 0.0,
+ "commit": "9066537",
+ "machine": "Darwin arm64",
+ "date": "2026-12-11"
+}
