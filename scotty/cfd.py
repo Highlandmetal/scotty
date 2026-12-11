@@ -291,19 +291,24 @@ def busy_cores(n):
     return os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
 
 
-def send_out(run, job, kind="airflow", name=None, cores=32, ram_gb=64):
-    """The case to Highland, and a machine for it on Highland's computers (paid from the user's Highland credit)."""
+def send_out(run, job, kind="airflow", name=None, cores=32, ram_gb=64, pack=None):
+    """The case to Highland, and a machine for it on Highland's computers (paid from the user's Highland credit).
+    pack(): the case's bytes, made only once the run may go (else run/job.json and run/geometry); cores and ram_gb
+    None: the size Highland keeps for the kind."""
     import io
     import tarfile
     from .highland import Site, SiteError, may_rent
     no, cap = may_rent(kind)                                             # the one place a run off this computer is let through
     if no:
         return {"error": f"Highland's computers: {no}"}
-    buf = io.BytesIO()
-    with tarfile.open(fileobj=buf, mode="w:gz") as t:
-        t.add(run / "job.json", "run/job.json")
-        t.add(run / "geometry", "run/geometry")
-    data = buf.getvalue()
+    if pack:
+        data = pack()
+    else:
+        buf = io.BytesIO()
+        with tarfile.open(fileobj=buf, mode="w:gz") as t:
+            t.add(run / "job.json", "run/job.json")
+            t.add(run / "geometry", "run/geometry")
+        data = buf.getvalue()
     site = Site()
     try:
         j = site.call("POST", "/api/portal/sim-start", dict(kind=kind, name=name or Path(job["design"]).parent.name + f" {job['speed_ms']} m/s",
@@ -1055,8 +1060,24 @@ def plain(v, depth=0):
     return None
 
 
-def rented_status(run):
-    """A run on Highland's computers: its job at Highland, and once done its result fetched into the run folder."""
+def keep_all(run, t):
+    """A result's files written into the run folder (regular files only, and only inside it); result.json's bytes
+    returned, kept in memory: only the cleaned copy is written."""
+    raw, home = b"", (run / "result.json").resolve()
+    for m in t.getmembers():
+        to = (run / m.name).resolve()
+        if to == home and m.isfile():
+            raw = t.extractfile(m).read()
+        elif m.isfile() and to.is_relative_to(run.resolve()) and not to.is_relative_to(home):
+            to.parent.mkdir(parents=True, exist_ok=True)
+            to.write_bytes(t.extractfile(m).read())
+    return raw
+
+
+def rented_status(run, unpack=None, finish=None):
+    """A run on Highland's computers: its job at Highland, and once done its result fetched into the run folder.
+    unpack(run, tar): result.json's bytes, the files written as it chooses (keep_all); finish(run, result): the result
+    as it is kept."""
     import io
     import tarfile
     from .highland import Site, SiteError, fetch
@@ -1077,20 +1098,15 @@ def rented_status(run):
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t:
             if sum(m.size for m in t.getmembers() if m.isfile()) > UNPACKED_MAX:
                 return {"error": f"Highland's computers: the result unpacks to over {UNPACKED_MAX // 10**9} GB", "run_dir": str(run)}
-            raw, home = b"", (run / "result.json").resolve()
-            for m in t.getmembers():                                     # files only, and only inside the run folder
-                to = (run / m.name).resolve()
-                if to == home and m.isfile():                            # kept in memory: only the cleaned copy is written
-                    raw = t.extractfile(m).read()
-                elif m.isfile() and to.is_relative_to(run.resolve()) and not to.is_relative_to(home):
-                    to.parent.mkdir(parents=True, exist_ok=True)
-                    to.write_bytes(t.extractfile(m).read())
+            raw = (unpack or keep_all)(run, t)
         try:
             res = plain(json.loads(raw))
         except ValueError:
             res = None
         res = res if isinstance(res, dict) else {"error": "Highland's computers: the result is not a result"}
         res.update(run_dir=str(run), untrusted=UNTRUSTED, rented=dict(cost_cad=j["cost_cents"] / 100, machine=plain(j.get("machine"))))
+        if finish:
+            res = finish(run, res)
         from .flight_sim import put
         put(run / "result.json", json.dumps(res, indent=1))
         return res

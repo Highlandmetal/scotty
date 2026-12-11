@@ -301,9 +301,13 @@ uv run python -m scotty.checks design.json
   another section of it doesn't fetch it again.
 - The tools read the design file you point them at and write pictures next to it, and a run record in `records/`
   beside it (or in `SCOTTY_RECORDS`).
-- A run goes to Highland's computers (airflow, compressible airflow, antennas, assembly) only when your Highland
-  settings say so for that kind, or you say yes when Scotty asks (`where: rented`). The default, Ask me, never sends
-  anything by itself. Such a run uploads that run's case to Highland: the design file and the meshes it names. The
+- A run goes to Highland's computers (every simulation: airflow, compressible airflow, antennas, assembly, crush,
+  stress, drop, flight and plane sims, fixed wing, flutter, heat, cells, rotors, rotor dynamics, turbojet, compass,
+  robot, tool paths) only when your Highland settings say so for that kind, or you say yes when Scotty asks
+  (`where: rented`). The default, Ask me, never sends anything by itself. Such a run uploads that run's case to
+  Highland: the files the call names, and the files a named design or assembly names inside its own folder (never a
+  hidden one, never one outside it). The result comes back into `highland-runs/` beside the design; your own files
+  are never overwritten. The
   machine is wiped when the run ends. Highland deletes the case once the machine has it, and the result 7 days after
   the run. Results come back marked untrusted, their text cleaned. Don't send export-controlled designs (ITAR,
   Controlled Goods) to Highland's computers.

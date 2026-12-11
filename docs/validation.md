@@ -752,6 +752,7 @@ what it does by its cases in evals/. A status tool's accuracy is its tool's.
 | crush_status | The progress and result of a crush_check run | crush_check's: [not yet validated](#not-yet-validated) |
 | flight_sim_status | The progress and result of a flight_sim or plane_sim run | theirs: [not yet validated](#not-yet-validated) |
 | assemble_status | The progress and report of assemble_in_blender on Highland's computers | assemble_in_blender's: it places parts, it does not simulate |
+| highland_run_status | The progress and result of any other simulation sent to Highland's computers (stress, drop, flight, plane, fixed wing, flutter, heat, cells, rotors, rotor dynamics, turbojet, compass, robot, tool paths) | The tool's own: the machine runs the same tool on the same files (`evals/test_remote.py` checks stress, drop and heat give the same numbers there as here) |
 | board_from_kicad | Reads a KiCad schematic's connector pins and guesses each pin's kind from its net's name | A parser: tested on a made-up netlist (`evals/test_kicad.py`). The guessed kinds are guesses, and the tool says to check them |
 | show_model | Shows an STL, STEP or design in 3D in the chat | A viewer: its size and triangle count are read off the mesh |
 | fmea | A design FMEA: one row per finding and per part, severity, occurrence and detection, RPN = S x O x D | The scores are suggestions for an engineer to edit, not predictions |

@@ -274,6 +274,16 @@ def noted(out, call):
     return out
 
 
+def has_session():
+    """A sign-in kept on this computer (the browser's token, or the emailed code's session cookie)."""
+    from . import login
+    jar = CONFIG / "highland-cookies.txt"
+    try:
+        return bool(login.load()) or (jar.is_file() and "session" in jar.read_text(errors="ignore"))
+    except OSError:
+        return False
+
+
 def sims_settings():
     """The user's /api/portal/sims, or None when not signed in or offline."""
     try:
