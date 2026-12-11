@@ -1,7 +1,7 @@
 # A release, from a version tag (vX.Y.Z) only: the wheel and source built here, a CycloneDX SBOM of every locked
 # package, and GitHub's signed build provenance (SLSA) for each file, so anyone can check where a file came from:
 #   gh attestation verify scotty-X.Y.Z-py3-none-any.whl --repo Highlandmetal/scotty
-# Rented machines and the plugin run the tag's commit, never main.
+# Highland's computers and the plugin run the tag's commit, never main.
 name: release
 on:
   push:

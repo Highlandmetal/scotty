@@ -41,7 +41,8 @@ SIGN_IN_NOTE = "sign in to use your dashboard settings"
 
 
 def allowed(base):
-    """Sign-in, uploads and rented runs go only to Highland; SCOTTY_DEV=1 adds a site on this computer, for testing."""
+    """Sign-in, uploads and runs off this computer go only to Highland; SCOTTY_DEV=1 adds a site on this computer,
+    for testing."""
     if base in ("https://highlandmetal.ca", "https://www.highlandmetal.ca"):
         return True
     return os.environ.get("SCOTTY_DEV") == "1" and re.fullmatch(r"http://(localhost|127\.0\.0\.1)(:\d+)?", base) is not None
@@ -248,7 +249,7 @@ def account(site=None, ask=True):
                 session_expires_utc=None if login.load() else session_expires(site), settings_page=f"https://{DASHBOARD}")
 
 
-# ------------------------------------------------------------------------------- one tool call, and rented machines
+# ------------------------------------------------------------------ one tool call, and runs on Highland's computers
 CALL = contextvars.ContextVar("scotty_call", default=None)
 
 
@@ -288,15 +289,15 @@ def sims_settings():
 
 
 def rent_message(kind, cap):
-    """What the user is asked before a rented run: the kind and the most it may cost."""
+    """What the user is asked before a run on Highland's computers: the kind and the most it may cost."""
     return (f"Run this {kind} on Highland's computers? It may cost up to ${cap / 100:.2f} CAD from your simulation "
             "credit. The files go to Highland for the run.")
 
 
 def may_rent(kind):
-    """(None, cap_cents) when a rented run may start, else (why not, None). A run is rented only when the user's
-    setting for the kind is Rented, or it is Ask me and the user says yes when Scotty asks them (through the host, not
-    the model). The tool's where: rented alone never spends; This computer never rents."""
+    """(None, cap_cents) when a run on Highland's computers may start, else (why not, None). A run goes there only when
+    the user's setting for the kind is Highland's computers, or it is Ask me and the user says yes when Scotty asks
+    them (through the host, not the model). The tool's where: rented alone never spends; This computer never sends."""
     o = sims_settings()
     if o is None and (CALL.get() or {}).get("signed_in") is False:
         ok, note = signed_in_now()

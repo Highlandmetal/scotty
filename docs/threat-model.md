@@ -31,7 +31,7 @@ What Scotty trusts, where data goes, and what stops each way it could go wrong. 
 | Threat | What stops it |
 |---|---|
 | A design leaves the user's computer without them knowing | Runs go out only when the user sets a kind to Highland's computers or says yes (`where: rented`). The default never sends. `SCOTTY_OFFLINE=1` blocks the network inside Scotty's Python. |
-| Controlled data (ITAR, CGP, nuclear) on a foreign host | Highland's computers are only in Canada or the US, the country recorded on the job. The dashboard and README say not to send controlled designs. For controlled work, use offline mode. |
+| Controlled data (ITAR, CGP, nuclear) leaves the user's computer | The dashboard and README say not to send controlled designs to Highland's computers. For controlled work, use offline mode. |
 | Highland keeps customer files | The case is deleted once the machine has it, or when the job ends. The result is deleted 7 days after the run. |
 | A tampered solver or package | Every download is checked by sha256 or by git commit. Highland's computers run a fixed Scotty commit with `uv sync --frozen` (hashed lock), and pinned uv and Ubuntu. |
 | A bad Scotty release | Releases come from tags only, built by GitHub Actions, with signed provenance and an SBOM. CodeQL and a package audit run on every push. |

@@ -1,8 +1,8 @@
 """Blender assembly, wherever Blender is: the user's own install, Blender's portable Linux build fetched once
-(~/.cache/scotty/blender, for a VM or an offline bundle), or a rented machine at Highland when the user would rather not
-install it (their settings: where assemble runs, auto, local or rented; billed from their simulation credit).
+(~/.cache/scotty/blender, for a VM or an offline bundle), or Highland's computers when the user would rather not
+install it (their settings: where assemble runs, auto, local or rented; paid from their Highland credit).
 
-On a rented machine: python -m scotty.assemble setup (fetches Blender), then python -m scotty.assemble run.
+On Highland's computers: python -m scotty.assemble setup (fetches Blender), then python -m scotty.assemble run.
 """
 from __future__ import annotations
 
@@ -127,7 +127,8 @@ def start(design, out, render=True, where_=""):
 
 
 def status(run_dir):
-    """A rented assembly: progress, then the report (assembly.json written beside it for the sims)."""
+    """An assembly on Highland's computers: progress, then the report (assembly.json written beside it for the
+    sims)."""
     from .cfd import rented_status
     run = Path(run_dir).resolve()
     if (run / "assembly.json").is_file() and not (run / "rented.json").is_file():
@@ -142,7 +143,7 @@ def status(run_dir):
     return res
 
 
-# ---------------------------------------------------------------------------------------- the rented machine's side
+# ----------------------------------------------------------------------- the side that runs on Highland's computers
 def work(run):
     run = Path(run).resolve()
     (run / "status.json").write_text(json.dumps(dict(stage="assembling")))

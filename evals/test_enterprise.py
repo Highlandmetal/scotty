@@ -1,4 +1,4 @@
-"""Offline mode, run records, and Blender assembly sent to a rented machine (the site faked)."""
+"""Offline mode, run records, and Blender assembly sent to Highland's computers (the site faked)."""
 import json
 import socket
 import urllib.request
@@ -126,7 +126,7 @@ def test_mesh_outside_the_design_is_not_sent(tmp_path, monkeypatch):
 
 @needs_blender
 def test_the_rented_worker_runs_here(tmp_path):
-    """What the rented machine runs, on this computer's Blender: python -m scotty.assemble run."""
+    """What Highland's computers run, on this computer's Blender: python -m scotty.assemble run."""
     (tmp_path / "geometry").mkdir()
     box_stl(tmp_path / "geometry" / "a.stl", (0, 0, 0), (10, 10, 10))
     (tmp_path / "geometry" / "design.json").write_text(json.dumps(dict(parts=[dict(id="a", mesh="a.stl", mass_g=5)])))

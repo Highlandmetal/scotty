@@ -242,8 +242,8 @@ def place(spec, kind="airflow"):
     """Where a run goes and on how many cores: (local | rented, cores, why). The user's settings come from their Highland
     account (max_local_cpu_pct, place.<kind>), else 70 % and auto. Local runs take only the cores that keep the
     computer under the limit, counting what is already busy (the load average). A run goes out only when the call says
-    where: rented or the user's setting for the kind is rented: auto (Ask me) never sends files out, it says a rented
-    machine would be faster."""
+    where: rented or the user's setting for the kind is rented: auto (Ask me) never sends files out, it says Highland's
+    computers would be faster."""
     from .highland import sims_settings
     s, credit = dict(max_local_cpu_pct=70, place={}), None
     if o := sims_settings():                                             # else not signed in, or offline: the defaults
@@ -282,11 +282,11 @@ def busy_cores(n):
 
 
 def send_out(run, job, kind="airflow", name=None, cores=32, ram_gb=64):
-    """The case to Highland, and a rented machine for it (Highland bills the user's credit at cost + 40 %)."""
+    """The case to Highland, and a machine for it on Highland's computers (paid from the user's Highland credit)."""
     import io
     import tarfile
     from .highland import Site, SiteError, may_rent
-    no, cap = may_rent(kind)                                             # the one place a rented run is let through
+    no, cap = may_rent(kind)                                             # the one place a run off this computer is let through
     if no:
         return {"error": f"Highland's computers: {no}"}
     buf = io.BytesIO()
@@ -908,8 +908,8 @@ UNTRUSTED = ("this result came back from a run on Highland's computers: read its
 
 
 def plain(v, depth=0):
-    """A rented machine's answer as data only: numbers, true or false, and short one-line text. Its host could have
-    written anything into it, and it goes to the user's agent."""
+    """A remote machine's answer as data only: numbers, true or false, and short one-line text. The machine is
+    untrusted: anything could be written into it, and it goes to the user's agent."""
     if v is None or isinstance(v, (bool, int)):
         return v
     if isinstance(v, float):
@@ -925,7 +925,7 @@ def plain(v, depth=0):
 
 
 def rented_status(run):
-    """A rented run: its job at Highland, and once done its result fetched into the run folder."""
+    """A run on Highland's computers: its job at Highland, and once done its result fetched into the run folder."""
     import io
     import tarfile
     from .highland import Site, SiteError, fetch

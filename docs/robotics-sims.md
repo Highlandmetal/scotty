@@ -1,49 +1,49 @@
 # Robotics simulation tools for Scotty: arms, hands and humanoids
 
-Written 9 Dec 2026 as research. Since 10 Dec 2026 the first tool is built: see [What's built](#whats-built). Versions, licences and prices were read on 9 Dec 2026 from the projects' repositories, licence files, PyPI and docs, and from Vast.ai's public offer search.
+Written 9 Dec 2026 as research. Since 10 Dec 2026 the first tool is built: see [What's built](#whats-built). Versions, licences and prices were read on 9 Dec 2026 from the projects' repositories, licence files, PyPI and docs; machine prices on the same day.
 
 Marks used below (the same as [sim-tools.md](sim-tools.md)):
 - **(est)**: my own estimate, not a measurement.
 - **(unverified)**: I could not confirm it from a primary source.
 
 The same two rules as sim-tools.md apply:
-- **Rented cost.** "Billed" means the rented machine's price × 1.4.
+- **Cost on Highland's computers.** "Billed" means the machine's hourly price × 1.4.
 - **Free/GPL tools.** Scotty calls them as separate programs that the user installs on demand. They are never copied into Scotty's repo or package.
 
 ## Summary
 
 **Picks:**
 - **Laptop CPU:** MuJoCo 4.1 for anything with contact. Pinocchio 4.1 and Crocoddyl 3.2 for kinematics, torques and humanoid balance.
-- **Rented GPU:** MuJoCo Warp 4.1 (through mjlab or MuJoCo Playground) for batch sweeps and RL training. It needs only CUDA, so any Vast card works, from an RTX 4090 to an H100.
-- **Keep off rented machines:** Isaac Sim. Its NVIDIA licence forbids renting it or making it available to others.
+- **GPU on Highland's computers:** MuJoCo Warp 4.1 (through mjlab or MuJoCo Playground) for batch sweeps and RL training. It needs only CUDA, so any NVIDIA card works, from an RTX 4090 to an H100.
+- **Keep off Highland's computers:** Isaac Sim. Its NVIDIA licence forbids making it available to others.
 
-| Robotics check | Pick (runner-up) | Runs where | Licence OK for rented, paid use? | Rough cost a run (billed) |
+| Robotics check | Pick (runner-up) | Runs where | Licence OK for paid use on Highland's computers? | Rough cost a run (billed) |
 |---|---|---|---|---|
 | Joint torque, motor and gearbox sizing over a move | **Pinocchio** + TOPP-RA (Drake) | Laptop, under a second | Yes (BSD, MIT) | $0 |
 | Reach, workspace, payload at reach | **Pinocchio + Coal** (Drake IK; MoveIt 2 for ROS users) | Laptop, seconds to minutes | Yes (BSD) | $0 |
-| Gripper grasp stability | **MuJoCo** shake-and-pull test (Drake hydroelastic) | A few grasps on a laptop. Thousands of grasp poses on a rented GPU (MuJoCo Warp) | Yes (Apache-2.0) | $0 local; about $0.20–0.40 a 10,000-grasp sweep (est) |
+| Gripper grasp stability | **MuJoCo** shake-and-pull test (Drake hydroelastic) | A few grasps on a laptop. Thousands of grasp poses on a GPU on Highland's computers (MuJoCo Warp) | Yes (Apache-2.0) | $0 local; about $0.20–0.40 a 10,000-grasp sweep (est) |
 | Dexterous hand: fingertip forces, tendon loads | **MuJoCo** (Pinocchio for the statics) | Laptop | Yes | $0 |
 | Humanoid standing balance (CoM, ZMP, capture point) | **Pinocchio** + own ZMP preview controller (TSID) | Laptop, seconds | Yes (BSD) | $0 |
-| Humanoid walking with whole-body MPC | **Crocoddyl** plans, **MuJoCo** checks (MuJoCo MPC; Drake) | Laptop for one gait. A rented 64-vCPU box for push and terrain sweeps | Yes (BSD-3, Apache-2.0) | $0 local; about $0.25 a 200-case sweep (est) |
-| Fall and drop survival | **MuJoCo + FEA**, Highland's drop method (OpenCourant for printed parts) | Laptop; OpenCourant local on Linux or rented | Yes (see sim-tools.md for OpenCourant) | $0; OpenCourant cents a case |
-| RL policy training (walking, hand reorientation, pick) | **mjlab** or **MuJoCo Playground** on MuJoCo Warp (Isaac Lab 3 "kit-less" on Newton) | A rented NVIDIA GPU | Yes (Apache-2.0); the motion-data licences are the trap | About $0.80 for a G1 flat-ground walk; $2–9 for rough terrain or motion imitation (est) |
-| Sim-to-real robustness of a policy or controller | **MuJoCo Warp** domain-randomised batch (MuJoCo CPU for a few episodes) | A rented GPU; small runs on the laptop | Yes | About $0.20–0.40 (est) |
+| Humanoid walking with whole-body MPC | **Crocoddyl** plans, **MuJoCo** checks (MuJoCo MPC; Drake) | Laptop for one gait. A 64-vCPU machine on Highland's computers for push and terrain sweeps | Yes (BSD-3, Apache-2.0) | $0 local; about $0.25 a 200-case sweep (est) |
+| Fall and drop survival | **MuJoCo + FEA**, Highland's drop method (OpenCourant for printed parts) | Laptop; OpenCourant local on Linux or on Highland's computers | Yes (see sim-tools.md for OpenCourant) | $0; OpenCourant cents a case |
+| RL policy training (walking, hand reorientation, pick) | **mjlab** or **MuJoCo Playground** on MuJoCo Warp (Isaac Lab 3 "kit-less" on Newton) | An NVIDIA GPU on Highland's computers | Yes (Apache-2.0); the motion-data licences are the trap | About $0.80 for a G1 flat-ground walk; $2–9 for rough terrain or motion imitation (est) |
+| Sim-to-real robustness of a policy or controller | **MuJoCo Warp** domain-randomised batch (MuJoCo CPU for a few episodes) | A GPU on Highland's computers; small runs on the laptop | Yes | About $0.20–0.40 (est) |
 
-**Rental prices, 9 Dec 2026.** From Vast.ai's public offer search (`/api/v0/bundles/`): verified hosts, on demand, one GPU, read by me. Vast bills by the second.
+**Machine prices, 9 Dec 2026** (per hour, one GPU, the typical price):
 
-| Machine | Cheapest $/h | Median $/h | Billed (median × 1.4) | Offers | Notes |
-|---|---|---|---|---|---|
-| RTX 4090 (24 GB) | 0.33–0.38 | 0.52 | **$0.73/h** | 63 | Has RT cores, so it can run Isaac Sim |
-| RTX 5090 (32 GB) | 0.47 | 0.75 | $1.05/h | 57 | Has RT cores |
-| A100 SXM4 | 0.60 | 0.83 | $1.16/h | 19 | No RT cores, so no Isaac Sim (CUDA-only tools are fine) |
-| A100 PCIe | 0.35 | 0.85 | $1.19/h | 18 | Same |
-| L40S | 0.60 | 0.74 | $1.04/h | 7 | Has RT cores |
-| RTX 6000 Ada | 0.60 | 0.64 | $0.90/h | 5 | Has RT cores |
-| RTX PRO 6000 WS (96 GB) | 1.08 | 1.54 | $2.16/h | 23 | NVIDIA's "ideal" Isaac Sim card |
-| H100 SXM | 2.16 | 2.22 | $3.11/h | 2 | No RT cores. Few verified offers; the H100 NVL was $2.90–3.33/h |
-| Hosts with 64 or more vCPU | 0.10 | 0.73 (over the 64 cheapest offers; the API returned no more) | $1.02/h | 64+ | For CPU batch sweeps |
+| Machine | $/h | Billed (× 1.4) | Notes |
+|---|---|---|---|
+| RTX 4090 (24 GB) | 0.52 | **$0.73/h** | Has RT cores, so it can run Isaac Sim |
+| RTX 5090 (32 GB) | 0.75 | $1.05/h | Has RT cores |
+| A100 SXM4 | 0.83 | $1.16/h | No RT cores, so no Isaac Sim (CUDA-only tools are fine) |
+| A100 PCIe | 0.85 | $1.19/h | Same |
+| L40S | 0.74 | $1.04/h | Has RT cores |
+| RTX 6000 Ada | 0.64 | $0.90/h | Has RT cores |
+| RTX PRO 6000 WS (96 GB) | 1.54 | $2.16/h | NVIDIA's "ideal" Isaac Sim card |
+| H100 SXM | 2.22 | $3.11/h | No RT cores; the H100 NVL was $2.90–3.33/h |
+| Machines with 64 or more vCPU | 0.73 | $1.02/h | For CPU batch sweeps |
 
-**Rented cost estimates below include about 10 min of boot and install** (pulling the image and the pip wheels) (est). On a 4090 that is about $0.12 billed. Isaac Sim's own image would take far longer, since it is many GB (unverified size).
+**Cost estimates for Highland's computers below include about 10 min of boot and install** (pulling the image and the pip wheels) (est). On a 4090 that is about $0.12 billed. Isaac Sim's own image would take far longer, since it is many GB (unverified size).
 
 ## What fits where
 
@@ -55,27 +55,27 @@ The same two rules as sim-tools.md apply:
 - Fall and drop studies: Highland already ran 22–24 drops in 10–60 min on the Mac with MuJoCo.
 - Evaluating a trained policy for a few episodes: MuJoCo CPU, real time or faster.
 
-**Needs a rented machine:**
+**Needs a machine off the user's computer (Highland's computers):**
 - **RL training** needs an NVIDIA GPU and 4,096 or more parallel robots. MuJoCo Warp, mjlab and Newton run on a Mac only on the CPU, which is "for development and debugging" in MuJoCo Warp's own words. In practice no Mac or Windows laptop without an NVIDIA card can train a walking policy.
 - **Big sweeps** (thousands of grasp poses, fall directions, randomised pushes, friction, mass or latency). One GPU runs them in minutes. They also parallelise well across a 64-vCPU box when the user's case is CPU-only MuJoCo.
 - **Camera-based (pixel) policies** need GPU batch rendering. MuJoCo Warp's ray-traced batch renderer runs on CUDA; OptiX is optional. Isaac Lab's RTX cameras need RT cores, and that path brings in Isaac Sim's licence.
 
-**Dashboard kinds (auto / local / rented)**, next to the existing `airflow`, `airflow_compressible`, `antenna` and `crush`:
+**Dashboard kinds (`auto` / `local` / `rented`)**, next to the existing `airflow`, `airflow_compressible`, `antenna` and `crush`:
 
 | Kind | Tools | Auto rule |
 |---|---|---|
 | `robot_motion` | arm_torques, arm_reach, hand_forces, humanoid_balance | Always local: under a minute on any laptop. The toggle can be hidden. |
-| `grasp` | grasp_check | Local up to about 100 grasps. Rented GPU above that, or when the user asks for a sweep. |
-| `balance` | humanoid_walk | Local for one gait. A rented 64-vCPU box for sweeps of 50 cases or more. |
+| `grasp` | grasp_check | Local up to about 100 grasps. A GPU on Highland's computers above that, or when the user asks for a sweep. |
+| `balance` | humanoid_walk | Local for one gait. A 64-vCPU machine on Highland's computers for sweeps of 50 cases or more. |
 | `fall` | robot_fall | Local (MuJoCo). The OpenCourant step follows the existing `crush` kind. |
-| `policy` | policy_train, policy_robustness | Rented unless the computer has an NVIDIA GPU (Turing or newer, driver R580 or newer, which Newton and Playground's CUDA 13 path need). With no GPU and no credit, refuse training and say why. Robustness runs fall back to a short CPU run. |
+| `policy` | policy_train, policy_robustness | Highland's computers unless the user's computer has an NVIDIA GPU (Turing or newer, driver R580 or newer, which Newton and Playground's CUDA 13 path need). With no GPU and no credit, refuse training and say why. Robustness runs fall back to a short CPU run. |
 
-`place()` in `cfd.py` already does most of this. The GPU kinds only need one more test, "is there a usable NVIDIA GPU here?", in the same way `antenna` sends runs out when the computer has no openEMS. Rented `policy` and `grasp` runs should search Vast for CUDA cards only. An A100 or H100 is fine for these, but **must never be picked for anything that needs Isaac Sim**.
+`place()` in `cfd.py` already does most of this. The GPU kinds only need one more test, "is there a usable NVIDIA GPU here?", in the same way `antenna` sends runs out when the computer has no openEMS. `policy` and `grasp` runs on Highland's computers should pick CUDA cards only. An A100 or H100 is fine for these, but **must never be picked for anything that needs Isaac Sim**.
 
 ## Tool by tool
 
 | Tool | Version (9 Dec 2026) | Licence | Best at | CPU / GPU | GPU class | Headless in Docker | Platforms |
-|---|---|---|---|---|---|---|---|
+|---|---|---|---|
 | **MuJoCo** | 4.1.0 (1 Dec 2026) | Apache-2.0 | Contact-rich arms, hands, humanoids; tendons; deformables; the industry's reference engine | CPU | None needed | Yes: `MUJOCO_GL=egl` (GPU) or `osmesa` (CPU) | Wheels for macOS arm64, Linux x86-64/arm64, Windows |
 | **MuJoCo Warp (MJWarp)** | 4.1.0 (1 Dec 2026) | Apache-2.0 | The same physics batched over thousands of worlds; ray-traced batch cameras | NVIDIA GPU (CPU for debugging) | Any CUDA card; RT cores only for the optional OptiX renderer | Yes (pip) | Linux, Windows; macOS CPU only |
 | **MJX** (MuJoCo in JAX) | 4.1.0 | Apache-2.0 | Legacy JAX path; can now call MJWarp underneath | GPU/TPU | CUDA | Yes | Linux |
@@ -101,7 +101,7 @@ The same two rules as sim-tools.md apply:
 - **ProtoMotions 3.3** (NVIDIA, Apache-2.0). Humanoid motion imitation and retargeting; it trains a robot on AMASS motions "in 12 hours" (GPU unstated). The data's licence is the catch.
 - **LocoMuJoCo 1.2.1** (MIT). An imitation-learning benchmark for locomotion.
 - **MuJoCo MPC** (Apache-2.0). Real-time predictive control on MuJoCo. Active, but its only release is v0.1 from Feb 2024.
-- **cuRobo 0.9** (NVIDIA, now Apache-2.0 on GitHub). GPU motion generation for arms: a rented runner-up for collision-free trajectories in a cluttered cell.
+- **cuRobo 0.9** (NVIDIA, now Apache-2.0 on GitHub). GPU motion generation for arms: a runner-up on Highland's computers for collision-free trajectories in a cluttered cell.
 - **Simple** (Inria; BSD-3). The Pinocchio team's simulator. Promising, but small (249 stars, no release).
 - **Also checked:**
   - Chrono 10 (BSD-3): vehicles and granular terrain.
@@ -114,7 +114,7 @@ The same two rules as sim-tools.md apply:
 
 ## Licences: what is safe and the traps
 
-**Safe for Highland to run for paying users on rented machines** (Apache-2.0, BSD, MIT, zlib):
+**Safe for Highland to run for paying users on its computers** (Apache-2.0, BSD, MIT, zlib):
 - MuJoCo, MuJoCo Warp, MJX, MuJoCo Playground, mjlab and reaf-sim
 - Newton, Warp, Genesis World, Drake (with open solvers), Pinocchio, Coal, Crocoddyl, TSID and aligator
 - TOPP-RA, Ruckig, PyBullet, Gazebo, ROS 2, MoveIt 2, ManiSkill, SAPIEN and robosuite
@@ -122,7 +122,7 @@ The same two rules as sim-tools.md apply:
 - Every robot model in MuJoCo Menagerie: I checked all 73 licence files and found no non-commercial terms. Most are BSD, MIT or Apache-style.
 
 **Traps found:**
-1. **Isaac Sim (the Omniverse Kit and NVIDIA's "additional software and materials"): don't run it on Highland's rented machines for users.** Its licence ([v. 9 June 2025](https://docs.nvidia.com/NVIDIA-IsaacSim-Additional-Software-and-Materials-License.pdf), still current on nvidia.com) says:
+1. **Isaac Sim (the Omniverse Kit and NVIDIA's "additional software and materials"): don't run it on Highland's computers for users.** Its licence ([v. 9 June 2025](https://docs.nvidia.com/NVIDIA-IsaacSim-Additional-Software-and-Materials-License.pdf), still current on nvidia.com) says:
    - §2.2: you may not "sell, rent, sublicense, transfer, distribute or otherwise make available to others" any part of it.
    - §3: only your own employees and contractors may use it, "from your secure network".
    - §2.4: no modifying it.
@@ -158,14 +158,14 @@ The same two rules as sim-tools.md apply:
 ### Our own stack instead of Isaac Sim and the non-commercial data (2026-12-09)
 
 Nothing in the plan needs Isaac Sim or AMASS. Everything below is Apache, BSD or GPL, so it can run on Highland's
-rented machines for paying users.
+computers for paying users.
 
 | What Isaac Sim or AMASS gives | Ours | Licence | As good? |
 |---|---|---|---|
 | Physics for RL training | MuJoCo Warp, Newton (Linux Foundation, the engine Isaac Lab 3 now runs on), mjlab, MuJoCo Playground | Apache-2.0 | Yes. It is the same engine: Isaac Lab 3 "kit-less" trains on Newton/MJWarp with no Isaac Sim |
 | Isaac Lab's task library | Isaac Lab 3 kit-less (BSD-3) with Menagerie's robot models, never NVIDIA's USD assets | BSD-3, Apache-2.0 | Yes, minus NVIDIA's asset packs |
 | Camera images for training | MuJoCo Warp's batch renderer | Apache-2.0 | For training, yes. Not photoreal |
-| Photoreal sensors and synthetic data | Blender Cycles headless (already a rented kind) with BlenderProc for labelled images | GPL-2+, GPL-3.0 | Close. Cycles is a path tracer; lidar and radar need our own ray casts (MuJoCo Warp has them) |
+| Photoreal sensors and synthetic data | Blender Cycles headless (already a kind that can run on Highland's computers) with BlenderProc for labelled images | GPL-2+, GPL-3.0 | Close. Cycles is a path tracer; lidar and radar need our own ray casts (MuJoCo Warp has them) |
 | Human motion for imitation (AMASS, LAFAN1) | 1. Most tasks need none: walking, balance and hand reorientation train from rewards alone (Playground, mjlab). 2. CMU's mocap database. 3. Our own capture library | CMU: "free for all uses", may go in sold products, not resold as data | Smaller than AMASS at first; it grows with every capture, and it's ours |
 
 **Building our own motion library**
@@ -179,7 +179,7 @@ rented machines for paying users.
   consent before any capture.
 - **Customers' data.** Users can bring their own mocap. Scotty retargets it the same way and keeps it on their side.
 
-Still never: Isaac Sim on rented machines (a user may run it on their own RTX card, accepting NVIDIA's terms
+Still never: Isaac Sim on Highland's computers (a user may run it on their own RTX card, accepting NVIDIA's terms
 themselves), NVIDIA's USD assets, AMASS, SMPL, LAFAN1, OpenPose.
 
 ## What's built
@@ -208,7 +208,7 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
   - Gives a thermal check from the RMS torque, and the brake's holding torque at worst pose.
 - **Pick:** Pinocchio 4.1 + TOPP-RA (MIT) / Ruckig (MIT). **Runner-up:** Drake (`InverseDynamics` + its Toppra).
 - **Where:** local, under a second.
-- **Rented cost:** none needed.
+- **Cost on Highland's computers:** none needed.
 - **Validate against:**
   - A 2-link arm in closed form.
   - The Franka Panda's identified dynamics: Gaz et al., IEEE RA-L 2019. Their measured joint torques on recorded moves should match within their published error.
@@ -233,8 +233,8 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
 - **Pick:** MuJoCo 4.1 (elliptic friction cones; the new `primalnoslip` flag). **Runner-up:** Drake hydroelastic, which gives pressure patches on soft pads.
 - **Where:**
   - A handful of grasps: local, seconds each.
-  - Sweeps over thousands of grasp poses × objects × friction: rented, on MuJoCo Warp on a 4090.
-- **Rented cost:** 10,000 grasps in about 15 min with the boot. **About $0.20–0.40** (est).
+  - Sweeps over thousands of grasp poses × objects × friction: on Highland's computers, MuJoCo Warp on a 4090.
+- **Cost on Highland's computers:** 10,000 grasps in about 15 min with the boot. **About $0.20–0.40** (est).
 - **Validate against:**
   - DexGraspNet's evaluation protocol (arXiv 2210.02697: the six gravity directions).
   - Le Lidec et al.'s contact cases.
@@ -269,7 +269,7 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
 - **Pick:** Crocoddyl 3.2 + MuJoCo. **Runner-up:** MuJoCo MPC (predictive control directly in MuJoCo); Drake.
 - **Where:**
   - One gait: local, minutes (est).
-  - A sweep of 200 cases: rented 64-vCPU box, about 5 min + boot, **about $0.25** (est).
+  - A sweep of 200 cases: a 64-vCPU machine on Highland's computers, about 5 min + boot, **about $0.25** (est).
 - **Validate against:** the Crocoddyl paper's (arXiv 1909.04947) Talos and ANYmal gaits, with their published torques and solve times. Talos is in Menagerie as `pal_talos`.
 
 ### 7. `robot_fall`: fall and drop survival (kind `fall`)
@@ -279,15 +279,15 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
   - FEA (CalculiX) or `crush_check` (OpenCourant) turns those into safety factors on shells and printed parts.
 - **Pick:** MuJoCo + FEA, which Scotty already has. **Runner-up:** MuJoCo Warp for 1,000+ fall directions on a GPU.
 - **Where:** local, 10–60 min for a study, as the drones took.
-- **Rented cost:** about $0.20 for a GPU sweep (est); OpenCourant cents a part.
+- **Cost on Highland's computers:** about $0.20 for a GPU sweep (est); OpenCourant cents a part.
 - **Validate against:** a bench drop, as for the whoop. I found no open published humanoid fall-load data to check against (unverified). The contact law decides the answer here exactly as it did for the drones.
 
-### 8. `policy_train`: RL policy training as a rented batch job (kind `policy`)
+### 8. `policy_train`: RL policy training as a batch job on Highland's computers (kind `policy`)
 - **What it does:**
   - Trains a walking (velocity-tracking) policy, a hand reorientation policy or a pick policy for the user's robot, with PPO (RSL-RL), domain randomisation and the user's actuator model.
   - Returns the checkpoint (ONNX), reward curves, a video and a robustness report from tool 9.
 - **Pick:** mjlab 1.6 for humanoids and legged robots, MuJoCo Playground 1.1 for arms, hands and the SO-101 path to hardware. Both run on MuJoCo Warp 4.1. **Runner-up:** Isaac Lab 3 kit-less with Newton/MJWarp (the largest task library, BSD) and **no Isaac Sim**.
-- **Where:** rented NVIDIA GPU. A 4090 is the default; a 5090 or H100 for big or pixel-based jobs.
+- **Where:** an NVIDIA GPU on Highland's computers. A 4090 is the default; a 5090 or H100 for big or pixel-based jobs.
 - **Published times** (MuJoCo Playground paper, arXiv 2502.08844; wall clock, flat ground, 2× RTX 4090 unless noted):
 
   | Task | Training time | Sim-to-real result |
@@ -298,7 +298,7 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
   | LEAP hand reorientation | under 30 min | Median 3.5 rotations on hardware |
   | Franka pick-cube from pixels | about 10 min on one 4090 | 12/12 real successes |
 
-- **Rented cost (billed, 4090 at $0.73/h):**
+- **Cost on Highland's computers (billed, 4090 at $0.73/h):**
   - G1 flat walk: about 1 h on one card. **About $0.80.**
   - Hand reorientation: **about $0.80–1.**
   - Rough terrain or perceptive walking: 2–4 h, **$1.50–3** (est).
@@ -315,12 +315,12 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
   - Reports the failure rate, the worst cases and which parameter drives the failures.
   - Can fit the actuator model to bench logs first, with MuJoCo 4.1's `sysid` extra.
 - **Pick:** MuJoCo Warp; MuJoCo's sysid. **Runner-up:** Newton.
-- **Where:** a short run (dozens of episodes) on the laptop CPU; thousands rented.
-- **Rented cost:** **about $0.20–0.40** a sweep (est).
+- **Where:** a short run (dozens of episodes) on the laptop CPU; thousands on Highland's computers.
+- **Cost on Highland's computers:** **about $0.20–0.40** a sweep (est).
 - **Validate against:** Playground's real-robot results for the same robots and tasks. The real test is a hardware trial: the tool tells the user which cases to try.
 
 ### Left out on purpose
-- **Photoreal sensor and synthetic-data generation** (Isaac Sim's strength). It is licence-blocked for rented use. Add it only as a local-only option for users with their own RTX card.
+- **Photoreal sensor and synthetic-data generation** (Isaac Sim's strength). It is licence-blocked on Highland's computers. Add it only as a local-only option for users with their own RTX card.
 - **Gazebo/ROS full-stack tests.** These test the user's software, not the mechanical design. Offer them later as a container recipe for ROS users.
 
 ## Build order
@@ -329,20 +329,20 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
 2. **`grasp_check` and `hand_forces`** on MuJoCo, which Scotty already installs for drop studies.
 3. **`robot_fall`:** reuse the drop study and `crush_check` almost unchanged.
 4. **`humanoid_balance`, then `humanoid_walk`** (Crocoddyl).
-5. **`policy_train` and `policy_robustness`:** the first rented *GPU-compute* kind (antenna and crush are CPU). It reuses `film/gpu/`'s offer search, cost cap and watchdog, filtered to CUDA cards with driver R580 or newer. Start with Playground's G1 and LEAP tasks as the self-check.
+5. **`policy_train` and `policy_robustness`:** the first *GPU-compute* kind on Highland's computers (antenna and crush are CPU). It reuses `film/gpu/`'s machine search, cost cap and watchdog, filtered to CUDA cards with driver R580 or newer. Start with Playground's G1 and LEAP tasks as the self-check.
 
 ## Not verified
 
 - Run times marked (est). None of these tools was run. The only training times are the Playground paper's, on 2× RTX 4090.
 - How NVIDIA reads Isaac Sim §2.2 for a hosted service: the licence is silent on hosting.
-- Whether Vast hosts expose the Vulkan/graphics driver that Isaac Sim's container needs. Not needed if Isaac Sim stays off.
+- Whether the GPU machines expose the Vulkan/graphics driver that Isaac Sim's container needs. Not needed if Isaac Sim stays off.
 - The terms of the SNOPT build inside Drake's binaries.
 - Pinocchio on native Windows (conda).
 - ROS 2 Lyrical's LTS dates and its Gazebo pairing.
 - gz-physics' MuJoCo plugin status: the folder exists in the repo.
 - UR5e joint torque figures.
 - Isaac Sim's container image size.
-- Vast prices change hourly; this is one snapshot. Only 2 verified H100 SXM offers were up. Disk and traffic are extra.
+- Machine prices change hourly; this is one snapshot. H100 SXM machines were scarce. Disk and traffic are extra.
 
 ## Sources
 
@@ -406,5 +406,3 @@ Each takes the user's robot as URDF or MJCF. Scotty's CAD export or Menagerie ca
 - Kajita et al. 2003, "Biped walking pattern generation by using preview control of zero-moment point" (ICRA)
 - Pratt et al. 2006, "Capture Point: A Step toward Humanoid Push Recovery" (Humanoids)
 - Gaz et al. 2019, "Dynamic Identification of the Franka Emika Panda Robot …" (IEEE RA-L)
-
-**Prices:** Vast.ai public offer search, `https://console.vast.ai/api/v0/bundles/`, queried 9 Dec 2026 (verified, on demand, one GPU; the CPU query returned at most 64 offers). Billing model: https://vast.ai/pricing
