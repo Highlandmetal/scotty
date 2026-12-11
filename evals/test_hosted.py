@@ -68,6 +68,9 @@ def test_only_the_tools_that_need_nothing_here():
         a = t.annotations                              # ChatGPT's app review wants all three set
         assert None not in (a.read_only_hint, a.destructive_hint, a.open_world_hint), t.name
         assert not [k for k in t.input_schema.get("properties", {}) if "path" in k or "dir" in k or k == "rented"], t.name
+    by = {t.name: t.annotations for t in tools}
+    assert by["rented_sim_start"].destructive_hint                     # it spends credit
+    assert {n for n, a in by.items() if a.open_world_hint} == {"find_shops", "search_papers", "find_open_pdf", "read_paper"}
 
 
 def test_introspection_audience_and_cache(site):
