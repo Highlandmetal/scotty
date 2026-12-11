@@ -137,7 +137,7 @@ def status(run_dir):
         if "error" in res or "findings" not in res:
             return res
         (run / "rented.json").unlink()                 # fetched: from now on the local copy answers
-        (run / "assembly.json").write_text(json.dumps({k: res[k] for k in ("findings", "steps", "cg", "parts", "images")}, indent=1))
+        (run / "assembly.json").write_text(json.dumps({k: res[k] for k in ("findings", "steps", "cg", "parts", "images", "untrusted") if k in res}, indent=1))
     res["images"] = [str(run / Path(i).name) for i in res.get("images", [])]
     return res
 
