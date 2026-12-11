@@ -12,7 +12,6 @@ correlation.
 There is no mesh: one node a part.
 """
 import json
-import math
 import sys
 import tempfile
 import time

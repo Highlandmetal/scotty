@@ -8,7 +8,6 @@ The airfoil (closed trailing edge, as the workshop defines it) is turned by the 
 this 2D case drives its SU2 settings directly. Three or four meshes: the surface cell and the growth away from it halved
 each level (0.35 is the fourth).
 """
-import math
 import shutil
 import subprocess
 import sys

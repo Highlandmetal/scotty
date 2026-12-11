@@ -1,7 +1,6 @@
 """Tool paths on a made-up part built here with gmsh (a block with filleted top edges, a pocket with rounded corners,
 through holes, a deep small hole and a blind hole with a drill point), the posts' dialects, and the z-map's sweep
 against hand answers. Never a real user's files."""
-import json
 import math
 import re
 import shutil

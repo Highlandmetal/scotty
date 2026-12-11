@@ -9,11 +9,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from scotty import checks, server
+from scotty import assemble, checks, server
 from scotty.drop_sim import read_stl
 
 needs_uv = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")
-needs_blender = pytest.mark.skipif(server.find_blender() is None, reason="Blender is not installed")
+needs_blender = pytest.mark.skipif(assemble.find() is None, reason="Blender is not installed")
 PLATE, LUG, PIN = 40 * 20 * 10, 10 * 10 * 5, math.pi * 5 ** 2 * 30
 MAKE = """
 import sys, gmsh

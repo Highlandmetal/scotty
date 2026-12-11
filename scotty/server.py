@@ -23,9 +23,6 @@ from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim
 mcp = MCPServer("scotty", title="Scotty, the engineering agent", extensions=[view.extension(view.BUILDERS)])
 
 
-find_blender = assemble.find
-
-
 def can_ask(ctx):
     """Can the host ask the user a question itself (MCP elicitation), so the answer doesn't go through the model?"""
     try:

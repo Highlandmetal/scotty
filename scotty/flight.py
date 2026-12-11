@@ -133,7 +133,6 @@ def throttle(frac, expo):
 
 
 def plant(md, axis, S):
-    import numpy as np
     f = mix(md["rotors"], md.get("mix"))[axis]
     I = md["inertia"][AXES.index(axis), AXES.index(axis)]
     if axis == "yaw":

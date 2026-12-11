@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from scotty import server
+from scotty import assemble, server
 
 BOX = [(0, 1, 3), (0, 3, 2), (4, 6, 7), (4, 7, 5), (0, 4, 5), (0, 5, 1), (2, 3, 7), (2, 7, 6), (0, 2, 6), (0, 6, 4),
        (1, 5, 7), (1, 7, 3)]
@@ -52,7 +52,7 @@ def joined_stl(path, solid, *flipped):
     path.write_text("\n".join(["solid j"] + body(solid) + [x for p in flipped for x in flip(body(p))] + ["endsolid j"]))
 
 
-needs_blender = pytest.mark.skipif(server.find_blender() is None, reason="Blender is not installed")
+needs_blender = pytest.mark.skipif(assemble.find() is None, reason="Blender is not installed")
 
 
 @needs_blender

@@ -897,7 +897,6 @@ class Plan:
 
 
 def main():
-    import numpy as np
     sys.path.append(str(Path(__file__).parent))          # gcode.py, cam_verify.py: -I leaves this file's folder off the path
     import cam_verify as cv
     import gcode

@@ -60,7 +60,7 @@ def cells(runs: list[dict]) -> list[dict]:
 
 def pack_run(pk, ambient, cutoff, amps_at, power_w, t_max, dt=1.0):
     """flight_sim's Pack under the same load: amps_at(t) (pack A) or power_w (W), until a cell is under cutoff."""
-    from .flight_sim import OCV, Pack
+    from .flight_sim import Pack
     b = Pack(dict(pk, temp_c=ambient))
     ocv0, v, t, ah, peak, trace = b.ocv(), pk["series"] * b.ocv(), 0.0, 0.0, ambient, []
     vmin30 = ocv0

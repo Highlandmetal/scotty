@@ -94,7 +94,7 @@ def test_findings_inside_the_range_near_it_and_unstable(tmp_path):
 
 
 def test_campbell_plot_and_input_errors(tmp_path):
-    r = run(tmp_path, jeffcott([0, 1000]), plot=str(tmp_path / "c.svg"))
+    run(tmp_path, jeffcott([0, 1000]), plot=str(tmp_path / "c.svg"))
     assert (tmp_path / "c.svg").read_text().startswith("<svg") and "top speed" in (tmp_path / "c.svg").read_text()
     (tmp_path / "d.json").write_text(json.dumps(dict(name="r", parts=[])))
     assert "rotor" in R.run(dict(design=str(tmp_path / "d.json")))["error"]

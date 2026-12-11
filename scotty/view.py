@@ -210,7 +210,6 @@ def running(tool, out):
 
 def airflow(out, args):
     """airflow and airflow_status: the pressure on the skin once done (cfd.py samples it), else how far it has got."""
-    import numpy as np
     if r := running("airflow_status", out):
         return r
     from . import cfd

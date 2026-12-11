@@ -372,7 +372,7 @@ def work(run):
             got[ex]["installed"] = solve(job, run, ex, True, cores)
         (run / "result.json").write_text(json.dumps(report(job, got), indent=1))
         say("done")
-    except Exception as e:                                                # the worker's only reader is status()
+    except Exception:                                                     # the worker's only reader is status()
         import traceback
         say("failed", error=traceback.format_exc()[-2500:])
 
