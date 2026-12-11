@@ -309,9 +309,12 @@ uv run python -m scotty.checks design.json
 - A run goes to Highland's computers (airflow, compressible airflow, antennas, assembly) only when your Highland
   settings say so for that kind, or you say yes when Scotty asks (`where: rented`). The default, Ask me, never sends
   anything by itself. Such a run uploads that run's case to Highland: the design file and the meshes it names. The
-  machine is wiped when the run ends. Highland deletes the case once the machine has it, and the result 7 days after
-  the run. Results come back marked untrusted, their text cleaned. Don't send export-controlled designs (ITAR,
-  Controlled Goods) to Highland's computers.
+  machine is wiped when the run ends. Highland deletes the case once the machine has it, and the result files 7 days
+  after the run. What Highland keeps, while your account is open, is the run's line in your account (its name, cost
+  and headline numbers) and its report in your dashboard's Documents: the numbers, findings, settings and pictures,
+  with the model's name, size and file hash, never the CAD. You can delete a report there at any time. Results come
+  back marked untrusted, their text cleaned. Don't send export-controlled designs (ITAR, Controlled Goods) to
+  Highland's computers.
   Set a kind to Your computer and nothing of it leaves your computer. `SCOTTY_OFFLINE=1` stops every upload.
 
 ## Contributing
