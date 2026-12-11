@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.38)
+## What it does (version 0.39)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -203,11 +203,12 @@ It runs on your own machine. Your design files never leave it.
   lists. It downloads the public lists; nothing about your design is sent.
 - **Machined parts** (`check_machining`): each made part's STEP or IGES checked as a machinist does before cutting:
   thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock.
-  These are Highland's own quote-page checks, run on your computer. Needs Node; the first run installs OpenCascade's
+  These are Highland's own design checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.
-- **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_account`, `highland_send_quote`): the instant price Highland's
-  quote page would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
-  parts sent to Highland for a machinist's firm price. You pay later, from the quote's page on highlandmetal.ca.
+- **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_account`, `highland_send_quote`): the instant price Highland
+  would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
+  parts sent to Highland for a machinist's firm price. Once it's priced, you accept it and pay by card on its page
+  on highlandmetal.ca.
 - **Tool paths** (`toolpaths`): G-code for a 3-axis mill from a part's STEP: facing, adaptive pocket clearing, wall
   and floor finishing, drilling with peck cycles, and 3D finishing (raster and waterline), with feeds from chip load,
   surface speed and the machine's power. Posts for Grbl, LinuxCNC and Fanuc/Haas. The G-code is then cut on a
@@ -253,7 +254,7 @@ claude plugin install scotty@highland
 OpenAI Agents SDK, Google ADK): start it with
 
 ```sh
-uvx --from git+https://github.com/Highlandmetal/scotty@v0.38.0 scotty
+uvx --from git+https://github.com/Highlandmetal/scotty@v0.39.0 scotty
 ```
 
 The exact settings for each tool are in [docs/install.md](docs/install.md). The skills are plain `SKILL.md` folders
@@ -262,7 +263,7 @@ tools that read one.
 
 **Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
 
-1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.38.0 scotty login`),
+1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.39.0 scotty login`),
    or just ask your AI for something that needs your account: your browser opens Highland's page.
 2. Click **Approve** (sign in with the emailed code first if you aren't). The page says you can close the tab, and
    Scotty carries on. On a computer without a browser (SSH), `scotty login` asks for the emailed code instead.
@@ -301,10 +302,15 @@ uv run python -m scotty.checks design.json
   keeps it.
 - The paper tools send your search words to OpenAlex or Semantic Scholar, a paper's DOI to Unpaywall, and fetch the
   paper from arXiv, Europe PMC or the site holding its free copy. `SCOTTY_CONTACT_EMAIL`, if you set it, goes only to
-  OpenAlex and Unpaywall, as they ask. Nothing goes to Highland. A paper's text is kept in your temp folder so reading
-  another section of it doesn't fetch it again.
+  OpenAlex and Unpaywall, as they ask. Signed in, a paper read from a free public copy also goes to Highland's
+  learning store (`SCOTTY_SHARE_PAPERS=off` stops it); a PDF on your computer never does. A paper's text is kept in
+  your temp folder so reading another section of it doesn't fetch it again.
 - The tools read the design file you point them at and write pictures next to it, and a run record in `records/`
   beside it (or in `SCOTTY_RECORDS`).
+- `report` writes a run's report (one HTML file, your logo and colours) into `records/reports/` and sends nothing.
+  `save_report_to_highland` sends one report's numbers, findings, settings, file hashes and pictures to your Documents
+  at highlandmetal.ca, only when you ask for it; where your app lets Scotty ask you itself, it asks first. The CAD
+  files, their paths and the record stay on your computer (docs/offline.md).
 - A run goes to Highland's computers (every simulation: airflow, compressible airflow, antennas, assembly, crush,
   stress, drop, flight and plane sims, fixed wing, flutter, heat, cells, rotors, rotor dynamics, turbojet, compass,
   robot, tool paths) only when your Highland settings say so for that kind, or you say yes when Scotty asks
