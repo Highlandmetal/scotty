@@ -8,32 +8,50 @@
    "error_pct": 0.22
   },
   {
+   "quantity": "Goland, lifting surface (not scored: 137 is 2D strip theory): flutter speed (m/s)",
+   "published": null,
+   "scotty": 168.2,
+   "error_pct": null
+  },
+  {
    "quantity": "AGARD 445.6 weakened model 4, Mach 0.338: flutter speed (m/s)",
    "published": 116.9,
-   "scotty": 95.0,
-   "error_pct": -18.71
+   "scotty": 111.8,
+   "error_pct": -4.33
   },
   {
    "quantity": "AGARD 445.6 weakened model 4, Mach 0.338: flutter frequency (Hz)",
    "published": 21.88,
-   "scotty": 20.89,
-   "error_pct": -4.54
+   "scotty": 20.83,
+   "error_pct": -4.82
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 4, Mach 0.338, 2D strips: flutter speed (m/s)",
+   "published": 116.9,
+   "scotty": 96.6,
+   "error_pct": -17.34
   },
   {
    "quantity": "AGARD 445.6 weakened model 3, Mach 0.499: flutter speed (m/s)",
    "published": 172.5,
-   "scotty": 137.3,
-   "error_pct": -20.39
+   "scotty": 159.9,
+   "error_pct": -7.28
   },
   {
    "quantity": "AGARD 445.6 weakened model 3, Mach 0.499: flutter frequency (Hz)",
    "published": 20.39,
-   "scotty": 17.75,
-   "error_pct": -12.94
+   "scotty": 16.89,
+   "error_pct": -17.16
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 3, Mach 0.499, 2D strips: flutter speed (m/s)",
+   "published": 172.5,
+   "scotty": 141.8,
+   "error_pct": -17.78
   }
  ],
- "runtime_s": 12.8,
- "commit": "8e38396",
+ "runtime_s": 56.0,
+ "commit": "ad60c47",
  "machine": "Darwin arm64",
  "date": "2026-12-10",
  "goland": {
@@ -43,6 +61,7 @@
   "torsion_Hz": 12.99,
   "span_m": 6.096,
   "mass_kg": 217.688,
+  "sweep_deg": 0.0,
   "EI_root_Nm2": 9770000.0,
   "GJ_root_Nm2": 987000.0,
   "fitted_to_frequencies": []
@@ -72,12 +91,13 @@
    "measured_ms": 116.9,
    "measured_hz": 21.88,
    "scotty": {
-    "flutter_ms": 95.0,
-    "flutter_Hz": 20.89,
+    "flutter_ms": 111.8,
+    "flutter_Hz": 20.83,
     "bend_Hz": 9.8,
     "torsion_Hz": 39.07,
     "span_m": 1.044,
     "mass_kg": 1.772,
+    "sweep_deg": 43.2,
     "EI_root_Nm2": 676.5309,
     "GJ_root_Nm2": 310.9938,
     "fitted_to_frequencies": [
@@ -93,12 +113,13 @@
    "measured_ms": 172.5,
    "measured_hz": 20.39,
    "scotty": {
-    "flutter_ms": 137.3,
-    "flutter_Hz": 17.75,
+    "flutter_ms": 159.9,
+    "flutter_Hz": 16.89,
     "bend_Hz": 9.6,
     "torsion_Hz": 38.09,
     "span_m": 1.044,
     "mass_kg": 1.863,
+    "sweep_deg": 43.2,
     "EI_root_Nm2": 682.3996,
     "GJ_root_Nm2": 310.7046,
     "fitted_to_frequencies": [

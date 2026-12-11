@@ -10,8 +10,11 @@
    65A004 section's own (the models were homogeneous laminated mahogany). Mass and uncoupled frequencies from table I,
    the flutter points from table II: model 4 at Mach 0.338 (the lowest tested, so the closest to the tool's
    incompressible air) and model 3 at Mach 0.499. x is forward (the tool's default), so the tip's leading edge sits
-   at -x: swept back. The tool's strips are normal to the elastic axis with the sweep terms and Prandtl-Glauert at
-   the tunnel's speed of sound (V / Mach); the Goland wing is run incompressible, as published.
+   at -x: swept back. The tool's strips are normal to the elastic axis with the sweep terms, at the tunnel's speed of
+   sound (V / Mach): by default Yates's modified strip analysis (the lift-curve slope and aerodynamic centre of each
+   strip from a vortex lattice at the Mach number, J. Aircraft 3(1), 1966; the method TM-100492's appendix itself
+   used), and with aero="strip" 2D strips with Prandtl-Glauert. The Goland wing is run incompressible on 2D strips, as
+   published (its 137 m/s is a strip-theory answer); its lifting-surface speed is recorded, not scored.
 """
 import json
 import math
@@ -51,9 +54,9 @@ def section():
     return xc, math.sqrt(trap([(x - xc) ** 2 * z for x, z in zip(X, Z)], X) / a)
 
 
-def run(tmp, surf, rho, sound=0.0):
+def run(tmp, surf, rho, sound=0.0, aero="lifting_surface"):
     (tmp / "d.json").write_text(json.dumps(dict(flight=dict(surfaces=[surf]))))
-    r = server.flutter_check(str(tmp / "d.json"), rho=rho, sound_ms=sound)
+    r = server.flutter_check(str(tmp / "d.json"), rho=rho, sound_ms=sound, aero=aero)
     assert "error" not in r, r
     return r["surfaces"][surf["name"]]
 
@@ -61,13 +64,16 @@ def run(tmp, surf, rho, sound=0.0):
 def main():
     t0 = time.time()
     tmp = Path(tempfile.mkdtemp())
-    g = run(tmp, GOLAND, 1.02)
+    g = run(tmp, GOLAND, 1.02, aero="strip")
+    g3 = run(tmp, GOLAND, 1.02)
     strips = []
     for n in (21, 61, 181):
         s = flutter.strips(GOLAND["sections"], GOLAND["structure"], n)
         v, f, *_ = flutter.flutter(s["s"], s["b"], s["a"], s["m"], s["s_a"], s["i_a"], s["ei"], s["gj"], 1.02)
         strips.append(dict(strips=n, flutter_ms=round(v, 2), flutter_hz=round(f, 2)))
-    rows = [dict(quantity="Goland: flutter speed (m/s)", published=137.0, scotty=g["flutter_ms"], error_pct=err_pct(g["flutter_ms"], 137.0))]
+    rows = [dict(quantity="Goland: flutter speed (m/s)", published=137.0, scotty=g["flutter_ms"], error_pct=err_pct(g["flutter_ms"], 137.0)),
+            dict(quantity="Goland, lifting surface (not scored: 137 is 2D strip theory): flutter speed (m/s)", published=None,
+                 scotty=g3["flutter_ms"], error_pct=None)]
     cg, rg = section()
     cr, ct, span = 1.833 * FT * 1000, 1.208 * FT * 1000, 2.5 * FT * 1000
     le_tip = span * math.tan(math.radians(45)) + 0.25 * (cr - ct)
@@ -77,6 +83,7 @@ def main():
                     structure=dict(f_bend_Hz=c["f_h"], f_tors_Hz=c["f_a"], mass_kg=c["mass"] * SLUG, ea_frac=0.50,
                                    cg_frac=round(cg, 4), r_cg_frac=round(rg, 4)))
         r = run(tmp, surf, c["rho"] * SLUG_FT3, c["v"] * FT / c["mach"])
+        r2 = run(tmp, surf, c["rho"] * SLUG_FT3, c["v"] * FT / c["mach"], aero="strip")
         v = c["v"] * FT
         agard.append(dict(model=c["model"], mach=c["mach"], rho=round(c["rho"] * SLUG_FT3, 4), measured_ms=round(v, 1),
                           measured_hz=round(c["w"] / (2 * math.pi), 2), scotty=r))
@@ -85,6 +92,8 @@ def main():
         rows.append(dict(quantity=f"AGARD 445.6 weakened model {c['model']}, Mach {c['mach']}: flutter frequency (Hz)",
                          published=round(c["w"] / (2 * math.pi), 2), scotty=r["flutter_Hz"],
                          error_pct=err_pct(r["flutter_Hz"], c["w"] / (2 * math.pi))))
+        rows.append(dict(quantity=f"AGARD 445.6 weakened model {c['model']}, Mach {c['mach']}, 2D strips: flutter speed (m/s)",
+                         published=round(v, 1), scotty=r2["flutter_ms"], error_pct=err_pct(r2["flutter_ms"], v)))
     save("flutter", rows, t0, goland=g, goland_strips=strips, agard=agard, section=dict(cg_frac=round(cg, 4), r_cg_frac=round(rg, 4)))
 
 
