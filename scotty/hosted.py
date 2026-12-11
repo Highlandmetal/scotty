@@ -47,7 +47,7 @@ SCOPES = ["quotes:price", "sims:run", "sims:read"]
 CACHE_S = 60                                       # a revoked token keeps working here at most this long
 MAX_PART = 60 * 1024 * 1024                        # the site's own limit for an upload
 HEAVY = threading.BoundedSemaphore(2)              # uploads read at once: one 60 MB part can take a GB, the machine has 2
-BUSY_S = 120
+BUSY_S = 3                                         # a waiter holds one of the shared tool threads: "busy" soon, not a queue
 
 
 @contextlib.contextmanager
@@ -55,7 +55,7 @@ def heavy():
     """One of the few slots for reading an uploaded file; one user's many calls wait rather than run the server out of
     memory (which would end every user's session)."""
     if not HEAVY.acquire(timeout=BUSY_S):
-        raise RuntimeError("Scotty is busy reading other files: try again in a minute")
+        raise RuntimeError("Scotty is busy reading other files: try again in a few seconds")
     try:
         yield
     finally:
@@ -317,8 +317,8 @@ def rented_sim_status(job_id: str) -> dict:
         r = site("sim-job", id=job_id)
     except (OSError, highland.SiteError) as x:
         return dict(error=str(x))
-    if isinstance(j := r.get("job"), dict):           # the run's host writes its progress: data only, as local Scotty does
-        j.update({k: cfd.plain(j.get(k)) for k in ("progress", "error") if k in j})
+    if isinstance(j := r.get("job"), dict):           # the run's host writes its progress and findings: data only, as local Scotty does
+        j.update({k: cfd.plain(j.get(k)) for k in ("progress", "error", "summary") if k in j})
         r["untrusted"] = cfd.UNTRUSTED
     return r
 
