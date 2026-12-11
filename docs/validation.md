@@ -321,6 +321,14 @@ earlier on 10 Dec, so its CP row is a calibration) are as before. Re is at 75 % 
   thrust is within 8 %, so the correction overshoots on wide blades; its power is 7-15 % high even without it, so the
   drag factor (1.6, fitted to the APC) is too much for these printed blades while the DA4002's power reads 5-10 % low
   with the same factor. One factor cannot serve all; the honest band is thrust -5 to +12 %, power -10 to +20 %.
+  **Tried on 10 Dec (round 2) and dropped: Du & Selig's drag-side correction**, alongside their lift correction (AIAA
+  98-0021: CD = CD_2D - f_d (CD_2D - CD_0), with f_d's exponent R/(2r), hovering so Λ = 1, a = b = d = 1). Over the
+  15 points, mean |error| on thrust went 6.96 to 7.00 % and on power 9.87 to 9.81 %. The DA4022's power fell 2-4
+  points (5 in: +18.4 / +18.9 / +18.5 % to +14.7 / +15.8 / +16.0 %). But the DA4002 9 in's power, already low, fell
+  as far (-6.0 / -8.7 / -9.6 % to -8.7 / -10.9 / -11.6 %), and the DA4022's thrust rose about 1 point. With the drag
+  factor refitted to the APC (1.64, the calibration the factor already has), the two means were 7.00 % and 9.86 %.
+  So it is no better overall and is not in. What the DA4022 needs is a better 2D drag for wide printed blades, not a
+  rotational correction.
 - **Under Re 20,000 at 75 % radius thrust reads 9-21 % low** (the 5 in props at 3000-5000 rpm). The polars come from
   an XFOIL-trained net and XFOIL's laminar-bubble model is weak there; the polar table's floor is Re 10,000. The tool
   now says so in its notes and its uncertainty band.
