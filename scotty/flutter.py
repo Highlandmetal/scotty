@@ -284,32 +284,40 @@ def strips(sec, st, n=61, aft=(-1.0, 0.0, 0.0), lifting=True):
                 gj=along(st["GJ_Nm2"]) if "GJ_Nm2" in st else (c / c[0]) ** 3)
 
 
+def fit(g, st):
+    """Scale a surface's EI and GJ (strips()'s, in place) so its coupled modes land on the given frequencies; returns
+    which were fitted."""
+    root = st.get("root") or {}
+    fitted = set()
+    for _ in range(12):                                    # coupling and the joint springs make the fit not quite square: settle it
+        if not ("f_bend_Hz" in st and "EI_Nm2" not in st or "f_tors_Hz" in st and "GJ_Nm2" not in st):
+            break
+        _, _, fb, ft = flutter(g["s"], g["b"], g["a"], g["m"], g["s_a"], g["i_a"], g["ei"], g["gj"], 0.0, sw=g["sw"],
+                               k_flap=root.get("k_flap_Nm_rad"), k_pitch=root.get("k_pitch_Nm_rad"), modes_only=True)
+        if abs(fb / st.get("f_bend_Hz", fb) - 1) < 1e-4 and abs(ft / st.get("f_tors_Hz", ft) - 1) < 1e-4:
+            break
+        if "f_bend_Hz" in st and "EI_Nm2" not in st:
+            g["ei"] = g["ei"] * (st["f_bend_Hz"] / fb) ** 2
+            fitted.add("EI")
+        if "f_tors_Hz" in st and "GJ_Nm2" not in st:
+            g["gj"] = g["gj"] * (st["f_tors_Hz"] / ft) ** 2
+            fitted.add("GJ")
+    return sorted(fitted)
+
+
 def surface(sec, st, rho, aft=(-1.0, 0.0, 0.0), sound=None, lifting=True):
     """One surface's flutter, its EI and GJ fitted to the given frequencies when it has them."""
     import numpy as np
     g = strips(sec, st, aft=aft, lifting=lifting)
     root = st.get("root") or {}
-    kf, kp = root.get("k_flap_Nm_rad"), root.get("k_pitch_Nm_rad")
-    args = lambda: (g["s"], g["b"], g["a"], g["m"], g["s_a"], g["i_a"], g["ei"], g["gj"], rho)
-    fitted = []
-    for _ in range(12):                                    # coupling and the joint springs make the fit not quite square: settle it
-        if not ("f_bend_Hz" in st and "EI_Nm2" not in st or "f_tors_Hz" in st and "GJ_Nm2" not in st):
-            break
-        _, _, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp, sw=g["sw"], modes_only=True)
-        if abs(fb / st.get("f_bend_Hz", fb) - 1) < 1e-4 and abs(ft / st.get("f_tors_Hz", ft) - 1) < 1e-4:
-            break
-        if "f_bend_Hz" in st and "EI_Nm2" not in st:
-            g["ei"] = g["ei"] * (st["f_bend_Hz"] / fb) ** 2
-            fitted.append("EI")
-        if "f_tors_Hz" in st and "GJ_Nm2" not in st:
-            g["gj"] = g["gj"] * (st["f_tors_Hz"] / ft) ** 2
-            fitted.append("GJ")
-    v, f, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp, sw=g["sw"], sound=sound, aero=g["aero"])
+    fitted = fit(g, st)
+    v, f, fb, ft = flutter(g["s"], g["b"], g["a"], g["m"], g["s_a"], g["i_a"], g["ei"], g["gj"], rho, sw=g["sw"], sound=sound,
+                           aero=g["aero"], k_flap=root.get("k_flap_Nm_rad"), k_pitch=root.get("k_pitch_Nm_rad"))
     return dict(flutter_ms=round(float(v), 1) if v < math.inf else None, flutter_Hz=round(float(f), 2), bend_Hz=round(fb, 2), torsion_Hz=round(ft, 2),
                 span_m=round(float(g["s"][-1]), 3), mass_kg=round(float(np.trapezoid(g["m"], g["s"])), 3),
                 sweep_deg=round(float(np.degrees(np.arcsin(np.mean(g["sw"])))), 1),
                 EI_root_Nm2=round(float(g["ei"][0]), 4), GJ_root_Nm2=round(float(g["gj"][0]), 4),
-                fitted_to_frequencies=sorted(set(fitted)))
+                fitted_to_frequencies=fitted)
 
 
 def model(parts, rigid, nb=4, nt=4):
@@ -438,6 +446,8 @@ def free_body(spec, d, fl, rho, vtop):
         if len(sf.get("sections") or []) < 2:
             return {"error": f"{name}: sections, 2 or more [x, y, z, chord_mm, twist_deg] root to tip"}
         g = strips(sf["sections"], st or dict(mass_kg_m=0.0, ea_frac=0.25), 31 if st is None else 61, aft, spec.get("aero") != "strip")
+        if st:
+            fit(g, st)                                                     # the frequencies given, as clamped (they were ignored here)
         r = (g["le"] + (g["ea"] * g["c"])[:, None] * aft - cg) @ R.T       # the axis's points: forward, right, down
         if np.ptp(r[:, 2]) > np.ptp(r[:, 1]):
             fins.append(name)                                              # shortcut: fins left out (yaw and sideslip not modelled), add them for tail flutter

@@ -76,6 +76,15 @@ def test_lifting_surface_free_matches_clamped(tmp_path):
     assert 150 < v < 200 and abs(r["free"]["symmetric"]["flutter_ms"] / v - 1) < 0.02, (v, r["free"])
 
 
+def test_free_fits_given_frequencies(tmp_path):
+    """free uses the EI and GJ fitted to f_bend_Hz and f_tors_Hz, as clamped does (it took them unscaled, so a wing given
+    by its tap-test frequencies diverged at 2 m/s)."""
+    g = flutter.surface(GOLAND["sections"], GOLAND["structure"], 1.02, sound=None, lifting=False)
+    st = {k: v for k, v in GOLAND["structure"].items() if k not in ("EI_Nm2", "GJ_Nm2")}
+    r = plane(tmp_path, 1e7, [10000, 10000, 10000], surfaces=(dict(GOLAND, structure=dict(st, f_bend_Hz=g["bend_Hz"], f_tors_Hz=g["torsion_Hz"])), TAIL))
+    assert abs(r["free"]["symmetric"]["flutter_ms"] / 137.9 - 1) < 0.01 and not r["free"]["symmetric"]["still_root_grows_ms"], r["free"]
+
+
 def test_free_on_a_light_body(tmp_path):
     r = plane(tmp_path, 2000, [4000, 12000, 1000])
     assert r["free"]["symmetric"]["flutter_ms"] and r["free"]["antisymmetric"]["flutter_ms"], r["free"]
