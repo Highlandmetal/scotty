@@ -16,7 +16,6 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -52,12 +51,9 @@ def run(spec: dict) -> dict:
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches pyCycle and Cantera)"}
-    cmd = [uv, "run", "--no-project", "--quiet", "--python", "3.12"] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
-    r = subprocess.run(cmd, input=json.dumps(eng), capture_output=True, text=True, timeout=900)
-    out = r.stdout.strip().splitlines()
-    if r.returncode or not out or not out[-1].startswith("{"):
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    return report(eng, json.loads(out[-1]))
+    from .cfd import uv_python
+    got = uv_python(uv, __file__, PKGS, eng, 900, python="3.12")
+    return got if "error" in got else report(eng, got)
 
 
 def report(eng, got):

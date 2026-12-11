@@ -77,13 +77,9 @@ def run(spec: dict) -> dict:
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches gmsh and CalculiX)"}
-    cmd = [uv, "run", "--no-project", "--quiet"] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
+    from .cfd import uv_python
     skin = surface_file()
-    r = subprocess.run(cmd, input=json.dumps(dict(spec, surface=str(skin))), capture_output=True, text=True, timeout=3600)
-    out = r.stdout.strip().splitlines()
-    if r.returncode or not out or not out[-1].startswith("{"):
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    res = json.loads(out[-1])
+    res = uv_python(uv, __file__, PKGS, dict(spec, surface=str(skin)), 3600)
     if skin.is_file() and "error" not in res:
         res["surface_file"] = str(skin)                                     # the skin's von Mises and deflection (npz)
     return res

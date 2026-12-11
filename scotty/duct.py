@@ -14,7 +14,6 @@ import json
 import math
 import os
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -38,13 +37,8 @@ def run(spec: dict) -> dict:
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches Julia, DuctAPE and the airfoil model)"}
-    r = subprocess.run([uv, "run", "--no-project", "--quiet", "--with", JULIACALL, "--with", NEURALFOIL, "python", "-I", __file__],
-                       input=json.dumps(spec), capture_output=True, text=True, timeout=3600,
-                       env=dict(os.environ, PYTHON_JULIAPKG_PROJECT=str(JULIA_ENV)))
-    out = r.stdout.strip().splitlines()
-    if r.returncode or not out:
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    return json.loads(out[-1])                          # Julia may print above the answer
+    from .cfd import uv_python                          # Julia may print above the answer: uv_python takes the last JSON line
+    return uv_python(uv, __file__, [JULIACALL, NEURALFOIL], spec, 3600, env=dict(os.environ, PYTHON_JULIAPKG_PROJECT=str(JULIA_ENV)))
 
 
 # ---------------------------------------------------------------------------------------- below: run under uv only

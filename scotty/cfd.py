@@ -344,6 +344,38 @@ def launch(run, cmd, cwd=None):
     say(run, "starting", pid=pid)
 
 
+def stop(p):
+    """Kill a child and everything it started (uv's python, a solver): its process group, or its tree on Windows."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, stdin=subprocess.DEVNULL)
+    else:
+        import signal
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    p.kill()
+
+
+def uv_python(uv, file, pkgs, job, timeout, python=None, env=None):
+    """file run under uv with pkgs (and python), job as JSON on its stdin: its answer (the last line of its output that
+    is JSON) or {"error": ...}. In its own process group, so a timeout stops the solver too, not uv alone."""
+    cmd = [uv, "run", "--no-project", "--quiet"] + (["--python", python] if python else []) + \
+          [a for k in pkgs for a in ("--with", k)] + ["python", "-I", str(file)]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
+                         env=env, start_new_session=os.name != "nt")
+    try:
+        so, se = p.communicate(json.dumps(job), timeout=timeout)
+    except subprocess.TimeoutExpired:
+        stop(p)
+        p.communicate()
+        return {"error": f"{Path(file).stem} ran past {timeout:g} s and was stopped"}
+    line = next((x for x in reversed(so.strip().splitlines()) if x.startswith(("{", "["))), None)
+    if p.returncode or not line:
+        return {"error": (se or so).strip()[-2000:] or f"{Path(file).stem} stopped (exit {p.returncode})"}
+    return json.loads(line)
+
+
 def say(run, stage, **kw):
     """A worker's stage (and its pid), for status(): written whole, as status() may be reading it right now."""
     from .flight_sim import put                          # here: step_import's child reads this file as a plain module

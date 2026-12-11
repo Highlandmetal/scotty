@@ -17,7 +17,6 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -32,11 +31,8 @@ def run(spec: dict) -> dict:
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches the airfoil model)"}
-    r = subprocess.run([uv, "run", "--no-project", "--quiet", "--with", NEURALFOIL, "python", "-I", __file__],
-                       input=json.dumps(spec), capture_output=True, text=True, timeout=900)
-    if r.returncode:
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    return json.loads(r.stdout)
+    from .cfd import uv_python
+    return uv_python(uv, __file__, [NEURALFOIL], spec, 900)
 
 
 # ---------------------------------------------------------------------------------------- below: run under uv only

@@ -144,6 +144,27 @@ def test_a_crashed_worker_is_not_running():
     cfd.running(os.getpid())                                              # this process is alive
 
 
+@pytest.mark.skipif(__import__("shutil").which("uv") is None, reason="uv is not installed")
+def test_a_uv_child_answers_with_its_last_json_line_and_a_stuck_one_is_stopped_with_what_it_started(tmp_path):
+    import shutil
+    uv = shutil.which("uv")
+    talk = tmp_path / "talk.py"
+    talk.write_text("import json, sys\njob = json.load(sys.stdin)\nprint('a solver says hello')\n"
+                    "print(json.dumps(dict(got=job['x'])))\nprint('and goodbye')\n")
+    assert cfd.uv_python(uv, talk, [], dict(x=3), 300) == dict(got=3)
+    stuck = tmp_path / "stuck.py"
+    pid = tmp_path / "pid"
+    stuck.write_text("import subprocess, sys, time\n"
+                     "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(600)'])\n"
+                     f"open({str(pid)!r}, 'w').write(str(p.pid))\ntime.sleep(600)\n")
+    t0 = time.time()
+    r = cfd.uv_python(uv, stuck, [], {}, 20)
+    assert "ran past 20 s" in r["error"] and time.time() - t0 < 60, r
+    time.sleep(1)
+    with pytest.raises(OSError):                                          # the grandchild went too
+        cfd.running(int(pid.read_text()))
+
+
 def test_a_settled_drag_stops_the_run_and_a_swinging_one_does_not():
     rng = np.random.default_rng(0)
     it = np.arange(400)

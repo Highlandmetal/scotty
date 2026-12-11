@@ -16,7 +16,6 @@ import json
 import math
 import re
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -178,12 +177,8 @@ def run(step: str, out_dir: str = "", material: str = "Aluminum 6061 T6", stock:
     out.mkdir(parents=True, exist_ok=True)
     spec = dict(step=str(step), out=str(out), material=material, stock=stock or {}, machine=mc, post=gcode.ALIASES[post],
                 tools=tools or [], h=resolution_mm, tol=tolerance_mm, scallop=scallop_mm, up=up)
-    cmd = [uv, "run", "--no-project", "--quiet"] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
-    r = subprocess.run(cmd, input=json.dumps(spec), capture_output=True, text=True, timeout=3600)
-    lines = r.stdout.strip().splitlines()
-    if r.returncode or not lines or not lines[-1].startswith("{"):
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    return json.loads(lines[-1])
+    from .cfd import uv_python
+    return uv_python(uv, __file__, PKGS, spec, 3600)
 
 
 UPS = {"+Z": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "-Z": [[1, 0, 0], [0, -1, 0], [0, 0, -1]],
