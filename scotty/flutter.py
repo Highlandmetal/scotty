@@ -518,4 +518,5 @@ def run(spec: dict) -> dict:
     if free:
         notes.append("free: the plane free in heave, pitch and roll (time domain); the body itself rigid (its bending not coupled), fins "
                      "left out, no downwash on the tail (it reads the plane more stable than it is).")
-    return dict(surfaces=out, free=free, findings=findings, notes=notes, v_max_ms=v_max, v_dive_ms=v_dive and round(v_dive, 1))
+    return dict(surfaces=out, free=free, findings=findings, notes=notes, v_max_ms=v_max, v_dive_ms=v_dive and round(v_dive, 1),
+                aero="lifting_surface" if lifting else "strip")

@@ -25,8 +25,17 @@ AIRFLOW_TR = dict(drag_N=dict(band_pct=truth(-67.2, -82.3, -88.8), basis="transi
 SU2_SUB = dict(lift_N=dict(band_pct=truth(-3.8, -3.9, 3.4), basis="NACA 0012 at Mach 0.5, 2 deg, across meshes"))
 SU2_TRANS = dict(lift_N=dict(band_pct=truth(8.3), basis="NACA 0012 at Mach 0.8, 1.25 deg (shocks)"),
                  pressure_drag_N=dict(band_pct=truth(6.5), basis="NACA 0012 at Mach 0.8, wave drag"))
-ROTOR = dict(ct=dict(band_pct=truth(-9.3, -3.0, -23.4, -9.0), basis="UIUC APC 10x5 and DA4002 5x3.75 static thrust"),
-             cp=dict(band_pct=truth(4.6, -4.8, -2.4, -8.0), basis="UIUC APC 10x5 (fitted) and DA4002 (held out) static power"))
+ROTOR = dict(ct=dict(band_pct=truth(-4.2, 1.1, 0.8, -9.7, -2.0), basis="UIUC APC 10x5 and DA4002 5x3.75 static thrust, "
+                     "Reynolds number at 75 % radius over 20,000"),
+             cp=dict(band_pct=truth(8.1, 2.7, -2.1, -0.9, -4.9), basis="UIUC APC 10x5 (the drag factor fitted to it) and "
+                     "DA4002 (held out) static power, Reynolds number at 75 % radius over 20,000"))
+ROTOR_LOW_RE = dict(ct=dict(band_pct=truth(-21.1), basis="UIUC DA4002 5x3.75 at Reynolds number 11,000 at 75 % radius: one "
+                            "point; read thrust as a lower bound"), cp=dict(band_pct=truth(-0.3), basis="same point, power"))
+FLUTTER = dict(band_pct=truth(-4.3, -7.3), basis="AGARD 445.6 (45 deg sweep, Mach 0.34 and 0.50), modified strip analysis; "
+               "no measured unswept case")
+FLUTTER_STRIP = dict(band_pct=truth(-17.3, -17.8), basis="AGARD 445.6, 45 deg sweep: 2D strips read swept wings low")
+ROTORDYN = dict(band_pct=truth(-0.2, 0.03, -0.3), basis="Jeffcott rotor, Friswell's Example 5.9.5 and a pinned shaft, for "
+                "the bearings given: the bearing stiffness, an input, moves a real rotor's criticals far more")
 
 
 def uncertainty(tool: str, out: dict) -> dict:
@@ -37,20 +46,23 @@ def uncertainty(tool: str, out: dict) -> dict:
             u["modes.0.hz"] = STRESS["first_mode_hz"]
         return u
     if tool == "flutter_check":
-        u = {}
+        u, strip = {}, out.get("aero") == "strip"
         for name, s in (out.get("surfaces") or {}).items():
             if s.get("flutter_ms") is None:
                 continue
-            u[f"surfaces.{name}.flutter_ms"] = (
-                dict(band_pct=truth(-18.7, -20.4), basis="AGARD 445.6, 45 deg sweep: strip theory reads swept wings low")
-                if abs(s.get("sweep_deg") or 0) > 10 else dict(band_pct=truth(0.2), basis="Goland wing (unswept), one benchmark"))
+            u[f"surfaces.{name}.flutter_ms"] = (FLUTTER if not strip else FLUTTER_STRIP if abs(s.get("sweep_deg") or 0) > 10
+                                                else dict(band_pct=truth(0.2), basis="Goland wing (unswept, 2D strips as published), one benchmark"))
         return u
+    if tool == "rotor_dynamics" and out.get("criticals"):
+        return {f"criticals.{i}.rpm": ROTORDYN for i in range(len(out["criticals"]))}
     if tool == "airflow_status" and "drag_N" in out:
         return dict(AIRFLOW_TR if out.get("transition") else AIRFLOW)
     if tool == "airflow_compressible_status" and "drag_N" in out:
         return dict(SU2_TRANS if (out.get("mach") or 0) >= 0.7 else SU2_SUB)
-    if tool == "rotor_hover" and out.get("curve"):
-        return {f"curve.{i}.{k}": v for i in range(len(out["curve"])) for k, v in ROTOR.items()}
+    if tool == "rotor_hover" and (out.get("curve") or out.get("hover")):
+        rows = {f"curve.{i}": r for i, r in enumerate(out.get("curve") or [])} | ({"hover": out["hover"]} if out.get("hover") else {})
+        return {f"{at}.{k}": v for at, r in rows.items()
+                for k, v in (ROTOR_LOW_RE if (r.get("re_75") or 1e9) < 20000 else ROTOR).items()}
     if tool == "fixed_wing" and "margin_pct_mac" in (out.get("static") or {}):
         return {"static.margin_pct_mac": dict(band=[0.0, 1.8], basis="trainer's neutral point 1.8 % of the chord forward of "
                                               "the hand formula's: the true margin may be that much larger")}
