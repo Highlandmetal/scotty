@@ -24,6 +24,8 @@ import time
 from importlib import metadata
 from pathlib import Path
 
+from . import offline
+
 PINS = ("PKGS", "BUILD_PKGS", "VERSION", "AP_TAG", "OC_TAG", "OPENEMS_REF", "NEURALFOIL", "JULIACALL", "DUCTAPE",
         "JULIA", "OCCT", "PY", "GMSH", "KERNELS", "AP_COMMIT", "SHA", "AP_SHA", "OC_SHA")
 NOTE = "Scotty's results support an engineer's decision; they do not replace one."
@@ -127,7 +129,7 @@ def write(tool: str, args: dict, out, t0: float) -> str:
                machine=dict(system=platform.system(), release=platform.release(), arch=platform.machine(),
                             python=platform.python_version()),
                args=args, inputs_sha256=inputs(args), result_sha256=hashlib.sha256(body.encode()).hexdigest(),
-               result=out, offline=os.environ.get("SCOTTY_OFFLINE") not in (None, "", "0"), note=NOTE)
+               result=out, offline=offline.on(), note=NOTE)
     d = make(folder(args))
     last = sorted(x for x in d.glob("*.json") if x.name != CALIBRATION)
     rec["previous_sha256"] = hashlib.sha256(last[-1].read_bytes()).hexdigest() if last else None   # a chain: see check()

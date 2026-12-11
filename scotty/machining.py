@@ -32,8 +32,9 @@ def reader():
         return f[0][0], f[1][0]
     dist = CACHE / "node_modules" / "occt-import-js" / "dist"
     if not (dist / "occt-import-js.wasm").exists():
-        if os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
-            raise FileNotFoundError("The OpenCascade reader is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)")
+        from .offline import missing, on
+        if on():
+            raise FileNotFoundError(missing("The OpenCascade reader"))
         npm = shutil.which("npm")
         if not npm:
             raise FileNotFoundError("npm was not found: install Node.js from nodejs.org")
