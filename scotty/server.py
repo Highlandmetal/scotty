@@ -869,9 +869,23 @@ def highland_account() -> dict:
         return dict(error=str(e))
 
 
+class SendYes(BaseModel):
+    send: bool = Field(description="Send these parts and their files to Highland for a machinist's firm price")
+
+
+def send_question(parts: list[dict], ctx: Context):
+    """The send_token proves the parts were priced, not that the user saw the price: where the host can ask the user
+    itself, Scotty asks before anything is uploaded."""
+    if not can_ask(ctx):
+        return None
+    names = ", ".join(Path(str(p.get("path", ""))).name for p in parts[:5]) + (" ..." if len(parts) > 5 else "")
+    return Elicit(f"Send {len(parts)} part(s) to Highland for a firm price ({names})? Their files go to highlandmetal.ca.", SendYes)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Send parts to Highland for a firm price", read_only_hint=False,
                                       destructive_hint=False, open_world_hint=True))
-def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: str = "standard", send_token: str = "") -> dict:
+def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: str = "standard", send_token: str = "",
+                        said: Annotated[ElicitationResult[SendYes], Resolve(send_question)] = None) -> dict:
     """Send machined parts to Highland for a machinist's firm price, uploading their files, as the site's dashboard
     does. Only after the user has seen highland_price's answer for these same parts and said to send it: pass the
     send_token that answer gave (a changed file, quantity or option needs a new price). Not signed in: Scotty opens the
@@ -882,6 +896,8 @@ def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: st
         if not hmac.compare_digest(str(send_token), highland.send_token(parts, tolerance, lead)):
             return dict(error="These parts and options aren't the ones last priced: price them with highland_price, show "
                               "the user, and send with the send_token it gives once they say yes")
+        if said is not None and not (said.action == "accept" and (said.data is None or said.data.send)):
+            return dict(error="The user said no: nothing was sent to Highland.")
         return highland.send(parts, tolerance, lead)
     except (OSError, ValueError, RuntimeError, highland.SiteError, subprocess.SubprocessError) as e:
         return dict(error=str(e))

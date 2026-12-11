@@ -166,3 +166,12 @@ def test_send_needs_the_token_of_what_was_priced(tmp_path, monkeypatch):
     assert "error" in server.highland_send_quote(PARTS, lead="rush", send_token=t)
     assert not sent
     assert server.highland_send_quote(PARTS, send_token=t) == dict(ref="Q1") and len(sent) == 1
+    # where the host can ask, the user's own no stops it, whatever token the model has
+    from mcp.server.elicitation import AcceptedElicitation, DeclinedElicitation
+    assert "said no" in server.highland_send_quote(PARTS, send_token=t, said=DeclinedElicitation())["error"]
+    assert "said no" in server.highland_send_quote(PARTS, send_token=t, said=AcceptedElicitation(data=server.SendYes(send=False)))["error"]
+    assert len(sent) == 1
+    assert server.highland_send_quote(PARTS, send_token=t, said=AcceptedElicitation(data=server.SendYes(send=True))) == dict(ref="Q1")
+    import asyncio
+    tool = next(x for x in asyncio.run(server.mcp.list_tools()) if x.name == "highland_send_quote")
+    assert "said" not in tool.input_schema["properties"]                 # the model can't answer for the user
