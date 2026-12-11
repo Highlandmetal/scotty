@@ -42,8 +42,17 @@ def python() -> Path:
     uv = shutil.which("uv")
     if not uv:
         raise RuntimeError("uv is not installed: see https://docs.astral.sh/uv/ (it fetches build123d)")
-    subprocess.run([uv, "venv", "--quiet", "--clear", "--python", PY, str(ENV)], check=True, capture_output=True, stdin=subprocess.DEVNULL)
-    subprocess.run([uv, "pip", "install", "--quiet", "--python", str(py), *PKGS], check=True, capture_output=True, stdin=subprocess.DEVNULL)
+    from .offline import missing, on
+    try:
+        subprocess.run([uv, "venv", "--quiet", "--clear", "--python", PY, str(ENV)], check=True, capture_output=True, text=True,
+                       timeout=600, stdin=subprocess.DEVNULL)
+        subprocess.run([uv, "pip", "install", "--quiet", "--python", str(py), *PKGS], check=True, capture_output=True, text=True,
+                       timeout=1800, stdin=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as e:
+        said = (e.stderr or "").strip()[-800:] or f"exit {e.returncode}"
+        raise RuntimeError(missing(f"build123d (Python {PY})") if on() else f"uv could not fetch build123d ({said})") from None
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("uv took over half an hour fetching build123d: is the network slow or down?") from None
     stamp.write_text(want)
     return py
 
@@ -108,7 +117,7 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
     try:
         res = child(dict(do="build", script=str(script), out=str(out), params=params or {}, memory_mb=memory_mb),
                     out, timeout_s, fenced=True)
-    except (RuntimeError, subprocess.CalledProcessError) as e:
+    except RuntimeError as e:                              # python() says what went wrong
         return {"error": f"the CAD Python could not be made: {e}"}
     if "error" in res:
         return res
@@ -159,7 +168,7 @@ def draw(step: str, design_path: str = "", part: str = "", out_dir: str = "", ti
                stack_tol=min(stack) if stack else None, design=d.get("name", ""))
     try:
         return child(job, out, timeout_s, fenced=False)
-    except (RuntimeError, subprocess.CalledProcessError) as e:
+    except RuntimeError as e:                              # python() says what went wrong
         return {"error": f"the CAD Python could not be made: {e}"}
 
 
