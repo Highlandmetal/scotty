@@ -125,7 +125,7 @@ def main(argv=None):
         return 2
     design = Path(argv[0])
     asm = Path(argv[1]) if len(argv) > 1 else design.parent / "assembly"
-    r = estimate(json.loads(design.read_text()), json.loads((asm / "assembly.json").read_text()))
+    r = estimate(json.loads(design.read_bytes()), json.loads((asm / "assembly.json").read_bytes()))
     print(json.dumps(r, indent=1))
     return 1 if r["findings"] else 0
 

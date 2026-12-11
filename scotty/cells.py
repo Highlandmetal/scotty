@@ -86,7 +86,7 @@ def run(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     pk = (d.get("flight") or {}).get("pack") or {}
     chem = pk.get("cell", "lipo")
     if chem not in SETS or not pk.get("series") or not pk.get("capacity_mah"):

@@ -122,8 +122,8 @@ def start(spec: dict) -> dict:
         f = Path(spec["airflow_run"]) / "result.json"
         if not f.is_file():
             return {"error": f"airflow_run: no finished airflow run at {spec['airflow_run']}"}
-        ref = json.loads(f.read_text())
-    d = json.loads(design.read_text())
+        ref = json.loads(f.read_bytes())
+    d = json.loads(design.read_bytes())
     air = cfd.in_air(spec, d, design.parent)
     if "error" in air:
         return air
@@ -260,7 +260,7 @@ def read(case):
         m2 = s["Momentum_x"] ** 2 + s["Momentum_y"] ** 2 + s.get("Momentum_z", 0) ** 2
         s["Mach"] = math.sqrt(m2 / s["Density"] / (1.4 * 0.4 * (s["Energy"] - 0.5 * m2 / s["Density"])))
     top = max(S, key=lambda s: s["Mach"]) if S else None
-    mesh = json.loads(Path(case, "mesh.json").read_text()) if Path(case, "mesh.json").is_file() else {}
+    mesh = json.loads(Path(case, "mesh.json").read_bytes()) if Path(case, "mesh.json").is_file() else {}
     parts = {k[3:-1]: (mean(k), mean(f"CL({k[3:-1]})")) for k in H[-1] if k.startswith("CD(")}
     return dict(force=[mean("CFx"), mean("CFy"), mean("CFz")], moment=[mean("CMx"), mean("CMy"), mean("CMz")],
                 spread_pct=float(np.ptp(cd) / max(abs(np.mean(cd)), 1e-9) * 100),
@@ -379,7 +379,7 @@ def report(job, fine, rough):
 
 def work(run):
     run = Path(run)
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     job["run"] = str(run)
     job["cores"] = int(os.environ.get("SCOTTY_CORES") or job["cores"] or cfd.default_cores())
     T, p = isa(job["alt_m"])[:2]
@@ -416,7 +416,7 @@ def status(run_dir: str) -> dict:
     said, st = cfd.worker_status(run, "airflow_compressible")
     if said is not None:
         return said
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     out = dict(run_dir=str(run), stage=st.get("stage"), minutes=round((time.time() - job["started"]) / 60, 1))
     if st.get("case") and (H := history(st["case"])):
         out.update(iteration=int(H[-1]["Inner_Iter"]) + 1, of=job["iterations"], cd_now=round(H[-1]["CD"], 5))

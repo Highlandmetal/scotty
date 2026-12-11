@@ -110,7 +110,7 @@ def drop_estimate(design_path: str, assembly_dir: str = "") -> dict:
     study, not a test."""
     design = Path(design_path).resolve()
     asm = Path(assembly_dir).resolve() if assembly_dir else design.parent / "assembly"
-    return drop.estimate(json.loads(design.read_text()), json.loads((asm / "assembly.json").read_text()))
+    return drop.estimate(json.loads(design.read_bytes()), json.loads((asm / "assembly.json").read_bytes()))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Drop study", read_only_hint=True, open_world_hint=True), meta=view.TOOL_META)

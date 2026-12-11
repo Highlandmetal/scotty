@@ -28,7 +28,7 @@ STEEL_AM2_G = 3 * (1 / 7.85e6) * EARTH_UT * 1e-6 / (4e-7 * math.pi)
 
 
 def load(path):
-    d = json.loads(Path(path).read_text())
+    d = json.loads(Path(path).read_bytes())
     ids = [p["id"] for p in d.get("parts", [])]
     dup = {i for i in ids if ids.count(i) > 1}
     if dup:

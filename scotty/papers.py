@@ -619,7 +619,7 @@ def full_text(paper, files=True):
 
 def read(paper, section="", files=True):
     key = CACHE / (hashlib.sha1(paper.strip().encode()).hexdigest()[:20] + ".json")
-    doc = json.loads(key.read_text()) if key.exists() else None
+    doc = json.loads(key.read_bytes()) if key.exists() else None
     if not doc:
         doc = full_text(paper, files)
         if doc["md"] and doc["source"] != "file":           # a file on this computer is read again each time

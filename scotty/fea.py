@@ -24,7 +24,7 @@ PKGS = ["gmsh==4.15.2", "py-rattler==0.29.0", "numpy"]
 CCX_ENV = Path.home() / ".cache" / "scotty" / "calculix"
 SKINS = Path.home() / ".cache" / "scotty" / "skins"     # each static run's skin, for the viewer
 # The one materials table, with each value's source (read here by path: this file also runs as a script).
-TABLE = json.loads(Path(__file__).with_name("materials.json").read_text())["materials"]
+TABLE = json.loads(Path(__file__).with_name("materials.json").read_bytes())["materials"]
 # E GPa, Poisson's ratio, density kg/m3, yield MPa (tensile strength for the plastics and composites).
 MATERIALS = {k: (m["E_GPa"], m["nu"], m["density"], m["yield_MPa"]) for k, m in TABLE.items()}
 SCREWS = {"M2": (2, 0.4), "M2.5": (2.5, 0.45), "M3": (3, 0.5), "M4": (4, 0.7), "M5": (5, 0.8), "M6": (6, 1.0),

@@ -271,7 +271,7 @@ def run(spec):
     if not design.is_file():
         return {"error": f"no design file at {design}"}
     asm_p = Path(spec.get("assembly_dir") or design.parent / "assembly") / "assembly.json"
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     if not any(p.get("heat_W") for p in d.get("parts", [])):
         return {"error": "no part has a heat_W: give each part that warms (ESC, boards, motors, the pack, lights) its watts, "
                          "one number or {phase name: W}"}
@@ -280,6 +280,6 @@ def run(spec):
         if not p.get("name") or not float(p.get("minutes", 0)) > 0:
             return {"error": "phases: each {name, minutes, airspeed_ms, ambient_c, sun}"}
     up = (d.get("flight") or {}).get("up") or [0, 0, 1]
-    out = report(d, json.loads(asm_p.read_text()) if asm_p.is_file() else None, phases, up)
+    out = report(d, json.loads(asm_p.read_bytes()) if asm_p.is_file() else None, phases, up)
     out["placed_from"] = "the assembly" if asm_p.is_file() else "the design's pos and box"
     return out

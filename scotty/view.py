@@ -124,7 +124,7 @@ def design_mesh(design_path):
     import numpy as np
     from .drop_sim import box_tris, read_stl
     design = Path(design_path)
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     soups, ids = [], []
     for p in d.get("parts", []):
         at = np.array(p.get("pos", (0, 0, 0)), float)

@@ -34,7 +34,7 @@ def run(spec: dict) -> dict:
         design = Path(spec["design"])
         if not design.is_file():
             return {"error": f"no design at {design}"}
-        eng = dict(json.loads(design.read_text()).get("engine") or {}, **eng)
+        eng = dict(json.loads(design.read_bytes()).get("engine") or {}, **eng)
     if not (eng.get("thrust_N") or 0) > 0 or not (eng.get("PR") or 0) > 1:
         return {"error": "engine: thrust_N (at the design point) and PR (the compressor's pressure ratio) at least; optional "
                          + ", ".join(f"{k} ({v})" for k, v in DEFAULTS.items()) + ", points [{name, thrust_N or thrust_frac, alt_m, mach, dT_C}]"}

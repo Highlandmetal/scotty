@@ -44,7 +44,7 @@ def results(given):
     """(tool, record id, result) for each result given as a dict or a run record's path."""
     for r in given or []:
         if isinstance(r, str):
-            rec = json.loads(Path(r).expanduser().read_text())
+            rec = json.loads(Path(r).expanduser().read_bytes())
             yield rec.get("tool", "?"), Path(r).name, rec.get("result", {})
         else:
             yield r.get("tool", "given"), r.get("record") and Path(r["record"]).name, r
@@ -125,7 +125,7 @@ def requirements_report(design_path, records_dir="") -> dict:
         if p.name == CALIBRATION:
             continue
         try:
-            rec = json.loads(p.read_text())
+            rec = json.loads(p.read_bytes())
         except (OSError, ValueError):
             continue
         h = (rec.get("inputs_sha256") or {}).get(str(design))

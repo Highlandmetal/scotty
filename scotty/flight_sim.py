@@ -94,7 +94,7 @@ def start(spec: dict) -> dict:
     if "error" in p:
         return p
     job = dict(p["job"], uv=uv, started=time.time())
-    d = json.loads(Path(job["design"]).read_text())
+    d = json.loads(Path(job["design"]).read_bytes())
     stem = re.sub(r"[^\w-]", "_", str(d.get("name") or Path(job["design"]).stem))
     run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
     (run / "params").mkdir(parents=True, exist_ok=True)
@@ -125,7 +125,7 @@ def plan(spec: dict) -> dict:
         return {"error": f"no design file at {design}"}
     if not asm.is_file():
         return {"error": f"no assembly at {asm}: run assemble_in_blender first"}
-    fl0 = dict((json.loads(design.read_text()).get("flight") or {}), **(spec.get("flight") or {}))
+    fl0 = dict((json.loads(design.read_bytes()).get("flight") or {}), **(spec.get("flight") or {}))
     cases = spec.get("cases") or [c for c in CASES if c != "throw" and (c != "battery" or fl0.get("pack"))]
     if bad := [c for c in cases if c not in CASES]:
         return {"error": f"cases: {bad}? Each one of {', '.join(CASES)}"}
@@ -146,7 +146,7 @@ def plan(spec: dict) -> dict:
     lua = [Path(p) if Path(p).is_absolute() else design.parent / p for p in spec.get("lua") or []]
     if miss := [str(p) for p in lua if not p.is_file()]:
         return {"error": f"no Lua script at {miss}"}
-    d, a = json.loads(design.read_text()), json.loads(asm.read_text())
+    d, a = json.loads(design.read_bytes()), json.loads(asm.read_bytes())
     try:
         md = flight.model(d, a, spec.get("flight"))
     except ValueError as e:
@@ -252,7 +252,7 @@ def status(run_dir: str) -> dict:
     from .cfd import gone
     if err := gone(run, st, stage.get("stage", "starting")):
         return err
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     out = dict(run_dir=str(run), stage=stage.get("stage", "starting"), minutes=round((time.time() - job["started"]) / 60, 1))
     if (run / "build.log").is_file() and out["stage"] == "building ArduPilot":
         out["build_log"] = (run / "build.log").read_text(errors="ignore")[-400:]
@@ -332,7 +332,7 @@ def put(path, text):
 
 def get(path):
     """Read a JSON file put() may be swapping in right now."""
-    return json.loads(_busy(path.read_text))
+    return json.loads(_busy(path.read_bytes))
 
 
 def stage(run, **kw):
@@ -681,7 +681,7 @@ def _fly(args):
     """One case: arm in Loiter, climb to 20 m on the stick, settle, then the case. Returns its numbers."""
     import numpy as np
     run, tree, case = Path(args[0]), Path(args[1]), args[2]
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     folder = run / case
     shutil.rmtree(folder, ignore_errors=True)
     folder.mkdir()
@@ -916,7 +916,7 @@ def report(job, outs):
 
 def worker(run):
     from concurrent.futures import ProcessPoolExecutor
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     try:
         tree = built()
         if not tree:

@@ -148,7 +148,7 @@ def run(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     rot = spec.get("rotor") or d.get("rotor")
     if not rot:
         return {"error": "no rotor block: rotor {shaft [{L_mm, od_mm, id_mm, material}], discs [{at_mm, mass_kg, Ip, Id} or "

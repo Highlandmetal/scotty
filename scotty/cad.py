@@ -122,7 +122,7 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
     if "error" in res:
         return res
     dj = out / "design.json"
-    design = json.loads(dj.read_text()) if dj.exists() else dict(name=script.stem, parts=[])
+    design = json.loads(dj.read_bytes()) if dj.exists() else dict(name=script.stem, parts=[])
     have = {p["id"]: p for p in design.setdefault("parts", [])}
     notes = []
     for s in res["parts"]:
@@ -157,7 +157,7 @@ def draw(step: str, design_path: str = "", part: str = "", out_dir: str = "", ti
         dp = Path(design_path).expanduser()
         if not dp.is_file():
             return {"error": f"no design at {dp}"}
-        d = json.loads(dp.read_text())
+        d = json.loads(dp.read_bytes())
         p = next((x for x in d.get("parts", []) if x.get("id") == pid), {})
     tol = p.get("tolerance_class") or d.get("requirements", {}).get("tolerance_class") or GENERAL
     stack = [x["tol"] for s in d.get("stacks", []) for x in s.get("dims", []) if x.get("part") == pid and x.get("tol")]

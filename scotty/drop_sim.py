@@ -273,8 +273,8 @@ def main():
     import numpy as np
 
     s = json.load(sys.stdin)
-    design = json.loads(Path(s["design"]).read_text())
-    where = json.loads(Path(s["assembly"]).read_text())["parts"]
+    design = json.loads(Path(s["design"]).read_bytes())
+    where = json.loads(Path(s["assembly"]).read_bytes())["parts"]
     base = Path(s["design"]).parent
     req = design.get("requirements", {}).get("drop", {})
     heights = s.get("heights_m") or req.get("height_m") or 2.0

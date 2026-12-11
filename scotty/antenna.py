@@ -131,7 +131,7 @@ def start(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     ants, errs = antennas_of(d)
     if errs:
         return {"error": "; ".join(errs)}
@@ -190,7 +190,7 @@ def status(run_dir: str) -> dict:
     said, st = worker_status(run, "antenna")
     if said is not None:
         return said
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     return dict(run_dir=str(run), stage=st.get("stage"), minutes=round((time.time() - job["started"]) / 60, 1))
 
 
@@ -342,7 +342,7 @@ def report(job, got):
 
 def work(run):
     run = Path(run).resolve()
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     cores = int(os.environ.get("SCOTTY_CORES") or job.get("cores") or 0)       # 0: all
 
     def say(stage, **kw):                                                 # written whole: status() may be reading it

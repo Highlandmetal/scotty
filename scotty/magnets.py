@@ -32,7 +32,7 @@ def run(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     if not any(v.get("compass") and "at" in v for v in (d.get("devices") or {}).values()):
         return {"error": "no compass: give the device with the compass `compass`: true and its `at` (mm)"}
     uv = shutil.which("uv")

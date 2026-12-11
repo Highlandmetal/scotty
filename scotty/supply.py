@@ -105,7 +105,7 @@ def screen(d, rows):
 
 
 def screen_design(path, refresh=False):
-    d = json.loads(Path(path).read_text())
+    d = json.loads(Path(path).read_bytes())
     rows = list(entries(fetch(refresh=refresh)))
     known = [r for r in rows if re.search(rf"\b{KNOWN[0]}\b", r[4]) and r[0].startswith(KNOWN[1])]
     if not known:

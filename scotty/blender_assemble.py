@@ -384,7 +384,7 @@ def main():
     argv = sys.argv[sys.argv.index("--") + 1:]
     design, out = Path(argv[0]), Path(argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     bpy.ops.wm.read_factory_settings(use_empty=True)
     found, steps, solids = [], [], {}
 

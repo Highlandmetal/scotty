@@ -63,7 +63,7 @@ def check_model(path, material=""):
 
 def check_design(design_path):
     """Every made part with a `cad` file: its results, and its warnings and failures as Scotty findings."""
-    d = json.loads(Path(design_path).read_text())
+    d = json.loads(Path(design_path).read_bytes())
     parts, findings = {}, []
     for p in d.get("parts", []):
         cad = p.get("cad")

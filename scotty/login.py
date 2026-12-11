@@ -40,7 +40,7 @@ def path():
 
 def load():
     try:
-        return json.loads(path().read_text())
+        return json.loads(path().read_bytes())
     except (OSError, ValueError):
         return None
 

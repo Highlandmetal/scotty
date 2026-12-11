@@ -62,7 +62,7 @@ def job_of(spec: dict) -> dict:
         return {"error": f"no design file at {design}"}
     if not asm.is_file():
         return {"error": f"no assembly at {asm}: run assemble_in_blender first"}
-    d, a = json.loads(design.read_text()), json.loads(asm.read_text())
+    d, a = json.loads(design.read_bytes()), json.loads(asm.read_bytes())
     fl = dict(d.get("flight") or {}, **(spec.get("flight") or {}))
     try:
         m, cg, R, inertia = flight.mass_props(d, a, fl)

@@ -113,7 +113,7 @@ def in_air(spec, d, base):
         shapes[name] = (p["id"], tris)
     allp = np.concatenate([t.reshape(-1, 3) for _, t in shapes.values()])
     asm = Path(spec.get("assembly_dir") or base / "assembly") / "assembly.json"
-    cg = (json.loads(asm.read_text()).get("cg") or {}).get("at") if asm.is_file() else None
+    cg = (json.loads(asm.read_bytes()).get("cg") or {}).get("at") if asm.is_file() else None
     about = spec.get("moment_about_mm") or cg or ((allp.min(0) + allp.max(0)) / 2).tolist()
     return dict(shapes=shapes, about=about,
                 about_from="given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts")
@@ -135,7 +135,7 @@ def start(spec: dict) -> dict:
     of = openfoam()
     if not of:
         return {"error": INSTALL}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     air = in_air(spec, d, design.parent)
     if "error" in air:
         return air
@@ -860,7 +860,7 @@ def report(job, fine, rough):
 
 def work(run):
     run = Path(run)
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     job["run"] = str(run)
     if not Path(job["openfoam"]).exists():                               # sent out: this machine's own install
         job["openfoam"] = openfoam()
@@ -891,7 +891,7 @@ def status(run_dir: str) -> dict:
     if said is not None:
         return said
     out = dict(run_dir=str(run), stage=st.get("stage"))
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     out["minutes"] = round((time.time() - job["started"]) / 60, 1)
     if st.get("case"):
         F = dat(Path(st["case"]), "total", "force.dat")
@@ -908,7 +908,7 @@ def surface_pressure(run_dir):
     files = sorted(run.glob("asked/postProcessing/skin/*/*.vtk"), key=lambda f: float(f.parent.name))
     if not files or not (run / "job.json").is_file():
         return None
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     words = files[-1].read_text().split()
     at = lambda w: words.index(w)
     i = at("POINTS")
@@ -959,7 +959,7 @@ def rented_status(run):
     import io
     import tarfile
     from .highland import Site, SiteError, fetch
-    r = json.loads((run / "rented.json").read_text())
+    r = json.loads((run / "rented.json").read_bytes())
     try:
         o = Site().call("GET", f"/api/portal/sim-job?id={r['id']}")
     except SiteError as e:
@@ -979,7 +979,7 @@ def rented_status(run):
                 if m.isfile() and to.is_relative_to(run.resolve()):
                     to.parent.mkdir(parents=True, exist_ok=True)
                     to.write_bytes(t.extractfile(m).read())
-        res = plain(json.loads((run / "result.json").read_text()))
+        res = plain(json.loads((run / "result.json").read_bytes()))
         res = res if isinstance(res, dict) else {"error": "Highland's computers: the result is not a result"}
         res.update(run_dir=str(run), untrusted=UNTRUSTED, rented=dict(cost_cad=j["cost_cents"] / 100, machine=plain(j.get("machine"))))
         (run / "result.json").write_text(json.dumps(res, indent=1))

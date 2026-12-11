@@ -274,6 +274,6 @@ def run(spec):
             return {"error": f"no params file at {params}"}
         params = p
     try:
-        return margins_report(json.loads(design.read_text()), json.loads(asm.read_text()), params, spec.get("flight"))
+        return margins_report(json.loads(design.read_bytes()), json.loads(asm.read_bytes()), params, spec.get("flight"))
     except ValueError as e:
         return {"error": str(e)}

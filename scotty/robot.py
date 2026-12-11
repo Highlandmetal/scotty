@@ -34,7 +34,7 @@ def run(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     rob = spec.get("robot") or d.get("robot")
     if not rob or not rob.get("model"):
         return {"error": "no robot block: robot {model (an MJCF .xml or URDF file next to the design), end_effector, "

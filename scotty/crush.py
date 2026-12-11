@@ -38,7 +38,7 @@ EDGE_R = 2.0                                  # mm: the kerb's radius for onto="
 # Printed plastics along the layers: E MPa, Poisson's ratio, density kg/m3, yield MPa, tangent (hardening) MPa, plastic
 # strain at failure, and where each number comes from. Across the layers a print breaks at a fraction of this (est).
 # From materials.json's printed rows, read by path: this file also runs as a script.
-TABLE = json.loads(Path(__file__).with_name("materials.json").read_text())["materials"]
+TABLE = json.loads(Path(__file__).with_name("materials.json").read_bytes())["materials"]
 MATERIALS = {k: tuple(TABLE[row]["printed"][f] for f in ("E_MPa", "nu", "density", "yield_MPa", "tangent_MPa", "fail_strain", "source"))
              for k, row in (("PLA", "PLA"), ("PETG", "PETG"), ("ASA", "ASA"), ("TPU", "TPU 95A"), ("nylon", "PA12"))}
 ALIASES = {"pla": "PLA", "petg": "PETG", "asa": "ASA", "abs": "ASA", "tpu": "TPU", "nylon": "nylon", "pa6": "nylon",
@@ -76,7 +76,7 @@ def start(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     parts = {p["id"]: p for p in d.get("parts", [])}
     p = parts.get(spec.get("part"))
     if not p:
@@ -143,7 +143,7 @@ def status(run_dir: str) -> dict:
     said, st = worker_status(run, "crush")
     if said is not None:
         return said
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     return dict(run_dir=str(run), stage=st.get("stage"), minutes=round((time.time() - job["started"]) / 60, 1))
 
 
@@ -374,7 +374,7 @@ def work(run):
     from .cfd import say
     from .flight_sim import put
     run = Path(run).resolve()
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
 
     try:
         t0 = time.time()

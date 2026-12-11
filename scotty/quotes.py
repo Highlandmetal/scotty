@@ -76,7 +76,7 @@ def add(design_path, part_id, quote):
     """Saves the checked quote on the part (its quotes list), and its unit price as the part's price if it has none.
     Returns (the quote as saved, the part)."""
     path = Path(design_path)
-    d = json.loads(path.read_text())
+    d = json.loads(path.read_bytes())
     part = next((p for p in d.get("parts", []) if p["id"] == part_id), None)
     if part is None:
         raise ValueError(f"no part {part_id!r} in {design_path}")

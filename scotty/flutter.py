@@ -349,7 +349,7 @@ def free_body(spec, d, fl, rho, vtop):
     if not asm.is_file():
         return {"error": f"free needs the plane's mass and inertia: no assembly at {asm}: run assemble_in_blender first"}
     try:
-        m, cg, R, I = flight.mass_props(d, json.loads(asm.read_text()), fl)
+        m, cg, R, I = flight.mass_props(d, json.loads(asm.read_bytes()), fl)
     except ValueError as e:
         return {"error": str(e)}
     aft = -R[0]
@@ -383,7 +383,7 @@ def run(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     fl = dict(d.get("flight") or {}, **(spec.get("flight") or {}))
     surfs = [s for s in fl.get("surfaces") or [] if s.get("structure")]
     if not surfs:
