@@ -1,4 +1,4 @@
-"""Machined parts checked the way a machinist checks them before cutting: Highland's quote-page design checks (thin
+"""Machined parts checked the way a machinist checks them before cutting: Highland's own design checks (thin
 walls, hole depth, reach and setups, sharp inside corners, tapped holes, the stock it comes from), run on the part's
 STEP or IGES file on this computer. Nothing is uploaded.
 

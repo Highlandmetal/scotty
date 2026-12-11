@@ -203,11 +203,12 @@ It runs on your own machine. Your design files never leave it.
   lists. It downloads the public lists; nothing about your design is sent.
 - **Machined parts** (`check_machining`): each made part's STEP or IGES checked as a machinist does before cutting:
   thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock.
-  These are Highland's own quote-page checks, run on your computer. Needs Node; the first run installs OpenCascade's
+  These are Highland's own design checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.
-- **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_account`, `highland_send_quote`): the instant price Highland's
-  quote page would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
-  parts sent to Highland for a machinist's firm price. You pay later, from the quote's page on highlandmetal.ca.
+- **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_account`, `highland_send_quote`): the instant price Highland
+  would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
+  parts sent to Highland for a machinist's firm price. Once it's priced, you accept it and pay by card on its page
+  on highlandmetal.ca.
 - **Tool paths** (`toolpaths`): G-code for a 3-axis mill from a part's STEP: facing, adaptive pocket clearing, wall
   and floor finishing, drilling with peck cycles, and 3D finishing (raster and waterline), with feeds from chip load,
   surface speed and the machine's power. Posts for Grbl, LinuxCNC and Fanuc/Haas. The G-code is then cut on a
@@ -320,7 +321,7 @@ The most useful contribution is a lesson: a fault a real build had that the chec
 3. Make a check catch it, or sharpen a skill.
 4. Run the tests again. Every case must still pass.
 
-`scotty/dfm/cad-dfm.js` and `cad-worker.js` are copies of highlandmetal.ca's quote-page checks, kept unchanged so both
+`scotty/dfm/cad-dfm.js` and `cad-worker.js` are copies of highlandmetal.ca's design checks, kept unchanged so both
 give the same answer. Change them on the site first, then copy them here.
 
 Never put a real person's or company's design files in a test case. Rebuild the fault on a made-up part.

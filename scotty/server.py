@@ -763,7 +763,7 @@ def add_shop_quote(design_path: str, part_id: str, quote: dict, share: bool = Fa
 
 @mcp.tool(annotations=ToolAnnotations(title="Price machined parts at Highland", read_only_hint=True, open_world_hint=True))
 def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "standard") -> dict:
-    """The instant price Highland's quote page (highlandmetal.ca) would show for machined parts. parts: [{path (a STEP
+    """The instant price Highland (highlandmetal.ca) gives machined parts. parts: [{path (a STEP
     or IGES), material ("Aluminum 6061 T6"), qty, finish ("None", "Anodize Type II"...)}]; tolerance standard, precision
     or tight; lead standard, expedite or rush. Read and priced on this computer with the site's own pricing, fetched
     from the site; nothing about the parts is sent. Returns the price in CAD with its range, lead days, the breakdown and
@@ -888,12 +888,13 @@ def send_question(parts: list[dict], ctx: Context):
                                       destructive_hint=False, open_world_hint=True))
 def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: str = "standard", send_token: str = "",
                         said: Annotated[ElicitationResult[SendYes], Resolve(send_question)] = None) -> dict:
-    """Send machined parts to Highland for a machinist's firm price, uploading their files, as the site's dashboard
-    does. Only after the user has seen highland_price's answer for these same parts and said to send it: pass the
-    send_token that answer gave (a changed file, quantity or option needs a new price). Not signed in: Scotty opens the
-    browser sign-in itself. Returns the quote's ref and its page. No payment is taken here: the machinist confirms the
-    price within a business day and the customer pays from that page. Refuses if the user has an unsent quote on the
-    site, so it is never overwritten."""
+    """Send machined parts to Highland for a machinist's firm price, uploading their files. This is the only way to
+    ask Highland for a quote. Only after the user has seen highland_price's answer for these same parts and said to send
+    it: pass the send_token that answer gave (a changed file, quantity or option needs a new price). Not signed in:
+    Scotty opens the browser sign-in itself. Returns the quote's ref and its page. No payment is taken here: the
+    machinist confirms the price within a business day, then the customer accepts and pays by card on that page.
+    Refuses if a half-sent draft is on the user's dashboard, so it is never overwritten: they discard it there, then
+    send again."""
     try:
         if not hmac.compare_digest(str(send_token), highland.send_token(parts, tolerance, lead)):
             return dict(error="These parts and options aren't the ones last priced: price them with highland_price, show "

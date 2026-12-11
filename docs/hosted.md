@@ -71,7 +71,7 @@ build`, which writes `scotty/viewer.html`.
 - Design checks, wiring and routes (`check_design`), KiCad, SPICE.
 - Blender on your machine, drop, crush, FEA, flutter, heat, flight and plane sims, rotors, turbojet, antennas,
   compressible airflow. They need your files or local solvers.
-- Sending a quote for a firm price, or anything that pays. Send quotes from highlandmetal.ca/dashboard.
+- Sending a quote for a firm price, or anything that pays. Send quotes from Scotty on your computer.
 - Run records and `log_test`. Nothing is kept on the server.
 
 Install the local Scotty from [docs/install.md](install.md).
