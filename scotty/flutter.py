@@ -13,8 +13,8 @@ on a joint.
 Strips normal to the elastic axis at V cos(sweep), the bending slope's angle of attack included (Barmby, Cunningham &
 Garrick, NACA Rep. 1014). By default Yates's modified strip analysis (J. Aircraft 3(1), 1966): each strip's lift-curve
 slope and aerodynamic centre from a steady vortex lattice on the panel's planform at the flutter point's Mach number, so
-the tip carries the little lift a finite wing's tip does (AGARD 445.6's six subsonic points 3-14 % low, 2D strips
-14-21 % low);
+the tip carries the little lift a finite wing's tip does (AGARD 445.6's six subsonic points 13 % low to 0.5 % high, 2D
+strips 13-22 % low); the bending slope's and the twist rate's terms on swept strips as Yates's eqs. 5b-7 (RM L57L10);
 aero "strip" gives 2D strips with Prandtl-Glauert (Goland's own method). No structural damping. Each V-g root is
 followed over k and its g = 0 crossing read between samples.
 
@@ -104,9 +104,12 @@ def loads(b, a, k, bref, rho, sw=0.0, mach=0.0, C=None, aero=None):
     mh = -pr * b ** 3 * a + 2 * pr * b ** 2 * r * C * 1j * B
     ma = (pr * b ** 3 * (-1j * B * (0.5 - a) + b * (0.125 + a * a))
           + 2 * pr * b ** 2 * r * C * (B ** 2 + 1j * B * b * d))
-    lp = tan * (pr * b ** 2 * 1j * B + 2 * pr * b * C * B ** 2)            # shortcut: BCG's terms in the twist rate alpha' left out (small)
+    lp = tan * (pr * b ** 2 * 1j * B + 2 * pr * b * C * B ** 2)
     mp = tan * (pr * b ** 3 * a * 1j * B + 2 * pr * b ** 2 * r * C * B ** 2)
-    return lh, la, mh, ma, lp, mp
+    # the twist rate alpha': the spanwise flow V sin(sweep) over a twisting strip acts as a pitch rate (Yates, RM L57L10, eqs. 5b-7)
+    lt = tan * (-pr * b ** 3 * a * 1j * B + 2 * pr * b ** 2 * C * d * B ** 2)
+    mt = tan * (-pr * b ** 3 * (b * (0.125 + a * a) * 1j * B + B ** 2 / 2) + 2 * pr * b ** 3 * r * C * d * B ** 2)
+    return lh, la, mh, ma, lp, mp, lt, mt
 
 
 def lifting_surface(y, xle, c, mach=0.0, n=40, m=8):
@@ -147,19 +150,19 @@ def vg(M, Kinv, nb, sh, b, a, sw, w, bref, rho, mach, aero=None):
     """The V-g branches over k, each root followed from one k to the next (nearest eigenvalue), and the lowest speed at
     which one's damping g crosses zero, read between the two k samples it crosses at: (speed, Hz), or (inf, 0)."""
     import numpy as np
-    ph, ph1, ps = sh
+    ph, ph1, ps, ps1 = sh
     n = len(M)
     ks = np.geomspace(3.0, 0.005, 600)
     lam = np.zeros((len(ks), n), complex)
     Cs = theodorsen(ks[:, None] * b / (bref * np.sqrt(1 - sw ** 2)))
     fa = aero(mach) if aero else None
     for i, k in enumerate(ks):
-        lh, la, mh, ma, lp, mp = loads(b, a, k, bref, rho, sw, mach, Cs[i], fa)
+        lh, la, mh, ma, lp, mp, lt, mt = loads(b, a, k, bref, rho, sw, mach, Cs[i], fa)
         A = np.zeros((n, n), complex)
         A[:nb, :nb] = -(ph * lh * w) @ ph.T - (ph * lp * w) @ ph1.T
-        A[:nb, nb:] = -(ph * la * w) @ ps.T
+        A[:nb, nb:] = -(ph * la * w) @ ps.T - (ph * lt * w) @ ps1.T
         A[nb:, :nb] = (ps * mh * w) @ ph.T + (ps * mp * w) @ ph1.T
-        A[nb:, nb:] = (ps * ma * w) @ ps.T
+        A[nb:, nb:] = (ps * ma * w) @ ps.T + (ps * mt * w) @ ps1.T
         e = np.linalg.eigvals(Kinv @ (M + A))
         if i:
             d, order, free = np.abs(lam[i - 1][:, None] - e[None, :]), [], set(range(n))
@@ -217,11 +220,11 @@ def flutter(s, b, a, m, s_a, i_a, ei, gj, rho, nb=6, nt=6, k_flap=None, k_pitch=
     Kinv = np.linalg.inv(K)
     bref = b[int(0.75 * (len(b) - 1))]
     sw = np.broadcast_to(np.asarray(sw, float), b.shape)
-    v_f, f_f = vg(M, Kinv, nb, (ph, ph1, ps), b, a, sw, w, bref, rho, 0.0, aero)
+    v_f, f_f = vg(M, Kinv, nb, (ph, ph1, ps, ps1), b, a, sw, w, bref, rho, 0.0, aero)
     for _ in range(8 if sound else 0):                   # matched point: the Mach number at the flutter speed
         if v_f == math.inf:
             break
-        v0, (v_f, f_f) = v_f, vg(M, Kinv, nb, (ph, ph1, ps), b, a, sw, w, bref, rho, v_f / sound, aero)
+        v0, (v_f, f_f) = v_f, vg(M, Kinv, nb, (ph, ph1, ps, ps1), b, a, sw, w, bref, rho, v_f / sound, aero)
         if abs(v_f / v0 - 1) < 1e-3:
             break
     return v_f, f_f, f_bend, f_tors
@@ -511,8 +514,8 @@ def run(spec: dict) -> dict:
              + (f"compressible at the flutter point's Mach number (sound {sound} m/s): past normal Mach 0.7 it misses the transonic "
                 "dip, read it high; " if sound else "incompressible; ")
              + "no structural damping credited.",
-             "est: against the AGARD 445.6 wing's six measured flutter points (Mach 0.34-0.68) the speed read 3-14 % low and "
-             "the frequency 16-25 % low" + (" (2D strips: speed 14-21 % low)" if lifting else "") + "; a tap test's frequencies, the "
+             "est: against the AGARD 445.6 wing's six measured flutter points (Mach 0.34-0.68) the speed read 13 % low to 0.5 % high "
+             "and the frequency 15-24 % low" + (" (2D strips: speed 13-22 % low)" if lifting else "") + "; a tap test's frequencies, the "
              "elastic axis and the centre of mass move it more than that. Clear the dive speed by 20 % (14 CFR 23.629) and "
              "flight-test with care.",
              "Each surface clamped at its root (or on root's springs); free: true adds the whole plane free in the air."]
