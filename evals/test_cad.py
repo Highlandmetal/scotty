@@ -163,3 +163,12 @@ def test_the_script_cannot_read_scottys_sign_in(tmp_path, monkeypatch):
     r = server.build_cad(script(tmp_path, f"print(open({str(tmp_path / 'config' / 'highland-token.json')!r}).read())\n"),
                          str(tmp_path / "out"))
     assert "PermissionError" in r["error"] and "secret" not in json.dumps(r)
+
+
+def test_part_ids_stay_file_names_and_the_users_tmp_is_kept(tmp_path):
+    out = tmp_path / "out"
+    (out / ".tmp").mkdir(parents=True)
+    (out / ".tmp" / "mine.txt").write_text("keep")                     # a folder the user already had there
+    r = server.build_cad(script(tmp_path, "from build123d import Box\nparts = {'../../escape': Box(1, 1, 1)}\n"), str(out))
+    assert "part id" in r["error"] and not list(tmp_path.rglob("escape*"))
+    assert (out / ".tmp" / "mine.txt").read_text() == "keep" and not list(out.glob(".scotty-tmp-*"))

@@ -20,10 +20,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 PKGS = ["build123d==0.14.0", "matplotlib==3.11.2"]
@@ -70,8 +72,8 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
     how = "none"
     if fenced:
         cmd, how = jail(cmd, out)
-    tmp = out / ".tmp"
-    tmp.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix=".scotty-tmp-", dir=out))   # its own, never a .tmp the user already keeps there
     env = {"PATH": os.environ.get("PATH", ""), "TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp),
            "MPLCONFIGDIR": str(tmp), "HOME": str(tmp)}         # the user's keys and tokens stay out of it
     if os.name == "nt":
@@ -240,6 +242,8 @@ def run_build(job):
     (out / "stl").mkdir(exist_ok=True)
     res = []
     for pid, s in parts.items():
+        if not (isinstance(pid, str) and re.fullmatch(r"\w[\w.-]{0,99}", pid)):    # it names files: cad/<id>.step
+            done(dict(error=f"part id {pid!r}: letters, digits, _ . - only (it names the part's files)"))
         s = getattr(s, "part", s)                        # a BuildPart context
         if not isinstance(s, bd.Shape) or not s.solids():
             done(dict(error=f"part {pid!r} is not a solid (a {type(s).__name__}): give a build123d Part or Solid"))
