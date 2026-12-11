@@ -3,7 +3,7 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
-## Unreleased
+## 0.41.0 (2026-12-11)
 
 - request_feature (ask Highland for something Scotty can't do yet, on your yes); signed in, Scotty sends Highland the
   names of the tools that ran and how many times, nothing else (`SCOTTY_USAGE=off` stops it; not signed in or offline,
