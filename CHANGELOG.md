@@ -3,10 +3,16 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
-## Unreleased
+## 0.40.0 (2026-12-11)
 
-- Not signed in to highlandmetal.ca: sims no longer ask the site for account settings, so a run here starts at once and
-  the site hears nothing about it.
+- every simulation can run on Highland's computers (scotty.remote); the learning store (search_knowledge,
+  contribute_knowledge, my_contributions; read_paper adds public papers when signed in; search_papers asks OpenAlex and
+  Semantic Scholar together); run reports (report, save_report_to_highland, report_look_from_highland); not signed in,
+  sims no longer ask the site for account settings; CONTRIBUTING, CODE_OF_CONDUCT and issue templates
+
+## 0.39.0 (2026-12-11)
+
+- every tool validated or listed, Phase 1 offline gate, joints on a bigger face, records beside the design
 
 ## 0.38.0 (2026-12-11)
 
