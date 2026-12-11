@@ -892,6 +892,8 @@ def report(job, fine, rough, rougher=None):
                    else "two meshes (Roache's GCI: order 2 assumed, safety factor 3" + ("; " + g["why"] if g.get("why") else
                                                                                        "; meshes: 3 gives the observed order") + ")")
                 + ("; the meshes are under 1.3 apart in size, so the band is rough" if min(g["r"]) < 1.3 else "")
+                + ("; the asked mesh's drag is a mean over time (it went on in time) but the coarser ones' are steady, so the band "
+                   "compares unlike values: read it as a rough guide" if fine.get("transient") else "")
                 + ". It is the mesh's share of the error only, not the turbulence model's")
         else:
             out["mesh_check"]["drag_gci"] = g

@@ -253,3 +253,5 @@ def test_grid_convergence_index_never_raises():
     assert mc["drag_band_N"] == [0.9, 1.1] and mc["drag_gci"]["meshes"] == 2, mc
     mc = cfd.report(job, run(6.063, 18000 ** 1.5), run(5.972, 8000 ** 1.5), run(5.863, 4500 ** 1.5))["mesh_check"]
     assert mc["drag_gci"]["meshes"] == 3 and round(mc["drag_gci"]["band_pct"], 1) == 2.2, mc
+    notes = cfd.report(job, dict(run(1.0, 8000), transient=True), run(0.9, 1000))["notes"]   # a time mean against steady values
+    assert any("unlike values" in n for n in notes) and not any("unlike" in n for n in cfd.report(job, run(1.0, 8000), run(0.9, 1000))["notes"])
