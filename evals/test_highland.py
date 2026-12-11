@@ -156,11 +156,13 @@ def test_a_bad_engine_cannot_write_or_run_programs(site_dir, tmp_path, monkeypat
 def test_send_needs_the_token_of_what_was_priced(tmp_path, monkeypatch):
     """highland_send_quote sends only the files and options highland_price priced: a prompt can't swap them."""
     from scotty import server
-    monkeypatch.setattr(highland, "CONFIG", tmp_path)
+    monkeypatch.setattr(highland, "CONFIG", tmp_path / "config")
+    tmp_path = tmp_path / "config"
     sent = []
     monkeypatch.setattr(highland, "send", lambda *a: sent.append(a) or dict(ref="Q1"))
     t = highland.send_token(PARTS)
     assert oct((tmp_path / "send.key").stat().st_mode & 0o777) == "0o600"
+    assert oct(tmp_path.stat().st_mode & 0o777) == "0o700"               # the folder made for it is the user's alone
     assert highland.send_token([{**PARTS[0], "qty": 11}, PARTS[1]]) != t
     assert "error" in server.highland_send_quote(PARTS) and "error" in server.highland_send_quote(PARTS, send_token="0" * 32)
     assert "error" in server.highland_send_quote(PARTS, lead="rush", send_token=t)

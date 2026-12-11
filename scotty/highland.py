@@ -336,7 +336,7 @@ def send_token(parts, tolerance="standard", lead="standard"):
     sends nothing else, so a changed file, quantity or option has to be priced (and shown) again."""
     key_f = CONFIG / "send.key"
     if not key_f.exists():
-        CONFIG.mkdir(parents=True, exist_ok=True)
+        CONFIG.mkdir(parents=True, exist_ok=True, mode=0o700)
         fd = os.open(key_f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "wb") as f:
             f.write(secrets.token_bytes(32))
