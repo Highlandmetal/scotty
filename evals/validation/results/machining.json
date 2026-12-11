@@ -28,13 +28,13 @@
   {
    "quantity": "cup, sharp pocket: inside corners a round cutter cannot make",
    "published": 4,
-   "scotty": 8,
-   "error_pct": 100.0
+   "scotty": 4,
+   "error_pct": 0.0
   },
   {
    "quantity": "cup, R3 pocket corners: inside corners a round cutter cannot make",
    "published": 0,
-   "scotty": 4,
+   "scotty": 0,
    "error_pct": null
   },
   {
@@ -80,8 +80,8 @@
    "error_pct": 0.0
   }
  ],
- "runtime_s": 11.0,
- "commit": "9066537",
+ "runtime_s": 9.1,
+ "commit": "0323d67",
  "machine": "Darwin arm64",
  "date": "2026-12-11",
  "holes": [

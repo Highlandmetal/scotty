@@ -245,10 +245,10 @@ var RNKDFM = (function () {
       var len = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]);
       // Segments along the same line join into one corner.
       var o = [0, 1, 2].filter(function (i2) { return i2 !== along; }), rk = along + ':' + Math.round(A[o[0]] * 100) + ':' + Math.round(A[o[1]] * 100), run = runs.get(rk);
-      if (!run) runs.set(rk, run = { along: along, len: 0, lo: Infinity, hi: -Infinity, at: A });
+      if (!run) runs.set(rk, run = { along: along, len: 0, lo: Infinity, hi: -Infinity, at: A, n1: n1, n2: n2 });
       run.len += len; run.lo = Math.min(run.lo, A[along], B[along]); run.hi = Math.max(run.hi, A[along], B[along]);
     });
-    var out = []; runs.forEach(function (x) { if (x.hi - x.lo >= 0.5) { var at = x.at.slice(); at[x.along] = (x.lo + x.hi) / 2; out.push({ along: x.along, len: x.hi - x.lo, at: at }); } });
+    var out = []; runs.forEach(function (x) { if (x.hi - x.lo >= 0.5) { var at = x.at.slice(); at[x.along] = (x.lo + x.hi) / 2; out.push({ along: x.along, len: x.hi - x.lo, at: at, n1: x.n1, n2: x.n2 }); } });
     return out;
   }
 
@@ -348,7 +348,14 @@ var RNKDFM = (function () {
     var fl = fillets(pos, m.nor, idx, faces, m.holes).map(function (x) { return { face: x.face, r: f2(x.r), len: f2(x.len) }; });
     var rounds = fillets(pos, m.nor, idx, faces, m.holes, true).map(function (x) { return { face: x.face, r: f2(x.r), len: f2(x.len) }; });
     var edge = edgeLengths(pos, idx, faceIx, T);
-    var sharp = sharpCorners(pos, idx, faceIx, m.planes, faces).map(function (s) { return { along: s.along, len: f1(s.len), at: s.at.map(f2) }; });
+    // Every valley matters to a casting; to a cutter only those it can't reach. A flat end mill coming in along either
+    // face's normal leaves the edge sharp (a pocket's floor to its wall), so a valley counts only when both ways are shut.
+    var valleys = sharpCorners(pos, idx, faceIx, m.planes, faces), small = function (s) { return { along: s.along, len: f1(s.len), at: s.at.map(f2) }; };
+    var sharp = valleys.filter(function (s) {
+      var b = unit([s.n1[0] + s.n2[0], s.n1[1] + s.n2[1], s.n1[2] + s.n2[2]]), c = [s.at[0] + b[0] * REACH_OFF, s.at[1] + b[1] * REACH_OFF, s.at[2] + b[2] * REACH_OFF];
+      return G.cast(c, s.n1, 1e6, -1, GRAZE) && G.cast(c, s.n2, 1e6, -1, GRAZE);
+    }).map(small);
+    valleys = valleys.map(small);
     var mask = reach(G, T, smp), dirs = cover(mask, smp, T), blindA = 0, allA = 0, blindFaces = {};
     // A drill reaches a round hole's wall along the hole's own axis, which the six directions miss when the hole is
     // at an angle (radial holes round a tube, a hole drilled at 30 degrees): those walls count as reached, and the
@@ -389,7 +396,7 @@ var RNKDFM = (function () {
     var turn = turnOf(pos, idx, G.lo, G.hi), near = turn ? null : turnOf(pos, idx, G.lo, G.hi, 0.9); // cheap: an axis not round across is skipped
     return { v: 1, turn: turn, turnMill: near, open: m.open || 0, edges: Math.round(T.nt * 1.5), bodies: m.bodies || 1, sorted: sorted.map(f2), voids: voids, perFace: perFace, thin: thin,
       t02: allT.length ? f2(allT[Math.floor(allT.length * 0.02)]) : null, t98: allT.length ? f2(allT[Math.floor(allT.length * 0.98)]) : null,
-      holes: holes, fillets: fl, rounds: rounds, edge: edge, sharp: sharp, dirs: dirs, angled: angled, blind: allA ? blindA / allA : 0, blindFaces: Object.keys(blindFaces).map(Number), floors: floors, vol: Math.abs(vol) / 6, ms: Date.now() - t0 };
+      holes: holes, fillets: fl, rounds: rounds, edge: edge, sharp: sharp, valleys: valleys, dirs: dirs, angled: angled, blind: allA ? blindA / allA : 0, blindFaces: Object.keys(blindFaces).map(Number), floors: floors, vol: Math.abs(vol) / 6, ms: Date.now() - t0 };
   }
 
   // ---------- judge: the findings for a material (light: the page reruns it on each material change) ----------
@@ -464,7 +471,8 @@ var RNKDFM = (function () {
       if (M.t02 < 2) cast.push(F('cast_wall', M.t02 < 1.2 ? 'fail' : 'warn', 'Walls down to ' + f1(M.t02) + ' mm', { value: f1(M.t02), limit: 2, unit: 'mm', where: thinAt(2), why: 'Metal freezes before it fills walls much under 2 mm.', fix: 'Thicken them to 2 mm or more, or machine them after casting.' }));
       else cast.push(F('cast_wall', 'pass', 'Walls thick enough to fill', {}));
     }
-    if (M.sharp.length) cast.push(F('cast_corner', 'warn', M.sharp.length + ' sharp inside ' + (M.sharp.length === 1 ? 'corner' : 'corners'), { where: { points: M.sharp.map(function (s) { return s.at; }) }, why: 'Sharp inside corners crack the shell and the metal as it shrinks.', fix: 'Round them to R1 or more.' }));
+    var vy = M.valleys || M.sharp; // records analysed before valleys were kept
+    if (vy.length) cast.push(F('cast_corner', 'warn', vy.length + ' sharp inside ' + (vy.length === 1 ? 'corner' : 'corners'), { where: { points: vy.map(function (s) { return s.at; }) }, why: 'Sharp inside corners crack the shell and the metal as it shrinks.', fix: 'Round them to R1 or more.' }));
     var small = M.holes.filter(function (h) { return h.d < 3; });
     if (small.length) cast.push(F('cast_holes', 'info', small.length + (small.length === 1 ? ' hole' : ' holes') + ' under Ø3 mm drilled after', { where: { holes: small.map(function (h) { return h.id; }) }, why: 'Shell slurry won’t coat holes this small.', fix: 'We cast them solid and drill them.' }));
 

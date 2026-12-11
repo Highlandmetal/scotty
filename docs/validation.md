@@ -68,7 +68,7 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | drop_estimate | Edge hit sliding with friction 0.3 (drop_study's case) | 3816 N | 3269 N | **-14.4 %** (no friction in the estimate) | verification |
 | robot_check | Two-link arm: holding, peak and RMS torque, speed, reach (9 values) | Spong's closed form | | within 0.03 % | verification |
 | check_machining | Walls, holes, stock removed (11 values) | the drawn sizes | | exact (stock removed -0.4 %: whole %) | verification |
-| check_machining | Inside corners a round cutter cannot make | 4 / 0 | 8 / 4 | **counts floor-to-wall edges too** | verification |
+| check_machining | Inside corners a round cutter cannot make | 4 / 0 | 4 / 0 | exact (read 8 / 4 **until 11 Dec**) | verification |
 | build_cad, part_faces, import_step, make_drawing | A flanged tube: volume, mass, faces, sizes, ISO 2768 tolerances (12 values) | closed forms, ISO 2768 | | exact (part_faces' cylinders were **wrong until 11 Dec**) | verification |
 | toolpaths | Test block: holes found, drill depth, fillet clearance, cut back in a z-map | the drawn part | | within 0.007 mm; worst stock left 0.018 mm | verification |
 
@@ -666,15 +666,14 @@ its 40 mm length.
 | Stock removed, 1 mm cup, from the 46 x 36 x 26 mm stock it picks | 1 - V_part / V_stock | 86.3 % | 86 % | -0.4 % (it gives whole %) | | | |
 | Each hole's diameter and depth (three holes) | as drawn | Ø3 x 18, Ø4 x 40, Ø6 x 15 | the same | 0.0 % | | | |
 | Deepest hole over its diameter | the through hole, 40 / 4 | 10 | 10 | 0.0 % | | | |
-| Inside corners a round cutter cannot make, sharp pocket / R3 pocket | the four vertical pocket corners / none | 4 / 0 | **8 / 4** | **the four floor-to-wall edges counted too** | | | |
+| Inside corners a round cutter cannot make, sharp pocket / R3 pocket | the four vertical pocket corners / none | 4 / 0 | 4 / 0 | 0.0 % (8 / 4 before the 11 Dec fix) | | | |
 
 ### Where it is off and why
 
-- **It counts a pocket's floor-to-wall edges as sharp inside corners.** A flat end mill coming down from +Z cuts those
-  square, so the R3 pocket, which needs nothing, is still told to "add a radius" at four places. Read the count as
-  an upper bound and look at where its points are (here all at the floor, z 3). Not fixed in Scotty: these checks are
-  the same file highlandmetal.ca's quote page runs (`evals/test_machining.py` holds them identical), and the same
-  list also feeds the casting check, where those edges do matter; the fix belongs on the site first.
+- **Until 11 Dec it counted a pocket's floor-to-wall edges as sharp inside corners** (8 / 4 here), so an R3 pocket
+  was told to "add a radius". A flat end mill coming in along either face's normal leaves such an edge sharp, so an
+  edge now counts only when a ray along each face's normal is blocked. Fixed on highlandmetal.ca's file first, copied
+  here identical. The casting check still counts every valley: sharp edges there crack the shell either way.
 - The sizes it reads (walls, holes, stock) are exact on these parts. Where its limits sit (0.8 mm walls, 6 x diameter
   holes) is a shop's judgement, not checked here.
 
