@@ -39,9 +39,9 @@ class RentYes(BaseModel):
 
 
 def rent_question(kind):
-    """The resolver that asks the user, before the tool runs, whether a rented run may go ahead: only when the run would
-    be rented (where: rented, or the setting) and the setting for the kind is auto (Ask me). The SDK asks mid-call or
-    by input_required rounds, whichever the host's protocol uses."""
+    """The resolver that asks the user, before the tool runs, whether a run on Highland's computers may go
+    ahead: only when the run would go there (where: rented, or the setting) and the setting for the kind is auto (Ask
+    me). The SDK asks mid-call or by input_required rounds, whichever the host's protocol uses."""
     def ask(where: str, ctx: Context):
         o = highland.sims_settings()
         place = ((o or {}).get("settings") or {}).get("place", {}).get(kind, "auto")
@@ -57,8 +57,9 @@ Answer = ElicitationResult[RentYes]            # the whole outcome (yes, no or c
 
 
 def sim(answer, start):
-    """A sim's start inside one tool call: a rented run needs the user's setting, or their yes to rent_question
-    (highland.may_rent), and the answer says when they aren't signed in (their dashboard settings weren't used)."""
+    """A sim's start inside one tool call: a run on Highland's computers needs the user's setting, or their yes to
+    rent_question (highland.may_rent), and the answer says when they aren't signed in (their dashboard settings
+    weren't used)."""
     if answer is None or (answer.action == "accept" and answer.data is None):
         said = None                                     # nobody was asked
     else:

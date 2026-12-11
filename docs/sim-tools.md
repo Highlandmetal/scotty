@@ -8,43 +8,39 @@ Marks used below:
 - **(Highland)**: measured on Highland's own runs, from `Highland/scripts` or the spear CFD log.
 
 Two rules come before the table:
-- **Rented cost.** "Billed" means the rented machine's price × 1.4.
+- **Cost on Highland's computers.** "Billed" means the machine's hourly price × 1.4.
 - **Free/GPL tools.** Scotty calls them as separate programs that the user installs on demand. They are never copied into Scotty's repo or package. Scotty then stays Apache-2.0, and Highland can run them for paying users (see [Licences](#licences-what-is-safe-and-the-traps)).
 
 ## Summary
 
-| Simulation | Pick (runner-up) | Runs where | Licence OK for rented, paid use? | Rough cost a run (billed) |
+| Simulation | Pick (runner-up) | Runs where | Licence OK for paid use on Highland's computers? | Rough cost a run (billed) |
 |---|---|---|---|---|
-| External aero, incl. compressible to Mach 0.6 | **OpenFOAM** v2606 (SU2 for the jet's compressible runs) | Laptop for coarse runs (1–3 M cells); rented 64-core CPU for fine runs and batches | Yes (GPL-3) | Laptop $0. Rented: about $0.14 a coarse run (2.6 M cells), about $1.30 a fine compressible run (7.8 M cells) (Highland) |
+| External aero, incl. compressible to Mach 0.6 | **OpenFOAM** v2606 (SU2 for the jet's compressible runs) | Laptop for coarse runs (1–3 M cells); a 64-core CPU on Highland's computers for fine runs and batches | Yes (GPL-3) | Laptop $0. Highland's computers: about $0.14 a coarse run (2.6 M cells), about $1.30 a fine compressible run (7.8 M cells) (Highland) |
 | Props and ducted fans | **NeuralFoil + AeroSandbox** blade-element model, with **DuctAPE** (or DFDC) for ducts (OpenFOAM actuator disk / MRF) | Laptop, seconds to minutes | Yes (MIT; DFDC GPL) | $0 |
 | Structural FEA, static and modal | **CalculiX** + gmsh (scikit-fem, already used) | Laptop | Yes (GPL-2) | $0; minutes |
-| Drop and impact | **MuJoCo impacts + FEA stresses**, the method Highland already uses (**OpenCourant**, the OpenRadioss fork, for true explicit FEA) | MuJoCo on a laptop; OpenCourant on rented Linux | MuJoCo yes (Apache-2.0). OpenCourant yes, but AGPL-3 and a closed input-reader binary: see traps | $0; 10–60 min. OpenCourant about $0.10–1 a drop case (est) |
+| Drop and impact | **MuJoCo impacts + FEA stresses**, the method Highland already uses (**OpenCourant**, the OpenRadioss fork, for true explicit FEA) | MuJoCo on a laptop; OpenCourant on Linux (yours or Highland's computers) | MuJoCo yes (Apache-2.0). OpenCourant yes, but AGPL-3 and a closed input-reader binary: see traps | $0; 10–60 min. OpenCourant about $0.10–1 a drop case (est) |
 | Flutter and resonance | **Highland's beam + strip-theory V-g model**, packaged; modes from CalculiX (SHARPy) | Laptop, seconds | Yes (own code; SHARPy BSD-3) | $0 |
-| Thermal: ESC, motor, boards, hot section | **Lumped heat network** in Python; **CalculiX** for conduction in parts; OpenFOAM `chtMultiRegionFoam` when airflow decides (Elmer) | Laptop; conjugate CFD rented | Yes | $0; conjugate CFD about $1–5 (est) |
-| Prop noise | **Compact F1A tonal + Brooks–Burley broadband** on the blade-element loads; **AcousticAnalogies.jl** as the reference (FLOWUnsteady); plus the bench mic | Laptop, seconds | Yes (Apache-2.0). FLOWUnsteady's FW-H uses PSU-WOPWOP, licence unverified | $0. A resolved LES + FW-H case: about $15–60 rented (est) |
+| Thermal: ESC, motor, boards, hot section | **Lumped heat network** in Python; **CalculiX** for conduction in parts; OpenFOAM `chtMultiRegionFoam` when airflow decides (Elmer) | Laptop; conjugate CFD on Highland's computers | Yes | $0; conjugate CFD about $1–5 (est) |
+| Prop noise | **Compact F1A tonal + Brooks–Burley broadband** on the blade-element loads; **AcousticAnalogies.jl** as the reference (FLOWUnsteady); plus the bench mic | Laptop, seconds | Yes (Apache-2.0). FLOWUnsteady's FW-H uses PSU-WOPWOP, licence unverified | $0. A resolved LES + FW-H case: about $15–60 on Highland's computers (est) |
 | Flight dynamics and control | **ArduPilot SITL** (real firmware) on Scotty's Python 6-DOF for multirotors; **JSBSim** for the jet (PX4 SITL) | Laptop | Yes (GPL-3 run as a separate program; JSBSim LGPL) | $0 |
-| Antennas in carbon | **openEMS** (Palace; NEC2 for bare wires) | Laptop (Highland ran 0.15–6.3 M cells on the Mac) | Yes (GPL-3; Palace Apache-2.0) | $0; big sweeps about $0.50/h rented |
+| Antennas in carbon | **openEMS** (Palace; NEC2 for bare wires) | Laptop (Highland ran 0.15–6.3 M cells on the Mac) | Yes (GPL-3; Palace Apache-2.0) | $0; big sweeps about $0.50/h on Highland's computers |
 | Magnets and compass | **Magpylib** (Elmer when steel matters) | Laptop | Yes (BSD) | $0 |
 | Motors (EM) | Don't simulate bought motors: use KV, Rm and I0 plus the bench. For our own motor: **Elmer** (FEMM, Windows only) | Laptop | Elmer yes. FEMM: running is fine, but it can't be bundled into anything paid | $0 |
 | Battery pack, incl. cold | **PyBaMM** | Laptop | Yes (BSD-3) | $0 |
 | Turbojet cycle and rotor | **pyCycle** (cycle), **Cantera** (combustion), **ROSS** (rotor critical speeds) | Laptop | Yes (Apache-2.0, BSD-3) | $0 |
 
-**Rental prices, 7 Dec 2026.** These come from Vast.ai's public offer search, verified hosts on demand, one GPU, read by me. Vast bills by the second.
-- **RTX 4090:** $0.33/h cheapest, $0.47/h median (58 offers).
+**Machine prices, 7 Dec 2026** (per hour, one GPU, before the × 1.4):
+- **RTX 4090:** $0.33–0.47/h.
 - **RTX 5090:** $0.42–0.67/h.
 - **A100 SXM:** $0.42–0.90/h.
 - **H100 SXM:** $1.74–2.37/h.
-- **Hosts with 64 or more vCPU:** from $0.27/h (old Xeon or EPYC 7B13), $0.79/h median.
-
-Vast is a GPU market, so a CPU job rents a GPU box with many cores, as the spear CFD did. A CPU-only alternative is Hetzner's dedicated-vCPU cloud (Helsinki, excl. VAT, billed hourly with a monthly cap):
-- CCX53, 32 vCPU: €0.73/h.
-- CCX63, 48 vCPU: €1.16/h.
+- **Machines with 64 or more vCPU:** from $0.27/h (old Xeon or EPYC 7B13), $0.79/h typical. A CPU job runs on a GPU machine with many cores, as the spear CFD did.
 
 ## What Highland has already run, and what worked
 
 | Job | Tool | Where | Result |
 |---|---|---|---|
-| Spear jet drag, stability and compressibility (82 logged runs) | OpenFOAM v2606: `simpleFoam` k-ω SST, `rhoSimpleFoam` at Mach 0.49, snappyHexMesh | Mac, then Vast 64-vCPU EPYC 7B13 hosts | **Worked.** Fine 7.8 M-cell runs matched the drag model within 1% (84.8 vs 85.4 N). Cost: $2.37 for about 23 coarse runs, $3.90 and $2.80 for two fine batches. Problems: `rhoSimpleFoam` went to −4,611 K in one cell until the temperature was limited; some steady runs never settled. |
+| Spear jet drag, stability and compressibility (82 logged runs) | OpenFOAM v2606: `simpleFoam` k-ω SST, `rhoSimpleFoam` at Mach 0.49, snappyHexMesh | Mac, then remote 64-vCPU EPYC 7B13 machines | **Worked.** Fine 7.8 M-cell runs matched the drag model within 1% (84.8 vs 85.4 N). Cost: $2.37 for about 23 coarse runs, $3.90 and $2.80 for two fine batches. Problems: `rhoSimpleFoam` went to −4,611 K in one cell until the temperature was limited; some steady runs never settled. |
 | Speed-quad drag | OpenFOAM, same method | Mac, 6 cores, 15 min mesh + 20–60 min solve | Worked |
 | Whoop duct, 21 sections | OpenFOAM, axisymmetric actuator disk | Mac | Worked. The tip-gap penalty matched measured data (58% of the benefit kept against 60% in Martin & Tung / Pereira) |
 | Scout airframe and the arm under the rotor | OpenFOAM, actuator disk; an MRF case written, not run | Mac | Worked |
@@ -57,7 +53,7 @@ Vast is a GPU market, so a CPU job rents a GPU box with many cores, as the spear
 | Antennas inside carbon (Scout) | openEMS FDTD | Mac. A high-Q GPS patch needed "hours a run", so a lossy stand-in was used | Worked. Checked on a dipole against theory (2.11 dBi, η 0.99) |
 | Heat in sealed bays; bearings and weld (jet) | Own lumped and 1-D networks | Mac | Worked; every conductance is an estimate |
 | Power rails | ngspice | Mac | Worked |
-| Final film frames | Blender Cycles on rented RTX 4090/5090 | Vast, `film/gpu/` with a cost cap the owner confirms | Worked. Its offer search, cost guard and watchdog are the pattern for Scotty's rentals |
+| Final film frames | Blender Cycles on remote RTX 4090/5090 | `film/gpu/`, with a cost cap the owner confirms | Worked. Its machine search, cost guard and watchdog are the pattern for Scotty's runs on Highland's computers |
 
 Tried and dropped, from `whoop/sim/README.md`:
 - **CalculiX:** no Homebrew formula and no macOS arm64 binary was found. conda-forge has one now: `calculix` 2.23 for osx-arm64.
@@ -78,9 +74,9 @@ Tried and dropped, from `whoop/sim/README.md`:
   - Windows: WSL, Docker or a MinGW build.
 - **Headless from Python:** case files written by Python, then `openfoam -c "..."`. `foamlib` (GPL-3, pip) is a Python library for reading and writing cases.
 - **GPU:** v2606 is the first release with GPU offload. It is on a development branch, called early by ESI, and gives slightly different answers from the CPU. Not for production yet.
-- **Laptop or rented:**
+- **Laptop or Highland's computers:**
   - Laptop for 1–3 M cells (the speed quad: 35–80 min on 6 cores).
-  - Rent a 64-vCPU box for fine meshes (7.8 M cells: about 45 min per 600 iterations on 36 ranks) and for batches (8–10 coarse cases at once).
+  - A 64-vCPU machine on Highland's computers for fine meshes (7.8 M cells: about 45 min per 600 iterations on 36 ranks) and for batches (8–10 coarse cases at once).
 - **Validation:**
   - Highland's own: the fine mesh is within 3% of normal, the drag within 1% of the model, the duct gap within measured data.
   - Incompressible solutions read about 15% low on pressure drag at Mach 0.49 (Highland measured ×1.163). The speed jet (700+ km/h, about Mach 0.6) must run compressible.
@@ -121,7 +117,7 @@ Tried and dropped, from `whoop/sim/README.md`:
 - **FLOWUnsteady** (BYU): MIT, Julia, single machine (OpenMP). Its validation covers a propeller, a hovering rotor and a ducted fan (slides).
 - **Run time:** minutes to hours on a laptop (est).
 
-**Blade-resolved CFD:** OpenFOAM MRF (the template in `scout/cfd8`), rented. It is only worth it once a cheaper model disagrees with the bench.
+**Blade-resolved CFD:** OpenFOAM MRF (the template in `scout/cfd8`), on Highland's computers. It is only worth it once a cheaper model disagrees with the bench.
 
 ### 3. Structural FEA (static, modal)
 
@@ -157,7 +153,7 @@ Tried and dropped, from `whoop/sim/README.md`:
 - **What:** the community fork of OpenRadioss, a true explicit FEA with decades of industrial use as Radioss.
 - **Licence:** AGPL-3; see [traps](#licences-what-is-safe-and-the-traps).
 - **Platforms (checked 9 Dec 2026):** OpenCourant's own releases (latest `latest-20261011`) are Linux x86-64, Linux arm64 and Windows x86-64 zips, plus Apptainer images and a `ghcr.io/opencourant/opencourant` container. No macOS build, and none can be made: the closed `hm_reader` the Starter needs ships for those three only. A Mac runs it only in a Linux VM or container (Scotty's tests ran the linux64 build in an Ubuntu VM under Rosetta). Building from source: Linux (gfortran) or Windows (Intel oneAPI); its CI builds a Starter in about 3 min and an Engine in 4–8 min on Linux, 13–30 min on Windows. Input is a text deck: the Radioss starter and engine files.
-- **Run time (measured 9 Dec 2026, `crush_check`, 4 threads of an M1 Max running the linux64 build under Rosetta):** 8–70 s for a small part of 2,700–3,600 10-node tetrahedra, about 2 min for 37,000. A rented machine adds its boot; at Vast's prices that is cents a run (est).
+- **Run time (measured 9 Dec 2026, `crush_check`, 4 threads of an M1 Max running the linux64 build under Rosetta):** 8–70 s for a small part of 2,700–3,600 10-node tetrahedra, about 2 min for 37,000. On Highland's computers the machine's boot is added; that is cents a run (est).
 - **GPU:** no.
 - **Validation:** inherited from Radioss. I found no published open drop test against experiment (unverified).
 
@@ -186,7 +182,7 @@ Tried and dropped, from `whoop/sim/README.md`:
 
 **When the geometry decides:**
 - **Conduction in parts:** CalculiX heat transfer, the same mesh as the stress run.
-- **When airflow decides** (the Scout's fan duct, the jet's bay ventilation): OpenFOAM `chtMultiRegionFoam`, rented, about $1–5 a case (est).
+- **When airflow decides** (the Scout's fan duct, the jet's bay ventilation): OpenFOAM `chtMultiRegionFoam`, on Highland's computers, about $1–5 a case (est).
 - **Runner-up:** Elmer (GPL-2; macOS, Windows and Linux).
 
 **Hot section of the turbojet:**
@@ -209,7 +205,7 @@ Tried and dropped, from `whoop/sim/README.md`:
 - **Licence catch:** its FW-H step uses Penn State's PSU-WOPWOP. I could not find PSU-WOPWOP's licence or how to get it (unverified). Assume it is not available for commercial use until Penn State says so.
 
 **Highest fidelity:** OpenFOAM LES or DES of the rotor and duct with the libAcoustics FW-H library.
-- **Cost:** about $15–60 a case on a rented 64-vCPU host, for 1–3 days (est).
+- **Cost:** about $15–60 a case on a 64-vCPU machine on Highland's computers, for 1–3 days (est).
 - **Licence:** libAcoustics has no licence file in its repository. It is an OpenFOAM library, so probably GPL, but that is unverified. Its newest branch targets v2412, not v2606.
 - **Do it only after** the bench shows which tone matters.
 
@@ -254,7 +250,7 @@ Avoid NASA ANOPP2 and PSU-WOPWOP as dependencies. Their distribution is restrict
 
 **Motors:** Highland buys its motors, so simulating the motor's field adds little. The `prop/motors.py` model (KV, Rm, I0) plus a bench sweep is the right level. If Highland designs a motor:
 - **Elmer:** GPL, handles rotating machines, all OSes.
-- **FEMM** (with Pyleecan's Apache-2.0 front end): free to run, but Windows only. Its Aladdin licence forbids bundling it into anything a company charges for, so Highland could not ship it on rented images.
+- **FEMM** (with Pyleecan's Apache-2.0 front end): free to run, but Windows only. Its Aladdin licence forbids bundling it into anything a company charges for, so Highland could not ship it on its computers' images.
 
 ### 10. Others that matter for these products
 
@@ -271,7 +267,7 @@ Avoid NASA ANOPP2 and PSU-WOPWOP as dependencies. Their distribution is restrict
 
 ## Licences: what is safe and the traps
 
-**Safe for Highland to run for paying users on rented machines:**
+**Safe for Highland to run for paying users on its computers:**
 - **Permissive:** MIT, BSD, Apache-2.0 and NASA's Open Source Agreement allow anything.
 - **Copyleft:** GPL and LGPL tools are also safe. Running them for customers is not "distribution". The only duty comes if Highland ships a modified copy to someone; then it ships that source too.
 
@@ -285,10 +281,10 @@ Avoid NASA ANOPP2 and PSU-WOPWOP as dependencies. Their distribution is restrict
 2. **OpenRadioss is gone. OpenCourant is the live fork.**
    - Siemens removed the OpenRadioss repository on 1 Oct 2026 and redirects to Simcenter Radioss.
    - The fork, OpenCourant, keeps AGPL-3. AGPL adds one duty: if Highland modifies it and users reach it over a network, Highland must offer them the modified source. Run it unmodified.
-   - It also ships a closed `hm_reader` input-reader binary (and the H3D result writer), Altair's v82 build recovered from a community copy. Their notice (`extlib/LICENSES/hm_reader_license.txt`) reads in full: "Altair Engineering Inc. grants to third parties limited permission to use HMR solely in connection with OpenRadioss software", as is, no warranty. It grants use only, not redistribution, and names OpenRadioss, not OpenCourant (the fork's README calls itself OpenRadioss' continuation and redistributes it on that basis). So `crush_check` never copies it: each machine fetches OpenCourant's own release zip from GitHub at run time (sha256 pinned), and Highland's rented image must do the same rather than bake it in.
+   - It also ships a closed `hm_reader` input-reader binary (and the H3D result writer), Altair's v82 build recovered from a community copy. Their notice (`extlib/LICENSES/hm_reader_license.txt`) reads in full: "Altair Engineering Inc. grants to third parties limited permission to use HMR solely in connection with OpenRadioss software", as is, no warranty. It grants use only, not redistribution, and names OpenRadioss, not OpenCourant (the fork's README calls itself OpenRadioss' continuation and redistributes it on that basis). So `crush_check` never copies it: each machine fetches OpenCourant's own release zip from GitHub at run time (sha256 pinned), and the image on Highland's computers must do the same rather than bake it in.
 3. **FEMM (Aladdin Free Public License).**
    - Running it is unrestricted.
-   - A company may not distribute it with anything paid. So no FEMM on Highland's rented images; let the user install it.
+   - A company may not distribute it with anything paid. So no FEMM on the images on Highland's computers; let the user install it.
    - Windows only.
 4. **PSU-WOPWOP and NASA ANOPP2.** I could not find their terms. Both are believed to be restricted (unverified). FLOWUnsteady's tonal noise path depends on PSU-WOPWOP.
 5. **libAcoustics.** No licence file in its repository (unverified; probably GPL as an OpenFOAM library).
@@ -309,8 +305,8 @@ What to wire into Scotty first, given the products:
 3. **Drop studies** (MuJoCo + FEA, from `drop_estimate` up).
    - Scotty's README lists it next. Both drones' studies already exist to port.
    - The Scout goes into paramedics' hands, where drops are routine.
-4. **CFD with the rental pipeline** (OpenFOAM local + rented; Vast offer search, owner-confirmed cost cap and watchdog, from `film/gpu/`).
-   - This is the first sim that needs rented machines, so the billing at cost + 40% gets built here.
+4. **CFD off the user's computer** (OpenFOAM local or on Highland's computers; machine search, owner-confirmed cost cap and watchdog, from `film/gpu/`).
+   - This is the first sim that needs Highland's computers, so the billing at cost + 40% gets built here.
    - The spear's `cfd.py` and `cfd_remote.sh` are the proven template.
    - SU2 for the compressible runs: done as `airflow_compressible` (Euler on a gmsh mesh plus a flat-plate friction estimate; SU2's own release build, fetched on first use).
 5. **Flight and control** (ArduPilot SITL harness + Python 6-DOF; JSBSim for the jet). Highland's Scout harness is complete; the work is making it generic.
@@ -319,13 +315,13 @@ What to wire into Scotty first, given the products:
    - 0.21: the hand throw (ArduCopter's Throw mode).
    - `fixed_wing` (0.24): static margin, trim and the five modes (AeroSandbox VLM + AeroBuildup), checked in JSBSim.
    - `plane_sim`: ArduPlane SITL closed loop on that model (JSBSim inside flight_sim's lockstep loop): hand launch, loiter in wind, rc_loss, an AUTO circuit and the battery failsafe.
-6. **Thermal network** (0.22: `heat_check`), **battery** (PyBaMM; `battery_cells`), **antennas** (openEMS; 0.25: `antenna_check`, built on the machine, local or rented) **and magnets** (Magpylib; 0.23: `compass_field`). Each is cheap and laptop-sized. They matter most for the Scout's sealed carbon box and its own boards.
+6. **Thermal network** (0.22: `heat_check`), **battery** (PyBaMM; `battery_cells`), **antennas** (openEMS; 0.25: `antenna_check`, built on the machine, local or on Highland's computers) **and magnets** (Magpylib; 0.23: `compass_field`). Each is cheap and laptop-sized. They matter most for the Scout's sealed carbon box and its own boards.
 7. **Specialist tools, as each product reaches them:**
    - flutter (0.26: `flutter_check`, each surface clamped at its root; 0.31: `free`, the whole plane free in heave, pitch and roll, the body itself rigid);
    - rotor critical speeds, Campbell, stability and unbalance response (ROSS; `rotor_dynamics`, on any shaft and its bearings);
    - turbojet cycle and combustion (0.27: `turbojet_cycle`, pyCycle + Cantera);
-   - printed-part crush (`crush_check`, OpenCourant explicit FEA on x86-64 Linux, local or rented);
-   - resolved LES noise with FW-H, rented, once the bench says which tone to chase.
+   - printed-part crush (`crush_check`, OpenCourant explicit FEA on x86-64 Linux, local or on Highland's computers);
+   - resolved LES noise with FW-H, on Highland's computers, once the bench says which tone to chase.
 
 ## Not verified
 
@@ -339,7 +335,7 @@ What to wire into Scotty first, given the products:
 - PSU-WOPWOP and ANOPP2 terms.
 - libAcoustics' licence and its v2606 compatibility.
 - FEMM 5 (seen only in a LinkedIn post).
-- Vast prices change hourly. The figures above are one snapshot of verified on-demand hosts. Disk and traffic are extra.
+- Machine prices change hourly. The figures above are one snapshot. Disk and traffic are extra.
 
 ## Sources
 
@@ -350,11 +346,7 @@ What to wire into Scotty first, given the products:
 - `fpv/cfd.py`, `fpv/README.md`, `film/gpu/README.md`
 - `turbojet/rotor_heat.py`, `turbojet/disc.py`
 - Branch `spear-best`: `scripts/turbojet/cfd.py`, `cfd_remote.sh`, `cfd_runs.json`, `flutter_ff.py`
-- Rental costs from the spear CFD project notes (2026-12-01/02)
-
-**Prices:**
-- Vast.ai public offer search, `https://console.vast.ai/api/v0/bundles/`, queried 7 Dec 2026 (verified, on demand). Billing model: https://vast.ai/pricing
-- Hetzner dedicated vCPU: https://www.hetzner.com/cloud/general-purpose/
+- Compute costs from the spear CFD project notes (2026-12-01/02)
 
 **CFD:**
 - OpenFOAM v2606: https://www.openfoam.com/news/main-news/openfoam-v2606

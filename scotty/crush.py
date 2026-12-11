@@ -11,7 +11,7 @@ worst plastic strain, the elements that broke, and the force against crush with 
 
 OpenCourant has builds for Linux (x86-64 and arm64) and Windows only: its closed input reader (hm_reader, Altair's,
 "limited permission to use HMR solely in connection with OpenRadioss software") has no macOS build. Scotty runs it here on
-x86-64 Linux (gmsh has no arm64 Linux wheel); anywhere else the run goes to a machine Highland rents. The first run
+x86-64 Linux (gmsh has no arm64 Linux wheel); anywhere else the run goes to Highland's computers. The first run
 fetches OpenCourant's own linux64 release from its GitHub (84 MB, sha256 pinned) into ~/.cache/scotty/opencourant;
 nothing of it is copied into Scotty, and it runs unmodified. start() writes the run and starts it in the background;
 status() says how far it has got, then gives the result. `python -m scotty.crush setup` fetches it ahead.
@@ -452,7 +452,7 @@ def work(run):
 
 if __name__ == "__main__":
     arg = sys.argv[1] if len(sys.argv) > 1 else ""
-    if arg == "setup":                                                    # a rented machine's image, or a Linux user
+    if arg == "setup":                                                    # an image on Highland's computers, or a Linux user
         print(opencourant()[0])
         sys.exit(0)
     try:

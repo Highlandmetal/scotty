@@ -1,12 +1,12 @@
 """Scotty hosted (docs/hosted.md): a remote MCP server for ChatGPT and claude.ai, over streamable HTTP with OAuth.
 
 `scotty host` serves only the tools that need no file or solver on this server: Highland's price (the file comes
-through an upload link on highlandmetal.ca), the shop finder, papers, the user's Highland account, and rented sims
-through the site. highlandmetal.ca is the authorization server (email-code sign in, consent, PKCE). Each request's
-bearer token is checked by introspection at the site (cached CACHE_S seconds) and must be for this server (its
-audience, RFC 8707). Tools act for that user with their token and this server's secret, at the site's host-* actions,
-which check the token and its scope again. No tool takes a path; the only files written are the uploaded parts, in a
-temp folder of this server's own naming, deleted after pricing.
+through an upload link on highlandmetal.ca), the shop finder, papers, the user's Highland account, and sims on
+Highland's computers through the site. highlandmetal.ca is the authorization server (email-code sign in, consent,
+PKCE). Each request's bearer token is checked by introspection at the site (cached CACHE_S seconds) and must be for
+this server (its audience, RFC 8707). Tools act for that user with their token and this server's secret, at the site's
+host-* actions, which check the token and its scope again. No tool takes a path; the only files written are the
+uploaded parts, in a temp folder of this server's own naming, deleted after pricing.
 """
 from __future__ import annotations
 
@@ -239,7 +239,7 @@ def show_model(upload_id: str) -> dict:
                             shown_triangles=v["triangles"]), v)
 
 
-# ------------------------------------------------------------------------------------------------ rented sims
+# ------------------------------------------------------------------------------- sims on Highland's computers
 class RentYes(BaseModel):
     rent: bool = Field(description="Run it on Highland's computers, paid from my credit")
 
@@ -252,7 +252,8 @@ def can_ask(ctx):
 
 
 def ask_rent(kind: str, ctx: Context, cap_cad: float = 0):
-    """Asks the user (not the model) before a rented run, only when their setting for the kind is Ask me."""
+    """Asks the user (not the model) before a run on Highland's computers, only when their setting for the kind is
+    Ask me."""
     if denied("sims:run") or not can_ask(ctx):
         return None
     try:
@@ -260,7 +261,7 @@ def ask_rent(kind: str, ctx: Context, cap_cad: float = 0):
     except (OSError, highland.SiteError):
         return None                                    # the tool's own call says why
     if st.get("place", {}).get(kind, "auto") != "auto":
-        return None                                    # Rented: no question; This computer: the site refuses
+        return None                                    # Highland's computers: no question; This computer: the site refuses
     mine = int(st.get("job_cap_cents") or 500)
     asked = round(cap_cad * 100)
     return Elicit(highland.rent_message(kind, asked if 100 <= asked <= mine else mine), RentYes)

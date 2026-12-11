@@ -1,4 +1,4 @@
-# What a closed-network install and a rented Blender machine do, on a clean Linux runner: portable Blender draws the
+# What a closed-network install and a Blender machine on Highland's computers do, on a clean Linux runner: portable Blender draws the
 # assembly pictures headless with Mesa (no GPU), and a prefetched Scotty runs stress and modes with the network refused.
 name: offline and headless Blender
 on:
@@ -13,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
-      - name: X, GL and Mesa libraries (as on the rented machine)
+      - name: X, GL and Mesa libraries (as on Highland's computers)
         run: sudo apt-get update && sudo apt-get install -y libx11-6 libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri libglu1-mesa libxcursor1 libxft2 libxinerama1
       - name: Prefetch (uv packages, CalculiX, Blender)
         run: uv run scotty prefetch uv calculix blender

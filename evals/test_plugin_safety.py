@@ -1,4 +1,4 @@
-"""Plug-in safety: a rented run only with the user's setting or their own yes (never the model's where alone), a
+"""Plug-in safety: a run on Highland's computers only with the user's setting or their own yes (never the model's where alone), a
 missing sign-in said out loud, the session file private, admin sign-in refused cleanly, and Highland's address fixed.
 The site is faked at the HTTP layer: no network."""
 import io

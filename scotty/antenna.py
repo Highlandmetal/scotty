@@ -12,7 +12,7 @@ Materials come from each part's material: carbon is a lossy conductor (sigma 1e4
 "air", or {eps_r, tan_d} / {sigma}). Parts of unknown material are left out, and said so.
 
 openEMS (GPL-3, openems.de) is not on PyPI or conda: `python -m scotty.antenna setup` builds it from source (about
-ten minutes). Runs go to a rented machine when this computer has no openEMS, or its settings say so. This file is
+ten minutes). Runs go to Highland's computers when this computer has no openEMS, or its settings say so. This file is
 also the worker: it runs under openEMS's own Python, so nothing at the top imports Scotty or numpy.
 """
 from __future__ import annotations
@@ -124,7 +124,7 @@ def antennas_of(d):
 
 
 def start(spec: dict) -> dict:
-    """Writes the run (job.json and the parts' surfaces) and starts it here or on a rented machine."""
+    """Writes the run (job.json and the parts' surfaces) and starts it here or on Highland's computers."""
     import numpy as np
     from .cfd import place, send_out, write_stl
     from .drop_sim import read_stl
