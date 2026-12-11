@@ -13,3 +13,11 @@ def no_browser(monkeypatch):
     opens its own)."""
     from scotty import login
     monkeypatch.setattr(login, "has_browser", lambda: False)
+
+
+@pytest.fixture(autouse=True)
+def no_session(tmp_path_factory, monkeypatch):
+    """No test reads the user's own Highland sign-in: a setting of Highland's computers there must never send a test's run
+    (tests that need one fake the site)."""
+    from scotty import highland
+    monkeypatch.setattr(highland, "CONFIG", tmp_path_factory.mktemp("config"))
