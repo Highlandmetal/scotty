@@ -127,7 +127,9 @@ def engine():
         raise RuntimeError(f"SCOTTY_HIGHLAND={SITE} is not Highland: the price is fetched only from https://highlandmetal.ca")
     f = Path.home() / ".cache" / "scotty" / "site" / "quote-engine.js"    # the user's own folder, not a shared temp one
     f.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    f.write_bytes(fetch(SITE + "/quote-engine.js"))
+    tmp = f.with_name(f"quote-engine.{os.getpid()}.{secrets.token_hex(4)}.tmp")
+    tmp.write_bytes(fetch(SITE + "/quote-engine.js"))
+    os.replace(tmp, f)                                     # whole, never half-written while another price reads it (hosted)
     return f
 
 

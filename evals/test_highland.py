@@ -175,3 +175,17 @@ def test_send_needs_the_token_of_what_was_priced(tmp_path, monkeypatch):
     import asyncio
     tool = next(x for x in asyncio.run(server.mcp.list_tools()) if x.name == "highland_send_quote")
     assert "said" not in tool.input_schema["properties"]                 # the model can't answer for the user
+
+
+def test_the_engine_is_replaced_whole(tmp_path, monkeypatch):
+    """Hosted Scotty prices for many users at once: a price reading the engine never sees it half-written."""
+    monkeypatch.delenv("SCOTTY_SITE_DIR", raising=False)
+    monkeypatch.setattr(highland, "SITE", "https://highlandmetal.ca")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(highland, "fetch", lambda url, limit=None: b"// engine v1")
+    f = highland.engine()
+    with open(f, "rb") as reading:                                        # a price already reading it
+        monkeypatch.setattr(highland, "fetch", lambda url, limit=None: b"// engine v2")
+        assert highland.engine() == f
+        assert reading.read() == b"// engine v1"
+    assert f.read_bytes() == b"// engine v2" and [p.name for p in f.parent.iterdir()] == ["quote-engine.js"]
