@@ -1073,15 +1073,22 @@ def rented_status(run):
         with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as t:
             if sum(m.size for m in t.getmembers() if m.isfile()) > UNPACKED_MAX:
                 return {"error": f"Highland's computers: the result unpacks to over {UNPACKED_MAX // 10**9} GB", "run_dir": str(run)}
+            raw, home = b"", (run / "result.json").resolve()
             for m in t.getmembers():                                     # files only, and only inside the run folder
                 to = (run / m.name).resolve()
-                if m.isfile() and to.is_relative_to(run.resolve()):
+                if to == home and m.isfile():                            # kept in memory: only the cleaned copy is written
+                    raw = t.extractfile(m).read()
+                elif m.isfile() and to.is_relative_to(run.resolve()) and not to.is_relative_to(home):
                     to.parent.mkdir(parents=True, exist_ok=True)
                     to.write_bytes(t.extractfile(m).read())
-        res = plain(json.loads((run / "result.json").read_bytes()))
+        try:
+            res = plain(json.loads(raw))
+        except ValueError:
+            res = None
         res = res if isinstance(res, dict) else {"error": "Highland's computers: the result is not a result"}
         res.update(run_dir=str(run), untrusted=UNTRUSTED, rented=dict(cost_cad=j["cost_cents"] / 100, machine=plain(j.get("machine"))))
-        (run / "result.json").write_text(json.dumps(res, indent=1))
+        from .flight_sim import put
+        put(run / "result.json", json.dumps(res, indent=1))
         return res
     if j["status"] in ("failed", "stopped", "capped"):
         return {"error": f"Highland's computers, run {j['status']}: {plain(j.get('error') or '')}", "cost_cad": j["cost_cents"] / 100,

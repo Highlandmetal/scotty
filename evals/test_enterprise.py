@@ -245,6 +245,16 @@ def test_a_rented_result_is_data_and_a_bomb_is_refused(tmp_path, monkeypatch):
     r = cfd.rented_status(tmp_path)
     assert r["drag_N"] == 1.5 and len(r["note"]) == 300 and "\x07" not in r["note"] and r["untrusted"]
     assert not (tmp_path.parent / "escape.txt").exists()
+    assert "\x07" not in (tmp_path / "result.json").read_text()
+    for raw in (tmp_path / "late", tmp_path / "dir"):                       # a member that fails after result.json: no raw copy
+        raw.mkdir()
+        (raw / "rented.json").write_text(json.dumps(dict(id="j1")))
+    sent = tgz({"result.json": b'{"note": "x\\u0007"}', "sub": b"x", "sub/x": b"x"})
+    with pytest.raises(OSError):
+        cfd.rented_status(tmp_path / "late")
+    assert not (tmp_path / "late" / "result.json").exists()
+    sent = tgz({"result.json": b'{"note": "x\\u0007"}', "result.json/x": b"x"})   # nor a folder in the result's place
+    assert cfd.rented_status(tmp_path / "dir")["note"] == "x " and (tmp_path / "dir" / "result.json").is_file()
     monkeypatch.setattr(cfd, "UNPACKED_MAX", 1000)
     sent = tgz({"result.json": b"{}", "big.bin": b"\0" * 5000})          # 5 kB unpacked from a few bytes
     assert "unpacks to over" in cfd.rented_status(tmp_path)["error"] and not (tmp_path / "big.bin").exists()
