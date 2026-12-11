@@ -63,7 +63,9 @@ class Introspect(TokenVerifier):
         except (OSError, ValueError, highland.SiteError):
             return None                                # not cached: the site may be back next time
         at = None
-        if r.get("active") is True and r.get("aud") == RESOURCE and r.get("iss") == highland.SITE:
+        # sub is required: MCP sessions are bound to (client, issuer, subject), and without it one app's users would share
+        if r.get("active") is True and r.get("aud") == RESOURCE and r.get("iss") == highland.SITE and r.get("sub") \
+                and r.get("client_id") and isinstance(r.get("exp"), int):
             at = AccessToken(token=token, client_id=r["client_id"], scopes=str(r.get("scope", "")).split(), expires_at=int(r["exp"]),
                              resource=r["aud"], subject=r.get("sub"), claims={"iss": r["iss"], "email": r.get("username")})
         if len(self.cache) > 10000:

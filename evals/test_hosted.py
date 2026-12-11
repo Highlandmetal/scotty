@@ -84,6 +84,10 @@ def test_introspection_audience_and_cache(site):
     assert asyncio.run(v.verify_token(other)) is None                     # a token for another resource
     Fake.answers["/api/oauth/introspect"] = (200, {"active": True, "aud": hosted.RESOURCE, "iss": "https://evil.example", "client_id": "x", "scope": "", "exp": 4102444800})
     assert asyncio.run(hosted.Introspect().verify_token(other)) is None   # from another issuer
+    Fake.answers["/api/oauth/introspect"] = (200, {"active": True, "aud": hosted.RESOURCE, "iss": site, "client_id": "x", "scope": "", "exp": 4102444800})
+    assert asyncio.run(hosted.Introspect().verify_token(other)) is None   # no subject: sessions couldn't be told apart
+    Fake.answers["/api/oauth/introspect"] = (200, {"active": True, "aud": hosted.RESOURCE, "iss": site, "client_id": "x", "sub": "c2", "scope": ""})
+    assert asyncio.run(hosted.Introspect().verify_token(other)) is None   # no expiry: refused, not an error
     Fake.answers["/api/oauth/introspect"] = (200, {"active": False})
     assert asyncio.run(hosted.Introspect().verify_token(other)) is None
     n = len(Fake.calls)
