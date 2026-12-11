@@ -70,11 +70,10 @@ def test_free_on_a_heavy_body_is_clamped(tmp_path):
 
 def test_lifting_surface_free_matches_clamped(tmp_path):
     """The modified strip analysis in both forms: the time domain (Jones's lags) on a heavy body agrees with the clamped
-    V-g (exact C(k)) within 8 % (the time domain keeps the 2D pumping moment), and the finite wing's lift relief puts the
-    Goland wing past its 2D strip-theory 137 m/s."""
+    V-g (exact C(k)), and the finite wing's lift relief puts the Goland wing past its 2D strip-theory 137 m/s."""
     r = plane(tmp_path, 1e7, [10000, 10000, 10000], aero="lifting_surface")
     v = r["surfaces"]["goland"]["flutter_ms"]
-    assert 150 < v < 190 and abs(r["free"]["symmetric"]["flutter_ms"] / v - 1) < 0.08, (v, r["free"])
+    assert 150 < v < 200 and abs(r["free"]["symmetric"]["flutter_ms"] / v - 1) < 0.02, (v, r["free"])
 
 
 def test_free_on_a_light_body(tmp_path):
@@ -120,7 +119,8 @@ def test_crossing_read_between_samples():
 
 def test_sweep_and_mach(tmp_path):
     """A swept wing (AGARD 445.6's planform, model 4's mass and frequencies; measured 116.9 m/s at Mach 0.338): strips
-    normal to the elastic axis. Swept back it reads within 25 % (low: strip theory overloads the tip); swept forward the
+    normal to the elastic axis, the modified strip analysis. Swept back it reads within 10 % (2D strips: 17 % low, they
+    overload the tip); swept forward the
     bending slope washes in, softening bending away from torsion, so it flutters later (a forward-swept wing's limit is
     divergence instead); compressibility lowers it a little."""
     import math
@@ -131,5 +131,5 @@ def test_sweep_and_mach(tmp_path):
     back = run(tmp_path, wing(-tip), rho=1.139, sound_ms=0)["surfaces"]["w"]
     fwd = run(tmp_path, wing(tip), rho=1.139, sound_ms=0)["surfaces"]["w"]
     comp = run(tmp_path, wing(-tip), rho=1.139, sound_ms=345.8)["surfaces"]["w"]
-    assert abs(back["flutter_ms"] / 116.9 - 1) < 0.25 and abs(back["span_m"] - span / math.cos(math.radians(43.15)) / 1000) < 0.01, back
+    assert abs(back["flutter_ms"] / 116.9 - 1) < 0.10 and abs(back["span_m"] - span / math.cos(math.radians(43.15)) / 1000) < 0.01, back
     assert (fwd["flutter_ms"] or 1e9) > back["flutter_ms"] > comp["flutter_ms"], (fwd, comp)

@@ -32,9 +32,10 @@ ROTOR = dict(ct=dict(band_pct=truth(-5.1, 0.3, 0.1, -1.6, -4.6, 1.5, 0.8, 5.5, 1
 ROTOR_LOW_RE = dict(ct=dict(band_pct=truth(-21.1, -9.2, -13.7), basis="UIUC's 5 in DA4002 and DA4022 at Reynolds numbers "
                             "11,000-19,000 at 75 % radius: read thrust as a lower bound"),
                     cp=dict(band_pct=truth(-0.3, -0.7, 18.4), basis="the same points' power"))
-FLUTTER = dict(band_pct=truth(-4.3, -7.3), basis="AGARD 445.6 (45 deg sweep, Mach 0.34 and 0.50), modified strip analysis; "
-               "no measured unswept case")
-FLUTTER_STRIP = dict(band_pct=truth(-17.3, -17.8), basis="AGARD 445.6, 45 deg sweep: 2D strips read swept wings low")
+FLUTTER = dict(band_pct=truth(-6.6, -10.0, -14.0, -6.6, -2.6, -11.0), basis="AGARD 445.6, six measured points (45 deg sweep, "
+               "Mach 0.34-0.68, three model sizes), modified strip analysis; no measured unswept case")
+FLUTTER_STRIP = dict(band_pct=truth(-17.4, -17.5, -20.3, -18.0, -13.5, -20.5), basis="AGARD 445.6, six measured points: 2D "
+                     "strips read swept wings low")
 ROTORDYN = dict(band_pct=truth(-0.2, 0.03, -0.3), basis="Jeffcott rotor, Friswell's Example 5.9.5 and a pinned shaft, for "
                 "the bearings given: the bearing stiffness, an input, moves a real rotor's criticals far more")
 

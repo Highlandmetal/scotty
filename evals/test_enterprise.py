@@ -178,8 +178,8 @@ def test_bands_follow_the_regime():
     from scotty import bands
     surfaces = dict(w=dict(flutter_ms=100, sweep_deg=43), t=dict(flutter_ms=90, sweep_deg=0))
     swept = bands.uncertainty("flutter_check", dict(surfaces=surfaces, aero="strip"))
-    assert swept["surfaces.w.flutter_ms"]["band_pct"] == [20.9, 21.7] and swept["surfaces.t.flutter_ms"]["band_pct"][1] <= 0
-    assert bands.uncertainty("flutter_check", dict(surfaces=surfaces, aero="lifting_surface"))["surfaces.t.flutter_ms"]["band_pct"] == [4.5, 7.9]
+    assert swept["surfaces.w.flutter_ms"]["band_pct"] == [15.6, 25.8] and swept["surfaces.t.flutter_ms"]["band_pct"][1] <= 0
+    assert bands.uncertainty("flutter_check", dict(surfaces=surfaces, aero="lifting_surface"))["surfaces.t.flutter_ms"]["band_pct"] == [2.7, 16.3]
     low = bands.uncertainty("rotor_hover", dict(curve=[dict(ct=0.1, re_75=11000), dict(ct=0.1, re_75=40000)]))
     assert low["curve.0.ct"]["band_pct"][0] > 10 > low["curve.1.ct"]["band_pct"][1]
     assert bands.uncertainty("airflow_compressible_status", dict(drag_N=1, mach=0.8))["lift_N"]["band_pct"][1] < 0

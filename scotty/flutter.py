@@ -13,7 +13,8 @@ on a joint.
 Strips normal to the elastic axis at V cos(sweep), the bending slope's angle of attack included (Barmby, Cunningham &
 Garrick, NACA Rep. 1014). By default Yates's modified strip analysis (J. Aircraft 3(1), 1966): each strip's lift-curve
 slope and aerodynamic centre from a steady vortex lattice on the panel's planform at the flutter point's Mach number, so
-the tip carries the little lift a finite wing's tip does (AGARD 445.6 within -4 to -7 %, 2D strips 17-18 % low);
+the tip carries the little lift a finite wing's tip does (AGARD 445.6's six subsonic points 3-14 % low, 2D strips
+14-21 % low);
 aero "strip" gives 2D strips with Prandtl-Glauert (Goland's own method). No structural damping. Each V-g root is
 followed over k and its g = 0 crossing read between samples.
 
@@ -85,7 +86,11 @@ def loads(b, a, k, bref, rho, sw=0.0, mach=0.0, C=None, aero=None):
     the elastic axis at the normal speed V cos(sweep); the stream along the axis turns the bending slope into an angle of
     attack tan(sweep) h'. aero (f, ac): Yates's modified strip analysis (J. Aircraft 3(1), 1966, eqs. 4-6), each strip's
     lift-curve slope as f x 2 pi and its aerodynamic centre at ac semichords aft of mid-chord, from steady lifting-surface
-    theory at the Mach number; without it, 2D strips with Prandtl-Glauert's 1/beta (normal Mach) on the circulation."""
+    theory at the Mach number, on the circulatory terms and the downwash point; the non-circulatory (pumping) terms stay
+    2D and incompressible, as Yates says, including the pitch rate's moment arm (1/2 - a), which his eq. 5 groups with
+    the downwash point: there, at the tip, where f -> 0 and the point moves ahead of the axis, it drives spurious
+    high-frequency torsion roots (AGARD 445.6's solid wing fluttered at 181 Hz and 57 m/s). Without aero, 2D strips with
+    Prandtl-Glauert's 1/beta (normal Mach) on the circulation."""
     import numpy as np
     pr = math.pi * rho
     cos = np.sqrt(1 - np.asarray(sw) ** 2)
@@ -97,7 +102,7 @@ def loads(b, a, k, bref, rho, sw=0.0, mach=0.0, C=None, aero=None):
     lh = -pr * b ** 2 + 2 * pr * b * C * 1j * B
     la = pr * b ** 2 * (1j * B + b * a) + 2 * pr * b * C * (B ** 2 + 1j * B * b * d)
     mh = -pr * b ** 3 * a + 2 * pr * b ** 2 * r * C * 1j * B
-    ma = (pr * b ** 3 * (-1j * B * d + b * (0.125 + a * a))
+    ma = (pr * b ** 3 * (-1j * B * (0.5 - a) + b * (0.125 + a * a))
           + 2 * pr * b ** 2 * r * C * (B ** 2 + 1j * B * b * d))
     lp = tan * (pr * b ** 2 * 1j * B + 2 * pr * b * C * B ** 2)            # shortcut: BCG's terms in the twist rate alpha' left out (small)
     mp = tan * (pr * b ** 3 * a * 1j * B + 2 * pr * b ** 2 * r * C * B ** 2)
@@ -347,7 +352,7 @@ def roots(M, K, sets, rho, V0):
         V = V0 * np.sqrt(1 - g["sw"] ** 2)                                # shortcut: swept strips at the normal speed only, BCG's bending-slope term left out here
         f, ac = g["aero"](0.0) if g.get("aero") else (1.0, -0.5)          # the modified strip analysis, incompressible here
         P, Lc, e, r = math.pi * rho * b ** 2, 2 * math.pi * rho * V * b * f, b * (f + ac - a), b * (a - ac)
-        e2 = b * (0.5 - a)            # shortcut: the pumping moment keeps its 2D arm (Yates's eq. 5 puts e there): at the tip, past the method's low k, e's arm drives a spurious high-k torsion root; reads about 6 % over V-g on the Goland wing
+        e2 = b * (0.5 - a)                                                 # the pumping moment's 2D arm, as loads()
         Ww = lambda c: H * (-c[0] * w) + Al * (c[1] * w)                  # generalised force of lift c[0], moment c[1] per unit motion
         Hd = H.T + e[:, None] * Al.T                                       # downwash per unit rate
         Qdd += Ww((P, P * b * a)) @ H.T + Ww((-P * b * a, -P * b ** 2 * (0.125 + a * a))) @ Al.T
@@ -506,8 +511,8 @@ def run(spec: dict) -> dict:
              + (f"compressible at the flutter point's Mach number (sound {sound} m/s): past normal Mach 0.7 it misses the transonic "
                 "dip, read it high; " if sound else "incompressible; ")
              + "no structural damping credited.",
-             "est: against the AGARD 445.6 wing's measured flutter (Mach 0.34 and 0.50) the speed read 4-7 % low and the "
-             "frequency 5-17 % low" + (" (2D strips: 17-18 % low)" if lifting else "") + "; a tap test's frequencies, the "
+             "est: against the AGARD 445.6 wing's six measured flutter points (Mach 0.34-0.68) the speed read 3-14 % low and "
+             "the frequency 16-25 % low" + (" (2D strips: speed 14-21 % low)" if lifting else "") + "; a tap test's frequencies, the "
              "elastic axis and the centre of mass move it more than that. Clear the dive speed by 20 % (14 CFR 23.629) and "
              "flight-test with care.",
              "Each surface clamped at its root (or on root's springs); free: true adds the whole plane free in the air."]
