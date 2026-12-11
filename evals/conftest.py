@@ -8,6 +8,12 @@ def records_in_tmp(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_usage(monkeypatch):
+    """No test's tool call is counted to a site (evals/test_usage.py turns the counts on for its own)."""
+    monkeypatch.setenv("SCOTTY_USAGE", "off")
+
+
+@pytest.fixture(autouse=True)
 def no_browser(monkeypatch):
     """No test opens the user's browser: a tool that needs the account sees a computer without one (evals/test_login.py
     opens its own)."""

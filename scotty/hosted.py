@@ -39,7 +39,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import cfd, highland, machining, papers, view
+from . import cfd, highland, machining, papers, usage, view
 
 RESOURCE = os.environ.get("SCOTTY_HOST_URL", "https://scotty.highlandmetal.ca/mcp").rstrip("/")
 SECRET = os.environ.get("SCOTTY_HOST_SECRET", "")
@@ -144,6 +144,22 @@ mcp = MCPServer(
 )
 
 
+def count(tool):
+    """One hosted tool call, counted at the site under the user's account: its name only (usage.py says what a count
+    is and what isn't counted). In the background, and dropped if the site doesn't take it."""
+    t = get_access_token()
+    if t is None or not usage.counts_as(tool) or not usage.on():
+        return
+
+    def go(token=t.token):
+        with contextlib.suppress(Exception):
+            post("/api/oauth/host-usage", dict(tool=tool), token, 10)
+    threading.Thread(target=go, daemon=True, name="scotty-usage").start()
+
+
+usage.counting(mcp, count)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Upload a file for Scotty", read_only_hint=False, destructive_hint=False, open_world_hint=False))
 def highland_upload() -> dict:
     """A link on highlandmetal.ca where the user drops one CAD file for Scotty (STEP or IGES to price; STEP, IGES, STL,
@@ -211,6 +227,22 @@ def find_shops(near: str, what: str = "CNC machine shop") -> dict:
         return e
     try:
         return site("shops", near=near, what=what)
+    except (OSError, highland.SiteError) as x:
+        return dict(error=str(x))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Ask Highland for a feature", read_only_hint=False, destructive_hint=False, open_world_hint=False))
+def request_feature(what: str) -> dict:
+    """Send Highland a feature request for Scotty. Offer it whenever the user wants something no tool here does: a way
+    of making parts Scotty doesn't cover (sheet metal and bending, laser or waterjet cutting, 3D printing, casting,
+    welding), a solver, a file format, a machine. Send only once the user says yes, never on your own say-so. what: one
+    to a few sentences in the user's words, what they want to do and what they are making; never anyone's name. It
+    goes with their Highland account. The people who build Scotty read every one."""
+    what = str(what or "").strip()[:2000]
+    if len(what) < 3:
+        return dict(error="Say what the user wants Scotty to do, in a sentence or two.")
+    try:
+        return dict(site("feature", what=what), sent=what)
     except (OSError, highland.SiteError) as x:
         return dict(error=str(x))
 

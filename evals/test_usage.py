@@ -1,0 +1,120 @@
+"""What Scotty tells Highland about its own use, against a made-up site that records every call: tool names and counts
+only, only while signed in, never with SCOTTY_USAGE=off or offline, and a feature request only on the user's yes."""
+import http.server
+import json
+import threading
+
+import pytest
+from mcp.server.elicitation import AcceptedElicitation, DeclinedElicitation
+
+from scotty import highland, server, usage
+
+
+class FakeSite(http.server.BaseHTTPRequestHandler):
+    calls = []
+
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        n = int(self.headers.get("Content-Length") or 0)
+        FakeSite.calls.append((self.path, json.loads(self.rfile.read(n) or b"{}")))
+        data = json.dumps(dict(id=3, note="Sent to Highland.") if self.path.endswith("/feature") else dict(saved=1)).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(data)
+
+
+@pytest.fixture
+def site(tmp_path, monkeypatch):
+    FakeSite.calls = []
+    s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), FakeSite)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    monkeypatch.setattr(highland, "SITE", f"http://127.0.0.1:{s.server_port}")
+    monkeypatch.setattr(highland, "CONFIG", tmp_path / "config")
+    monkeypatch.setattr(highland, "saved_sign_in", lambda: True)
+    monkeypatch.setenv("SCOTTY_DEV", "1")                  # the made-up site is on this computer
+    monkeypatch.delenv("SCOTTY_OFFLINE", raising=False)
+    monkeypatch.delenv("SCOTTY_USAGE", raising=False)     # on, as a user has it
+    monkeypatch.setattr(usage, "_counts", usage.Counter())
+    monkeypatch.setattr(usage, "_last", 0.0)
+    yield FakeSite.calls
+    s.shutdown()
+
+
+def sent(calls):
+    usage.flush(wait=True)
+    for t in threading.enumerate():
+        if t.name == "scotty-usage":
+            t.join(5)
+    return [body for path, body in calls if path == "/api/portal/usage"]
+
+
+def test_a_tool_call_sends_its_name_and_count_and_nothing_else(site, tmp_path):
+    secret = tmp_path / "secret-bracket.step"
+    server.check_machining(str(secret))                   # fails on the missing file: it was still asked for
+    server.check_machining(str(secret))
+    got = sent(site)
+    assert sum(b["counts"].get("check_machining", 0) for b in got) == 2
+    assert all(set(b) == {"counts"} and all(isinstance(n, int) for n in b["counts"].values()) for b in got)
+    assert "secret-bracket" not in json.dumps(site)       # no argument, file name or path ever goes
+
+
+def test_one_send_then_the_rest_wait_their_turn(site):
+    for _ in range(5):
+        usage.count("airflow")
+    for t in threading.enumerate():
+        if t.name == "scotty-usage":
+            t.join(5)
+    first = [b for p, b in site if p == "/api/portal/usage"]
+    assert first == [dict(counts=dict(airflow=1))]         # the first at once; four held for the next send
+    assert sum(b["counts"]["airflow"] for b in sent(site)) == 5
+
+
+def test_status_polls_and_account_tools_are_not_counted(site):
+    for tool in ("airflow_status", "highland_account", "highland_sign_in", "my_contributions", "request_feature"):
+        usage.count(tool)
+    assert sent(site) == []
+
+
+@pytest.mark.parametrize("how", ["off", "offline", "signed out"])
+def test_nothing_is_sent_when_off_offline_or_signed_out(site, monkeypatch, how):
+    if how == "off":
+        monkeypatch.setenv("SCOTTY_USAGE", "off")
+    elif how == "offline":
+        monkeypatch.setenv("SCOTTY_OFFLINE", "1")
+    else:
+        monkeypatch.setattr(highland, "saved_sign_in", lambda: False)
+    usage.count("airflow")
+    assert sent(site) == [] and site == []                # the site never hears that a tool ran
+
+
+def test_a_site_that_is_down_never_breaks_a_tool(site, monkeypatch):
+    monkeypatch.setattr(highland, "SITE", "http://127.0.0.1:9")
+    usage.count("airflow")
+    assert sent(site) == []
+
+
+def test_every_tool_on_the_server_is_a_counted_one(site):
+    import asyncio
+    names = [t.name for t in asyncio.run(server.mcp.list_tools())]
+    assert len(names) > 50 and "request_feature" in names
+    server.find_shops("Kelowna")                          # one with no record wrapper of its own
+    server.highland_price([])                             # each fails or finds nothing here: it was still asked for
+    got = sent(site)
+    assert {t for b in got for t in b["counts"]} == {"find_shops", "highland_price"}
+
+
+def test_a_feature_request_goes_only_on_the_users_yes(site):
+    what = "Bend allowances for sheet metal, with a flat pattern I can laser cut."
+    no = server.request_feature(what, said=DeclinedElicitation())
+    assert no["sent"] is False and site == []
+    yes = server.request_feature(what, said=AcceptedElicitation(content=dict(send=True), data=server.AskYes(send=True)))
+    assert yes["sent"] == what and yes["id"] == 3 and site == [("/api/portal/feature", dict(what=what))]
+
+
+def test_a_feature_request_is_words_never_a_path(site):
+    assert "error" in server.request_feature("x")
+    assert "path" in server.request_feature("Open /Users/ana/secret/bracket.step and unfold it")["error"]
+    assert site == []

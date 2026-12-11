@@ -63,7 +63,7 @@ def as_user(*scopes):
 def test_only_the_tools_that_need_nothing_here():
     tools = asyncio.run(hosted.mcp.list_tools())
     assert sorted(t.name for t in tools) == ["find_open_pdf", "find_shops", "highland_account", "highland_price", "highland_upload",
-                                             "read_paper", "rented_sim_start", "rented_sim_status", "rented_sim_stop", "search_papers", "show_model"]
+                                             "read_paper", "rented_sim_start", "rented_sim_status", "rented_sim_stop", "request_feature", "search_papers", "show_model"]
     for t in tools:
         a = t.annotations                              # ChatGPT's app review wants all three set
         assert None not in (a.read_only_hint, a.destructive_hint, a.open_world_hint), t.name

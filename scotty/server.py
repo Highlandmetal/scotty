@@ -18,11 +18,12 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, view
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
 mcp = MCPServer("scotty", title="Scotty, the engineering agent", extensions=[view.extension(view.BUILDERS)])
+usage.counting(mcp)                                     # signed in, each tool's name and count go to Highland (usage.py)
 
 
 def can_ask(ctx):
@@ -979,6 +980,31 @@ def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: st
         return highland.send(parts, tolerance, lead)
     except (OSError, ValueError, RuntimeError, highland.SiteError, subprocess.SubprocessError) as e:
         return dict(error=str(e))
+
+
+class AskYes(BaseModel):
+    send: bool = Field(description="Send this feature request to Highland, with my account")
+
+
+def feature_question(what: str, ctx: Context):
+    """The user's own yes, where their app lets Scotty ask, showing exactly what would go."""
+    if not can_ask(ctx) or len(str(what or "").strip()) < 3:
+        return None
+    return Elicit(f"Send this to Highland as a feature request for Scotty, from your account?\n\n{str(what).strip()[:2000]}", AskYes)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Ask Highland for a feature", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+def request_feature(what: str, said: Annotated[ElicitationResult[AskYes], Resolve(feature_question)] = None) -> dict:
+    """Send Highland a feature request for Scotty. Offer it whenever the user wants something no tool here does: a way
+    of making parts Scotty doesn't cover (sheet metal and bending, laser or waterjet cutting, 3D printing, casting,
+    welding), a solver, a file format, a machine or a post. Send only once the user says yes. what: one to a few
+    sentences in the user's words, what they want to do and what they are making; never a file, a path or anyone's
+    name. It goes with their Highland account (Scotty opens the sign-in). The people who build Scotty read every one,
+    and what ships is listed in the release notes."""
+    if said is not None and not (said.action == "accept" and (said.data is None or said.data.send)):
+        return dict(sent=False, note="The user said no: nothing was sent.")
+    return usage.feature(what)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Search Highland's learning store", read_only_hint=True, open_world_hint=True))
