@@ -957,7 +957,7 @@ def main():
     text = gcode.emit(prog, s["post"])
     out = Path(s["out"])
     gfile = out / f"{stem}{gcode.EXT[s['post']]}"
-    gfile.write_text(text)
+    gfile.write_text(text, encoding="ascii", errors="replace")   # controls read ASCII: a non-Latin part name becomes ? in comments
 
     # ---- read the posted program back and cut it in a z-map offset half a cell from the planner's
     moves = gcode.parse(text, home_z=p.clear + 50)
@@ -1014,7 +1014,7 @@ def main():
                           method="the posted G-code read back and cut in a z-map (cell centres half a cell off the planner's)"),
         findings=sorted(p.findings, key=lambda f: ["safety", "function", "improve"].index(f["level"])),
         limits=LIMITS, speeds_src=SRC)
-    (out / f"{stem}-toolpaths.json").write_text(json.dumps(report, indent=1))
+    (out / f"{stem}-toolpaths.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     report["report"] = str(out / f"{stem}-toolpaths.json")
     done(report)
 
