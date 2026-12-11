@@ -155,9 +155,9 @@ def opencourant():
     if not arch:
         raise RuntimeError("OpenCourant runs here on x86-64 Linux only")
     ex = OC_DIR / "exec"
-    from .offline import missing, on
-    if not (ex / f"starter_{arch}_gf").is_file() and on():
-        raise RuntimeError(missing("OpenCourant"))
+    if not (ex / f"starter_{arch}_gf").is_file() and os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):   # offline.on(), inline: the worker is a plain script
+        raise RuntimeError("OpenCourant is not on this computer and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` "
+                           "on a connected machine and copy its folders here (docs/offline.md)")
     if not (ex / f"starter_{arch}_gf").is_file():
         import hashlib
         import io
@@ -368,11 +368,21 @@ def report(job, run, th, t, F, mc, xyz, tets, h, ex, arch, env, notes, secs):
     return out
 
 
+def put(path, text):
+    """flight_sim.put's own copy (whole or not at all): the worker runs as a plain script under uv, with no package to
+    import cfd or flight_sim from."""
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{os.urandom(4).hex()}.tmp")
+    tmp.write_text(text)
+    os.replace(tmp, path)
+
+
+def say(run, stage, **kw):
+    put(run / "status.json", json.dumps(dict(stage=stage, pid=os.getpid()) | kw))
+
+
 def work(run):
     import numpy as np
 
-    from .cfd import say
-    from .flight_sim import put
     run = Path(run).resolve()
     job = json.loads((run / "job.json").read_bytes())
 
