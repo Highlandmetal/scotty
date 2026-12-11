@@ -73,6 +73,7 @@ def test_where_a_run_goes(monkeypatch):
             raise highland.SiteError("signin")
         return account
     monkeypatch.setattr(highland.Site, "call", call)
+    monkeypatch.setattr(highland, "saved_sign_in", lambda: True)    # a sign-in on file; the site decides if it's live
     monkeypatch.setattr(cfd, "busy_cores", lambda n: 1.0)
     assert cfd.place({"cores": 8})[:2] == ("local", 6)
     monkeypatch.setattr(cfd, "busy_cores", lambda n: 9.0)
