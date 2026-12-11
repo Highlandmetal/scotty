@@ -51,9 +51,10 @@ def python() -> Path:
 def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
     """The command fenced at the OS level where this computer allows it, and what fences it."""
     if sys.platform == "darwin" and shutil.which("sandbox-exec"):
+        # out goes in as a parameter, never into the profile's text: a quote in a folder name would rewrite the rules
         prof = ('(version 1)(allow default)(deny network*)(deny file-write*)'
-                f'(allow file-write* (subpath "{out}") (literal "/dev/null") (literal "/dev/dtracehelper"))')
-        return ["sandbox-exec", "-p", prof, *cmd], "sandbox-exec (no network, writes only in out_dir) + audit hook"
+                '(allow file-write* (subpath (param "OUT")) (literal "/dev/null") (literal "/dev/dtracehelper"))')
+        return ["sandbox-exec", "-D", f"OUT={out}", "-p", prof, *cmd], "sandbox-exec (no network, writes only in out_dir) + audit hook"
     if sys.platform.startswith("linux") and shutil.which("unshare") and \
             subprocess.run(["unshare", "-rn", "true"], capture_output=True).returncode == 0:
         return ["unshare", "-rn", *cmd], "unshare -rn (no network) + RLIMIT_AS + audit hook (writes only in out_dir)"

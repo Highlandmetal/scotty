@@ -3,6 +3,7 @@ CAD. The first run makes ~/.cache/scotty/cad with uv (build123d, matplotlib)."""
 import json
 import math
 import shutil
+import sys
 import time
 import xml.etree.ElementTree as ET
 
@@ -140,6 +141,13 @@ def test_no_writes_outside_the_output_folder(tmp_path):
         r = server.build_cad(script(tmp_path, code), str(tmp_path / "out"))
         assert "PermissionError" in r["error"], (code, r)
         assert not bad.exists()
+    # the audit hook alone is no fence (sys.audit can be replaced): the OS sandbox has to hold, whatever out_dir is called
+    if sys.platform == "darwin":
+        sneak = (f"import sys\nsys.audit = lambda *a: None\nimport subprocess\nsubprocess.run(['touch', {str(bad)!r}])\n"
+                 "from build123d import Box\nparts = {'b': Box(1, 1, 1)}\n")
+        for out in ("out", 'q") (literal "/dev/null"))(allow file-write* (subpath "/")) (allow file-write* (literal "B'):
+            r = server.build_cad(script(tmp_path, sneak), str(tmp_path / out))
+            assert not bad.exists(), (out, r)
     # inside it is fine
     r = server.build_cad(script(tmp_path, "open('note.txt', 'w').write('x')\nfrom build123d import Box\n"
                                           "parts = {'b': Box(1, 2, 3)}\n"), str(tmp_path / "out"))
