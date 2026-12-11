@@ -311,21 +311,8 @@ uv run python -m scotty.checks design.json
 
 ## Contributing
 
-Anyone can copy this repo, change their copy, and open a pull request. A maintainer reviews it and merges or declines.
-
-The most useful contribution is a lesson: a fault a real build had that the checks missed.
-
-1. Add a case to `evals/test_checks.py` or `evals/test_blender.py`: a small made-up design that repeats the fault.
-2. Run `uv run pytest` and watch it fail.
-3. Make a check catch it, or sharpen a skill.
-4. Run the tests again. Every case must still pass.
-
-`scotty/dfm/cad-dfm.js` and `cad-worker.js` are copies of highlandmetal.ca's quote-page checks, kept unchanged so both
-give the same answer. Change them on the site first, then copy them here.
-
-Never put a real person's or company's design files in a test case. Rebuild the fault on a made-up part.
-
-A check is never loosened to make a case pass, and a change that makes any existing case fail is not merged.
+The most useful contribution is a lesson: a fault a real build had that the checks missed. How to add one,
+and the rules every change follows, are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

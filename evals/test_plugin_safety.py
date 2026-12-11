@@ -21,6 +21,7 @@ def site(tmp_path, monkeypatch):
     """A made-up highlandmetal.ca: the account's settings, and every call it was sent."""
     monkeypatch.setattr(highland, "CONFIG", tmp_path / "config")
     st = dict(signed_in=True, place={}, calls=[], puts=[])
+    monkeypatch.setattr(highland, "saved_sign_in", lambda: True)    # a sign-in on file; the site decides if it's live
 
     def call(self, method, path, body=None):
         st["calls"].append(path)
@@ -215,3 +216,20 @@ def test_another_site_is_refused(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="not Highland"):
         highland.engine()
     assert "not Highland" in server.highland_sign_in("maker@x.com")["error"]
+
+
+def test_never_signed_in_makes_no_call(tmp_path, monkeypatch):
+    """No token and no session saved: sims_settings answers at once, without the network."""
+    monkeypatch.setattr(highland, "CONFIG", tmp_path / "config")
+    monkeypatch.setattr(highland.Site, "call", lambda *a, **k: pytest.fail("called the site"))
+    c = {}
+    tok = highland.CALL.set(c)
+    try:
+        assert highland.sims_settings() is None and c["signed_in"] is False
+    finally:
+        highland.CALL.reset(tok)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "highland-cookies.txt").write_text("# Netscape HTTP Cookie File\n")
+    assert highland.saved_sign_in() is False                         # what a call before sign-in leaves behind
+    (tmp_path / "config" / "highland-cookies.txt").write_text("# Netscape HTTP Cookie File\nhighlandmetal.ca\tFALSE\t/\tTRUE\t0\tsid\tx\n")
+    assert highland.saved_sign_in() is True
