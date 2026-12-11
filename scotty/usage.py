@@ -4,16 +4,18 @@ what Scotty is used for and decide what to build next (README, Your data; the si
 
 Nothing is counted or sent when SCOTTY_USAGE=off, when Scotty is offline (SCOTTY_OFFLINE), or when this computer
 holds no sign-in to the site: then the site never hears that a tool ran. Status polls and the account tools aren't
-counted. A send that fails is dropped, never retried: a count matters less than the tool the user is waiting on.
+counted. By the same rule find_shops tells the site the kind of shop looked for, never the place. A send that fails is dropped, never retried: a count matters less than the tool the user is waiting on.
 """
 from __future__ import annotations
 
 import atexit
+import contextlib
 import functools
 import inspect
 import os
 import threading
 import time
+import urllib.parse
 from collections import Counter
 
 EVERY_S = 120                                           # at most one send in this long, whatever runs
@@ -98,6 +100,20 @@ def counting(mcp, count=count):
         return lambda fn: add(counted(fn, count))
     mcp.tool = tool
     return mcp
+
+
+def shop(what: str):
+    """The kind of shop a search was for (never the place), to Highland in the background, by the rule for a count:
+    signed in, not off, not offline. The site counts it by its process as a day's total with no account."""
+    if not on():
+        return
+
+    def go():
+        with contextlib.suppress(Exception):
+            from . import highland
+            if highland.saved_sign_in():
+                highland.Site().call("GET", "/api/site/shops?" + urllib.parse.urlencode(dict(what=str(what)[:60])))
+    threading.Thread(target=go, daemon=True, name="scotty-usage").start()
 
 
 def feature(what: str) -> dict:

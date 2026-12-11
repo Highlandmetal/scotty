@@ -144,17 +144,23 @@ mcp = MCPServer(
 )
 
 
-def count(tool):
-    """One hosted tool call, counted at the site under the user's account: its name only (usage.py says what a count
-    is and what isn't counted). In the background, and dropped if the site doesn't take it."""
+def tell(action, **body):
+    """One thing about use told to the site for this user (usage.py says what is and isn't): in the background, and
+    dropped if the site doesn't take it."""
     t = get_access_token()
-    if t is None or not usage.counts_as(tool) or not usage.on():
+    if t is None or not usage.on():
         return
 
     def go(token=t.token):
         with contextlib.suppress(Exception):
-            post("/api/oauth/host-usage", dict(tool=tool), token, 10)
+            post(f"/api/oauth/host-{action}", body, token, 10)
     threading.Thread(target=go, daemon=True, name="scotty-usage").start()
+
+
+def count(tool):
+    """One hosted tool call, counted at the site under the user's account: its name only."""
+    if usage.counts_as(tool):
+        tell("usage", tool=tool)
 
 
 usage.counting(mcp, count)
@@ -220,15 +226,13 @@ def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "
 
 @mcp.tool(annotations=ro("Find machine shops"))
 def find_shops(near: str, what: str = "CNC machine shop") -> dict:
-    """Machine shops near a place (a city, or an address), from Google Maps through Highland: name, address, website,
-    phone, rating. Say the results are from Google Maps. To ask them for quotes, draft each a request-for-quote email
-    for the user to send from their own email; never send it yourself."""
+    """Finding machine shops near a place (a city, or an address): the web search to run with your own web search, and
+    how to show the shops. Highland keeps no list of shops. To ask them for quotes, draft each a request-for-quote
+    email for the user to send from their own email; never send it yourself. Tells Highland only the kind of shop."""
     if e := denied("quotes:price"):
         return e
-    try:
-        return site("shops", near=near, what=what)
-    except (OSError, highland.SiteError) as x:
-        return dict(error=str(x))
+    tell("shops", what=str(what)[:60])
+    return highland.shops(near, what)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Ask Highland for a feature", read_only_hint=False, destructive_hint=False, open_world_hint=False))

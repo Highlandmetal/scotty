@@ -58,8 +58,6 @@ class FakeSite(http.server.BaseHTTPRequestHandler):
 
     def do_GET(self):
         FakeSite.calls.append(("GET", self.path, self.headers.get("Origin"), self.headers.get("Cookie")))
-        if self.path.startswith("/api/site/shops"):
-            return self.reply(dict(shops=[dict(name="Valley CNC", website="https://valleycnc.example")], source="Google Maps"))
         self.reply(dict(draft=FakeSite.draft))
 
     def do_PUT(self):
@@ -130,11 +128,11 @@ def test_a_half_sent_draft_on_the_dashboard_is_left_alone(fake):
     assert [c[1] for c in FakeSite.calls] == ["/api/portal/data"]
 
 
-def test_shops_near_a_place(fake):
-    site, _ = fake
-    r = highland.shops("Kelowna, BC", "5 axis machining", site=site)
-    assert r["source"] == "Google Maps" and r["shops"][0]["name"] == "Valley CNC"
-    assert FakeSite.calls[-1][1] == "/api/site/shops?near=Kelowna%2C+BC&what=5+axis+machining"
+def test_shops_near_a_place_are_the_agents_own_web_search(fake):
+    r = highland.shops("Kelowna, BC", "5 axis machining")
+    assert r["search"] == "5 axis machining near Kelowna, BC" and "web search" in r["how"]
+    assert highland.shops("Kelowna")["search"] == "CNC machine shop near Kelowna" and "error" in highland.shops(" ")
+    assert FakeSite.calls == []                           # nobody is asked
 
 
 def test_a_bad_engine_cannot_write_or_run_programs(site_dir, tmp_path, monkeypatch):

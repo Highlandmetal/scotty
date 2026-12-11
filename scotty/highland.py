@@ -182,10 +182,16 @@ def price(parts, tolerance="standard", lead="standard"):
     return out
 
 
-def shops(near, what="CNC machine shop", site=None):
-    """Machine shops near a place, from Google Maps through Highland's server: name, address, website, phone, rating."""
-    site = site or Site()
-    return site.call("GET", "/api/site/shops?" + urllib.parse.urlencode(dict(near=near, what=what)))
+def shops(near, what="CNC machine shop"):
+    """What to search the web for to find shops near a place, and how to show them. Nobody is asked here: neither
+    Scotty nor Highland keeps a list of shops, so the agent's own web search finds them."""
+    near, what = str(near or "").strip()[:100], str(what or "").strip()[:60] or "CNC machine shop"
+    if len(near) < 2:
+        return dict(error="Say where: a city or an address.")
+    return dict(search=f"{what} near {near}", how=(
+        "Scotty keeps no list of shops. Search the web for this with your own web search and give the user each shop's "
+        "name, address, website and phone, with the page it came from. With no web search, say so and give the user "
+        "the search to run."))
 
 
 def sign_in(email, code="", site=None):
