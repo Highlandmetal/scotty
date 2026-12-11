@@ -40,12 +40,16 @@ def theodorsen(k):
     x = k[..., None]
     tau, wt = (t + 1) * math.pi / 2, w * math.pi / 2
     top = np.arcsinh(60 / k)[..., None]                  # exp(-x sinh t) is under 1e-26 past here
+    tails = [0, 0]                                       # exp(-x sinh u), the costly part, once for both orders
+    for p in range(8):
+        u = top * (p + (t + 1) / 2) / 8
+        e = np.exp(-x * np.sinh(u))
+        for n in (0, 1):
+            tails[n] = tails[n] + np.sum(w / 16 * top * (np.exp(n * u) + (-1) ** n * np.exp(-n * u)) * e, -1)
     H = []
     for n in (0, 1):
         J = np.sum(wt * np.cos(n * tau - x * np.sin(tau)), -1) / math.pi
-        tail = sum(np.sum(w / 16 * top * (np.exp(n * u) + (-1) ** n * np.exp(-n * u)) * np.exp(-x * np.sinh(u)), -1)
-                   for u in (top * (p + (t + 1) / 2) / 8 for p in range(8)))
-        Y = (np.sum(wt * np.sin(x * np.sin(tau) - n * tau), -1) - tail) / math.pi
+        Y = (np.sum(wt * np.sin(x * np.sin(tau) - n * tau), -1) - tails[n]) / math.pi
         H.append(J - 1j * Y)
     return H[1] / (H[1] + 1j * H[0])
 
