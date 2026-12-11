@@ -1,0 +1,129 @@
+# Changelog
+
+Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
+Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
+
+## Unreleased
+
+- Not signed in to highlandmetal.ca: sims no longer ask the site for account settings, so a run here starts at once and
+  the site hears nothing about it.
+
+## 0.38.0 (2026-12-11)
+
+- flutter fit to coupled modes, the free-body flutter fix
+
+## 0.37.0 (2026-12-10)
+
+- security (build_cad sandbox, hosted limits, cleaned run text, safe archive reads), physics (Yates strip flutter with stall delay, three-mesh grid convergence index, airflow mesh band), cleanup (dead code and data removed), OpenAI review hints on hosted tools, and the fresh-eyes review fixes
+
+## 0.36.0 (2026-12-10)
+
+- build_cad and make_drawing (CAD from a build123d script, GD&T drawings); toolpaths with Grbl, LinuxCNC and Fanuc/Haas posts and heightmap verification; fatigue_check, fmea, requirements_report and one sourced materials table; scotty host (hosted MCP), scotty login/logout/whoami and a Claude Desktop bundle; 3D viewer (show_model, results on the model); airflow transition prism layers and the smooth-body low-Re finding; runs off your computer are on Highland's computers, paid from credit
+
+## 0.35.1 (2026-12-10)
+
+- flight and plane sims no longer stop on Windows when the status is read during a progress write
+
+## 0.35.0 (2026-12-10)
+
+- paid runs only with the user's setting or own yes; sign-in code through the host; highland_account; install docs for 8 hosts; sim accuracy (flutter, airflow, FEA, heat, drop, rotor); result cache; uncertainty bands; log_test and calibration
+
+## 0.34.0 (2026-12-10)
+
+- robot_check, a robot arm's holding torques, moves, reach and collisions in MuJoCo
+
+## 0.33.0 (2026-12-09)
+
+- security for buyers who need it, both sides of the rented path
+
+## 0.32.0 (2026-12-09)
+
+- CAD import, Blender anywhere, run records, offline mode, validation, audit fixes
+
+## 0.31.0 (2026-12-09)
+
+- flutter_check free: the whole plane free in the air
+
+## 0.30.1 (2026-12-09)
+
+- Windows-safe run check, sphere side force against q·A
+
+## 0.30.0 (2026-12-09)
+
+- airflow_compressible (SU2) and crush_check (OpenCourant)
+
+## 0.29.0 (2026-12-09)
+
+- rotor_dynamics (ROSS) and plane_sim (ArduPlane SITL), Python 3.12 for the compiled workers
+
+## 0.28.0 (2026-12-09)
+
+- battery_cells, PyBaMM cells in the cold against flight_sim's pack
+
+## 0.27.0 (2026-12-09)
+
+- turbojet_cycle, pyCycle cycle and Cantera flame, checked on pyCycle's NPSS benchmark
+
+## 0.26.0 (2026-12-09)
+
+- flutter_check, each surface's flutter speed by strip theory and V-g, checked on the Goland wing
+
+## 0.25.0 (2026-12-09)
+
+- antenna_check, each radio's antenna free and installed in openEMS, local or rented
+
+## 0.24.0 (2026-12-09)
+
+- fixed_wing, a plane's static margin, trim and modes, checked in JSBSim
+
+## 0.23.0 (2026-12-09)
+
+- compass_field, the field at each compass as vectors with Magpylib
+
+## 0.22.0 (2026-12-09)
+
+- heat_check, every part's temperature over a mission as a lumped heat network
+
+## 0.21.0 (2026-12-09)
+
+- flight_sim throw case, ArduCopter's Throw mode from the hand
+
+## 0.20.0 (2026-12-09)
+
+- flight_sim flies on the pack; a battery case to the failsafe
+
+## 0.19.0 (2026-12-09)
+
+- flight_sim, ArduCopter's real firmware flying the design in wind, radio loss and a motor out
+
+## 0.18.0 (2026-12-08)
+
+- flight_margins, a multirotor's rate loops as ArduPilot flies them
+
+## 0.17.0 (2026-12-08)
+
+- airflow seals seams into a closed skin (snappyHexMesh leak closure)
+
+## 0.16.0 (2026-12-08)
+
+- airflow, OpenFOAM on the user's machine
+
+## 0.15.0 (2026-12-08)
+
+- drop_study, the drops run in time with MuJoCo
+
+## 0.14.0 (2026-12-08)
+
+- assemblies in stress_and_modes, bonded where parts touch, bolts with preload and contact
+
+## 0.6.0 (2026-12-07)
+
+- what the speed quad's audit knows
+
+## 0.5.0 (2026-12-07)
+
+- KiCad boards, ngspice, drop estimate, magnets and steel at the compass
+
+## 0.7.0 to 0.13.0 (2026-12-07 to 12-08)
+
+- Not tagged; their commits are in `git log`.

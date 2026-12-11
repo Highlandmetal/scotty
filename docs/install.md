@@ -221,3 +221,25 @@ You only need this to send parts for a quote, or to use your simulation settings
 3. Check it with `scotty whoami` or `highland_account`. The connection lasts while Scotty uses it at least every 30
    days, shows in Settings' Connected apps (revoke it there, or with `scotty logout`), and is kept in
    `~/.config/scotty/highland-token.json`, which only you can read.
+
+## Settings
+
+Scotty needs none of these. Set one in the environment your AI app starts Scotty with (its MCP server's `env`).
+Scotty doesn't read a `.env` file.
+
+| Setting | What it does |
+|---|---|
+| `SCOTTY_OFFLINE=1` | Refuse the network; everything runs from what `scotty prefetch` fetched ([offline.md](offline.md)) |
+| `SCOTTY_RECORDS` | One folder for every run record, instead of beside each design |
+| `SCOTTY_CORES` | Cores a local solver may use (default: all, or the run's `cores`) |
+| `SCOTTY_CONFIG` | Where the sign-in and settings live (default `~/.config/scotty`) |
+| `SCOTTY_BLENDER` | Blender to use, when it isn't on the PATH |
+| `SCOTTY_KICAD_CLI`, `SCOTTY_NGSPICE` | kicad-cli and ngspice, when they aren't on the PATH |
+| `SCOTTY_ARDUPILOT` | An ArduPilot tree you built, instead of the one Scotty fetches |
+| `SCOTTY_OPENEMS_PYTHON` | A Python that imports openEMS (antenna) |
+| `SCOTTY_OCCT`, `SCOTTY_CACHE` | The OpenCascade reader for machining checks, and its cache folder |
+| `SCOTTY_CONVERT_KERNELS`, `OPENCOURANT_PATH` | Folders for the CAD converters and OpenCourant (crush) |
+| `SCOTTY_CAD_ENV` | Where `build_cad` keeps its own Python with build123d (default `~/.cache/scotty/cad`; [cad.md](cad.md)) |
+| `OPENALEX_API_KEY`, `SEMANTIC_SCHOLAR_API_KEY`, `SCOTTY_CONTACT_EMAIL` | Paper search: higher rate limits, and the contact address those services ask for |
+| `SCOTTY_HOST_URL`, `SCOTTY_HOST_SECRET` | Hosted Scotty only ([hosted.md](hosted.md)) |
+| `SCOTTY_HIGHLAND`, `SCOTTY_DEV=1`, `SCOTTY_SITE_DIR` | Testing against a copy of the site on this computer |

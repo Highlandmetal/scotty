@@ -1,0 +1,8 @@
+name: An idea or a missed fault
+description: A check Scotty should make, or a fault a real build had that it missed
+body:
+  - type: textarea
+    attributes: {label: The idea or the fault, description: "What went wrong on the build, or what you want Scotty to do."}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: How you'd know it works}

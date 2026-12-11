@@ -274,8 +274,26 @@ def noted(out, call):
     return out
 
 
+def saved_sign_in():
+    """Whether this computer holds a sign-in to the site: a `scotty login` token or the emailed code's session cookies."""
+    from . import login
+    t = login.load()
+    if t and t.get("site") == SITE:
+        return True
+    try:
+        lines = (CONFIG / "highland-cookies.txt").read_text().splitlines()
+    except OSError:
+        return False
+    return any(s.strip() and (not s.startswith("#") or s.startswith("#HttpOnly_")) for s in lines)
+
+
 def sims_settings():
-    """The user's /api/portal/sims, or None when not signed in or offline."""
+    """The user's /api/portal/sims, or None when not signed in or offline. Never signed in: no call at all, so a run
+    here doesn't wait on the network or tell the site it happened."""
+    if not saved_sign_in():
+        if (c := CALL.get()) is not None:
+            c["signed_in"] = False
+        return None
     try:
         o = Site().call("GET", "/api/portal/sims")
     except SiteError as e:

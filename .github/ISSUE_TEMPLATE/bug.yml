@@ -1,0 +1,15 @@
+name: Something is wrong
+description: A tool gave a wrong answer, failed, or wouldn't install
+body:
+  - type: textarea
+    attributes: {label: What happened, description: "The tool, what you asked it, and what came back."}
+    validations: {required: true}
+  - type: textarea
+    attributes: {label: What you expected}
+  - type: input
+    attributes: {label: Scotty version, description: "The plugin version your AI app shows, or pyproject.toml's version"}
+    validations: {required: true}
+  - type: input
+    attributes: {label: Computer and AI app, placeholder: "macOS 15, Claude Code"}
+  - type: markdown
+    attributes: {value: "Don't attach real customer designs. A security problem goes through the Security tab, not here."}
