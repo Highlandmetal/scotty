@@ -6,7 +6,7 @@ cannot talk its way past, and a Blender assembly step that shows whether the des
 
 It runs on your own machine. Your design files never leave it.
 
-## What it does (version 0.38)
+## What it does (version 0.39)
 
 - **Design checks** (`check_design`): every lead pin by pin and along its route; circuits traced through plugs and
   junctions (a + crossed to - behind a plug is a short); the system's must-have links; ties at least every 100 mm; the
@@ -249,7 +249,7 @@ claude plugin install scotty@highland
 OpenAI Agents SDK, Google ADK): start it with
 
 ```sh
-uvx --from git+https://github.com/Highlandmetal/scotty@v0.38.0 scotty
+uvx --from git+https://github.com/Highlandmetal/scotty@v0.39.0 scotty
 ```
 
 The exact settings for each tool are in [docs/install.md](docs/install.md). The skills are plain `SKILL.md` folders
@@ -258,7 +258,7 @@ tools that read one.
 
 **Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
 
-1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.38.0 scotty login`),
+1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.39.0 scotty login`),
    or just ask your AI for something that needs your account: your browser opens Highland's page.
 2. Click **Approve** (sign in with the emailed code first if you aren't). The page says you can close the tab, and
    Scotty carries on. On a computer without a browser (SSH), `scotty login` asks for the emailed code instead.
