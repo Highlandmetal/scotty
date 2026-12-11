@@ -66,6 +66,13 @@ def test_prefetch_lists_its_steps(capsys):
     assert offline.prefetch(["nope"]) == 2
 
 
+def test_prefetch_never_changes_the_system_unless_named(monkeypatch, capsys):
+    ran = []
+    monkeypatch.setattr(offline, "steps", lambda: [("uv", "x", lambda: ran.append("uv")), ("openems", "x", lambda: ran.append("openems"))])
+    assert offline.prefetch([]) == 0 and ran == ["uv"]                # apt/brew only when asked for by name
+    assert offline.prefetch(["openems"]) == 0 and ran == ["uv", "openems"]
+
+
 def test_run_record(tmp_path, monkeypatch):
     monkeypatch.delenv("SCOTTY_RECORDS", raising=False)
     (tmp_path / "a.stl").write_text("solid a\nendsolid a\n")

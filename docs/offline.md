@@ -10,7 +10,7 @@ Use the same operating system and CPU as the offline machine (for example x86-64
 
 ```sh
 git clone https://github.com/Highlandmetal/scotty && cd scotty
-uv run scotty prefetch            # everything; or name steps: uv run scotty prefetch uv calculix su2 blender
+uv run scotty prefetch            # everything but openEMS; or name steps: uv run scotty prefetch uv calculix su2 blender
 uv run scotty prefetch --list     # what each step fetches
 ```
 
@@ -20,7 +20,7 @@ It prints a line per step and, at the end, the folders to copy. Usually:
 |---|---|
 | `~/.cache/scotty` | CalculiX, SU2, Julia and DuctAPE, ArduPilot, OpenCourant, the OpenCascade reader and the CAD converters' kernels, Blender's portable build |
 | uv's cache (`uv cache dir`) and Pythons (`uv python dir`) | gmsh, MuJoCo, PyBaMM, pyCycle, ROSS, Magpylib, NeuralFoil, JSBSim, pymavlink |
-| `~/opt/openEMS` | openEMS, if you use antenna checks |
+| `~/opt/openEMS` | openEMS, if you use antenna checks: only when named (`scotty prefetch openems`), because it installs build tools with apt or brew |
 
 OpenFOAM (airflow) is your own install: install its package on the offline machine from your internal mirror.
 
