@@ -154,11 +154,7 @@ def start(spec: dict) -> dict:
     if where == "rented":
         r = send_out(run, job)
         return {**r, "run_dir": str(run)} if "error" in r else {**out, **r}
-    with open(run / "worker.log", "w") as log:                           # niced: the user's own work comes first
-        pid = subprocess.Popen([sys.executable, "-m", "scotty.cfd", str(run)], stdout=log, stderr=subprocess.STDOUT,
-                               start_new_session=True, cwd=Path(__file__).parent.parent,
-                               preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
-    (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
+    launch(run, [sys.executable, "-m", "scotty.cfd", str(run)], cwd=Path(__file__).parent.parent)
     return {**out, "cores": int(cores)}
 
 
@@ -326,6 +322,47 @@ def running(pid):
     k.CloseHandle(h)
     if not ok or code.value != 259:                                      # STILL_ACTIVE
         raise OSError(f"process {pid} has ended")
+
+
+def launch(run, cmd, cwd=None):
+    """A run's worker started in the background: niced (the user's own work comes first), in its own session, its
+    output to worker.log, and no stdin (this server's stdin is the MCP stream: mpirun and the like would read it)."""
+    with open(run / "worker.log", "w") as log:
+        pid = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                               cwd=cwd, preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
+    say(run, "starting", pid=pid)
+
+
+def say(run, stage, **kw):
+    """A worker's stage (and its pid), for status(): written whole, as status() may be reading it right now."""
+    from .flight_sim import put                          # here: step_import's child reads this file as a plain module
+    put(run / "status.json", json.dumps(dict(stage=stage, pid=os.getpid()) | kw))
+
+
+def gone(run, st, stage):
+    """None while a run's worker is going, else the error that it stopped without a result (and its log's tail)."""
+    try:
+        running(st["pid"])
+        return None
+    except (OSError, KeyError):
+        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
+        return {"error": f"the run stopped at '{stage}' without a result", "log": log, "run_dir": str(run)}
+
+
+def worker_status(run, kind):
+    """A background run's state: (an answer, None) when there is one to give now (its result, a rented run's state, or
+    why it has none), else (None, its status.json) while it runs."""
+    from .flight_sim import get
+    if (run / "result.json").is_file():
+        return get(run / "result.json"), None
+    if (run / "rented.json").is_file():
+        return rented_status(run), None
+    if not (run / "status.json").is_file():
+        return {"error": f"no {kind} run at {run}"}, None
+    st = get(run / "status.json")
+    if st.get("stage") == "failed":
+        return {"error": st.get("error"), "run_dir": str(run)}, None
+    return gone(run, st, st.get("stage")), st
 
 
 def default_cores():
@@ -819,45 +856,29 @@ def work(run):
     job["cores"] = int(os.environ.get("SCOTTY_CORES") or job["cores"] or default_cores())
     asked = LEVELS[job["mesh"]]
 
-    def say(stage, **kw):
-        (run / "status.json").write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
-
     try:
         got = {}
         for tag, lv in (("check", tuple(x - 1 for x in asked)), ("asked", asked)):
             case = run / tag
             shutil.rmtree(case, ignore_errors=True)
             write_case(case, job, lv)
-            mesh_and_solve(job, case, lambda s: say(f"{'coarser mesh, ' if tag == 'check' else ''}{s}", case=str(case)),
+            mesh_and_solve(job, case, lambda s: say(run, f"{'coarser mesh, ' if tag == 'check' else ''}{s}", case=str(case)),
                            run / "check" if tag == "asked" else None)
             got[tag] = read(job, case)
         if got["asked"]["spread_pct"] > SWING:
-            got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(s, case=str(run / "asked")), asked))
-        (run / "result.json").write_text(json.dumps(report(job, got["asked"], got["check"]), indent=1))
-        say("done")
+            got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(run, s, case=str(run / "asked")), asked))
+        from .flight_sim import put
+        put(run / "result.json", json.dumps(report(job, got["asked"], got["check"]), indent=1))
+        say(run, "done")
     except Exception as e:                                               # the worker's only reader is status()
-        say("failed", error=str(e)[-2500:])
+        say(run, "failed", error=str(e)[-2500:])
 
 
 def status(run_dir: str) -> dict:
     run = Path(run_dir)
-    if (run / "result.json").is_file():
-        return json.loads((run / "result.json").read_text())
-    if (run / "rented.json").is_file():
-        return rented_status(run)
-    if not (run / "status.json").is_file():
-        return {"error": f"no airflow run at {run}"}
-    st = json.loads((run / "status.json").read_text())
-    if st.get("stage") == "failed":
-        return {"error": st.get("error"), "run_dir": str(run)}
-    alive = True
-    try:
-        running(st["pid"])
-    except (OSError, KeyError):
-        alive = False
-    if not alive and st.get("stage") != "done":
-        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
-        return {"error": f"the run stopped at '{st.get('stage')}' without a result", "log": log, "run_dir": str(run)}
+    said, st = worker_status(run, "airflow")
+    if said is not None:
+        return said
     out = dict(run_dir=str(run), stage=st.get("stage"))
     job = json.loads((run / "job.json").read_text())
     out["minutes"] = round((time.time() - job["started"]) / 60, 1)

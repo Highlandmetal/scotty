@@ -184,11 +184,7 @@ def start(spec: dict) -> dict:
     exe, note = su2_cfd()                                                # fetched here, so a failure shows at once
     if not exe:
         return {"error": note}
-    with open(run / "worker.log", "w") as log:                           # niced: the user's own work comes first
-        pid = subprocess.Popen([sys.executable, "-m", "scotty.su2", str(run)], stdout=log, stderr=subprocess.STDOUT,
-                               start_new_session=True, cwd=Path(__file__).parent.parent,
-                               preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
-    (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
+    cfd.launch(run, [sys.executable, "-m", "scotty.su2", str(run)], cwd=Path(__file__).parent.parent)
     return {**out, "cores": int(cores), "su2": note}
 
 
@@ -410,11 +406,8 @@ def work(run):
     T, p = isa(job["alt_m"])[:2]
     asked = LEVELS[job["mesh"]]
 
-    def say(stage, **kw):
-        (run / "status.json").write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
-
     try:
-        say("fetching SU2")
+        cfd.say(run, "fetching SU2")
         exe, note = su2_cfd()
         if not exe:
             raise RuntimeError(note)
@@ -424,37 +417,26 @@ def work(run):
             shutil.rmtree(case, ignore_errors=True)
             case.mkdir()
             pre = "coarser mesh, " if tag == "check" else ""
-            say(pre + "meshing (gmsh)", case=str(case))
+            cfd.say(run, pre + "meshing (gmsh)", case=str(case))
             mesh(job, case, n)
             config(case, list(job["parts"]), job["mach"], T, p, job["iterations"])
-            say(pre + "solving (SU2 Euler)", case=str(case))
+            cfd.say(run, pre + "solving (SU2 Euler)", case=str(case))
             solve(exe, case, job["cores"])
             got[tag] = read(case)
         res = report(job, got["asked"], got["check"])
         res["su2"] = note
-        (run / "result.json").write_text(json.dumps(res, indent=1))
-        say("done")
+        from .flight_sim import put
+        put(run / "result.json", json.dumps(res, indent=1))
+        cfd.say(run, "done")
     except Exception as e:                                               # the worker's only reader is status()
-        say("failed", error=str(e)[-2500:])
+        cfd.say(run, "failed", error=str(e)[-2500:])
 
 
 def status(run_dir: str) -> dict:
     run = Path(run_dir)
-    if (run / "result.json").is_file():
-        return json.loads((run / "result.json").read_text())
-    if (run / "rented.json").is_file():
-        return cfd.rented_status(run)
-    if not (run / "status.json").is_file():
-        return {"error": f"no airflow_compressible run at {run}"}
-    st = json.loads((run / "status.json").read_text())
-    if st.get("stage") == "failed":
-        return {"error": st.get("error"), "run_dir": str(run)}
-    try:
-        from .cfd import running
-        running(st["pid"])
-    except (OSError, KeyError):
-        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
-        return {"error": f"the run stopped at '{st.get('stage')}' without a result", "log": log, "run_dir": str(run)}
+    said, st = cfd.worker_status(run, "airflow_compressible")
+    if said is not None:
+        return said
     job = json.loads((run / "job.json").read_text())
     out = dict(run_dir=str(run), stage=st.get("stage"), minutes=round((time.time() - job["started"]) / 60, 1))
     if st.get("case") and (H := history(st["case"])):

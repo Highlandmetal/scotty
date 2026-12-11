@@ -71,7 +71,7 @@ def oc_arch():
 def start(spec: dict) -> dict:
     import numpy as np
 
-    from .cfd import ASK, place, send_out, write_stl
+    from .cfd import ASK, launch, place, send_out, write_stl
     from .drop_sim import read_stl, turn
     design = Path(spec["design"])
     if not design.is_file():
@@ -133,32 +133,16 @@ def start(spec: dict) -> dict:
     if where == "rented":
         r = send_out(run, job, "crush", f"{p['id']} crush at {v:.1f} m/s")
         return {**r, "run_dir": str(run)} if "error" in r else {**out, **r}
-    with open(run / "worker.log", "w") as log:
-        pid = subprocess.Popen([sys.executable, "-m", "scotty.crush", str(run)], stdout=log, stderr=subprocess.STDOUT,
-                               start_new_session=True, cwd=Path(__file__).parent.parent,
-                               preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
-    (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
+    launch(run, [sys.executable, "-m", "scotty.crush", str(run)], cwd=Path(__file__).parent.parent)
     return {**out, "cores": int(cores)}
 
 
 def status(run_dir: str) -> dict:
-    from .cfd import rented_status
+    from .cfd import worker_status
     run = Path(run_dir)
-    if (run / "result.json").is_file():
-        return json.loads((run / "result.json").read_text())
-    if (run / "rented.json").is_file():
-        return rented_status(run)
-    if not (run / "status.json").is_file():
-        return {"error": f"no crush run at {run}"}
-    st = json.loads((run / "status.json").read_text())
-    if st.get("stage") == "failed":
-        return {"error": st.get("error"), "run_dir": str(run)}
-    try:
-        from .cfd import running
-        running(st["pid"])
-    except (OSError, KeyError):
-        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
-        return {"error": f"the run stopped at '{st.get('stage')}' without a result", "log": log, "run_dir": str(run)}
+    said, st = worker_status(run, "crush")
+    if said is not None:
+        return said
     job = json.loads((run / "job.json").read_text())
     return dict(run_dir=str(run), stage=st.get("stage"), minutes=round((time.time() - job["started"]) / 60, 1))
 
@@ -385,17 +369,17 @@ def report(job, run, th, t, F, mc, xyz, tets, h, ex, arch, env, notes, secs):
 
 def work(run):
     import numpy as np
+
+    from .cfd import say
+    from .flight_sim import put
     run = Path(run).resolve()
     job = json.loads((run / "job.json").read_text())
 
-    def say(stage, **kw):
-        (run / "status.json").write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
-
     try:
         t0 = time.time()
-        say("fetching OpenCourant" if not (OC_DIR / "exec").is_dir() else "meshing")
+        say(run, "fetching OpenCourant" if not (OC_DIR / "exec").is_dir() else "meshing")
         ex, arch = opencourant()
-        say("meshing")
+        say(run, "meshing")
         m, sz = job["material"], job["size_mm"]
         h = float(job.get("mesh_mm") or max(0.5, min(min(sz) / 4, max(sz) / 20)))
         xyz, tets = mesh(run / "geometry" / "part.stl", h)
@@ -414,7 +398,7 @@ def work(run):
                 errs = re.findall(r"ERROR ID.*?\n(?:.*\n){1,6}", text)
                 raise RuntimeError(f"OpenCourant's {prog} stopped: " + ("".join(errs[:3]) or text[-1500:]))
             return text
-        say("checking the model (Starter)", elements=len(tets), nodes=len(xyz))
+        say(run, "checking the model (Starter)", elements=len(tets), nodes=len(xyz))
         oc("starter", "crush_0000.rad")
         # how long the hit lasts, roughly: the part as a column under the mass (elastic), or squashed flat at its yield
         c = math.sqrt(m["E_MPa"] * 1e6 / m["density"])
@@ -427,7 +411,7 @@ def work(run):
         dt_min = 0.002 * h * 1e-3 / c                                     # 1/20 of the first time step or so
         notes, done_ = [], False
         for k in range(1, 9):
-            say(f"running part {k} (to {k * seg * 1e3:.2f} ms)", elements=len(tets))
+            say(run, f"running part {k} (to {k * seg * 1e3:.2f} ms)", elements=len(tets))
             (run / f"crush_{k:04d}.rad").write_text(engine(k, k * seg, dt_min))
             oc("engine", f"crush_{k:04d}.rad")
             th = history(run, k, ex, arch, env)
@@ -441,13 +425,13 @@ def work(run):
                 break
         if not done_:
             notes.append(f"the hit had not ended at {t[-1] * 1e3:.2f} ms: the numbers are up to then")
-        say("reading the result")
-        (run / "result.json").write_text(json.dumps(report(job, run, th, t, F, mc, xyz, tets, h, ex, arch, env, notes,
-                                                           time.time() - t0), indent=1))
-        say("done")
+        say(run, "reading the result")
+        put(run / "result.json", json.dumps(report(job, run, th, t, F, mc, xyz, tets, h, ex, arch, env, notes,
+                                                   time.time() - t0), indent=1))
+        say(run, "done")
     except Exception:
         import traceback
-        say("failed", error=traceback.format_exc()[-2500:])
+        say(run, "failed", error=traceback.format_exc()[-2500:])
 
 
 if __name__ == "__main__":

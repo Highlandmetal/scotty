@@ -249,12 +249,9 @@ def status(run_dir: str) -> dict:
     stage = get(run / "stage.json") if (run / "stage.json").is_file() else {}
     if stage.get("stage") == "failed":
         return {"error": stage.get("error"), "run_dir": str(run)}
-    try:
-        from .cfd import running
-        running(st["pid"])
-    except OSError:
-        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
-        return {"error": f"the run stopped at '{stage.get('stage', 'starting')}' without a result", "log": log, "run_dir": str(run)}
+    from .cfd import gone
+    if err := gone(run, st, stage.get("stage", "starting")):
+        return err
     job = json.loads((run / "job.json").read_text())
     out = dict(run_dir=str(run), stage=stage.get("stage", "starting"), minutes=round((time.time() - job["started"]) / 60, 1))
     if (run / "build.log").is_file() and out["stage"] == "building ArduPilot":
