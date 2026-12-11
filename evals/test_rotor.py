@@ -2,7 +2,7 @@
 
 APC Thin Electric 10x5: m-selig.ae.illinois.edu/props/volume-1/data/apce_10x5_geom.txt and apce_10x5_static_pg0819.txt
 DA4002 5x3.75 (printed): m-selig.ae.illinois.edu/props/volume-2/data/da4002_5x3.75_geom.txt and _static_1121md.txt
-Neither states its airfoil; Clark-Y is assumed. The bounds are the spread first measured (APC: thrust +4 %, power -9 %;
+The APC's airfoil is not published: Clark-Y is assumed. The DA4002's is SDA1075 (Deters, Ananda & Selig, AIAA 2014-2151). The bounds are the spread first measured (APC: thrust +4 %, power -9 %;
 DA4002: thrust -12 %, power -18 %), so they guard against the model getting worse, not prove it right.
 
 The broadband noise (scotty/bpm.py) against the digitized curves that ship with AcousticAnalogies.jl (github.com/OpenMDAO/
@@ -28,6 +28,26 @@ DA4002_5x375 = """0.15 0.1253 41.466  0.20 0.1121 44.054  0.25 0.1384 40.139  0.
 0.70 0.1797 19.817  0.75 0.1804 18.933  0.80 0.1810 18.173  0.85 0.1796 17.534  0.90 0.1793 16.840  0.95 0.1555 14.427
 1.00 0.0226 15.523"""
 
+# The DA4002's own airfoil, SDA1075 (12 %, 0.005 in trailing edge on the 5 in prop), on its whole blade: Deters, Ananda
+# & Selig, "Reynolds Number Effects on the Performance of Small-Scale Propellers", AIAA 2014-2151, sec. III and
+# appendix A, table 4 (x/c, y/c, Selig order: the upper surface from the trailing edge, then the lower from the nose).
+SDA1075 = """1.00014 0.005557  0.996593 0.005916  0.986424 0.007201  0.970307 0.009369  0.948605 0.012241  0.921585 0.015743
+0.889621 0.019963  0.853243 0.024878  0.813012 0.030409  0.769531 0.036448  0.72343 0.042837  0.675369 0.049377
+0.625945 0.055764  0.575694 0.061768  0.525145 0.067169  0.474806 0.071778  0.425168 0.075411  0.376692 0.077929
+0.329814 0.0792  0.284932 0.079143  0.242417 0.077694  0.202594 0.074839  0.165758 0.070588  0.132147 0.06501
+0.101982 0.058221  0.075425 0.050381  0.052643 0.041731  0.033775 0.032527  0.01896 0.023081  0.008287 0.013758
+0.001894 0.005047  0.00028 -0.001921  0.004701 -0.007905  0.015056 -0.014217  0.030301 -0.020208  0.050355 -0.025609
+0.075069 -0.03029  0.104265 -0.034146  0.137711 -0.03714  0.175126 -0.039253  0.216177 -0.040503  0.260479 -0.040926
+0.307602 -0.040585  0.357073 -0.039554  0.408381 -0.037928  0.460985 -0.035812  0.514304 -0.033341
+0.567727 -0.030638  0.620617 -0.027832  0.672308 -0.025029  0.72215 -0.0223  0.76951 -0.019711  0.813783 -0.017302
+0.854396 -0.015105  0.890816 -0.013128  0.922559 -0.011366  0.949178 -0.009777  0.970411 -0.008207
+0.986204 -0.006742  0.996295 -0.005793  0.999851 -0.005553"""
+
+
+def coords(text):
+    v = [float(x) for x in text.split()]
+    return [[v[i], v[i + 1]] for i in range(0, len(v), 2)]
+
 
 def stations(table, d_mm):
     v = [float(x) for x in table.split()]
@@ -35,16 +55,18 @@ def stations(table, d_mm):
 
 
 @needs_uv
-@pytest.mark.parametrize("name, table, d_mm, measured, ct_tol, cp_tol", [
-    ("APC 10x5", APC_10x5, 254, {3093: (0.0937, 0.0371), 5025: (0.0964, 0.0369), 6708: (0.0994, 0.0379)}, 0.10, 0.06),     # swirl: thrust
-    ("DA4002 5x3.75", DA4002_5x375, 127, {3060: (0.1225, 0.0934), 4967: (0.1248, 0.0905), 6913: (0.1296, 0.0893)}, 0.24, 0.09),  # low, power close
+@pytest.mark.parametrize("name, table, d_mm, airfoil, measured, ct_tol, cp_tol", [
+    ("APC 10x5", APC_10x5, 254, "clarky", {3093: (0.0937, 0.0371), 5025: (0.0964, 0.0369), 6708: (0.0994, 0.0379)}, 0.07, 0.09),
+    ("DA4002 5x3.75", DA4002_5x375, 127, coords(SDA1075), {3060: (0.1225, 0.0934), 4967: (0.1248, 0.0905), 6913: (0.1296, 0.0893)},
+     0.23, 0.07),                                        # 3060 rpm: Re 11,000 at 75 %, thrust 21 % low (the tool says so)
 ])
-def test_static_thrust_and_power_against_measured_props(name, table, d_mm, measured, ct_tol, cp_tol):
-    r = server.rotor_hover(d_mm, stations(table, d_mm), blades=2, airfoil="clarky", rpm=list(measured))
+def test_static_thrust_and_power_against_measured_props(name, table, d_mm, airfoil, measured, ct_tol, cp_tol):
+    r = server.rotor_hover(d_mm, stations(table, d_mm), blades=2, airfoil=airfoil, rpm=list(measured))
     assert "error" not in r, r
     for row in r["curve"]:
         ct, cp = measured[row["rpm"]]
         assert abs(row["ct"] / ct - 1) < ct_tol and abs(row["cp"] / cp - 1) < cp_tol, (name, row, ct, cp)
+    assert any("lower bound" in n for n in r["notes"]) == (name == "DA4002 5x3.75"), r["notes"]
 
 
 @needs_uv

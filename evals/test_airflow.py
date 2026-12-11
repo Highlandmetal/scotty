@@ -209,3 +209,27 @@ def test_y_plus_out_of_the_wall_treatments_range_is_a_finding():
                parts=[("ball", 1.0, 0)], y_plus=dict(min=0, max=30, average=0.8))   # resolved, but a gap in the layers
     assert "y_plus_out_of_range" in {f["code"] for f in cfd.report(dict(job, transition=True), gap, gap)["findings"]}
     assert 1e-5 < cfd.first_cell(20, 0.1) < 3e-5                               # y+ 1 on a 100 mm ball at 20 m/s
+
+
+def test_grid_convergence_index():
+    """Celik et al., J. Fluids Eng. 130, 078001, 2008, table 1's first column (2D, h = (1/N)^(1/2)): N 18,000, 8,000,
+    4,500 and phi 6.063, 5.972, 5.863 give p 1.53, phi_ext 6.1685, e_ext 1.7 % and GCI_fine 2.2 %. Two meshes: Roache's
+    safety factor 3 at the formal order; a run checked against itself has no GCI."""
+    g = cfd.gci([6.063, 5.972, 5.863], [18000, 8000, 4500], dim=2)
+    assert g["r"] == [1.5, 1.333] and round(g["order"], 2) == 1.53 and not g["oscillating"], g
+    assert round(g["extrapolated"], 4) == 6.1685 and round(g["band_pct"], 1) == 2.2, g
+    assert round(100 * abs(g["extrapolated"] / 6.063 - 1) / (g["extrapolated"] / 6.063), 1) == 1.7
+    two = cfd.gci([1.0, 0.9], [8000, 1000])                                       # r 2: GCI = 3 x 10 % / (4 - 1)
+    assert two["order"] == 2.0 and two["safety"] == 3.0 and abs(two["band_pct"] - 10.0) < 1e-9 and abs(two["extrapolated"] - (1 + 0.1 / 3)) < 1e-9
+    assert "why" in cfd.gci([1.0, 1.0], [1000, 1000])
+    wobble = cfd.gci([0.083, 0.053, 0.083], [2.5e6, 552e3, 150e3])           # the transition sphere's three finest: no order
+    assert wobble["oscillating"] and wobble["safety"] == 3.0 and wobble["r"] == [1.655] and "why" in wobble, wobble
+    job = dict(axes=np.eye(3).tolist(), speed_ms=20, forward=[1, 0, 0], up=[0, 0, 1], right=[0, -1, 0], lo=[0, 0, 0],
+               hi=[0.1, 0.1, 0.1], moment_about_mm=[0, 0, 0], moment_about="given", run=".", started=time.time(),
+               boxes=dict(cube=[[0, 0, 0], [100, 100, 100]]))
+    run = lambda d, n: dict(force=np.array([d, 0, 0]), moment=np.zeros(3), spread_pct=0.1, iterations=600, cells=n,
+                            parts=[("cube", d, 0)], y_plus=None)
+    mc = cfd.report(job, run(1.0, 8000), run(0.9, 1000))["mesh_check"]
+    assert mc["drag_band_N"] == [0.9, 1.1] and mc["drag_gci"]["meshes"] == 2, mc
+    mc = cfd.report(job, run(6.063, 18000 ** 1.5), run(5.972, 8000 ** 1.5), run(5.863, 4500 ** 1.5))["mesh_check"]
+    assert mc["drag_gci"]["meshes"] == 3 and round(mc["drag_gci"]["band_pct"], 1) == 2.2, mc

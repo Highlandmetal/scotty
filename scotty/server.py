@@ -167,13 +167,15 @@ def crush_status(run_dir: str) -> dict:
 def airflow(design_path: str, speed_ms: float, forward: list[float] | None = None, up: list[float] | None = None,
             alpha_deg: float = 0, beta_deg: float = 0, leave_out: list[str] | None = None, mesh: str = "normal",
             iterations: int = 1000, cores: int = 0, moment_about_mm: list[float] | None = None, where: str = "",
-            transition: bool = False, fresh: bool = False,
+            transition: bool = False, fresh: bool = False, meshes: int = 2,
             rented: Annotated[Answer, Resolve(RENT["airflow"])] = None) -> dict:
     """Start an airflow run on the design in OpenFOAM (steady RANS, k-omega SST, snappyHexMesh) on this machine: the
     parts' meshes (or boxes) at their pos, flying along forward ([1, 0, 0] by default; up [0, 0, 1]) at speed_ms,
     alpha_deg nose up and beta_deg nose left of the flight path. leave_out: part ids not in the air (props, for
     top-speed drag). mesh: coarse, normal or fine; each run is first done one level coarser as the mesh check, and
-    the finer starts from its answer. iterations: the most a steady run takes (it stops once the drag settles; a drag
+    the finer starts from its answer; the result gives Roache's grid convergence index and the drag's band from the two
+    (order 2 assumed, safety factor 3). meshes: 3 adds a mesh one level coarser still (cheap) for the observed order
+    (Celik et al. 2008). iterations: the most a steady run takes (it stops once the drag settles; a drag
     still swinging goes on in time and is averaged). transition: Langtry-Menter transition on a wall resolved to y+ 1:
     it places laminar separation and laminar skin friction, but on a bluff round body its steady wake closes and the
     drag reads lower still (a sphere at Re 1.3e5: Cd 0.083 on the finest mesh, for 0.47), so it is not the fix there;
@@ -189,7 +191,7 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
     return sim(rented, lambda: cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
                                            beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations,
                                            cores=cores or None, moment_about_mm=moment_about_mm, where=where or None,
-                                           transition=transition)))
+                                           transition=transition, meshes=meshes)))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True), meta=view.TOOL_META)
@@ -197,7 +199,7 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
 def airflow_status(run_dir: str) -> dict:
     """How far an airflow run has got (its stage, iteration and drag so far), then its result: drag, lift and side
     force, CdA, the moments about the centre of mass (pitch up, yaw left, roll right), each part's drag and share,
-    whether it settled, y+, the change from the coarser mesh, findings (not settled, mesh unsettled, air inside the skin, compressible
+    whether it settled, y+, the change from the coarser mesh with its grid convergence index and drag band, findings (not settled, mesh unsettled, air inside the skin, compressible
     needed) and notes."""
     return cfd.status(run_dir)
 
@@ -331,22 +333,24 @@ def plane_sim(design_path: str, assembly_dir: str = "", params_path: str = "", f
 @mcp.tool(annotations=ToolAnnotations(title="Flutter of wings and tails", read_only_hint=True))
 @recorded
 def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float = 0, v_dive_ms: float = 0, rho: float = 1.225,
-                  free: bool = False, assembly_dir: str = "", sound_ms: float = 340.3) -> dict:
+                  free: bool = False, assembly_dir: str = "", sound_ms: float = 340.3, aero: str = "lifting_surface") -> dict:
     """The flutter speed of each lifting surface in the design's flight block (fixed_wing's sections) that has a
     structure block: {EI_Nm2 and GJ_Nm2 (one number or [root, tip]), or f_bend_Hz and f_tors_Hz (from stress_and_modes
     or a tap test on the tip: EI and GJ are fitted to them); mass_kg (one side's panel) or mass_kg_m; ea_frac (elastic
     axis, 0.35 of the chord), cg_frac (0.40), r_cg_frac (radius of gyration about the centre of mass, 0.25 chords); root
-    {k_flap_Nm_rad, k_pitch_Nm_rad} for a panel on a joint}. A beam clamped at its root, Theodorsen strip theory with
-    sweep (strips normal to the elastic axis, flight.forward sets which way is aft) and Prandtl-Glauert at the flutter
-    point's Mach number (sound_ms, 0 for incompressible), the V-g method (Goland wing 137.3 against the published 137
-    m/s; AGARD 445.6 see docs/validation.md). Flags flutter under top speed
+    {k_flap_Nm_rad, k_pitch_Nm_rad} for a panel on a joint}. A beam clamped at its root, Theodorsen strips with sweep
+    (normal to the elastic axis, flight.forward sets which way is aft), the V-g method. aero: lifting_surface (default,
+    Yates's modified strip analysis: each strip's lift-curve slope and aerodynamic centre from a vortex lattice on the
+    planform at the flutter point's Mach number, sound_ms, 0 for incompressible; AGARD 445.6 13 % low to 0.5 % high) or strip (2D
+    strips with Prandtl-Glauert: Goland wing 137.3 against the published 137 m/s; 13-22 % low on AGARD 445.6). See
+    docs/validation.md. Flags flutter under top speed
     (safety), under 1.2 x the dive speed (function; dive = 1.4 x v_max_ms unless v_dive_ms) and torsion under 1.5 x
     bending. free: the whole plane free in the air as well (needs the assembly for its mass and inertia): the wings
     bend and twist on a body that heaves, pitches and rolls, the tails without a structure block riding it, in the time domain
     with Jones's lags (on the Goland wing 137.8 against 137 m/s); finds body-freedom flutter and a growing still root (divergence, or
     the plane statically unstable). Under a second."""
     return flutter.run(dict(design=design_path, flight=flight, v_max_ms=v_max_ms or None, v_dive_ms=v_dive_ms or None, rho=rho,
-                            free=free, assembly_dir=assembly_dir, sound_ms=sound_ms))
+                            free=free, assembly_dir=assembly_dir, sound_ms=sound_ms, aero=aero))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Turbojet cycle and flame", read_only_hint=True, open_world_hint=True))
@@ -478,19 +482,19 @@ def antenna_status(run_dir: str) -> dict:
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))
 @recorded
-def rotor_hover(diameter_mm: float, stations: list[list[float]], blades: int = 2, airfoil: str = "sd7037",
+def rotor_hover(diameter_mm: float, stations: list[list[float]], blades: int = 2, airfoil: str | list[list[float]] = "sd7037",
                 thrust_g: float = 0, rpm: list[float] | None = None, rotors: int = 1, noise_at_m: list[float] | None = None,
                 transition: str = "rotor", observer_deg: float = 35, te_thickness_mm: float | None = None,
                 te_angle_deg: float | None = None) -> dict:
     """A prop or rotor hovering: blade-element momentum on NeuralFoil airfoil polars. stations: [radius mm, chord mm,
     pitch angle deg] from hub to tip, each with an optional 4th value, its thickness ratio (t/c). airfoil: a UIUC
-    database name (sd7037, clarky, naca4412, e63...). thrust_g (per rotor) gives the hover: rpm, shaft power, figure of
+    database name (sd7037, clarky, naca4412, e63...) or the section's own [x/c, y/c] points (Selig order). thrust_g (per rotor) gives the hover: rpm, shaft power, figure of
     merit, tip speed, and its noise at noise_at_m (1 and 10 m by default) for one rotor and for all of them: Gutin
     loading tones and a Brooks-Pope-Marcolini broadband 1/3-octave spectrum per source, observer_deg below the rotor
     plane (35 by default). te_thickness_mm and te_angle_deg (trailing-edge thickness, and the angle between the faces
     there) add bluntness noise. rpm gives thrust and power at each. transition: rotor (default), clean or tripped; the
     noise's boundary layer is untripped for clean, tripped otherwise. The first run fetches the airfoil model (about
-    100 MB, through uv); then a run takes seconds. Power reads low: see the notes it returns."""
+    100 MB, through uv); then a run takes seconds. How far to trust it against measured props: see the notes it returns."""
     return rotor.run(dict(diameter_mm=diameter_mm, stations=stations, blades=blades, airfoil=airfoil, thrust_g=thrust_g,
                           rpm=rpm or [], rotors=rotors, noise_at_m=noise_at_m, transition=transition,
                           observer_deg=observer_deg, te_thickness_mm=te_thickness_mm, te_angle_deg=te_angle_deg))

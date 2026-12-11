@@ -67,8 +67,8 @@ It runs on your own machine. Your design files never leave it.
 - **Airflow** (`airflow`, `airflow_status`): the design's drag, lift, side force and the moments about its centre of
   mass at a speed and attitude, with each part's share of the drag, from [OpenFOAM](https://www.openfoam.com) (GPL,
   your own install) on your machine: steady RANS with the k-ω SST model on a snappyHexMesh mesh of the parts as drawn.
-  Each run is first done on a coarser mesh to show how settled the answer is, and it says whether the drag stopped
-  moving. Checked: a cube face on reads Cd 1.045 against the handbooks' 1.05. Air a skin closes in (around a battery
+  Each run is first done on a coarser mesh to show how settled the answer is, with a grid convergence index and the
+  drag's band from the two (or three, for the observed order), and it says whether the drag stopped moving. Checked: a cube face on reads Cd 1.045 against the handbooks' 1.05. Air a skin closes in (around a battery
   or a board inside a shell) is kept out of the mesh, so seams between shell halves are sealed rather than letting the
   air in; an opening is left open. It runs in the background: minutes for a small part, about an hour for a drone. It
   stays under your CPU limit (70 % unless you set another in your Highland account) and, past it or when you ask,

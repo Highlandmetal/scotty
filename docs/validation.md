@@ -33,17 +33,19 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | stress_and_modes | Plate with a hole, Kt (d/W 0.1) | 3.032 (unverified) | 3.053 | +0.7 % | verification |
 | stress_and_modes | Plate with a hole, Kt on the default mesh | 3.032 (unverified) | 2.96; extrapolated 3.08 ± 16.5 % | **-2.4 %**; extrapolated +1.4 %; the mesh check now reads 7.4 % (was 0.5 %) | verification |
 | stress_and_modes | Lamé cylinder, hoop stress at the bore | 166.67 MPa | 166.69 MPa | +0.01 % | verification |
-| flutter_check | Goland wing, flutter speed | 137 m/s (unverified) | 137.3 m/s | +0.2 % (was +1.2 %) | benchmark |
-| flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 95.0 m/s | **-18.7 %** (was -20.7 %) | validation |
-| flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 137.3 m/s | **-20.4 %** (was -19.6 %) | validation |
+| flutter_check (aero strip) | Goland wing, flutter speed | 137 m/s (unverified) | 137.3 m/s | +0.2 % | benchmark (2D strip theory) |
+| flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 113.1 m/s | **-3.2 %** (was -6.6 % before the twist-rate terms, **-18.7 %** before 10 Dec: 2D strips, and a sign slip) | validation |
+| flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 158.2 m/s | **-8.3 %** (was -10.0 %, and **-20.4 %** before 10 Dec) | validation |
+| flutter_check | AGARD 445.6, four more points (Mach 0.45-0.68, solid and weakened, 2.5 and 3.75 ft), new | 155-231 m/s | | **-13.0 to +0.5 %** (was -2.6 to -14.0 %; 2D strips: -13.2 to -21.6 %); frequency **15-24 % low** (was 16-25 %) | validation |
 | airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.043 | -0.6 % | validation |
 | airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250; 0.083 with transition | **-47 %**, not mesh-settled; **-82 %** with transition | validation |
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.5, 2°, CL | 0.2864 | 0.2756 | -3.8 % (-3.9 to +3.4 % across meshes) | benchmark |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.8, 1.25°, CL / CD | 0.3529 / 0.02275 | 0.3823 / 0.02422 | **+8.3 %** / +6.5 % | benchmark |
-| rotor_hover | APC 10x5, CT (3 rpm) | 0.094-0.099 | | **-9.3 to -3.0 %** (was -1.7 to +3.2 %) | validation |
-| rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | -4.8 to +4.6 % (was -5.4 to -9.2 %; fitted here) | calibration |
-| rotor_hover | DA4002 5x3.75, CT / CP (3 rpm), held out | | | **CT -23.4 to -9.0 %** (was -11.7 to +2.2 %), CP -8.0 to -2.4 % (was -17.6 to -18.5 %) | validation |
+| rotor_hover | APC 10x5, CT (3 rpm) | 0.094-0.099 | | -5.1 to +0.3 % (was -9.3 to -3.0 %) | validation |
+| rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | -2.6 to +7.3 % (was -4.8 to +4.6 %; the drag factor fitted here) | calibration |
+| rotor_hover | DA4002 5x3.75 (its own SDA1075, was Clark-Y), CT / CP (3 rpm) | | | **CT -21.1 to -1.6 %** (was -23.4 to -9.0 %; the -21 % at Re 11,000, which the tool flags), CP -4.8 to -0.3 % | validation |
+| rotor_hover | DA4002 9x6.75, DA4022 5x3.75 and 9x6.75 (new, 9 points) | | | CT -13.7 to +12.2 %, CP **-9.6 to +19.9 %** (the wide-bladed DA4022 high on both) | validation |
 | rotor_hover (noise) | BPM airfoil self-noise, 3 figures | measured spectra | | within 0.95 dB | validation |
 | ducted_rotor | Blades' share of thrust | 0.468 | 0.470 | +0.4 % | verification (ideal theory) |
 | rotor_dynamics | Jeffcott critical speed | 2374 rpm | 2370 rpm | -0.2 % | verification |
@@ -101,42 +103,85 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
 - Not covered: nonlinear material, large deflection, contact with friction, buckling. The tool does none of them and
   says so in its notes.
 
-## flutter_check (Theodorsen strip theory with sweep, V-g)
+## flutter_check (Theodorsen strips with sweep and the modified strip analysis, V-g)
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| Goland wing, clamped, ρ 1.02 kg/m³: flutter speed | Goland, J. Appl. Mech. 12, 1945, as re-solved since (e.g. Patil, Hodges & Cesnik) | 137 m/s (unverified) | 137.3 m/s, 10.9 Hz | +0.2 % | 21, 61, 181 strips: settled to 0.1 % (the tool uses 61) | 12 s (all cases) | `uv run python evals/validation/flutter.py` |
-| AGARD 445.6, 2.5 ft weakened model 4 in air, Mach 0.338 | Yates, NASA TM-100492, 1987, tables I and II (its appendix is NASA TN D-1616, 1963). Confirmed from the NTRS scan | 116.9 m/s, 21.9 Hz | 95.0 m/s, 20.9 Hz | **-18.7 %**, -4.5 % | 61 strips | | |
-| AGARD 445.6, weakened model 3 in air, Mach 0.499 | same | 172.5 m/s, 20.4 Hz | 137.3 m/s, 17.8 Hz | **-20.4 %**, -12.9 % | 61 strips | | |
+| Goland wing, clamped, ρ 1.02 kg/m³, `aero: strip`: flutter speed | Goland, J. Appl. Mech. 12, 1945, as re-solved since (e.g. Patil, Hodges & Cesnik): a 2D strip-theory answer | 137 m/s (unverified) | 137.3 m/s, 10.9 Hz | +0.2 % | 21, 61, 181 strips: settled to 0.1 % (the tool uses 61) | 84 s (all cases, busy machine) | `uv run python evals/validation/flutter.py` |
+| same, the default (lifting surface) | not scored: Goland's 137 is strip theory | | 180.4 m/s | | | | |
+| AGARD 445.6, 2.5 ft weakened model 4 in air, Mach 0.338 | Yates, NASA TM-100492, 1987, tables I and II (its appendix is NASA TN D-1616, 1963). Confirmed from the NTRS scan | 116.9 m/s, 21.9 Hz | 113.1 m/s, 18.7 Hz | -3.2 %, -14.6 % (2D strips: 97.3 m/s, -16.7 %) | 61 strips; the lattice 40 spanwise x 8 chordwise | | |
+| AGARD 445.6, weakened model 3, Mach 0.499 | same | 172.5 m/s, 20.4 Hz | 158.2 m/s, 16.1 Hz | **-8.3 %**, **-21.2 %** (2D strips: -18.2 %) | same | | |
+| same model, Mach 0.678 (new) | same | 231.4 m/s, 18.0 Hz | 201.2 m/s, 14.7 Hz | **-13.0 %**, -18.3 % (2D strips: -21.6 %) | | | |
+| solid 2.5 ft model 1, Mach 0.451 (new) | same | 154.8 m/s, 30.9 Hz | 149.3 m/s, 24.0 Hz | -3.5 %, **-22.3 %** (2D strips: -17.4 %) | | | |
+| solid 2.5 ft model 2, Mach 0.463 (new) | same | 159.4 m/s, 30.6 Hz | 160.1 m/s, 24.5 Hz | +0.5 %, -19.9 % (2D strips: -13.2 %) | | | |
+| solid 3.75 ft model, Mach 0.496 (new) | same; the panels are geometrically similar | 173.4 m/s, 20.0 Hz | 158.7 m/s, 15.2 Hz | **-8.5 %**, **-24.2 %** (2D strips: -20.3 %) | | | |
+
+Every point table II has in air under Mach 0.7 with a measured frequency; the 1.25 ft model did not flutter and the
+rest are transonic (Mach 0.83-1.14), where strip methods miss the dip.
 
 AGARD 445.6 inputs, all from the report: panel span 2.5 ft, root chord 1.833 ft, tip 1.208 ft, 45° quarter-chord
 sweep (figure 1); panel mass and the measured first bending (f_h1) and uncoupled torsion (f_α) frequencies of each
 model (table I); Mach, density and measured flutter speed (table II). The elastic axis at 50 % chord is where figure
 1's 43.15° elastic-axis sweep puts it. The centre of mass (44.7 % chord) and radius of gyration (0.228 chord) are the
 NACA 65A004 section's own, from its ordinates (TM-100492 table I), as the models were homogeneous laminated mahogany.
+With EI and GJ fitted to f_h1 and f_α, the model's second bending and torsion land at 50.9 and 93.6 Hz against the
+measured 50.7 and 98.5 Hz (table I), so the structure is not where the error is.
 
-### Where it is off and why
+### What changed on 10 Dec 2026 (overnight), and why
 
-Re-run 10 Dec 2026 after the sweep and compressibility work: strips normal to the elastic axis at V cos(sweep), the
-bending slope's angle of attack tan(sweep) h' (Barmby, Cunningham & Garrick, NACA Rep. 1014; the smaller terms in the
-twist rate are left out), Prandtl-Glauert on the circulatory terms at the flutter point's Mach number (the tunnel's
-speed of sound, V / Mach), the exact Theodorsen function (Hankel functions) in place of R.T. Jones's approximation, each
-V-g root followed over k and its g = 0 crossing interpolated, and Legendre shape functions. The beam now runs along the
-elastic axis (1.044 m here), not the leading edge (1.11 m).
+1. **A sign slip in the swept-strip terms.** The apparent-mass moment from the bending slope h' is
+   πρb³ a V ḣ' tan Λ (from the b a ḧ term; Barmby, Cunningham & Garrick, NACA Rep. 1014; Yates, J. Aircraft 3(1),
+   1966, eq. 5); the code had −πρb³ (½ − a) V ḣ' tan Λ, the pitch rate's form. Fixed: on the first two points,
+   -18.7 / -20.4 % to -17.3 / -17.8 %, the frequency -4.5 / -12.9 % to +4.8 / -5.8 %. Unswept wings (Goland) do not
+   have the term.
+2. **Yates's modified strip analysis, by default.** 2D strips give every strip a lift-curve slope of 2π (normal to
+   the axis) right up to the tip. Yates's method (NACA RM L57L10, 1958, reviewed in J. Aircraft 3(1), 1966; the same
+   method TM-100492's appendix used on this wing) puts each strip's steady lift-curve slope c_lα,n and aerodynamic
+   centre a_c,n from lifting-surface theory into Theodorsen's circulatory terms: 2π → c_lα,n, the quarter chord →
+   a_c,n, and the downwash point → c_lα,n/2π + a_c,n semichords (its eqs. 4-6). Here they come from a vortex lattice
+   on the panel's planform (root on a mirror plane, Prandtl-Glauert by Göthert's stretch at the flutter point's Mach
+   number), checked against Helmbold-Diederich's lift slope (AGARD 445.6 incompressible 2.96 against 2.93 per rad;
+   at Mach 0.5, 3.11 against 3.04). On AGARD 445.6 c_lα,n runs from 0.60 x 2π at the root to 0.73 at mid-span and
+   0.31 near the tip. Over the six points: 2D strips -13.5 to -20.5 %, the modified strip analysis -2.6 to -14.0 %.
+   `aero: strip` keeps 2D strips.
+3. **One departure from Yates's eq. 5, stated.** His grouping puts the downwash point's arm into the non-circulatory
+   pitch-rate moment too. With it, the tip strips (where c_lα,n → 0 and the point moves ahead of the axis) drove
+   spurious high-frequency torsion roots: the solid 2.5 ft model "fluttered" at 181 Hz and 57 m/s, and the free-plane
+   form found an unstable root at any speed. Yates keeps the non-circulatory terms in their 2D incompressible form
+   (same paper, p. 7), so the pumping moment keeps Theodorsen's arm, ½ − a, in both forms. With eq. 5's arm the two
+   original points read -4.3 / -7.3 % on speed and -4.8 / -17.2 % on frequency; with the 2D arm, -6.6 / -10.0 % and
+   -16.4 / -21.9 %: more conservative, and no spurious roots. The free-plane form now agrees with V-g within 1 % on the
+   Goland wing (lifting surface: 178.8 against 180.4 m/s).
 
-- **On a 45° swept wing it still reads the flutter speed about 19-20 % low.** The sweep correction did not close the
-  gap, and it is worth knowing why. The normal-speed part alone takes model 4 from 97 to 123 m/s (+5 %, on the unsafe
-  side); the bending-slope term, which a swept-back wing really has (bending up washes the tip out), stiffens the
-  bending mode toward torsion and brings it back to 95 m/s. What is left is most likely strip theory's own limit: it
-  gives every strip its full two-dimensional lift up to the tip, where a real swept tip carries far less, and the
-  tip's lift is what drives this flutter. A lifting-surface method (doublet lattice) is the fix; it is not in the
-  tool. The error is on the safe side for a go/no-go margin, but it can make a sound swept design look unsafe.
-- The flutter frequency is now 4.5 % low at Mach 0.338 and 13 % low at 0.499 (it was 2 %): the matched Mach number
-  pulls the coalescence lower. Prandtl-Glauert changes the speed by under 1 % at these Mach numbers.
-- On the unswept Goland wing it is within 0.2 % (run incompressible, as published).
-- No structural damping is modelled (Yates suggests 0.02); that makes it slightly conservative too.
-- `free: true` (the whole plane) takes the normal speed on swept strips but not the bending-slope term, and keeps
-  Jones's lags (it needs them as states).
+### Where it is still off and why
+
+### Round 2 (10 Dec 2026, night): the frequency, three candidates tried one at a time
+
+Each was run on all six AGARD 445.6 points, the Goland wing (strip) held at +0.2 %. Mean |error| over the six:
+
+| Candidate (source) | Speed | Frequency | Kept? |
+|---|---|---|---|
+| Before | 8.5 % (-13.9 to -2.6) | 21.2 % (-25.4 to -16.4) | |
+| **The twist rate's terms**: the spanwise flow V sin Λ over a twisting strip acts as a pitch rate, in lift, moment and the downwash Q (Yates, NACA RM L57L10, 1958, eqs. 3-7; Barmby, Cunningham & Garrick, NACA Rep. 1014) | **6.2 %** (-13.0 to +0.5) | **20.1 %** (-24.2 to -14.6) | **yes**: every point's speed and frequency moved closer |
+| Compressible C(k), Yates's own form: C = (F_C/F_I)(F_I + iG_I), magnitude only (RM L57L10 p. 15). Jordan's tables (ARC R&M 2932) were not to hand, so F_C came from the circulatory indicial lift's Prandtl-Glauert time scale β²s (Leishman, J. Aircraft 25(10), 1988), with the twist terms | 5.6 % | 20.3 % | no: the frequency did not improve (21.4 % without the twist terms) |
+| Compressible C(k) in full, C(k/β²) (Leishman 1988), with the twist terms | 6.4 % | 21.2 % | no: worse at Mach 0.68 (speed -15.2 %, frequency -21.7 %) |
+| 3D apparent mass: the noncirculatory terms x 1/E, E the elliptic plate's edge factor at the wing's aspect ratio 3.29 (1/E = 0.875; Jones, NACA Rep. 681, 1940; Lamb's elliptic disc) | 8.9 % | 21.1 % | no: 0.1 point on frequency, speed worse, and it moved Goland to -3.7 %. Yates (p. 11) says the same: the virtual mass is small at these k |
+
+What this says: the frequency error is not in the circulation function or the apparent mass. At the mass ratios here
+(17 to 95, on the mean normal chord) the noncirculatory terms barely move the coalescence. The one term that did move it was Yates's own
+pumping-moment arm (round 1: -4.8 / -17.2 % on the first two points), which drove spurious tip roots. The next
+thing to try is a true unsteady lifting surface (a doublet lattice) at the flutter k, rather than the steady lattice's
+c_lα,n put into Theodorsen's strips.
+
+### Where it is still off and why
+
+- **The flutter frequency reads 15-24 % low** (2D strips: 3-8 % low on the first two points). The coalescence moves
+  toward bending as the circulatory coupling falls. Tried and dropped on 10 Dec (round 2): the compressible C(k) and
+  the 3D apparent mass (above). The structure is not the cause: the fitted beam's second bending and torsion (50.9,
+  93.6 Hz) match the measured 50.7 and 98.5 Hz.
+- **Speed 13 % low to 0.5 % high**, on one wing family (six points, three sizes, Mach 0.34-0.68). No measured unswept
+  case; no structural damping credited (Yates suggests 0.02, which would raise the speed slightly).
+- Past normal Mach 0.7 neither form has the transonic dip: read the speed high there.
 
 ## airflow (OpenFOAM RANS, k-ω SST, snappyHexMesh)
 
@@ -144,7 +189,33 @@ elastic axis (1.044 m here), not the leading edge (1.11 m).
 |---|---|---|---|---|---|---|---|
 | Smooth sphere, 100 mm at 20 m/s (Re 1.3e5, subcritical): Cd, fully turbulent (the default) | The standard sphere drag curve, Cd about 0.47 for 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner, Fluid-Dynamic Drag, 1965) | 0.47 (unverified) | 0.250 (0.34) | **-47 %** | 0.34: 45k, 92k, 382k, 2.1M cells: 0.180, 0.200, 0.233, 0.250, still rising, the drag swinging 5-20 %; y+ 6 on the finest. After 0.35 (coarse only): 40k, 87k cells: 0.223, 0.223 (the second the mean over 8 shedding cycles, std 1.8 %, its halves within 0.5 %); y+ 26 | 0.34: 73 min; after 0.35, coarse: 17 min on 3 cores | `uv run python evals/validation/airflow_sphere.py` |
 | same, `transition: true` (k-ω SST-LM, the wall resolved) | same | 0.47 (unverified) | 0.083 | **-82 %** | 62k, 150k, 552k, 2.5M cells: 0.154, 0.083, 0.053, 0.083: **no trend toward 0.47**, each level settled steady (spread 0.1-3 %); y+ 0.5 mean, 0.8 max (12-16 prism layers, all of the surface); laminar separation at 95-105° | fine 45 min (5 cores, a busy machine), coarse 2.4 min | `uv run python evals/validation/airflow_sphere.py transition` |
-| 100 mm cube face on at 20 m/s: Cd (from `evals/test_airflow.py`) | Hoerner, Fluid-Dynamic Drag, 1965 | 1.05 (unverified) | 1.043 (coarse mesh) | -0.6 % (was -0.5 %) | one level (coarse) in that test, settled steady | 3.4 min | `uv run pytest -q evals/test_airflow.py -k cube` |
+| 100 mm cube face on at 20 m/s: Cd (from `evals/test_airflow.py`) | Hoerner, Fluid-Dynamic Drag, 1965 | 1.05 (unverified) | 1.043 (coarse mesh) | -0.6 % (was -0.5 %) | one level (coarse) in that test, settled steady; with `meshes: 3`, GCI ±3.4 % (below) | 3.4 min | `uv run pytest -q evals/test_airflow.py -k cube` |
+
+### Grid convergence index (10 Dec 2026, round 2)
+
+The mesh check used to give only the drag's % change from the coarser mesh. It now gives Roache's grid convergence
+index and the drag's band (`mesh_check.drag_gci`, `mesh_check.drag_band_N`, and a note), from results the run already
+has. The mesh size is h = (1/cells)^(1/3) (Celik et al., J. Fluids Eng. 130, 078001, 2008, eq. 1), because
+snappyHexMesh refines the surface and the boxes, not the whole domain evenly.
+
+- **Two meshes (the default).** Safety factor 3 at the formal order 2: linearUpwind momentum and linear gradients.
+  k and ω are first-order upwind, but a factor of 3 at order 2 still covers order 1 for refinement ratios up to
+  about 2.
+- **`meshes: 3`.** This adds a mesh one level coarser still, which is cheap. It uses Celik et al.'s procedure with the
+  observed order and a factor of 1.25. If the value oscillates between meshes, or the order lands outside 0.5 to 4,
+  the three meshes are not in the asymptotic range. The band then falls back to the two finest meshes, and it says
+  why.
+- **Unit test:** Celik's table 1, first column. Scotty gives p 1.53, φ_ext 6.1685, e_ext 1.7 % and GCI 2.2 %, as
+  published (`evals/test_airflow.py::test_grid_convergence_index`).
+
+| Case | Meshes (cells) | Drag | GCI |
+|---|---|---|---|
+| Cube, coarse, `meshes: 3` (new run, 1.8 min) | 31,859 / 75,460 / 169,275 | 2.647 / 2.577 / 2.556 N | observed order 4.15, outside 0.5-4, so two meshes: **±3.4 %**, 2.47-2.64 N (Cd 1.043, handbook 1.05) |
+| Sphere, fully turbulent (0.34's recorded study) | 92k / 382k / 2.1M | Cd 0.200 / 0.233 / 0.250 | observed order 1.64: **±5.5 %** (two finest alone: ±9.6 %) |
+| Sphere, `transition: true` (recorded) | 150k / 552k / 2.5M | Cd 0.083 / 0.053 / 0.083 | oscillates, so two finest: **±62 %** |
+
+The sphere shows what a GCI is not. Its band is ±5.5 %, but the drag is 47 % below the measured value. The GCI is
+the mesh's share of the error only; the turbulence model's share is separate. The tool's note says so.
 
 ### Where it is off and why
 
@@ -213,34 +284,60 @@ builds, because the tool's entry point meshes 3D bodies only. The airfoil has th
 
 ## rotor_hover (blade-element momentum on NeuralFoil polars; BPM broadband noise)
 
-Re-run 10 Dec 2026 with swirl (the tangential induction), Prandtl's hub loss, Prandtl-Glauert on each element's lift,
-and NeuralFoil's profile drag x 1.6, that factor fitted to the APC 10x5's three measured powers (so its CP row is a
-calibration, not a test); the DA4002 was held out of the fit. Before: thrust within 4 % on the APC, power 5-18 % low.
+Re-run 10 Dec 2026 (overnight) with rotation's stall delay (Du & Selig, AIAA 98-0021, 1998) on the inner blade, the
+DA4002's own airfoil (SDA1075, from its designers' paper, Deters, Ananda & Selig, AIAA 2014-2151, appendix A: it had
+been run as a Clark-Y) and three more measured props with the same section. Swirl, Prandtl's tip and hub losses,
+Prandtl-Glauert on each element's lift and NeuralFoil's profile drag x 1.6 (fitted to the APC 10x5's three powers
+earlier on 10 Dec, so its CP row is a calibration) are as before. Re is at 75 % radius.
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| APC Thin Electric 10x5, static, 3093 / 5025 / 6708 rpm: CT | UIUC Propeller Data Site (Brandt & Selig, AIAA 2011-1255), apce_10x5 geometry and static_pg0819 | 0.0937 / 0.0964 / 0.0994 | | -9.3 / -3.3 / -3.0 % (was -1.7 / +3.2 / +2.7 %) | the measured stations, the model's own elements | 4 s (all) | `uv run python evals/validation/rotor_hover.py` |
-| same: CP (the drag factor is fitted to these) | same | 0.0371 / 0.0369 / 0.0379 | | +4.6 / -0.5 / -4.8 % (was -5.4 / -6.2 / -9.2 %) | | | |
-| DA4002 5x3.75 (printed), 3060 / 4967 / 6913 rpm: CT, held out | UIUC, volume 2, da4002_5x3.75 geometry and static_1121md | 0.1225 / 0.1248 / 0.1296 | | **-23.4 / -15.9 / -9.0 %** (was -11.7 / -4.0 / +2.2 %) | | | |
-| same: CP, held out | same | 0.0934 / 0.0905 / 0.0893 | | -2.4 / -4.3 / -8.0 % (was -18.5 / -17.7 / -17.6 %) | | | |
+| APC Thin Electric 10x5, static, 3093 / 5025 / 6708 rpm (Re 33k-73k): CT | UIUC Propeller Data Site (Brandt & Selig, AIAA 2011-1255), apce_10x5 geometry and static_pg0819; airfoil not published, Clark-Y assumed | 0.0937 / 0.0964 / 0.0994 | | -5.1 / +0.3 / +0.1 % (was -9.3 / -3.3 / -3.0 %) | the measured stations, the model's own elements | 20 s (all, busy machine) | `uv run python evals/validation/rotor_hover.py` |
+| same: CP (the drag factor is fitted to these) | same | 0.0371 / 0.0369 / 0.0379 | | +7.3 / +1.9 / -2.6 % (was +4.6 / -0.5 / -4.8 %) | | | |
+| DA4002 5x3.75 (printed, SDA1075), 3060 / 4967 / 6913 rpm (Re 11k / 19k / 26k): CT | UIUC, volume 2, da4002_5x3.75 geometry and static_1121md | 0.1225 / 0.1248 / 0.1296 | | **-21.1** / -9.2 / -1.6 % (was -23.4 / -15.9 / -9.0 % as a Clark-Y) | | | |
+| same: CP | same | 0.0934 / 0.0905 / 0.0893 | | -0.3 / -0.7 / -4.8 % (was -2.4 / -4.3 / -8.0 %) | | | |
+| DA4002 9x6.75, 2053 / 3940 / 5943 rpm (Re 25k-72k): CT / CP, new | UIUC volume 2, da4002_9x6.75 geometry and static_1107rd | CT 0.1290 / 0.1349 / 0.1405 | | CT -4.6 / +1.5 / +0.8 %; CP -6.0 / -8.7 / -9.6 % | | | |
+| DA4022 5x3.75 (c/R 0.23), 2953 / 4923 / 6920 rpm (Re 14k-33k): CT / CP, new | UIUC volume 2, da4022_5x3.75 geometry and static_0642rb | CT 0.1510 / 0.1481 / 0.1518 | | CT -13.7 / +5.5 / **+11.5 %**; CP **+18.4 / +18.9 / +18.5 %** | | | |
+| DA4022 9x6.75, 1953 / 3950 / 5940 rpm (Re 30k-93k): CT / CP, new | UIUC volume 2, da4022_9x6.75 geometry and static_0767rd | CT 0.1461 / 0.1496 / 0.1567 | | CT +7.5 / **+12.2** / +9.7 %; CP **+19.9 / +18.8 / +11.7 %** | | | |
 | BPM airfoil self-noise, figures 12a (tripped), 45a and 54a (untripped): largest deviation over each figure's 1/3-octave points | Brooks, Pope & Marcolini, NASA RP-1218, 1989, as digitized in AcousticAnalogies.jl's test data | measured spectra | 0.52, 0.95, 0.94 dB | | | | |
 
-### Where it is off and why
+### What changed and why
 
-- **Power is now close (within 5 % on the APC it was fitted to, 2-8 % low on the held-out printed prop), but thrust
-  got worse: 3-9 % low on the APC, 9-23 % low on the DA4002.** Swirl is real and takes 5-8 % off the thrust at a
-  given rpm, mostly on the inner blade, where the sections run at 15-20° and stall in these polars. Real rotating
-  blades hold their lift well past that (stall delay from rotation), which the model does not have; that is the most
-  likely reason the measured thrust is higher. The error is on the safe side for sizing: the model needs more rpm
-  and so more power for a given thrust. Without swirl the thrust matched better (within 4 % on the APC) but for a
-  reason the physics does not support; it was kept out.
-- The drag factor (1.6) stands for what a smooth Clark-Y at these Reynolds numbers leaves out: the real, unstated
-  airfoils, surface roughness and thick trailing edges. It rests on one prop; two props are all the measured
-  geometry in the repository. UIUC's site has many more (free with a citation), not fetched here.
+- **The DA4002 had the wrong airfoil.** Its designers' paper gives SDA1075 (12 %, thick trailing edge) on the whole
+  blade, with coordinates; the case ran a Clark-Y. The right section alone made thrust 3-4 % lower: the input was
+  wrong, the model was not tuned to it. `rotor_hover` now takes an airfoil's own coordinates.
+- **Stall delay.** The inner elements of these props sit at 15-30° and stall in 2D polars; on a rotating blade the
+  boundary layer is pumped outward and the section holds lift well past 2D stall. Two published corrections were
+  tried, neither fitted: Snel, Houwink & Bosschers (ECN-C--93-052, 1994), CL + 3 (c/r)² (CL_lin - CL), and Du & Selig
+  (AIAA 98-0021, 1998), whose factor also falls off with r/R (in hover Λ = 1, a = b = d = 1). Over the 12 points
+  above Re 20,000 on all five props, thrust's mean |error| was 6.8 % with no correction, 6.8 % with Snel's (worst
+  15.8 %) and 5.0 % with Du & Selig's (worst 12.2 %). Du & Selig's is in the tool. Choosing between two published models
+  on these five props is a choice made on data, and is stated as one; the profile drag factor was not touched.
+
+### Where it is still off and why
+
+- **The wide-bladed DA4022 (c/R 0.23) reads 6-12 % high on thrust and 12-20 % high on power**, at every Re; the
+  narrow-bladed APC and DA4002 (c/R 0.18) are within 5 % on thrust above Re 20,000. Without stall delay the DA4022's
+  thrust is within 8 %, so the correction overshoots on wide blades; its power is 7-15 % high even without it, so the
+  drag factor (1.6, fitted to the APC) is too much for these printed blades while the DA4002's power reads 5-10 % low
+  with the same factor. One factor cannot serve all; the honest band is thrust -5 to +12 %, power -10 to +20 %.
+  **Tried on 10 Dec (round 2) and dropped: Du & Selig's drag-side correction**, alongside their lift correction (AIAA
+  98-0021: CD = CD_2D - f_d (CD_2D - CD_0), with f_d's exponent R/(2r), hovering so Λ = 1, a = b = d = 1). Over the
+  15 points, mean |error| on thrust went 6.96 to 7.00 % and on power 9.87 to 9.81 %. The DA4022's power fell 2-4
+  points (5 in: +18.4 / +18.9 / +18.5 % to +14.7 / +15.8 / +16.0 %). But the DA4002 9 in's power, already low, fell
+  as far (-6.0 / -8.7 / -9.6 % to -8.7 / -10.9 / -11.6 %), and the DA4022's thrust rose about 1 point. With the drag
+  factor refitted to the APC (1.64, the calibration the factor already has), the two means were 7.00 % and 9.86 %.
+  So it is no better overall and is not in. What the DA4022 needs is a better 2D drag for wide printed blades, not a
+  rotational correction.
+- **Under Re 20,000 at 75 % radius thrust reads 9-21 % low** (the 5 in props at 3000-5000 rpm). The polars come from
+  an XFOIL-trained net and XFOIL's laminar-bubble model is weak there; the polar table's floor is Re 10,000. The tool
+  now says so in its notes and its uncertainty band.
 - Hub loss changed the answer by under 0.2 %; Prandtl-Glauert added about 1 % to thrust at these tip Mach numbers
   (0.12-0.26).
 - The noise model matches the measured airfoil spectra within 1 dB. It is an isolated rotor's noise: tones from an arm,
   a duct or another rotor, often louder on a small drone, are not modelled.
+- Next: Du & Selig's drag correction (left out here), a drag factor from more than one prop (UIUC has dozens of
+  measured APC and printed props, free with a citation), and polars below Re 20,000 from measured low-Re airfoil data.
 
 ## ducted_rotor (DuctAPE)
 

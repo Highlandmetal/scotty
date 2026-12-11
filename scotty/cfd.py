@@ -8,7 +8,8 @@ drag settles; a drag still swinging over 5 % goes on in time (pimpleFoam) and is
 
 The parts (their meshes, or boxes for stand-ins, at pos) are turned so the air comes along +x, then meshed in a box
 5 lengths ahead, 8 behind and 7 to each side (slip walls), coarse far out; parts sealed inside others drop out of the mesh by
-themselves. Each run is done twice, first on a mesh one level coarser, so the report says how settled the answer is.
+themselves. Each run is done twice, first on a mesh one level coarser, so the report says how settled the answer is: a
+grid convergence index and the drag's band from the two (meshes: 3 adds one coarser still for the observed order).
 Incompressible: above Mach 0.3 the pressure forces read low.
 
 start() turns and writes the surfaces and starts the work in the background (minutes for a small part, an hour or so
@@ -129,6 +130,8 @@ def start(spec: dict) -> dict:
     level = spec.get("mesh") or "normal"
     if level not in LEVELS:
         return {"error": f"mesh: one of {', '.join(LEVELS)}"}
+    if spec.get("meshes", 2) not in (2, 3):
+        return {"error": "meshes: 2 (the asked mesh and one coarser) or 3 (one coarser still, for the observed order)"}
     fwd, up = spec.get("forward") or [1, 0, 0], spec.get("up") or [0, 0, 1]
     if not unit(fwd) or not unit(up) or abs(sum(a * b for a, b in zip(unit(fwd), unit(up)))) > 0.99:
         return {"error": "forward and up: two directions in the design's axes, not along each other"}
@@ -796,7 +799,40 @@ def read(job, case, since=None):
                 cells=int(cm.group(1)) if cm else None)
 
 
-def report(job, fine, rough):
+def gci(phi, cells, order=2.0, dim=3):
+    """Roache's grid convergence index on the finest of 2 or 3 meshes (phi and cells finest first), the mesh size h as
+    (1/cells)^(1/dim). Two meshes: the scheme's formal order and the safety factor 3 (Roache, Verification and Validation
+    in Computational Science and Engineering, 1998). Three: the observed order and 1.25, by Celik et al., J. Fluids Eng.
+    130, 078001, 2008, eqs. 1-7. Returns order, extrapolated value, band_pct (the GCI, % of phi[0]), r (h ratios), or why not."""
+    r = [(cells[i] / cells[i + 1]) ** (1 / dim) for i in range(len(cells) - 1)]
+    if min(r) <= 1.05:
+        return dict(why="the meshes are too close in size to compare (refinement ratio under 1.05)")
+    e21 = phi[1] - phi[0]
+    if not phi[0] or e21 == 0:
+        return dict(order=order, extrapolated=phi[0], band_pct=0.0, r=[round(x, 3) for x in r], safety=3.0)
+    out = dict(r=[round(x, 3) for x in r])
+    p, fs = order, 3.0
+    if len(phi) == 3:
+        e32 = phi[2] - phi[1]
+        s = math.copysign(1, e32 / e21) if e32 else 1.0
+        p = 1.0
+        for _ in range(100):                                             # eqs. 5a-c, fixed point
+            q = math.log((r[0] ** p - s) / (r[1] ** p - s)) if (r[0] ** p - s) / (r[1] ** p - s) > 0 else 0.0
+            p, last = abs(math.log(abs(e32 / e21)) + q) / math.log(r[0]) if e32 else order, p
+            if abs(p - last) < 1e-9:
+                break
+        if s < 0 or not 0.5 <= p <= 2 * order:                          # no asymptotic range: the two finest at the formal order
+            return dict(gci(phi[:2], cells[:2], order, dim), observed_order=round(p, 3), oscillating=s < 0,
+                        why=f"the three meshes give no settled order ({'the value oscillates' if s < 0 else f'observed {p:.2f}'}): "
+                            "the band is from the two finest")
+        fs = 1.25
+        out["oscillating"] = False
+    rp = r[0] ** p
+    return dict(out, order=round(p, 3), safety=fs, extrapolated=(rp * phi[0] - phi[1]) / (rp - 1),
+                band_pct=100 * fs * abs(e21 / phi[0]) / (rp - 1))
+
+
+def report(job, fine, rough, rougher=None):
     import numpy as np
     M = np.array(job["axes"])
     U = job["speed_ms"]
@@ -831,6 +867,24 @@ def report(job, fine, rough):
             ("est: steady RANS, k-omega SST with Langtry-Menter transition (kOmegaSSTLM), the wall resolved (y+ about 1)" if job.get("transition")
              else "est: steady RANS, k-omega SST with Spalding's wall function") + ", sea-level air; props and anything moving are "
             "as drawn (leave_out the props for top-speed drag). A prediction until a tunnel, a coast-down or a flight log agrees"])
+    runs = [fine, rough] + ([rougher] if rougher else [])
+    if all(x.get("cells") for x in runs):
+        # two meshes: the formal order 2 (linearUpwind momentum, linear gradients and diffusion; k and omega are upwind,
+        # first order, and the safety factor 3 still covers order 1 for refinement ratios up to about 2)
+        g = gci([float(x["force"][0]) for x in runs], [x["cells"] for x in runs])
+        if "band_pct" in g:
+            out["mesh_check"]["drag_gci"] = dict(g, extrapolated=round(g["extrapolated"], 3), band_pct=round(g["band_pct"], 1),
+                                                 meshes=len(runs), cells=[x["cells"] for x in runs])
+            out["mesh_check"]["drag_band_N"] = [round(drag * (1 - g["band_pct"] / 100), 3), round(drag * (1 + g["band_pct"] / 100), 3)]
+            out["notes"].append(
+                f"mesh: drag {round(drag, 3)} N, {out['mesh_check']['drag_band_N'][0]}-{out['mesh_check']['drag_band_N'][1]} N from the "
+                + (f"three meshes (Celik et al. 2008: observed order {g['order']}, safety factor 1.25)" if g["safety"] == 1.25
+                   else "two meshes (Roache's GCI: order 2 assumed, safety factor 3" + ("; " + g["why"] if g.get("why") else
+                                                                                       "; meshes: 3 gives the observed order") + ")")
+                + ("; the meshes are under 1.3 apart in size, so the band is rough" if min(g["r"]) < 1.3 else "")
+                + ". It is the mesh's share of the error only, not the turbulence model's")
+        else:
+            out["mesh_check"]["drag_gci"] = g
     if fine.get("transient"):
         out["notes"].append(f"the steady drag swung over {SWING} %, so the run went on in time (pimpleFoam): forces are the mean "
                             f"over {CYCLES} shedding cycles (St {ST}) after 10 lengths of air; drag_spread_pct (peak to peak) and "
@@ -900,18 +954,19 @@ def work(run):
     asked = LEVELS[job["mesh"]]
 
     try:
-        got = {}
-        for tag, lv in (("check", tuple(x - 1 for x in asked)), ("asked", asked)):
+        got, prev = {}, None
+        levels = ((("check2", tuple(x - 2 for x in asked)),) if job.get("meshes") == 3 else ()) + (
+            ("check", tuple(x - 1 for x in asked)), ("asked", asked))
+        for tag, lv in levels:
             case = run / tag
             shutil.rmtree(case, ignore_errors=True)
             write_case(case, job, lv)
-            mesh_and_solve(job, case, lambda s: say(run, f"{'coarser mesh, ' if tag == 'check' else ''}{s}", case=str(case)),
-                           run / "check" if tag == "asked" else None)
-            got[tag] = read(job, case)
+            mesh_and_solve(job, case, lambda s: say(run, f"{'coarser mesh, ' if tag != 'asked' else ''}{s}", case=str(case)), prev)
+            got[tag], prev = read(job, case), case
         if got["asked"]["spread_pct"] > SWING:
             got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(run, s, case=str(run / "asked")), asked))
         from .flight_sim import put
-        put(run / "result.json", json.dumps(report(job, got["asked"], got["check"]), indent=1))
+        put(run / "result.json", json.dumps(report(job, got["asked"], got["check"], got.get("check2")), indent=1))
         say(run, "done")
     except Exception as e:                                               # the worker's only reader is status()
         say(run, "failed", error=str(e)[-2500:])

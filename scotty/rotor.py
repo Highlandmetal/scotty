@@ -5,9 +5,10 @@ They are not Scotty's dependencies: run() starts this file as its own program un
 100 MB) and caches them. JSON goes in on stdin and comes back on stdout.
 
 The method is the one Highland's Scout props were sized with (polars at each element's Reynolds number), with Prandtl's
-tip and hub losses, swirl (the tangential induction, Ning 2014), Prandtl-Glauert on each element's lift at its own Mach
-number, and the profile drag scaled by CD_FACTOR, fitted to one measured prop. It is static hover only: no climb, no
-forward flight, no stall delay on the inner blade (a warning past tip Mach 0.5, where Prandtl-Glauert gets rough). The noise is an
+tip and hub losses, swirl (the tangential induction, Ning 2014), rotation's stall delay on the inner blade (Du & Selig
+1998), Prandtl-Glauert on each element's lift at its own Mach number, and the profile drag scaled by CD_FACTOR, fitted to
+one measured prop. It is static hover only: no climb, no forward flight (a warning past tip Mach 0.5, where
+Prandtl-Glauert gets rough). The noise is an
 isolated rotor's: Gutin's loading tones and the Brooks-Pope-Marcolini broadband (bpm.py, ported from AcousticAnalogies.jl).
 It leaves out the tones an arm, a duct or another rotor adds, which on a small drone are often louder, so a bench
 microphone has the last word.
@@ -23,6 +24,7 @@ from pathlib import Path
 NEURALFOIL = "neuralfoil==0.3.3"
 RHO, MU, C0, G = 1.225, 1.81e-5, 340.3, 9.81
 CD_FACTOR = 1.6        # NeuralFoil's profile drag x this: fitted to UIUC's APC 10x5 power (3 rpm, mean -0.2 %); DA4002 held out
+LOW_RE = 20000         # at 75 % radius: under it the polars (XFOIL's teacher) are unreliable
 TRANSITION = dict(clean=dict(n_crit=9.0), rotor=dict(n_crit=5.0), tripped=dict(n_crit=9.0, xtr_upper=0.25))
 
 
@@ -43,7 +45,7 @@ def polars(airfoil, tcs, transition):
     import numpy as np
     from scipy.interpolate import RegularGridInterpolator
 
-    base = asb.Airfoil(airfoil)
+    base = foil(airfoil)
     if base.coordinates is None:
         raise ValueError(f"no airfoil called {airfoil!r} in the UIUC database")
     x = (1 - np.cos(np.linspace(0, np.pi, 81))) / 2
@@ -52,7 +54,7 @@ def polars(airfoil, tcs, transition):
     tables = []
     for tc in tcs:
         y = yt * tc / base.max_thickness()
-        shape = asb.Airfoil(name=f"{airfoil}_t{tc:.3f}", coordinates=np.vstack([
+        shape = asb.Airfoil(name=f"{base.name}_t{tc:.3f}", coordinates=np.vstack([
             np.column_stack([x[::-1], (yc + y / 2)[::-1]]), np.column_stack([x[1:], (yc - y / 2)[1:]])]))
         r = nf.get_aero_from_airfoil(shape, alpha=A.ravel(), Re=R.ravel(), model_size="large", **TRANSITION[transition])
         tables.append([np.asarray(r[k]).reshape(A.shape) for k in ("CL", "CD", "analysis_confidence")])
@@ -62,15 +64,34 @@ def polars(airfoil, tcs, transition):
     return f(cl), f(np.maximum(cd, 0.004)), f(conf), grid
 
 
-def section(pol, tc, th, phi, u, c, ap):
-    """Each element's CL and CD at inflow angle phi with swirl ap (u the blade's speed there): NeuralFoil's,
-    incompressible, with Prandtl-Glauert's 1 / sqrt(1 - M^2) on CL at the element's own Mach number."""
+def foil(airfoil):
+    """A UIUC database name, or the airfoil's own [x, y] coordinates (Selig order: trailing edge over the top to the nose and back)."""
+    import aerosandbox as asb
+    import numpy as np
+    if isinstance(airfoil, str):
+        return asb.Airfoil(airfoil)
+    return asb.Airfoil(name="own", coordinates=np.array(airfoil, float))
+
+
+def section(pol, tc, th, phi, u, c, ap, cr, rR):
+    """Each element's CL and CD at inflow angle phi with swirl ap (u the blade's speed there, cr its chord / radius, rR
+    its radius / the tip's): NeuralFoil's, incompressible, with rotation's stall delay on CL (Du & Selig, AIAA
+    98-0021, 1998, hovering so Lambda = 1, a = b = d = 1: CL + f (CL_lin - CL), f = (1.6 (c/r) / 0.1267 (1 - (c/r)^(R/r))
+    / (1 + (c/r)^(R/r)) - 1) / 2 pi held to 0-1, CL_lin the polar's own slope from 0 to 4 deg carried on) and
+    Prandtl-Glauert's 1 / sqrt(1 - M^2) at the element's own Mach number."""
     import numpy as np
     cl_f, cd_f, _, (TC, AL, LRE) = pol
     W = u * (1 - ap) / np.cos(phi)
     re = RHO * W * c / MU
     pts = np.column_stack([np.clip(tc, TC[0], TC[-1]), np.clip(np.degrees(th - phi), AL[0], AL[-1]), np.clip(np.log(re), LRE[0], LRE[-1])])
-    return cl_f(pts) / np.sqrt(1 - np.minimum(W / C0, 0.9) ** 2), CD_FACTOR * cd_f(pts), pts, W, re
+    cl, p0, p4 = cl_f(pts), pts.copy(), pts.copy()
+    p0[:, 1], p4[:, 1] = 0.0, 4.0
+    c0 = cl_f(p0)
+    lin = c0 + (cl_f(p4) - c0) / 4 * pts[:, 1]
+    e = cr ** (1 / rR)
+    f = np.clip((1.6 * cr / 0.1267 * (1 - e) / (1 + e) - 1) / (2 * math.pi), 0.0, 1.0)
+    cl = cl + f * np.maximum(lin - cl, 0)
+    return cl / np.sqrt(1 - np.minimum(W / C0, 0.9) ** 2), CD_FACTOR * cd_f(pts), pts, W, re
 
 
 def bemt(geo, R, B, rpm, pol, n=60):
@@ -88,11 +109,11 @@ def bemt(geo, R, B, rpm, pol, n=60):
         sp, cp = np.sin(phi), np.cos(phi)
         F = (2 / np.pi * np.arccos(np.minimum(1.0, np.exp(-B * (R - rs) / (2 * rs * sp))))           # Prandtl's tip loss
              * 2 / np.pi * np.arccos(np.minimum(1.0, np.exp(-B * (rs - hub) / (2 * hub * sp)))))     # and hub loss
-        cl, cd, pts, W, re = section(pol, tc, th, phi, om * rs, c, 0.0)
+        cl, cd, pts, W, re = section(pol, tc, th, phi, om * rs, c, 0.0, c / rs, rs / R)
         for _ in range(3):                               # swirl: a' / (1 - a') = sigma' Cy / (4 F sin cos) (Ning, 2014)
             k = B * c * (cl * sp + cd * cp) / (8 * np.pi * rs * np.maximum(F, 1e-3) * sp * cp)
             ap = np.clip(k / (1 + k), 0, 0.5)
-            cl, cd, pts, W, re = section(pol, tc, th, phi, om * rs, c, ap)
+            cl, cd, pts, W, re = section(pol, tc, th, phi, om * rs, c, ap, c / rs, rs / R)
         dT = B * 0.5 * RHO * W ** 2 * c * (cl * cp - cd * sp)
         more = dT > 4 * np.pi * RHO * rs * F * (W * sp) ** 2
         lo, hi = np.where(more, phi, lo), np.where(more, hi, phi)
@@ -147,8 +168,7 @@ def main():
     st = np.array([row + [None] * (4 - len(row)) for row in s["stations"]], dtype=object)
     own = None
     if any(t is None for t in st[:, 3]):
-        import aerosandbox as asb
-        own = float(asb.Airfoil(s.get("airfoil", "sd7037")).max_thickness())
+        own = float(foil(s.get("airfoil", "sd7037")).max_thickness())
     geo = np.array([[r / 1000, c / 1000, math.radians(p), own if t is None else t] for r, c, p, t in st], dtype=float)
     tcs = sorted({round(t, 3) for t in geo[:, 3]})
     tcs = tcs if len(tcs) > 1 else [tcs[0] - 0.005, tcs[0] + 0.005]
@@ -161,8 +181,17 @@ def main():
         return T, Q, P, rows, dict(rpm=round(rpm), thrust_g=round(T / G * 1000, 1), torque_Nmm=round(Q * 1000, 2), shaft_W=round(P, 2),
                                    ct=round(T / (RHO * n ** 2 * D ** 4), 4), cp=round(P / (RHO * n ** 3 * D ** 5), 4))
 
+    low_re = []
+
+    def at75(rows):
+        re75 = float(np.interp(0.75 * R, rows["r"], rows["re"]))
+        if re75 < LOW_RE:
+            low_re.append(re75)
+        return re75
+
     if s.get("rpm"):
-        out["curve"] = [point(float(r))[4] for r in s["rpm"]]
+        pts = [point(float(r)) for r in s["rpm"]]
+        out["curve"] = [dict(p[4], re_75=int(at75(p[3]))) for p in pts]
     if s.get("thrust_g"):
         want, rpm = s["thrust_g"] * G / 1000, 5000.0
         for _ in range(60):                              # thrust goes about as rpm squared
@@ -178,6 +207,7 @@ def main():
                  re_75=int(rows["re"][i]), cl_75=round(float(rows["cl"][i]), 3), alpha_75=round(float(rows["alpha"][i]), 2),
                  max_alpha_deg=round(float(rows["alpha"].max()), 1), min_confidence=round(float(rows["conf"].min()), 2))
         out["hover"] = h
+        at75(rows)
         if tip / C0 > 0.5:
             notes.append("tip Mach over 0.5: lift is corrected by Prandtl-Glauert, which grows rough toward Mach 0.7; drag rise is not modelled")
         if h["min_confidence"] < 0.5:
@@ -196,11 +226,15 @@ def main():
                      "laminar vortex shedding on elements under Re 160,000") + "; flat tip")
         if te[0] is None:
             notes.append("trailing-edge bluntness left out: give te_thickness_mm and te_angle_deg to add it")
-    notes.append(f"est: hover blade-element momentum with swirl on NeuralFoil polars (profile drag x {CD_FACTOR}, fitted to one "
-                 "prop), isolated rotor. Against UIUC's measured props (Clark-Y assumed) thrust read 3-9 % low on an APC 10x5 "
-                 "and 9-23 % low on a printed 5 in prop (the lower the rpm, the lower), power -5 to +5 % and -2 to -8 %: "
-                 "thrust errs low (no stall delay inboard), so hover rpm and power read high, the safe side. The airfoil you "
-                 "name moves it more than that. Noise leaves out arm, duct and rotor-rotor tones, which a bench microphone measures")
+    if low_re:
+        notes.append(f"Reynolds number at 75 % radius down to {int(min(low_re)):,}: under {LOW_RE:,} the airfoil polars are "
+                     "past what XFOIL (NeuralFoil's teacher) predicts well; on UIUC's 5 in props at 11,000-19,000 thrust read "
+                     "9-21 % low. Read thrust there as a lower bound")
+    notes.append(f"est: hover blade-element momentum with swirl and stall delay on NeuralFoil polars (profile drag x {CD_FACTOR}, "
+                 "fitted to one prop), isolated rotor. Against five UIUC props measured static, at 75 % radius Reynolds numbers "
+                 "over 20,000: thrust -5 to +12 %, power -10 to +20 % (the narrow-bladed APC 10x5 and DA4002 within 5 % on "
+                 "thrust, the wide-bladed DA4022, c/R 0.23, 6-12 % high on thrust and 12-20 % on power). The airfoil you name "
+                 "moves it as much. Noise leaves out arm, duct and rotor-rotor tones, which a bench microphone measures")
     out["notes"] = notes
     print(json.dumps(out))
 

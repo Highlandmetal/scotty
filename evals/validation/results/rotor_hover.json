@@ -4,74 +4,197 @@
   {
    "quantity": "APC 10x5 at 3093 rpm: CT",
    "published": 0.0937,
-   "scotty": 0.085,
-   "error_pct": -9.28
+   "scotty": 0.0889,
+   "error_pct": -5.12,
+   "re_75": 33464
   },
   {
    "quantity": "APC 10x5 at 3093 rpm: CP",
    "published": 0.0371,
-   "scotty": 0.0388,
-   "error_pct": 4.58
+   "scotty": 0.0398,
+   "error_pct": 7.28
   },
   {
    "quantity": "APC 10x5 at 5025 rpm: CT",
    "published": 0.0964,
-   "scotty": 0.0932,
-   "error_pct": -3.32
+   "scotty": 0.0967,
+   "error_pct": 0.31,
+   "re_75": 54491
   },
   {
    "quantity": "APC 10x5 at 5025 rpm: CP",
    "published": 0.0369,
-   "scotty": 0.0367,
-   "error_pct": -0.54
+   "scotty": 0.0376,
+   "error_pct": 1.9
   },
   {
    "quantity": "APC 10x5 at 6708 rpm: CT",
    "published": 0.0994,
-   "scotty": 0.0964,
-   "error_pct": -3.02
+   "scotty": 0.0995,
+   "error_pct": 0.1,
+   "re_75": 72786
   },
   {
    "quantity": "APC 10x5 at 6708 rpm: CP",
    "published": 0.0379,
-   "scotty": 0.0361,
-   "error_pct": -4.75
+   "scotty": 0.0369,
+   "error_pct": -2.64
   },
   {
    "quantity": "DA4002 5x3.75 at 3060 rpm: CT",
    "published": 0.1225,
-   "scotty": 0.0939,
-   "error_pct": -23.35
+   "scotty": 0.0967,
+   "error_pct": -21.06,
+   "re_75": 11313
   },
   {
    "quantity": "DA4002 5x3.75 at 3060 rpm: CP",
    "published": 0.0934,
-   "scotty": 0.0912,
-   "error_pct": -2.36
+   "scotty": 0.0931,
+   "error_pct": -0.32
   },
   {
    "quantity": "DA4002 5x3.75 at 4967 rpm: CT",
    "published": 0.1248,
-   "scotty": 0.105,
-   "error_pct": -15.87
+   "scotty": 0.1133,
+   "error_pct": -9.21,
+   "re_75": 18501
   },
   {
    "quantity": "DA4002 5x3.75 at 4967 rpm: CP",
    "published": 0.0905,
-   "scotty": 0.0866,
-   "error_pct": -4.31
+   "scotty": 0.0899,
+   "error_pct": -0.66
   },
   {
    "quantity": "DA4002 5x3.75 at 6913 rpm: CT",
    "published": 0.1296,
-   "scotty": 0.118,
-   "error_pct": -8.95
+   "scotty": 0.1275,
+   "error_pct": -1.62,
+   "re_75": 25971
   },
   {
    "quantity": "DA4002 5x3.75 at 6913 rpm: CP",
    "published": 0.0893,
-   "scotty": 0.0822,
-   "error_pct": -7.95
+   "scotty": 0.085,
+   "error_pct": -4.82
+  },
+  {
+   "quantity": "DA4002 9x6.75 at 2053 rpm: CT",
+   "published": 0.129033,
+   "scotty": 0.1231,
+   "error_pct": -4.6,
+   "re_75": 24712
+  },
+  {
+   "quantity": "DA4002 9x6.75 at 2053 rpm: CP",
+   "published": 0.087836,
+   "scotty": 0.0826,
+   "error_pct": -5.96
+  },
+  {
+   "quantity": "DA4002 9x6.75 at 3940 rpm: CT",
+   "published": 0.134936,
+   "scotty": 0.1369,
+   "error_pct": 1.46,
+   "re_75": 47847
+  },
+  {
+   "quantity": "DA4002 9x6.75 at 3940 rpm: CP",
+   "published": 0.082488,
+   "scotty": 0.0753,
+   "error_pct": -8.71
+  },
+  {
+   "quantity": "DA4002 9x6.75 at 5943 rpm: CT",
+   "published": 0.14045,
+   "scotty": 0.1416,
+   "error_pct": 0.82,
+   "re_75": 72300
+  },
+  {
+   "quantity": "DA4002 9x6.75 at 5943 rpm: CP",
+   "published": 0.080081,
+   "scotty": 0.0724,
+   "error_pct": -9.59
+  },
+  {
+   "quantity": "DA4022 5x3.75 at 2953 rpm: CT",
+   "published": 0.150965,
+   "scotty": 0.1303,
+   "error_pct": -13.69,
+   "re_75": 13978
+  },
+  {
+   "quantity": "DA4022 5x3.75 at 2953 rpm: CP",
+   "published": 0.101674,
+   "scotty": 0.1204,
+   "error_pct": 18.42
+  },
+  {
+   "quantity": "DA4022 5x3.75 at 4923 rpm: CT",
+   "published": 0.148096,
+   "scotty": 0.1563,
+   "error_pct": 5.54,
+   "re_75": 23585
+  },
+  {
+   "quantity": "DA4022 5x3.75 at 4923 rpm: CP",
+   "published": 0.096453,
+   "scotty": 0.1147,
+   "error_pct": 18.92
+  },
+  {
+   "quantity": "DA4022 5x3.75 at 6920 rpm: CT",
+   "published": 0.151774,
+   "scotty": 0.1692,
+   "error_pct": 11.48,
+   "re_75": 33403
+  },
+  {
+   "quantity": "DA4022 5x3.75 at 6920 rpm: CP",
+   "published": 0.092246,
+   "scotty": 0.1093,
+   "error_pct": 18.49
+  },
+  {
+   "quantity": "DA4022 9x6.75 at 1953 rpm: CT",
+   "published": 0.146078,
+   "scotty": 0.1571,
+   "error_pct": 7.55,
+   "re_75": 30344
+  },
+  {
+   "quantity": "DA4022 9x6.75 at 1953 rpm: CP",
+   "published": 0.083298,
+   "scotty": 0.0999,
+   "error_pct": 19.93
+  },
+  {
+   "quantity": "DA4022 9x6.75 at 3950 rpm: CT",
+   "published": 0.149582,
+   "scotty": 0.1678,
+   "error_pct": 12.18,
+   "re_75": 61701
+  },
+  {
+   "quantity": "DA4022 9x6.75 at 3950 rpm: CP",
+   "published": 0.077088,
+   "scotty": 0.0916,
+   "error_pct": 18.83
+  },
+  {
+   "quantity": "DA4022 9x6.75 at 5940 rpm: CT",
+   "published": 0.156683,
+   "scotty": 0.1719,
+   "error_pct": 9.71,
+   "re_75": 92888
+  },
+  {
+   "quantity": "DA4022 9x6.75 at 5940 rpm: CP",
+   "published": 0.079983,
+   "scotty": 0.0893,
+   "error_pct": 11.65
   },
   {
    "quantity": "BPM figure 12a: largest deviation over 51 points (dB)",
@@ -92,8 +215,8 @@
    "error_pct": null
   }
  ],
- "runtime_s": 4.7,
- "commit": "674f5d1",
+ "runtime_s": 20.3,
+ "commit": "02c4ebb",
  "machine": "Darwin arm64",
  "date": "2026-12-10"
 }

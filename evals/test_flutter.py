@@ -17,7 +17,7 @@ def run(tmp_path, surfaces, **kw):
 
 
 def test_goland(tmp_path):
-    r = run(tmp_path, [GOLAND], rho=1.02, sound_ms=0)                     # incompressible, as published
+    r = run(tmp_path, [GOLAND], rho=1.02, sound_ms=0, aero="strip")      # incompressible 2D strips, as published
     g = r["surfaces"]["goland"]
     assert abs(g["flutter_ms"] / 137.0 - 1) < 0.01, g
     assert abs(g["mass_kg"] - 35.71 * 6.096) < 0.5
@@ -44,18 +44,18 @@ def test_flags_a_weak_wing(tmp_path):
 TAIL = dict(name="tail", sections=[[-5000, 0, 0, 1000, 0], [-5000, 2000, 0, 800, 0]])
 
 
-def plane(tmp_path, mass_kg, box_mm, at_mm=300, surfaces=(GOLAND, TAIL)):
+def plane(tmp_path, mass_kg, box_mm, at_mm=300, surfaces=(GOLAND, TAIL), aero="strip"):
     """A wing on a body (one part, a box), by default the Goland wing with a rigid tailplane 5 m aft."""
     (tmp_path / "d.json").write_text(json.dumps(dict(parts=[dict(id="body", box=box_mm, mass_g=mass_kg * 1000)],
                                                      flight=dict(surfaces=list(surfaces)))))
     (tmp_path / "assembly").mkdir(exist_ok=True)
     lo, hi = [at_mm - box_mm[0] / 2, -box_mm[1] / 2, -box_mm[2] / 2], [at_mm + box_mm[0] / 2, box_mm[1] / 2, box_mm[2] / 2]
     (tmp_path / "assembly" / "assembly.json").write_text(json.dumps(dict(parts=dict(body=dict(at=[at_mm, 0, 0], lo=lo, hi=hi)))))
-    return flutter.run(dict(design=str(tmp_path / "d.json"), rho=1.02, free=True, v_dive_ms=150, sound_ms=0))
+    return flutter.run(dict(design=str(tmp_path / "d.json"), rho=1.02, free=True, v_dive_ms=150, sound_ms=0, aero=aero))
 
 
 def test_state_space_on_goland():
-    g = flutter.strips(GOLAND["sections"], GOLAND["structure"])
+    g = flutter.strips(GOLAND["sections"], GOLAND["structure"], lifting=False)
     M, K, sets, bref, _ = flutter.model([dict(g=g, flex=True, x=0 * g["s"], y=g["s"])], None)
     (v, f), dv = flutter.onset(M, K, sets, 1.02, np.linspace(20, 200, 91))
     assert abs(v / 137.0 - 1) < 0.02 and abs(f - 10.7) < 0.3 and dv is None, (v, f, dv)
@@ -66,6 +66,14 @@ def test_free_on_a_heavy_body_is_clamped(tmp_path):
     for case in ("symmetric", "antisymmetric"):
         assert abs(r["free"][case]["flutter_ms"] / 137.0 - 1) < 0.02, r["free"]
     assert r["free"]["fins_left_out"] == [] and any("free in heave" in n for n in r["notes"])
+
+
+def test_lifting_surface_free_matches_clamped(tmp_path):
+    """The modified strip analysis in both forms: the time domain (Jones's lags) on a heavy body agrees with the clamped
+    V-g (exact C(k)), and the finite wing's lift relief puts the Goland wing past its 2D strip-theory 137 m/s."""
+    r = plane(tmp_path, 1e7, [10000, 10000, 10000], aero="lifting_surface")
+    v = r["surfaces"]["goland"]["flutter_ms"]
+    assert 150 < v < 200 and abs(r["free"]["symmetric"]["flutter_ms"] / v - 1) < 0.02, (v, r["free"])
 
 
 def test_free_on_a_light_body(tmp_path):
@@ -111,7 +119,8 @@ def test_crossing_read_between_samples():
 
 def test_sweep_and_mach(tmp_path):
     """A swept wing (AGARD 445.6's planform, model 4's mass and frequencies; measured 116.9 m/s at Mach 0.338): strips
-    normal to the elastic axis. Swept back it reads within 25 % (low: strip theory overloads the tip); swept forward the
+    normal to the elastic axis, the modified strip analysis. Swept back it reads within 10 % (2D strips: 17 % low, they
+    overload the tip); swept forward the
     bending slope washes in, softening bending away from torsion, so it flutters later (a forward-swept wing's limit is
     divergence instead); compressibility lowers it a little."""
     import math
@@ -122,5 +131,5 @@ def test_sweep_and_mach(tmp_path):
     back = run(tmp_path, wing(-tip), rho=1.139, sound_ms=0)["surfaces"]["w"]
     fwd = run(tmp_path, wing(tip), rho=1.139, sound_ms=0)["surfaces"]["w"]
     comp = run(tmp_path, wing(-tip), rho=1.139, sound_ms=345.8)["surfaces"]["w"]
-    assert abs(back["flutter_ms"] / 116.9 - 1) < 0.25 and abs(back["span_m"] - span / math.cos(math.radians(43.15)) / 1000) < 0.01, back
+    assert abs(back["flutter_ms"] / 116.9 - 1) < 0.10 and abs(back["span_m"] - span / math.cos(math.radians(43.15)) / 1000) < 0.01, back
     assert (fwd["flutter_ms"] or 1e9) > back["flutter_ms"] > comp["flutter_ms"], (fwd, comp)
