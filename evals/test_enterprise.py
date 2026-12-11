@@ -49,6 +49,16 @@ def test_offline_says_what_is_missing(offline_on, monkeypatch):
     assert offline.prefetch([]) == 1                                 # prefetch needs the network
 
 
+def test_offline_never_tries_highland(offline_on, monkeypatch):
+    """A local run asks the site for the user's settings: offline it does not even try (the guard would refuse it, but
+    a closed network's logs would still show the attempt)."""
+    from scotty import highland
+    tried = []
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: tried.append(host) or [])
+    assert highland.sims_settings() is None and tried == []
+    assert cfd.place({})[0] == "local" and tried == []
+
+
 def test_prefetch_lists_its_steps(capsys):
     assert offline.prefetch(["--list"]) == 0
     names = [l.split()[0] for l in capsys.readouterr().out.splitlines()]

@@ -72,7 +72,9 @@ class Site:
 
     def call(self, method, path, body=None):
         """The site's answer; with the browser sign-in's token when there is one (refreshed once if the site refuses it)."""
-        from . import login
+        from . import login, offline
+        if offline.on() and not offline.local(urllib.parse.urlsplit(self.base).hostname or ""):
+            raise OSError(f"Scotty is offline (SCOTTY_OFFLINE): {self.base} is not called")    # not even tried
         token = login.access(self.base)
         try:
             return self.send(method, path, body, token)
