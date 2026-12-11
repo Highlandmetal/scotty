@@ -93,7 +93,7 @@ def loads(b, a, k, bref, rho, sw=0.0, mach=0.0, C=None):
     ma = (pr * b ** 3 * (-1j * B * (0.5 - a) + b * (0.125 + a * a))
           + 2 * pr * b ** 2 * (a + 0.5) * C * (B ** 2 + 1j * B * b * (0.5 - a)))
     lp = tan * (pr * b ** 2 * 1j * B + 2 * pr * b * C * B ** 2)            # shortcut: BCG's terms in the twist rate alpha' left out (small)
-    mp = tan * (-pr * b ** 3 * 1j * B * (0.5 - a) + 2 * pr * b ** 2 * (a + 0.5) * C * B ** 2)
+    mp = tan * (pr * b ** 3 * a * 1j * B + 2 * pr * b ** 2 * (a + 0.5) * C * B ** 2)
     return lh, la, mh, ma, lp, mp
 
 
