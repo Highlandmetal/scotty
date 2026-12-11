@@ -82,7 +82,7 @@ def su2_cfd() -> tuple[str | None, str]:
         exe.chmod(0o755)
         note = f"fetched SU2 {VERSION} ({b[0]}, {exe.stat().st_size / 1e6:.0f} MB) from its GitHub release into {exe}"
     try:
-        r = subprocess.run([str(exe), "--help"], capture_output=True, text=True, timeout=120)
+        r = subprocess.run([str(exe), "--help"], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
         if "SU2" not in r.stdout + r.stderr:
             raise OSError((r.stdout + r.stderr)[-300:])
     except OSError as e:

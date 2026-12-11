@@ -38,7 +38,7 @@ def reader():
         if not npm:
             raise FileNotFoundError("npm was not found: install Node.js from nodejs.org")
         subprocess.run([npm, "install", "--prefix", str(CACHE), "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", OCCT],
-                       check=True, capture_output=True, timeout=600)
+                       check=True, capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
     return dist / "occt-import-js.js", dist / "occt-import-js.wasm"
 
 
@@ -51,7 +51,7 @@ def check_model(path, material=""):
     if Path(path).suffix.lower() not in READS:
         raise ValueError(f"{path}: the checks read STEP or IGES (a mesh has no faces or holes to measure)")
     js, wasm = reader()
-    r = subprocess.run([node, str(RUNNER), str(js), str(wasm), str(path), material or ""], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([node, str(RUNNER), str(js), str(wasm), str(path), material or ""], capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     if r.returncode:
         raise RuntimeError(f"{path} was not read: {r.stderr.strip()[-500:]}")
     res = json.loads(r.stdout)

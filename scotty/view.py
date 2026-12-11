@@ -111,7 +111,7 @@ def step_mesh(path):
         raise FileNotFoundError("node was not found: install Node.js from nodejs.org")
     js, wasm = machining.reader()
     r = subprocess.run([node, str(Path(__file__).with_name("dfm") / "mesh.mjs"), str(js), str(wasm), str(path)],
-                       capture_output=True, text=True, timeout=600)
+                       capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     if r.returncode:
         raise RuntimeError(f"{Path(path).name} was not read: {r.stderr.strip()[-500:]}")
     o = json.loads(r.stdout)

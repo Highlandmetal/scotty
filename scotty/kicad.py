@@ -67,7 +67,7 @@ def netlist(schematic):
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp) / "board.net"
         r = subprocess.run([cli, "sch", "export", "netlist", "--format", "kicadsexpr", "-o", str(out), str(schematic)],
-                           capture_output=True, text=True, timeout=300)
+                           capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
         if r.returncode or not out.exists():
             raise RuntimeError(f"kicad-cli failed: {(r.stdout + r.stderr)[-1000:]}")
         return parse(out.read_text())

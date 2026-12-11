@@ -135,7 +135,7 @@ def engine():
 def permission_flag():
     """Node's permission model: --permission from Node 23.5, --experimental-permission before; None before Node 20."""
     for flag in ("--permission", "--experimental-permission"):
-        if subprocess.run(["node", flag, "-e", "0"], capture_output=True).returncode == 0:
+        if subprocess.run(["node", flag, "-e", "0"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0:
             return flag
     return None
 

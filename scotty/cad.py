@@ -42,8 +42,8 @@ def python() -> Path:
     uv = shutil.which("uv")
     if not uv:
         raise RuntimeError("uv is not installed: see https://docs.astral.sh/uv/ (it fetches build123d)")
-    subprocess.run([uv, "venv", "--quiet", "--clear", "--python", PY, str(ENV)], check=True, capture_output=True)
-    subprocess.run([uv, "pip", "install", "--quiet", "--python", str(py), *PKGS], check=True, capture_output=True)
+    subprocess.run([uv, "venv", "--quiet", "--clear", "--python", PY, str(ENV)], check=True, capture_output=True, stdin=subprocess.DEVNULL)
+    subprocess.run([uv, "pip", "install", "--quiet", "--python", str(py), *PKGS], check=True, capture_output=True, stdin=subprocess.DEVNULL)
     stamp.write_text(want)
     return py
 
@@ -55,7 +55,7 @@ def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
                 f'(allow file-write* (subpath "{out}") (literal "/dev/null") (literal "/dev/dtracehelper"))')
         return ["sandbox-exec", "-p", prof, *cmd], "sandbox-exec (no network, writes only in out_dir) + audit hook"
     if sys.platform.startswith("linux") and shutil.which("unshare") and \
-            subprocess.run(["unshare", "-rn", "true"], capture_output=True).returncode == 0:
+            subprocess.run(["unshare", "-rn", "true"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0:
         return ["unshare", "-rn", *cmd], "unshare -rn (no network) + RLIMIT_AS + audit hook (writes only in out_dir)"
     return cmd, "audit hook only (no OS sandbox here): sockets, programs and writes outside out_dir refused in Python"
 

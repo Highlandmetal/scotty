@@ -273,7 +273,7 @@ def busy_cores(n):
     no gauge on macOS: it read 70 on 10 cores with an 8-core run going."""
     try:
         if sys.platform == "darwin":
-            out = subprocess.run(["top", "-l", "2", "-n", "0", "-s", "1"], capture_output=True, text=True, timeout=15).stdout
+            out = subprocess.run(["top", "-l", "2", "-n", "0", "-s", "1"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
             return n * (1 - float(re.findall(r"([\d.]+)% idle", out)[-1]) / 100)
         if Path("/proc/stat").is_file():
             def snap():
@@ -378,7 +378,7 @@ def worker_status(run, kind):
 
 def default_cores():
     try:                                                                 # Apple: the performance cores only
-        return int(subprocess.run(["sysctl", "-n", "hw.perflevel0.physicalcpu"], capture_output=True, text=True).stdout)
+        return int(subprocess.run(["sysctl", "-n", "hw.perflevel0.physicalcpu"], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout)
     except (OSError, ValueError):
         return max(1, (os.cpu_count() or 2) // 2)
 

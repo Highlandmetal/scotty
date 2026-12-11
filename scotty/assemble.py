@@ -65,7 +65,7 @@ def local(blender, design, out, render=True):
     result.unlink(missing_ok=True)                     # a crash must not hand back the last run's answer
     cmd = [blender, "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(SCRIPT), "--",
            str(design), str(out)] + ([] if render else ["--no-render"])
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL)
     if r.returncode or not result.exists():
         return dict(error="Blender did not finish", log=(r.stdout + r.stderr)[-2000:])
     res = json.loads(result.read_text())

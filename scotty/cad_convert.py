@@ -28,7 +28,7 @@ def kernels() -> Path:
             raise FileNotFoundError("npm was not found: install Node.js from nodejs.org")
         HOME.mkdir(parents=True, exist_ok=True)
         subprocess.run([npm, "install", "--prefix", str(HOME), "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", *KERNELS],
-                       check=True, capture_output=True, timeout=1200)
+                       check=True, capture_output=True, timeout=1200, stdin=subprocess.DEVNULL)
     return nm
 
 
@@ -48,7 +48,7 @@ def to_step(path, out=None) -> dict:
         return {"error": str(e)}
     dst = Path(out).resolve() if out else src.with_suffix(".step")
     r = subprocess.run([node, "--max-old-space-size=4096", str(RUNNER), str(src), str(dst)], capture_output=True, text=True,
-                       timeout=1800, env=dict(os.environ, SCOTTY_CONVERT_KERNELS=str(nm)))
+                       timeout=1800, env=dict(os.environ, SCOTTY_CONVERT_KERNELS=str(nm)), stdin=subprocess.DEVNULL)
     lines = r.stdout.strip().splitlines()
     if not lines:
         return {"error": (r.stderr or "the converter stopped without an answer").strip()[-1500:]}

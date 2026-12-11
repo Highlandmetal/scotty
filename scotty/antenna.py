@@ -64,7 +64,7 @@ def openems_python():
     for p in (os.environ.get("SCOTTY_OPENEMS_PYTHON"), str(Path.home() / "opt/openEMS/venv/bin/python"), sys.executable):
         if p and Path(p).is_file():
             try:
-                if subprocess.run([p, "-c", "import openEMS, CSXCAD"], capture_output=True, timeout=60).returncode == 0:
+                if subprocess.run([p, "-c", "import openEMS, CSXCAD"], capture_output=True, timeout=60, stdin=subprocess.DEVNULL).returncode == 0:
                     return p
             except (OSError, subprocess.TimeoutExpired):
                 pass
