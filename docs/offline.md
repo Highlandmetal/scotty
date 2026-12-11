@@ -60,7 +60,8 @@ Results support an engineer's decision; they do not replace one.
 pictures, the record's hashes and a sign-off block. It is the page the dashboard's Documents shows, drawn here by the
 same code (`scotty/report-core.js`, the site's file copied unchanged, run under Node), so it needs Node and nothing
 else: no network, no script in the file, pictures inside it. Print it from a browser for a PDF. `index.html` beside
-the reports lists them all by month.
+the reports lists them all by month, with a search box (title, model, simulation, number or date).
+An airflow report shows the same numbers, by the same names, as one run on Highland's computers.
 
 - The numbers come from the record and can't be edited. The title, summary, conclusions and notes are yours (or the
   agent's, for you to check); they are kept in `reports/reports.json` with each report's number and revision.
@@ -75,6 +76,10 @@ the reports lists them all by month.
    "prepared": "J. Doe", "checked": "", "approved": "", "footer": "", "disclaimer": ""}
   ```
 
-`save_report_to_highland` is separate and is the only part that leaves the computer: it sends one report's numbers,
+`report_look_from_highland` (or `scotty report --look [--replace]`) fetches the look you set in the dashboard's
+Document settings and saves it as that file, logo included, so both places draw the same report. It only reads, and
+it leaves a brand file you already have alone unless you say replace.
+
+`save_report_to_highland` is separate and is the only part that sends anything about a run: it sends one report's numbers,
 findings, settings, hashes and pictures (never the CAD, a path or the record) to your Documents at highlandmetal.ca,
 when you say so. Offline it refuses.

@@ -28,6 +28,12 @@ UNITS = {"N": "N", "Nm": "N·m", "mm": "mm", "mm2": "mm²", "mm3": "mm³", "m": 
          "kg_s": "kg/s", "g_s": "g/s", "kg_m": "kg/m", "deg": "°", "pct": "%", "s": "s", "MPa": "MPa", "rpm": "rpm",
          "dB": "dB", "hz": "Hz", "Hz": "Hz", "kg": "kg", "g": "g", "W": "W"}
 OWN_UNIT = {"contact_ms": "ms"}                        # _ms is metres a second everywhere but here
+# The numbers a kind's report shows, as the dashboard picks them for a run on Highland's computers (the site's
+# api/_lib/sim-case.js PICK: a test keeps the two the same). A kind not here shows its result's own top-level numbers.
+PICK = {"airflow": [("Drag", "drag_N", "N"), ("Lift", "lift_N", "N"), ("Side force", "side_N", "N"), ("Drag area (CdA)", "cda_m2", "m²"),
+                    ("Lift area (ClA)", "cla_m2", "m²"), ("Pitch-up moment", "pitch_up_Nm", "N·m"), ("Mach", "mach", ""), ("Cells", "cells", ""),
+                    ("Drag swing, last fifth", "settled.drag_spread_pct", "%"), ("Drag change from the coarser mesh", "mesh_check.change_pct.drag", "%"),
+                    ("Drag band from the mesh study, ±", "mesh_check.drag_gci.band_pct", "%")]}
 MIME = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
 SEND_MAX = 3_000_000                                   # the site's limit on a report's pictures, in all
 PICTURES = 6
@@ -76,7 +82,14 @@ def data(rec_p: Path, rec: dict, figures: list[str], model: str = "") -> dict:
 
     def num(v):
         return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-    numbers = [dict(label=words(k)[0], value=v, unit=words(k)[1]) for k, v in res.items() if num(v)][:16]
+    def at(path):
+        try:
+            return record.pick(res, path)
+        except (KeyError, IndexError, TypeError, ValueError):
+            return None
+    kind = rec["tool"].removesuffix("_status")
+    numbers = ([dict(label=label, value=at(path), unit=unit) for label, path, unit in PICK[kind] if num(at(path))] if kind in PICK
+               else [dict(label=words(k)[0], value=v, unit=words(k)[1]) for k, v in res.items() if num(v)][:16])
     parts = res.get("parts") if isinstance(res.get("parts"), list) else []
     if len(parts) > 1:                                 # each solid's own drag: the report draws them as one chart
         numbers += [dict(label=f"Drag, {p.get('part')}", value=p["drag_N"], unit="N") for p in parts[:8] if isinstance(p, dict) and num(p.get("drag_N"))]
@@ -93,7 +106,6 @@ def data(rec_p: Path, rec: dict, figures: list[str], model: str = "") -> dict:
     params = {k: v for k, v in args.items() if v not in (None, "", [], {}) and v not in files and k not in record.VOLATILE
               and (isinstance(v, (bool, int, float, str)) or (isinstance(v, list) and len(v) <= 3 and all(num(x) for x in v)))}
     m = rec.get("machine") or {}
-    kind = rec["tool"].removesuffix("_status")
     return dict(
         name=model or ((f.parent.name if f.stem in ("design", "assembly") else f.stem) if f else ""), kind=kind,
         kind_label=kind.replace("_", " ").capitalize(), started_at=rec.get("started_utc"),
@@ -117,10 +129,40 @@ def brand() -> dict:
     except (OSError, ValueError):
         return {}
     b = b if isinstance(b, dict) else {}
-    logo = Path(str(b.pop("logo", "") or "")).expanduser()
-    if logo.is_file() and logo.suffix.lower() in MIME and logo.stat().st_size <= 200_000:
-        b["logo"] = address(logo)
+    logo = str(b.pop("logo", "") or "")
+    if logo.startswith("data:image/"):                 # as look_from_highland saves it
+        b["logo"] = logo
+    elif logo and (f := Path(logo).expanduser()).is_file() and f.suffix.lower() in MIME and f.stat().st_size <= 200_000:
+        b["logo"] = address(f)
     return b
+
+
+def look_from_highland(replace: bool = False, site=None) -> dict:
+    """The look set in the dashboard's Document settings, saved as this computer's report-brand.json so reports made
+    here match the ones there. Reads only; a brand file already here is kept unless replace."""
+    from . import highland
+    if offline.on():
+        return dict(error="Scotty is offline (SCOTTY_OFFLINE): the look can't be fetched. Write report-brand.json by hand (docs/offline.md).")
+    f = highland.CONFIG / "report-brand.json"
+    if f.is_file() and not replace:
+        return dict(error=f"{f} is already here: replace=true writes the dashboard's look over it")
+    try:
+        site = site or highland.Site()
+        try:
+            b = site.call("GET", "/api/portal/doc-look")["brand"]
+        except highland.SiteError as e:
+            ok, note = highland.signed_in_now() if e.status == 401 else (False, None)
+            if not ok:
+                return dict(error=note or str(e))
+            b = site.call("GET", "/api/portal/doc-look")["brand"]
+    except (OSError, KeyError, highland.SiteError) as e:
+        return dict(error=f"Not fetched: {e}")
+    if not isinstance(b, dict) or not any(b.get(k) for k in ("company", "logo", "accent", "prefix")):
+        return dict(error="No look is set yet: set it at highlandmetal.ca/dashboard#settings (Document settings) first.")
+    f.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    f.write_text(json.dumps(b, indent=1), encoding="utf-8")
+    return dict(saved=str(f), company=b.get("company", ""), prefix=b.get("prefix", ""), logo=bool(b.get("logo")),
+                note="Reports made on this computer now take this look. Nothing was sent.")
 
 
 def rev_name(n: int) -> str:
@@ -150,9 +192,15 @@ def index(d: Path, book: dict, b: dict):
     (d / "index.html").write_text(
         '<!doctype html><meta charset="utf-8"><title>Reports</title><style>body{font:15px/1.5 system-ui,sans-serif;max-width:1040px;margin:40px auto;'
         'padding:0 20px;color:#16181d}table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid #e3e5e8}'
-        'th[colspan]{padding-top:28px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280}a{color:inherit}</style>'
+        'th[colspan]{padding-top:28px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280}a{color:inherit}'
+        'input{font:inherit;width:100%;max-width:420px;padding:8px 12px;border:1px solid #c9cdd3;border-radius:8px;margin:4px 0 8px}</style>'
         f'<h1>{html.escape(b.get("company") or "Reports")}</h1><p>Scotty\'s reports for the runs recorded in this folder. Open one and print it for a PDF.</p>'
-        f'<table><tr><th>Document</th><th>Title</th><th>Simulation</th><th>Model</th><th>Run</th><th>Issued</th></tr>{"".join(rows)}</table>', encoding="utf-8")
+        '<input id="q" type="search" placeholder="Search: title, model, simulation, number or date" aria-label="Search the reports">'
+        f'<table><tr><th>Document</th><th>Title</th><th>Simulation</th><th>Model</th><th>Run</th><th>Issued</th></tr>{"".join(rows)}</table>'
+        # the search: rows that don't hold every word go, and a month with none left goes with them (the page works without it)
+        '<script>document.getElementById("q").oninput=function(){var w=this.value.toLowerCase().split(/\\s+/).filter(Boolean),m=null,n=0;'
+        '[].forEach.call(document.querySelectorAll("tr"),function(r,i){if(!i)return;if(r.querySelector("th")){if(m)m.hidden=!n;m=r;n=0;return}'
+        'var t=r.textContent.toLowerCase(),ok=w.every(function(x){return t.indexOf(x)>=0});r.hidden=!ok;n+=ok});if(m)m.hidden=!n}</script>', encoding="utf-8")
 
 
 def make(record_path: str, title: str = "", summary: str = "", conclusions: str = "", notes: str = "",

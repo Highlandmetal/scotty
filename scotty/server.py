@@ -985,6 +985,17 @@ def report(record: str, title: str = "", summary: str = "", conclusions: str = "
     return reports.make(record, title, summary, conclusions, notes, pictures, issue, model)
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Take the report look from the dashboard", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+def report_look_from_highland(replace: bool = False) -> dict:
+    """Fetch the look the user set in the dashboard's Document settings (company, logo, colour, font, page, names) and
+    save it as this computer's ~/.config/scotty/report-brand.json, so report draws its files the same as the dashboard.
+    Reads only: nothing about the user's runs is sent. A brand file already here is kept unless replace is true (ask
+    the user first). Needs the user signed in; refused offline."""
+    from . import reports
+    return reports.look_from_highland(replace)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Save a run's report to Highland", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
 def save_report_to_highland(record: str, pictures: list[str] | None = None, model: str = "",
@@ -1004,9 +1015,10 @@ def save_report_to_highland(record: str, pictures: list[str] | None = None, mode
 
 def main():
     import sys
-    if sys.argv[1:2] == ["report"]:                    # scotty report <record.json> [--issue]: the report, without an agent
+    if sys.argv[1:2] == ["report"]:                    # scotty report <record.json> [--issue] | scotty report --look [--replace]
         from . import reports
-        r = reports.make(sys.argv[2] if len(sys.argv) > 2 else "", issue="--issue" in sys.argv[3:])
+        r = (reports.look_from_highland("--replace" in sys.argv[3:]) if sys.argv[2:3] == ["--look"]
+             else reports.make(sys.argv[2] if len(sys.argv) > 2 else "", issue="--issue" in sys.argv[3:]))
         print(json.dumps(r, indent=1))
         sys.exit(1 if "error" in r else 0)
     if sys.argv[1:2] == ["prefetch"]:
