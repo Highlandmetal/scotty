@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -34,7 +33,7 @@ def run(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     rob = spec.get("robot") or d.get("robot")
     if not rob or not rob.get("model"):
         return {"error": "no robot block: robot {model (an MJCF .xml or URDF file next to the design), end_effector, "
@@ -61,12 +60,8 @@ def run(spec: dict) -> dict:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches MuJoCo)"}
     job = dict(model=str(model), ee=rob.get("end_effector"), payload=float(rob.get("payload_kg") or 0),
                samples=int(rob.get("samples") or 2000), traj=tr)
-    cmd = [uv, "run", "--no-project", "--quiet"] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
-    r = subprocess.run(cmd, input=json.dumps(job), capture_output=True, text=True, timeout=900)
-    line = next((x for x in reversed(r.stdout.strip().splitlines()) if x.startswith("{")), None)
-    if r.returncode or not line:
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    res = json.loads(line)
+    from .cfd import uv_python
+    res = uv_python(uv, __file__, PKGS, job, 900)
     if "error" in res:
         return res
     return report(res, rob.get("motors") or {})

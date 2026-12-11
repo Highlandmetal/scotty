@@ -64,7 +64,7 @@ def openems_python():
     for p in (os.environ.get("SCOTTY_OPENEMS_PYTHON"), str(Path.home() / "opt/openEMS/venv/bin/python"), sys.executable):
         if p and Path(p).is_file():
             try:
-                if subprocess.run([p, "-c", "import openEMS, CSXCAD"], capture_output=True, timeout=60).returncode == 0:
+                if subprocess.run([p, "-c", "import openEMS, CSXCAD"], capture_output=True, timeout=60, stdin=subprocess.DEVNULL).returncode == 0:
                     return p
             except (OSError, subprocess.TimeoutExpired):
                 pass
@@ -126,12 +126,12 @@ def antennas_of(d):
 def start(spec: dict) -> dict:
     """Writes the run (job.json and the parts' surfaces) and starts it here or on Highland's computers."""
     import numpy as np
-    from .cfd import place, send_out, write_stl
+    from .cfd import launch, place, send_out, write_stl
     from .drop_sim import read_stl
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     ants, errs = antennas_of(d)
     if errs:
         return {"error": "; ".join(errs)}
@@ -180,32 +180,17 @@ def start(spec: dict) -> dict:
     if where == "rented":
         r = send_out(run, job, "antenna", f"{Path(job['design']).parent.name} antennas")
         return {**r, "run_dir": str(run)} if "error" in r else {**out, **r}
-    with open(run / "worker.log", "w") as log:
-        pid = subprocess.Popen([py, str(Path(__file__).resolve()), str(run)], stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
-                               preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
-    (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
+    launch(run, [py, str(Path(__file__).resolve()), str(run)])
     return {**out, "cores": int(cores)}
 
 
 def status(run_dir: str) -> dict:
-    from .cfd import rented_status
+    from .cfd import worker_status
     run = Path(run_dir)
-    if (run / "result.json").is_file():
-        return json.loads((run / "result.json").read_text())
-    if (run / "rented.json").is_file():
-        return rented_status(run)
-    if not (run / "status.json").is_file():
-        return {"error": f"no antenna run at {run}"}
-    st = json.loads((run / "status.json").read_text())
-    if st.get("stage") == "failed":
-        return {"error": st.get("error"), "run_dir": str(run)}
-    try:
-        from .cfd import running
-        running(st["pid"])
-    except (OSError, KeyError):
-        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
-        return {"error": f"the run stopped at '{st.get('stage')}' without a result", "log": log, "run_dir": str(run)}
-    job = json.loads((run / "job.json").read_text())
+    said, st = worker_status(run, "antenna")
+    if said is not None:
+        return said
+    job = json.loads((run / "job.json").read_bytes())
     return dict(run_dir=str(run), stage=st.get("stage"), minutes=round((time.time() - job["started"]) / 60, 1))
 
 
@@ -357,11 +342,13 @@ def report(job, got):
 
 def work(run):
     run = Path(run).resolve()
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     cores = int(os.environ.get("SCOTTY_CORES") or job.get("cores") or 0)       # 0: all
 
-    def say(stage, **kw):
-        (run / "status.json").write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
+    def say(stage, **kw):                                                 # written whole: status() may be reading it
+        tmp = run / "status.json.tmp"
+        tmp.write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
+        os.replace(tmp, run / "status.json")
 
     try:
         got = {}
@@ -370,9 +357,10 @@ def work(run):
             got[ex] = dict(free=solve(job, run, ex, False, cores))
             say(f"{ex}: installed")
             got[ex]["installed"] = solve(job, run, ex, True, cores)
-        (run / "result.json").write_text(json.dumps(report(job, got), indent=1))
+        (run / "result.tmp").write_text(json.dumps(report(job, got), indent=1))
+        os.replace(run / "result.tmp", run / "result.json")
         say("done")
-    except Exception as e:                                                # the worker's only reader is status()
+    except Exception:                                                     # the worker's only reader is status()
         import traceback
         say("failed", error=traceback.format_exc()[-2500:])
 

@@ -24,6 +24,8 @@ import time
 from importlib import metadata
 from pathlib import Path
 
+from . import offline
+
 PINS = ("PKGS", "BUILD_PKGS", "VERSION", "AP_TAG", "OC_TAG", "OPENEMS_REF", "NEURALFOIL", "JULIACALL", "DUCTAPE",
         "JULIA", "OCCT", "PY", "GMSH", "KERNELS", "AP_COMMIT", "SHA", "AP_SHA", "OC_SHA")
 NOTE = "Scotty's results support an engineer's decision; they do not replace one."
@@ -71,7 +73,7 @@ def inputs(args: dict) -> dict:
             out[str(p)] = sha(p)
             if p.suffix == ".json":
                 try:
-                    d = json.loads(p.read_text())
+                    d = json.loads(p.read_bytes())
                 except ValueError:
                     return
                 for part in d.get("parts", []) if isinstance(d, dict) else []:
@@ -127,7 +129,7 @@ def write(tool: str, args: dict, out, t0: float) -> str:
                machine=dict(system=platform.system(), release=platform.release(), arch=platform.machine(),
                             python=platform.python_version()),
                args=args, inputs_sha256=inputs(args), result_sha256=hashlib.sha256(body.encode()).hexdigest(),
-               result=out, offline=os.environ.get("SCOTTY_OFFLINE") not in (None, "", "0"), note=NOTE)
+               result=out, offline=offline.on(), note=NOTE)
     d = make(folder(args))
     last = sorted(x for x in d.glob("*.json") if x.name != CALIBRATION)
     rec["previous_sha256"] = hashlib.sha256(last[-1].read_bytes()).hexdigest() if last else None   # a chain: see check()
@@ -147,7 +149,7 @@ def check(d) -> dict:
     broken = []
     for a, b in zip(recs, recs[1:]):
         try:
-            prev = json.loads(b.read_text()).get("previous_sha256")
+            prev = json.loads(b.read_bytes()).get("previous_sha256")
         except ValueError:
             broken.append(f"{b.name}: not a record")
             continue
@@ -178,11 +180,11 @@ def cached(key: str):
     """The stored answer for this key: a finished result, or a started run's result once its run_dir has one."""
     f = CACHE / f"{key}.json"
     try:
-        c = json.loads(f.read_text())
+        c = json.loads(f.read_bytes())
         if "result" in c:
             return c["result"]
         res = Path(c["run_dir"]) / "result.json"
-        return json.loads(res.read_text()) if res.is_file() else None
+        return json.loads(res.read_bytes()) if res.is_file() else None
     except (OSError, ValueError, KeyError):
         return None
 
@@ -224,7 +226,7 @@ def log_test(record_path: str, quantity: str, value: float, unit: str, uncertain
     its calibration.json under the record's tool and regime."""
     rec_p = Path(record_path).expanduser()
     try:
-        rec = json.loads(rec_p.read_text())
+        rec = json.loads(rec_p.read_bytes())
         predicted = float(pick(rec["result"], quantity))
     except (OSError, ValueError):
         return {"error": f"no run record at {rec_p}"}
@@ -241,7 +243,7 @@ def log_test(record_path: str, quantity: str, value: float, unit: str, uncertain
     tp = d / "tests" / f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{tool}-{secrets.token_hex(3)}.json"
     tp.write_text(json.dumps(test, indent=1))
     cal_p = d / CALIBRATION
-    cal = json.loads(cal_p.read_text()) if cal_p.is_file() else {}
+    cal = json.loads(cal_p.read_bytes()) if cal_p.is_file() else {}
     pts = cal.setdefault(tool, {}).setdefault(reg, {}).setdefault(quantity, [])
     if pts and pts[0]["unit"] != unit:
         tp.unlink()
@@ -259,7 +261,7 @@ def calibrated(tool: str, args: dict, out: dict) -> dict:
     import statistics
     cal_p = folder(args) / CALIBRATION
     try:
-        cal = json.loads(cal_p.read_text()).get(tool, {}).get(regime(tool, out), {})
+        cal = json.loads(cal_p.read_bytes()).get(tool, {}).get(regime(tool, out), {})
     except (OSError, ValueError):
         return {}
     got = {}

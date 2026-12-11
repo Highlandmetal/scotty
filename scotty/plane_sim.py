@@ -69,7 +69,7 @@ def start(spec: dict) -> dict:
     if "error" in p:
         return p
     job = dict(p["job"], uv=uv, started=time.time())
-    stem = re.sub(r"[^\w-]", "_", str(json.loads(Path(job["design"]).read_text()).get("name") or Path(job["design"]).stem))
+    stem = re.sub(r"[^\w-]", "_", str(json.loads(Path(job["design"]).read_bytes()).get("name") or Path(job["design"]).stem))
     run = Path(spec.get("run_dir") or FS.ROOT / f"plane-{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
     (run / "params").mkdir(parents=True, exist_ok=True)
     (run / "params" / "user.parm").write_text(p["user"])
@@ -92,7 +92,7 @@ def plan(spec: dict) -> dict:
     if "error" in job:
         return job
     design = Path(spec["design"]).resolve()
-    fl = dict(json.loads(design.read_text()).get("flight") or {}, **(spec.get("flight") or {}))
+    fl = dict(json.loads(design.read_bytes()).get("flight") or {}, **(spec.get("flight") or {}))
     cases = spec.get("cases") or [c for c in CASES if c != "battery" or fl.get("pack")]
     if bad := [c for c in cases if c not in CASES]:
         return {"error": f"cases: {bad}? Each one of {', '.join(CASES)}"}
@@ -368,7 +368,7 @@ def _fly(args):
     """One case: armed in TAKEOFF (AUTO for the mission) held 1.5 m up, thrown, climbs to TKOFF_ALT, then the case."""
     import numpy as np
     run, tree, case = Path(args[0]), Path(args[1]), args[2]
-    job, mdl = json.loads((run / "job.json").read_text()), json.loads((run / "model.json").read_text())
+    job, mdl = json.loads((run / "job.json").read_bytes()), json.loads((run / "model.json").read_bytes())
     eff = dict(mdl["params"], **job["user"])
     R = abs(float(eff.get("WP_LOITER_RAD", 60)))
     folder = run / case
@@ -558,7 +558,7 @@ def report(job, mdl, outs):
 
 def worker(run):
     from concurrent.futures import ProcessPoolExecutor
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     try:
         tree = FS.built("plane")
         if not tree:

@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -148,7 +147,7 @@ def run(spec: dict) -> dict:
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     rot = spec.get("rotor") or d.get("rotor")
     if not rot:
         return {"error": "no rotor block: rotor {shaft [{L_mm, od_mm, id_mm, material}], discs [{at_mm, mass_kg, Ip, Id} or "
@@ -164,12 +163,10 @@ def run(spec: dict) -> dict:
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches ROSS)"}
-    cmd = [uv, "run", "--no-project", "--quiet", "--python", PY] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
-    r = subprocess.run(cmd, input=json.dumps(dict(model, hi=hi)), capture_output=True, text=True, timeout=1800)
-    line = next((x for x in reversed(r.stdout.strip().splitlines()) if x.startswith("{")), None)
-    if r.returncode or not line:
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    res = json.loads(line)
+    from .cfd import uv_python
+    res = uv_python(uv, __file__, PKGS, dict(model, hi=hi), 1800, python=PY)
+    if "error" in res:
+        return res
     return report(res, model, lo, hi, notes, spec.get("plot"))
 
 

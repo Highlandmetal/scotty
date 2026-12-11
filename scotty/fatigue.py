@@ -45,7 +45,7 @@ def stress(v, solid=None) -> float:
     if isinstance(v, (int, float)) and not isinstance(v, bool):
         return float(v)
     if isinstance(v, str):
-        v = json.loads(Path(v).expanduser().read_text())["result"]
+        v = json.loads(Path(v).expanduser().read_bytes())["result"]
     if solid is not None:
         v = next(s for s in v["solids"] if s["id"] == solid)
     return float(v["peak_away_MPa"]["von_mises"])
@@ -181,7 +181,7 @@ def check(parts, spectrum=None, vibration=None, reliability=0.99, life_hours_req
         if "alt" not in p:
             return {"error": f"{p.get('id')}: give alt, the alternating stress (MPa or a stress_and_modes result)"}
     if isinstance(vibration, str):
-        vibration = json.loads(Path(vibration).expanduser().read_text())["result"]
+        vibration = json.loads(Path(vibration).expanduser().read_bytes())["result"]
     rows, found = [], []
     try:
         for p in parts:

@@ -86,32 +86,17 @@ def write_stl(path, tris):
         fh.write(b"scotty".ljust(80, b" ") + len(tris).to_bytes(4, "little") + rec.tobytes())
 
 
-def start(spec: dict) -> dict:
+def in_air(spec, d, base):
+    """The parts in the air (a mesh or a box, not left out) as {name: (part id, triangles in mm at pos)}, and the
+    point the moments are taken about with where it came from; or an error."""
     import numpy as np
     from .drop_sim import box_tris, read_stl
-    design = Path(spec["design"])
-    if not design.is_file():
-        return {"error": f"no design at {design}"}
-    if not (spec.get("speed_ms") or 0) > 0:
-        return {"error": "speed_ms: the airspeed, above 0"}
-    level = spec.get("mesh") or "normal"
-    if level not in LEVELS:
-        return {"error": f"mesh: one of {', '.join(LEVELS)}"}
-    fwd, up = spec.get("forward") or [1, 0, 0], spec.get("up") or [0, 0, 1]
-    if not unit(fwd) or not unit(up) or abs(sum(a * b for a, b in zip(unit(fwd), unit(up)))) > 0.99:
-        return {"error": "forward and up: two directions in the design's axes, not along each other"}
-    of = openfoam()
-    if not of:
-        return {"error": INSTALL}
-    d = json.loads(design.read_text())
-    base = design.parent
     leave = set(spec.get("leave_out") or [])
-    parts = [p for p in d.get("parts", []) if (p.get("mesh") or p.get("box")) and p["id"] not in leave]
     if bad := leave - {p["id"] for p in d.get("parts", [])}:
         return {"error": f"leave_out: no part {sorted(bad)}"}
+    parts = [p for p in d.get("parts", []) if (p.get("mesh") or p.get("box")) and p["id"] not in leave]
     if not parts:
         return {"error": "no part with a mesh or a box"}
-    M, f, u, r = frame(fwd, up, spec.get("alpha_deg", 0), spec.get("beta_deg", 0))
     shapes = {}
     for p in parts:
         pos = np.array(p.get("pos", (0, 0, 0)), float)
@@ -128,8 +113,34 @@ def start(spec: dict) -> dict:
         shapes[name] = (p["id"], tris)
     allp = np.concatenate([t.reshape(-1, 3) for _, t in shapes.values()])
     asm = Path(spec.get("assembly_dir") or base / "assembly") / "assembly.json"
-    cg = (json.loads(asm.read_text()).get("cg") or {}).get("at") if asm.is_file() else None
+    cg = (json.loads(asm.read_bytes()).get("cg") or {}).get("at") if asm.is_file() else None
     about = spec.get("moment_about_mm") or cg or ((allp.min(0) + allp.max(0)) / 2).tolist()
+    return dict(shapes=shapes, about=about,
+                about_from="given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts")
+
+
+def start(spec: dict) -> dict:
+    import numpy as np
+    design = Path(spec["design"])
+    if not design.is_file():
+        return {"error": f"no design at {design}"}
+    if not (spec.get("speed_ms") or 0) > 0:
+        return {"error": "speed_ms: the airspeed, above 0"}
+    level = spec.get("mesh") or "normal"
+    if level not in LEVELS:
+        return {"error": f"mesh: one of {', '.join(LEVELS)}"}
+    fwd, up = spec.get("forward") or [1, 0, 0], spec.get("up") or [0, 0, 1]
+    if not unit(fwd) or not unit(up) or abs(sum(a * b for a, b in zip(unit(fwd), unit(up)))) > 0.99:
+        return {"error": "forward and up: two directions in the design's axes, not along each other"}
+    of = openfoam()
+    if not of:
+        return {"error": INSTALL}
+    d = json.loads(design.read_bytes())
+    air = in_air(spec, d, design.parent)
+    if "error" in air:
+        return air
+    shapes, about = air["shapes"], air["about"]
+    M, f, u, r = frame(fwd, up, spec.get("alpha_deg", 0), spec.get("beta_deg", 0))
     stem = re.sub(r"[^\w-]", "_", str(d.get("name") or design.stem))
     run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
     (run / "geometry").mkdir(parents=True, exist_ok=True)
@@ -145,7 +156,7 @@ def start(spec: dict) -> dict:
                parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(),
                boxes={pid: [t.reshape(-1, 3).min(0).tolist(), t.reshape(-1, 3).max(0).tolist()] for pid, t in shapes.values()}, forward=f.tolist(), up=u.tolist(),
                right=r.tolist(), cavities=cavities(case_tris), moment_about_mm=[round(float(x), 2) for x in about],
-               moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
+               moment_about=air["about_from"],
                iterations=int(spec.get("iterations") or 1000), transition=bool(spec.get("transition")),
                smooth=not any(sharp_edges(t) for t in case_tris.values()), started=time.time())
     (run / "job.json").write_text(json.dumps(job, indent=1))
@@ -154,11 +165,7 @@ def start(spec: dict) -> dict:
     if where == "rented":
         r = send_out(run, job)
         return {**r, "run_dir": str(run)} if "error" in r else {**out, **r}
-    with open(run / "worker.log", "w") as log:                           # niced: the user's own work comes first
-        pid = subprocess.Popen([sys.executable, "-m", "scotty.cfd", str(run)], stdout=log, stderr=subprocess.STDOUT,
-                               start_new_session=True, cwd=Path(__file__).parent.parent,
-                               preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
-    (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
+    launch(run, [sys.executable, "-m", "scotty.cfd", str(run)], cwd=Path(__file__).parent.parent)
     return {**out, "cores": int(cores)}
 
 
@@ -266,7 +273,7 @@ def busy_cores(n):
     no gauge on macOS: it read 70 on 10 cores with an 8-core run going."""
     try:
         if sys.platform == "darwin":
-            out = subprocess.run(["top", "-l", "2", "-n", "0", "-s", "1"], capture_output=True, text=True, timeout=15).stdout
+            out = subprocess.run(["top", "-l", "2", "-n", "0", "-s", "1"], capture_output=True, text=True, timeout=15, stdin=subprocess.DEVNULL).stdout
             return n * (1 - float(re.findall(r"([\d.]+)% idle", out)[-1]) / 100)
         if Path("/proc/stat").is_file():
             def snap():
@@ -328,9 +335,82 @@ def running(pid):
         raise OSError(f"process {pid} has ended")
 
 
+def launch(run, cmd, cwd=None):
+    """A run's worker started in the background: niced (the user's own work comes first), in its own session, its
+    output to worker.log, and no stdin (this server's stdin is the MCP stream: mpirun and the like would read it)."""
+    with open(run / "worker.log", "w") as log:
+        pid = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, start_new_session=True,
+                               cwd=cwd, preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
+    say(run, "starting", pid=pid)
+
+
+def stop(p):
+    """Kill a child and everything it started (uv's python, a solver): its process group, or its tree on Windows."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True, stdin=subprocess.DEVNULL)
+    else:
+        import signal
+        try:
+            os.killpg(p.pid, signal.SIGKILL)
+        except OSError:
+            pass
+    p.kill()
+
+
+def uv_python(uv, file, pkgs, job, timeout, python=None, env=None):
+    """file run under uv with pkgs (and python), job as JSON on its stdin: its answer (the last line of its output that
+    is JSON) or {"error": ...}. In its own process group, so a timeout stops the solver too, not uv alone."""
+    cmd = [uv, "run", "--no-project", "--quiet"] + (["--python", python] if python else []) + \
+          [a for k in pkgs for a in ("--with", k)] + ["python", "-I", str(file)]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
+                         env=env, start_new_session=os.name != "nt")
+    try:
+        so, se = p.communicate(json.dumps(job), timeout=timeout)
+    except subprocess.TimeoutExpired:
+        stop(p)
+        p.communicate()
+        return {"error": f"{Path(file).stem} ran past {timeout:g} s and was stopped"}
+    line = next((x for x in reversed(so.strip().splitlines()) if x.startswith(("{", "["))), None)
+    if p.returncode or not line:
+        return {"error": (se or so).strip()[-2000:] or f"{Path(file).stem} stopped (exit {p.returncode})"}
+    return json.loads(line)
+
+
+def say(run, stage, **kw):
+    """A worker's stage (and its pid), for status(): written whole, as status() may be reading it right now."""
+    from .flight_sim import put                          # here: step_import's child reads this file as a plain module
+    put(run / "status.json", json.dumps(dict(stage=stage, pid=os.getpid()) | kw))
+
+
+def gone(run, st, stage):
+    """None while a run's worker is going, else the error that it stopped without a result (and its log's tail)."""
+    try:
+        running(st["pid"])
+        return None
+    except (OSError, KeyError):
+        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
+        return {"error": f"the run stopped at '{stage}' without a result", "log": log, "run_dir": str(run)}
+
+
+def worker_status(run, kind):
+    """A background run's state: (an answer, None) when there is one to give now (its result, a rented run's state, or
+    why it has none), else (None, its status.json) while it runs."""
+    from .flight_sim import get
+    if (run / "result.json").is_file():
+        return get(run / "result.json"), None
+    if (run / "rented.json").is_file():
+        return rented_status(run), None
+    if not (run / "status.json").is_file():
+        return {"error": f"no {kind} run at {run}"}, None
+    st = get(run / "status.json")
+    if st.get("stage") == "failed":
+        return {"error": st.get("error"), "run_dir": str(run)}, None
+    return gone(run, st, st.get("stage")), st
+
+
 def default_cores():
     try:                                                                 # Apple: the performance cores only
-        return int(subprocess.run(["sysctl", "-n", "hw.perflevel0.physicalcpu"], capture_output=True, text=True).stdout)
+        return int(subprocess.run(["sysctl", "-n", "hw.perflevel0.physicalcpu"], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout)
     except (OSError, ValueError):
         return max(1, (os.cpu_count() or 2) // 2)
 
@@ -812,15 +892,12 @@ def report(job, fine, rough):
 
 def work(run):
     run = Path(run)
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     job["run"] = str(run)
     if not Path(job["openfoam"]).exists():                               # sent out: this machine's own install
         job["openfoam"] = openfoam()
     job["cores"] = int(os.environ.get("SCOTTY_CORES") or job["cores"] or default_cores())
     asked = LEVELS[job["mesh"]]
-
-    def say(stage, **kw):
-        (run / "status.json").write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
 
     try:
         got = {}
@@ -828,38 +905,25 @@ def work(run):
             case = run / tag
             shutil.rmtree(case, ignore_errors=True)
             write_case(case, job, lv)
-            mesh_and_solve(job, case, lambda s: say(f"{'coarser mesh, ' if tag == 'check' else ''}{s}", case=str(case)),
+            mesh_and_solve(job, case, lambda s: say(run, f"{'coarser mesh, ' if tag == 'check' else ''}{s}", case=str(case)),
                            run / "check" if tag == "asked" else None)
             got[tag] = read(job, case)
         if got["asked"]["spread_pct"] > SWING:
-            got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(s, case=str(run / "asked")), asked))
-        (run / "result.json").write_text(json.dumps(report(job, got["asked"], got["check"]), indent=1))
-        say("done")
+            got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(run, s, case=str(run / "asked")), asked))
+        from .flight_sim import put
+        put(run / "result.json", json.dumps(report(job, got["asked"], got["check"]), indent=1))
+        say(run, "done")
     except Exception as e:                                               # the worker's only reader is status()
-        say("failed", error=str(e)[-2500:])
+        say(run, "failed", error=str(e)[-2500:])
 
 
 def status(run_dir: str) -> dict:
     run = Path(run_dir)
-    if (run / "result.json").is_file():
-        return json.loads((run / "result.json").read_text())
-    if (run / "rented.json").is_file():
-        return rented_status(run)
-    if not (run / "status.json").is_file():
-        return {"error": f"no airflow run at {run}"}
-    st = json.loads((run / "status.json").read_text())
-    if st.get("stage") == "failed":
-        return {"error": st.get("error"), "run_dir": str(run)}
-    alive = True
-    try:
-        running(st["pid"])
-    except (OSError, KeyError):
-        alive = False
-    if not alive and st.get("stage") != "done":
-        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
-        return {"error": f"the run stopped at '{st.get('stage')}' without a result", "log": log, "run_dir": str(run)}
+    said, st = worker_status(run, "airflow")
+    if said is not None:
+        return said
     out = dict(run_dir=str(run), stage=st.get("stage"))
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     out["minutes"] = round((time.time() - job["started"]) / 60, 1)
     if st.get("case"):
         F = dat(Path(st["case"]), "total", "force.dat")
@@ -876,7 +940,7 @@ def surface_pressure(run_dir):
     files = sorted(run.glob("asked/postProcessing/skin/*/*.vtk"), key=lambda f: float(f.parent.name))
     if not files or not (run / "job.json").is_file():
         return None
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     words = files[-1].read_text().split()
     at = lambda w: words.index(w)
     i = at("POINTS")
@@ -929,7 +993,7 @@ def rented_status(run):
     import io
     import tarfile
     from .highland import Site, SiteError, fetch
-    r = json.loads((run / "rented.json").read_text())
+    r = json.loads((run / "rented.json").read_bytes())
     try:
         o = Site().call("GET", f"/api/portal/sim-job?id={r['id']}")
     except SiteError as e:
@@ -951,7 +1015,7 @@ def rented_status(run):
                 if m.isfile() and to.is_relative_to(run.resolve()):
                     to.parent.mkdir(parents=True, exist_ok=True)
                     to.write_bytes(t.extractfile(m).read())
-        res = plain(json.loads((run / "result.json").read_text()))
+        res = plain(json.loads((run / "result.json").read_bytes()))
         res = res if isinstance(res, dict) else {"error": "Highland's computers: the result is not a result"}
         res.update(run_dir=str(run), untrusted=UNTRUSTED, rented=dict(cost_cad=j["cost_cents"] / 100, machine=plain(j.get("machine"))))
         (run / "result.json").write_text(json.dumps(res, indent=1))

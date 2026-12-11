@@ -65,10 +65,10 @@ def local(blender, design, out, render=True):
     result.unlink(missing_ok=True)                     # a crash must not hand back the last run's answer
     cmd = [blender, "--background", "--factory-startup", "--python-exit-code", "1", "--python", str(SCRIPT), "--",
            str(design), str(out)] + ([] if render else ["--no-render"])
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800)
+    r = subprocess.run(cmd, capture_output=True, text=True, timeout=1800, stdin=subprocess.DEVNULL)
     if r.returncode or not result.exists():
         return dict(error="Blender did not finish", log=(r.stdout + r.stderr)[-2000:])
-    res = json.loads(result.read_text())
+    res = json.loads(result.read_bytes())
     res["images"] = [str(out / i) for i in res["images"]]
     return res
 
@@ -110,7 +110,7 @@ def start(design, out, render=True, where_=""):
     geo = out / "geometry"
     shutil.rmtree(geo, ignore_errors=True)
     geo.mkdir(parents=True)                             # a design of boxes only has no meshes to put in it
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     for f in files_of(d):
         src, to = (design.parent / f).resolve(), (geo / f).resolve()
         if not to.is_relative_to(geo.resolve()) or not src.is_relative_to(design.parent.resolve()) or (design.parent / f).is_symlink():
@@ -132,7 +132,7 @@ def status(run_dir):
     from .cfd import rented_status
     run = Path(run_dir).resolve()
     if (run / "assembly.json").is_file() and not (run / "rented.json").is_file():
-        res = json.loads((run / "assembly.json").read_text())
+        res = json.loads((run / "assembly.json").read_bytes())
     else:
         res = rented_status(run)
         if "error" in res or "findings" not in res:
@@ -147,7 +147,7 @@ def status(run_dir):
 def work(run):
     run = Path(run).resolve()
     (run / "status.json").write_text(json.dumps(dict(stage="assembling")))
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     res = local(find() or fetch(), run / "geometry" / "design.json", run, job.get("render", True))
     if "error" in res:
         (run / "status.json").write_text(json.dumps(dict(stage="failed", error=res["error"], log=res.get("log"))))

@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 import math
 import shutil
-import subprocess
 import sys
 from pathlib import Path
 
@@ -40,12 +39,10 @@ def run(spec: dict) -> dict:
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches AeroSandbox and JSBSim)"}
-    r = subprocess.run([uv, "run", "--no-project", "--quiet"] + [x for p in PKGS for x in ("--with", p)]
-                       + ["python", "-I", __file__], input=json.dumps(job), capture_output=True, text=True, timeout=900)
-    lines = r.stdout.strip().splitlines()
-    if r.returncode or not lines or not lines[-1].startswith("{"):
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    res = json.loads(lines[-1])
+    from .cfd import uv_python
+    res = uv_python(uv, __file__, PKGS, job, 900)
+    if "error" in res:
+        return res
     res.update(mass_kg=round(job["mass"], 3), cg_mm=np.round(cg * 1000, 1).tolist())
     if "neutral_point_aft_of_cg_mm" in res.get("static", {}):              # back to the design's axes
         res["static"]["neutral_point_mm"] = np.round(cg * 1000 + R[0] * -res["static"]["neutral_point_aft_of_cg_mm"], 1).tolist()
@@ -62,7 +59,7 @@ def job_of(spec: dict) -> dict:
         return {"error": f"no design file at {design}"}
     if not asm.is_file():
         return {"error": f"no assembly at {asm}: run assemble_in_blender first"}
-    d, a = json.loads(design.read_text()), json.loads(asm.read_text())
+    d, a = json.loads(design.read_bytes()), json.loads(asm.read_bytes())
     fl = dict(d.get("flight") or {}, **(spec.get("flight") or {}))
     try:
         m, cg, R, inertia = flight.mass_props(d, a, fl)

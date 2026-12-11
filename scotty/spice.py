@@ -49,7 +49,7 @@ def run(netlist, timeout=600):
         return dict(error="ngspice was not found: install it (brew install ngspice, apt install ngspice, or "
                           "ngspice.sourceforge.io), or set SCOTTY_NGSPICE")
     names = [m.lower() for m in re.findall(r"^\s*\.meas(?:ure)?\s+\w+\s+(\w+)", path.read_text(), re.M | re.I)]
-    r = subprocess.run([ng, "-b", str(path)], capture_output=True, text=True, timeout=timeout, cwd=path.parent)
+    r = subprocess.run([ng, "-b", str(path)], capture_output=True, text=True, timeout=timeout, cwd=path.parent, stdin=subprocess.DEVNULL)
     log = r.stdout + r.stderr
     got = {k.lower(): v for k, v in re.findall(r"^\s*(\w+)\s*=\s*([-+]?[\d.]+(?:[eE][-+]?\d+)?)", r.stdout, re.M)}
     measures = {n: float(got[n]) for n in names if n in got}

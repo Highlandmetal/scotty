@@ -32,13 +32,14 @@ def reader():
         return f[0][0], f[1][0]
     dist = CACHE / "node_modules" / "occt-import-js" / "dist"
     if not (dist / "occt-import-js.wasm").exists():
-        if os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
-            raise FileNotFoundError("The OpenCascade reader is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)")
+        from .offline import missing, on
+        if on():
+            raise FileNotFoundError(missing("The OpenCascade reader"))
         npm = shutil.which("npm")
         if not npm:
             raise FileNotFoundError("npm was not found: install Node.js from nodejs.org")
         subprocess.run([npm, "install", "--prefix", str(CACHE), "--no-save", "--ignore-scripts", "--no-audit", "--no-fund", OCCT],
-                       check=True, capture_output=True, timeout=600)
+                       check=True, capture_output=True, timeout=600, stdin=subprocess.DEVNULL)
     return dist / "occt-import-js.js", dist / "occt-import-js.wasm"
 
 
@@ -51,7 +52,7 @@ def check_model(path, material=""):
     if Path(path).suffix.lower() not in READS:
         raise ValueError(f"{path}: the checks read STEP or IGES (a mesh has no faces or holes to measure)")
     js, wasm = reader()
-    r = subprocess.run([node, str(RUNNER), str(js), str(wasm), str(path), material or ""], capture_output=True, text=True, timeout=600)
+    r = subprocess.run([node, str(RUNNER), str(js), str(wasm), str(path), material or ""], capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     if r.returncode:
         raise RuntimeError(f"{path} was not read: {r.stderr.strip()[-500:]}")
     res = json.loads(r.stdout)
@@ -62,7 +63,7 @@ def check_model(path, material=""):
 
 def check_design(design_path):
     """Every made part with a `cad` file: its results, and its warnings and failures as Scotty findings."""
-    d = json.loads(Path(design_path).read_text())
+    d = json.loads(Path(design_path).read_bytes())
     parts, findings = {}, []
     for p in d.get("parts", []):
         cad = p.get("cad")

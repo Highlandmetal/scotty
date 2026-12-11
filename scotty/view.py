@@ -111,7 +111,7 @@ def step_mesh(path):
         raise FileNotFoundError("node was not found: install Node.js from nodejs.org")
     js, wasm = machining.reader()
     r = subprocess.run([node, str(Path(__file__).with_name("dfm") / "mesh.mjs"), str(js), str(wasm), str(path)],
-                       capture_output=True, text=True, timeout=600)
+                       capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     if r.returncode:
         raise RuntimeError(f"{Path(path).name} was not read: {r.stderr.strip()[-500:]}")
     o = json.loads(r.stdout)
@@ -124,7 +124,7 @@ def design_mesh(design_path):
     import numpy as np
     from .drop_sim import box_tris, read_stl
     design = Path(design_path)
-    d = json.loads(design.read_text())
+    d = json.loads(design.read_bytes())
     soups, ids = [], []
     for p in d.get("parts", []):
         at = np.array(p.get("pos", (0, 0, 0)), float)
@@ -210,7 +210,6 @@ def running(tool, out):
 
 def airflow(out, args):
     """airflow and airflow_status: the pressure on the skin once done (cfd.py samples it), else how far it has got."""
-    import numpy as np
     if r := running("airflow_status", out):
         return r
     from . import cfd

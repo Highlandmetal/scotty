@@ -22,7 +22,6 @@ import json
 import os
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import tempfile
@@ -44,8 +43,17 @@ def python() -> Path:
     uv = shutil.which("uv")
     if not uv:
         raise RuntimeError("uv is not installed: see https://docs.astral.sh/uv/ (it fetches build123d)")
-    subprocess.run([uv, "venv", "--quiet", "--clear", "--python", PY, str(ENV)], check=True, capture_output=True)
-    subprocess.run([uv, "pip", "install", "--quiet", "--python", str(py), *PKGS], check=True, capture_output=True)
+    from .offline import missing, on
+    try:
+        subprocess.run([uv, "venv", "--quiet", "--clear", "--python", PY, str(ENV)], check=True, capture_output=True, text=True,
+                       timeout=600, stdin=subprocess.DEVNULL)
+        subprocess.run([uv, "pip", "install", "--quiet", "--python", str(py), *PKGS], check=True, capture_output=True, text=True,
+                       timeout=1800, stdin=subprocess.DEVNULL)
+    except subprocess.CalledProcessError as e:
+        said = (e.stderr or "").strip()[-800:] or f"exit {e.returncode}"
+        raise RuntimeError(missing(f"build123d (Python {PY})") if on() else f"uv could not fetch build123d ({said})") from None
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("uv took over half an hour fetching build123d: is the network slow or down?") from None
     stamp.write_text(want)
     return py
 
@@ -62,7 +70,7 @@ def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
         return ["sandbox-exec", "-D", f"OUT={out}", "-D", f"KEYS={CONFIG.expanduser().resolve()}", "-p", prof, *cmd], \
             "sandbox-exec (no network, writes only in out_dir, Scotty's sign-in unreadable) + audit hook"
     if sys.platform.startswith("linux") and shutil.which("unshare") and \
-            subprocess.run(["unshare", "-rn", "true"], capture_output=True).returncode == 0:
+            subprocess.run(["unshare", "-rn", "true"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0:
         return ["unshare", "-rn", *cmd], "unshare -rn (no network) + RLIMIT_AS + audit hook (writes outside out_dir refused in Python only)"
     return cmd, "audit hook only (no OS sandbox here): sockets, programs and writes outside out_dir refused in Python"
 
@@ -83,10 +91,8 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
     try:
         so, se = p.communicate(json.dumps(job), timeout=timeout_s)
     except subprocess.TimeoutExpired:
-        if os.name == "nt":
-            p.kill()
-        else:
-            os.killpg(p.pid, signal.SIGKILL)               # the whole group, anything it started too
+        from .cfd import stop
+        stop(p)                                            # the whole group, anything it started too
         p.communicate()
         return {"error": f"the script ran past {timeout_s:g} s and was stopped (timeout_s)", "sandbox": how}
     finally:
@@ -115,12 +121,12 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
     try:
         res = child(dict(do="build", script=str(script), out=str(out), params=params or {}, memory_mb=memory_mb),
                     out, timeout_s, fenced=True)
-    except (RuntimeError, subprocess.CalledProcessError) as e:
+    except RuntimeError as e:                              # python() says what went wrong
         return {"error": f"the CAD Python could not be made: {e}"}
     if "error" in res:
         return res
     dj = out / "design.json"
-    design = json.loads(dj.read_text()) if dj.exists() else dict(name=script.stem, parts=[])
+    design = json.loads(dj.read_bytes()) if dj.exists() else dict(name=script.stem, parts=[])
     have = {p["id"]: p for p in design.setdefault("parts", [])}
     notes = []
     for s in res["parts"]:
@@ -155,7 +161,7 @@ def draw(step: str, design_path: str = "", part: str = "", out_dir: str = "", ti
         dp = Path(design_path).expanduser()
         if not dp.is_file():
             return {"error": f"no design at {dp}"}
-        d = json.loads(dp.read_text())
+        d = json.loads(dp.read_bytes())
         p = next((x for x in d.get("parts", []) if x.get("id") == pid), {})
     tol = p.get("tolerance_class") or d.get("requirements", {}).get("tolerance_class") or GENERAL
     stack = [x["tol"] for s in d.get("stacks", []) for x in s.get("dims", []) if x.get("part") == pid and x.get("tol")]
@@ -166,7 +172,7 @@ def draw(step: str, design_path: str = "", part: str = "", out_dir: str = "", ti
                stack_tol=min(stack) if stack else None, design=d.get("name", ""))
     try:
         return child(job, out, timeout_s, fenced=False)
-    except (RuntimeError, subprocess.CalledProcessError) as e:
+    except RuntimeError as e:                              # python() says what went wrong
         return {"error": f"the CAD Python could not be made: {e}"}
 
 

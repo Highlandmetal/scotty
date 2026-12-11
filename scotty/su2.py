@@ -63,8 +63,9 @@ def su2_cfd() -> tuple[str | None, str]:
                       "macOS and Windows x86-64): build it from github.com/su2code/SU2, or run this on Highland's computers (where: rented)")
     exe = HOME / VERSION / Path(b[1]).name
     note = f"SU2 {VERSION} ({b[0]}) at {exe}"
-    if not exe.is_file() and os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
-        return None, f"SU2 {VERSION} is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)"
+    from .offline import missing, on
+    if not exe.is_file() and on():
+        return None, missing(f"SU2 {VERSION}")
     if not exe.is_file():
         from .highland import fetch
         url = f"https://github.com/su2code/SU2/releases/download/v{VERSION}/SU2_v{VERSION}_{b[0]}.zip"
@@ -82,7 +83,7 @@ def su2_cfd() -> tuple[str | None, str]:
         exe.chmod(0o755)
         note = f"fetched SU2 {VERSION} ({b[0]}, {exe.stat().st_size / 1e6:.0f} MB) from its GitHub release into {exe}"
     try:
-        r = subprocess.run([str(exe), "--help"], capture_output=True, text=True, timeout=120)
+        r = subprocess.run([str(exe), "--help"], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
         if "SU2" not in r.stdout + r.stderr:
             raise OSError((r.stdout + r.stderr)[-300:])
     except OSError as e:
@@ -100,7 +101,6 @@ def isa(alt_m):
 
 def start(spec: dict) -> dict:
     import numpy as np
-    from .drop_sim import box_tris, read_stl
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
@@ -122,34 +122,13 @@ def start(spec: dict) -> dict:
         f = Path(spec["airflow_run"]) / "result.json"
         if not f.is_file():
             return {"error": f"airflow_run: no finished airflow run at {spec['airflow_run']}"}
-        ref = json.loads(f.read_text())
-    d = json.loads(design.read_text())
-    base = design.parent
-    leave = set(spec.get("leave_out") or [])
-    if bad := leave - {p["id"] for p in d.get("parts", [])}:
-        return {"error": f"leave_out: no part {sorted(bad)}"}
-    parts = [p for p in d.get("parts", []) if (p.get("mesh") or p.get("box")) and p["id"] not in leave]
-    if not parts:
-        return {"error": "no part with a mesh or a box"}
+        ref = json.loads(f.read_bytes())
+    d = json.loads(design.read_bytes())
+    air = cfd.in_air(spec, d, design.parent)
+    if "error" in air:
+        return air
+    shapes, about = air["shapes"], air["about"]
     M, f, u, r = cfd.frame(fwd, up, spec.get("alpha_deg", 0), spec.get("beta_deg", 0))
-    shapes = {}
-    for p in parts:
-        pos = np.array(p.get("pos", (0, 0, 0)), float)
-        if p.get("mesh"):
-            files = [p["mesh"]] if isinstance(p["mesh"], str) else p["mesh"]
-            if miss := [x for x in files if not (base / x).is_file()]:
-                return {"error": f"{p['id']}: no mesh {miss}"}
-            tris = np.concatenate([read_stl(base / x) for x in files]) + pos
-        else:
-            tris = box_tris(pos - np.array(p["box"]) / 2, pos + np.array(p["box"]) / 2)
-        name = "p_" + re.sub(r"\W", "_", str(p["id"]))
-        while name in shapes:
-            name += "_"
-        shapes[name] = (p["id"], tris)
-    allp = np.concatenate([t.reshape(-1, 3) for _, t in shapes.values()])
-    asm = Path(spec.get("assembly_dir") or base / "assembly") / "assembly.json"
-    cg = (json.loads(asm.read_text()).get("cg") or {}).get("at") if asm.is_file() else None
-    about = spec.get("moment_about_mm") or cg or ((allp.min(0) + allp.max(0)) / 2).tolist()
     case_tris = {n: (t - np.array(about, float)) @ M.T / 1000 for n, (_, t) in shapes.items()}   # metres, case axes
     boxes = {n: (t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0)) for n, t in case_tris.items()}
     # a part inside another's closed skin never meets the air: out of the mesh (gmsh wants separate skins)
@@ -171,7 +150,7 @@ def start(spec: dict) -> dict:
                boxes={shapes[n][0]: [a.tolist(), b.tolist()] for n, (a, b) in boxes.items()},
                forward=f.tolist(), up=u.tolist(), right=r.tolist(), airflow=ref,
                moment_about_mm=[round(float(x), 2) for x in about],
-               moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
+               moment_about=air["about_from"],
                iterations=int(spec.get("iterations") or 1000), started=time.time())
     (run / "job.json").write_text(json.dumps(job, indent=1))
     V = mach * isa(job["alt_m"])[3]
@@ -184,11 +163,7 @@ def start(spec: dict) -> dict:
     exe, note = su2_cfd()                                                # fetched here, so a failure shows at once
     if not exe:
         return {"error": note}
-    with open(run / "worker.log", "w") as log:                           # niced: the user's own work comes first
-        pid = subprocess.Popen([sys.executable, "-m", "scotty.su2", str(run)], stdout=log, stderr=subprocess.STDOUT,
-                               start_new_session=True, cwd=Path(__file__).parent.parent,
-                               preexec_fn=(lambda: os.nice(10)) if hasattr(os, "nice") else None).pid
-    (run / "status.json").write_text(json.dumps(dict(stage="starting", pid=pid)))
+    cfd.launch(run, [sys.executable, "-m", "scotty.su2", str(run)], cwd=Path(__file__).parent.parent)
     return {**out, "cores": int(cores), "su2": note}
 
 
@@ -285,7 +260,7 @@ def read(case):
         m2 = s["Momentum_x"] ** 2 + s["Momentum_y"] ** 2 + s.get("Momentum_z", 0) ** 2
         s["Mach"] = math.sqrt(m2 / s["Density"] / (1.4 * 0.4 * (s["Energy"] - 0.5 * m2 / s["Density"])))
     top = max(S, key=lambda s: s["Mach"]) if S else None
-    mesh = json.loads(Path(case, "mesh.json").read_text()) if Path(case, "mesh.json").is_file() else {}
+    mesh = json.loads(Path(case, "mesh.json").read_bytes()) if Path(case, "mesh.json").is_file() else {}
     parts = {k[3:-1]: (mean(k), mean(f"CL({k[3:-1]})")) for k in H[-1] if k.startswith("CD(")}
     return dict(force=[mean("CFx"), mean("CFy"), mean("CFz")], moment=[mean("CMx"), mean("CMy"), mean("CMz")],
                 spread_pct=float(np.ptp(cd) / max(abs(np.mean(cd)), 1e-9) * 100),
@@ -404,17 +379,14 @@ def report(job, fine, rough):
 
 def work(run):
     run = Path(run)
-    job = json.loads((run / "job.json").read_text())
+    job = json.loads((run / "job.json").read_bytes())
     job["run"] = str(run)
     job["cores"] = int(os.environ.get("SCOTTY_CORES") or job["cores"] or cfd.default_cores())
     T, p = isa(job["alt_m"])[:2]
     asked = LEVELS[job["mesh"]]
 
-    def say(stage, **kw):
-        (run / "status.json").write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
-
     try:
-        say("fetching SU2")
+        cfd.say(run, "fetching SU2")
         exe, note = su2_cfd()
         if not exe:
             raise RuntimeError(note)
@@ -424,38 +396,27 @@ def work(run):
             shutil.rmtree(case, ignore_errors=True)
             case.mkdir()
             pre = "coarser mesh, " if tag == "check" else ""
-            say(pre + "meshing (gmsh)", case=str(case))
+            cfd.say(run, pre + "meshing (gmsh)", case=str(case))
             mesh(job, case, n)
             config(case, list(job["parts"]), job["mach"], T, p, job["iterations"])
-            say(pre + "solving (SU2 Euler)", case=str(case))
+            cfd.say(run, pre + "solving (SU2 Euler)", case=str(case))
             solve(exe, case, job["cores"])
             got[tag] = read(case)
         res = report(job, got["asked"], got["check"])
         res["su2"] = note
-        (run / "result.json").write_text(json.dumps(res, indent=1))
-        say("done")
+        from .flight_sim import put
+        put(run / "result.json", json.dumps(res, indent=1))
+        cfd.say(run, "done")
     except Exception as e:                                               # the worker's only reader is status()
-        say("failed", error=str(e)[-2500:])
+        cfd.say(run, "failed", error=str(e)[-2500:])
 
 
 def status(run_dir: str) -> dict:
     run = Path(run_dir)
-    if (run / "result.json").is_file():
-        return json.loads((run / "result.json").read_text())
-    if (run / "rented.json").is_file():
-        return cfd.rented_status(run)
-    if not (run / "status.json").is_file():
-        return {"error": f"no airflow_compressible run at {run}"}
-    st = json.loads((run / "status.json").read_text())
-    if st.get("stage") == "failed":
-        return {"error": st.get("error"), "run_dir": str(run)}
-    try:
-        from .cfd import running
-        running(st["pid"])
-    except (OSError, KeyError):
-        log = (run / "worker.log").read_text(errors="ignore")[-1500:] if (run / "worker.log").is_file() else ""
-        return {"error": f"the run stopped at '{st.get('stage')}' without a result", "log": log, "run_dir": str(run)}
-    job = json.loads((run / "job.json").read_text())
+    said, st = cfd.worker_status(run, "airflow_compressible")
+    if said is not None:
+        return said
+    job = json.loads((run / "job.json").read_bytes())
     out = dict(run_dir=str(run), stage=st.get("stage"), minutes=round((time.time() - job["started"]) / 60, 1))
     if st.get("case") and (H := history(st["case"])):
         out.update(iteration=int(H[-1]["Inner_Iter"]) + 1, of=job["iterations"], cd_now=round(H[-1]["CD"], 5))

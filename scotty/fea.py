@@ -24,7 +24,7 @@ PKGS = ["gmsh==4.15.2", "py-rattler==0.29.0", "numpy"]
 CCX_ENV = Path.home() / ".cache" / "scotty" / "calculix"
 SKINS = Path.home() / ".cache" / "scotty" / "skins"     # each static run's skin, for the viewer
 # The one materials table, with each value's source (read here by path: this file also runs as a script).
-TABLE = json.loads(Path(__file__).with_name("materials.json").read_text())["materials"]
+TABLE = json.loads(Path(__file__).with_name("materials.json").read_bytes())["materials"]
 # E GPa, Poisson's ratio, density kg/m3, yield MPa (tensile strength for the plastics and composites).
 MATERIALS = {k: (m["E_GPa"], m["nu"], m["density"], m["yield_MPa"]) for k, m in TABLE.items()}
 SCREWS = {"M2": (2, 0.4), "M2.5": (2.5, 0.45), "M3": (3, 0.5), "M4": (4, 0.7), "M5": (5, 0.8), "M6": (6, 1.0),
@@ -77,13 +77,9 @@ def run(spec: dict) -> dict:
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches gmsh and CalculiX)"}
-    cmd = [uv, "run", "--no-project", "--quiet"] + [a for p in PKGS for a in ("--with", p)] + ["python", "-I", __file__]
+    from .cfd import uv_python
     skin = surface_file()
-    r = subprocess.run(cmd, input=json.dumps(dict(spec, surface=str(skin))), capture_output=True, text=True, timeout=3600)
-    out = r.stdout.strip().splitlines()
-    if r.returncode or not out or not out[-1].startswith("{"):
-        return {"error": (r.stderr or r.stdout).strip()[-2000:]}
-    res = json.loads(out[-1])
+    res = uv_python(uv, __file__, PKGS, dict(spec, surface=str(skin)), 3600)
     if skin.is_file() and "error" not in res:
         res["surface_file"] = str(skin)                                     # the skin's von Mises and deflection (npz)
     return res
