@@ -1,0 +1,87 @@
+{
+ "case": "flutter_dlm",
+ "rows": [
+  {
+   "quantity": "Theodorsen check: largest relative difference, root strip, k 0.1-0.3",
+   "published": 0.0,
+   "scotty": 0.0252,
+   "error_pct": null
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 4, Mach 0.338, doublet lattice: flutter speed (m/s)",
+   "published": 116.9,
+   "scotty": 123.9,
+   "error_pct": 5.99
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 4, Mach 0.338, doublet lattice: flutter frequency (Hz)",
+   "published": 21.88,
+   "scotty": 21.71,
+   "error_pct": -0.78
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 3, Mach 0.499, doublet lattice: flutter speed (m/s)",
+   "published": 172.5,
+   "scotty": 187.5,
+   "error_pct": 8.72
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 3, Mach 0.499, doublet lattice: flutter frequency (Hz)",
+   "published": 20.39,
+   "scotty": 19.69,
+   "error_pct": -3.43
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 3, Mach 0.678, doublet lattice: flutter speed (m/s)",
+   "published": 231.4,
+   "scotty": 248.9,
+   "error_pct": 7.58
+  },
+  {
+   "quantity": "AGARD 445.6 weakened model 3, Mach 0.678, doublet lattice: flutter frequency (Hz)",
+   "published": 17.98,
+   "scotty": 17.83,
+   "error_pct": -0.87
+  },
+  {
+   "quantity": "AGARD 445.6 solid 2.5 ft model 1, Mach 0.451, doublet lattice: flutter speed (m/s)",
+   "published": 154.8,
+   "scotty": 163.4,
+   "error_pct": 5.58
+  },
+  {
+   "quantity": "AGARD 445.6 solid 2.5 ft model 1, Mach 0.451, doublet lattice: flutter frequency (Hz)",
+   "published": 30.89,
+   "scotty": 26.63,
+   "error_pct": -13.8
+  },
+  {
+   "quantity": "AGARD 445.6 solid 2.5 ft model 2, Mach 0.463, doublet lattice: flutter speed (m/s)",
+   "published": 159.4,
+   "scotty": 176.3,
+   "error_pct": 10.63
+  },
+  {
+   "quantity": "AGARD 445.6 solid 2.5 ft model 2, Mach 0.463, doublet lattice: flutter frequency (Hz)",
+   "published": 30.59,
+   "scotty": 27.44,
+   "error_pct": -10.3
+  },
+  {
+   "quantity": "AGARD 445.6 solid 3.75 ft, Mach 0.496, doublet lattice: flutter speed (m/s)",
+   "published": 173.4,
+   "scotty": 176.8,
+   "error_pct": 1.92
+  },
+  {
+   "quantity": "AGARD 445.6 solid 3.75 ft, Mach 0.496, doublet lattice: flutter frequency (Hz)",
+   "published": 19.99,
+   "scotty": 17.32,
+   "error_pct": -13.36
+  }
+ ],
+ "runtime_s": 40.0,
+ "commit": "46fe194",
+ "machine": "Darwin arm64",
+ "date": "2026-12-11"
+}

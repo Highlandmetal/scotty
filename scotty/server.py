@@ -341,8 +341,8 @@ def flutter_check(design_path: str, flight: dict | None = None, v_max_ms: float 
     {k_flap_Nm_rad, k_pitch_Nm_rad} for a panel on a joint}. A beam clamped at its root, Theodorsen strips with sweep
     (normal to the elastic axis, flight.forward sets which way is aft), the V-g method. aero: lifting_surface (default,
     Yates's modified strip analysis: each strip's lift-curve slope and aerodynamic centre from a vortex lattice on the
-    planform at the flutter point's Mach number, sound_ms, 0 for incompressible; AGARD 445.6 13 % low to 0.5 % high) or strip (2D
-    strips with Prandtl-Glauert: Goland wing 137.3 against the published 137 m/s; 13-22 % low on AGARD 445.6). See
+    planform at the flutter point's Mach number, sound_ms, 0 for incompressible; AGARD 445.6 1-14 % low) or strip (2D
+    strips with Prandtl-Glauert: Goland wing 137.3 against the published 137 m/s; 15-23 % low on AGARD 445.6). See
     docs/validation.md. Flags flutter under top speed
     (safety), under 1.2 x the dive speed (function; dive = 1.4 x v_max_ms unless v_dive_ms) and torsion under 1.5 x
     bending. free: the whole plane free in the air as well (needs the assembly for its mass and inertia): the wings

@@ -34,9 +34,9 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | stress_and_modes | Plate with a hole, Kt on the default mesh | 3.032 (unverified) | 2.96; extrapolated 3.08 ± 16.5 % | **-2.4 %**; extrapolated +1.4 %; the mesh check now reads 7.4 % (was 0.5 %) | verification |
 | stress_and_modes | Lamé cylinder, hoop stress at the bore | 166.67 MPa | 166.69 MPa | +0.01 % | verification |
 | flutter_check (aero strip) | Goland wing, flutter speed | 137 m/s (unverified) | 137.3 m/s | +0.2 % | benchmark (2D strip theory) |
-| flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 113.1 m/s | **-3.2 %** (was -6.6 % before the twist-rate terms, **-18.7 %** before 10 Dec: 2D strips, and a sign slip) | validation |
-| flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 158.2 m/s | **-8.3 %** (was -10.0 %, and **-20.4 %** before 10 Dec) | validation |
-| flutter_check | AGARD 445.6, four more points (Mach 0.45-0.68, solid and weakened, 2.5 and 3.75 ft), new | 155-231 m/s | | **-13.0 to +0.5 %** (was -2.6 to -14.0 %; 2D strips: -13.2 to -21.6 %); frequency **15-24 % low** (was 16-25 %) | validation |
+| flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 111.5 m/s | **-4.6 %** (was -3.2 % with the uncoupled fit, -6.6 % before the twist-rate terms, **-18.7 %** before 10 Dec: 2D strips, and a sign slip) | validation |
+| flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 155.5 m/s | **-9.8 %** (was -8.3 %, -10.0 %, and **-20.4 %** before 10 Dec) | validation |
+| flutter_check | AGARD 445.6, four more points (Mach 0.45-0.68, solid and weakened, 2.5 and 3.75 ft), new | 155-231 m/s | | **-14.3 to -1.4 %**, none above the measured speed now (was -13.0 to +0.5 %; 2D strips: -14.9 to -22.9 %); frequency **16-25 % low** | validation |
 | airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.043 | -0.6 % | validation |
 | airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250; 0.083 with transition | **-47 %**, not mesh-settled; **-82 %** with transition | validation |
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
@@ -107,25 +107,26 @@ Not yet validated, with the reason, is [at the end](#not-yet-validated).
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| Goland wing, clamped, ρ 1.02 kg/m³, `aero: strip`: flutter speed | Goland, J. Appl. Mech. 12, 1945, as re-solved since (e.g. Patil, Hodges & Cesnik): a 2D strip-theory answer | 137 m/s (unverified) | 137.3 m/s, 10.9 Hz | +0.2 % | 21, 61, 181 strips: settled to 0.1 % (the tool uses 61) | 84 s (all cases, busy machine) | `uv run python evals/validation/flutter.py` |
+| Goland wing, clamped, ρ 1.02 kg/m³, `aero: strip`: flutter speed | Goland, J. Appl. Mech. 12, 1945, as re-solved since (e.g. Patil, Hodges & Cesnik): a 2D strip-theory answer | 137 m/s (unverified) | 137.3 m/s, 10.9 Hz | +0.2 % | 21, 61, 181 strips: settled to 0.1 % (the tool uses 61) | 28 s (all cases) | `uv run python evals/validation/flutter.py` |
 | same, the default (lifting surface) | not scored: Goland's 137 is strip theory | | 180.4 m/s | | | | |
-| AGARD 445.6, 2.5 ft weakened model 4 in air, Mach 0.338 | Yates, NASA TM-100492, 1987, tables I and II (its appendix is NASA TN D-1616, 1963). Confirmed from the NTRS scan | 116.9 m/s, 21.9 Hz | 113.1 m/s, 18.7 Hz | -3.2 %, -14.6 % (2D strips: 97.3 m/s, -16.7 %) | 61 strips; the lattice 40 spanwise x 8 chordwise | | |
-| AGARD 445.6, weakened model 3, Mach 0.499 | same | 172.5 m/s, 20.4 Hz | 158.2 m/s, 16.1 Hz | **-8.3 %**, **-21.2 %** (2D strips: -18.2 %) | same | | |
-| same model, Mach 0.678 (new) | same | 231.4 m/s, 18.0 Hz | 201.2 m/s, 14.7 Hz | **-13.0 %**, -18.3 % (2D strips: -21.6 %) | | | |
-| solid 2.5 ft model 1, Mach 0.451 (new) | same | 154.8 m/s, 30.9 Hz | 149.3 m/s, 24.0 Hz | -3.5 %, **-22.3 %** (2D strips: -17.4 %) | | | |
-| solid 2.5 ft model 2, Mach 0.463 (new) | same | 159.4 m/s, 30.6 Hz | 160.1 m/s, 24.5 Hz | +0.5 %, -19.9 % (2D strips: -13.2 %) | | | |
-| solid 3.75 ft model, Mach 0.496 (new) | same; the panels are geometrically similar | 173.4 m/s, 20.0 Hz | 158.7 m/s, 15.2 Hz | **-8.5 %**, **-24.2 %** (2D strips: -20.3 %) | | | |
+| AGARD 445.6, 2.5 ft weakened model 4 in air, Mach 0.338 | Yates, NASA TM-100492, 1987, tables I and II (its appendix is NASA TN D-1616, 1963). Confirmed from the NTRS scan | 116.9 m/s, 21.9 Hz | 111.5 m/s, 18.5 Hz | -4.6 %, -15.5 % (2D strips: 95.8 m/s, -18.0 %) | 61 strips; the lattice 40 spanwise x 8 chordwise | | |
+| AGARD 445.6, weakened model 3, Mach 0.499 | same | 172.5 m/s, 20.4 Hz | 155.5 m/s, 15.9 Hz | **-9.8 %**, **-22.1 %** (2D strips: -19.7 %) | same | | |
+| same model, Mach 0.678 (new) | same | 231.4 m/s, 18.0 Hz | 198.2 m/s, 14.6 Hz | **-14.3 %**, -19.0 % (2D strips: -22.9 %) | | | |
+| solid 2.5 ft model 1, Mach 0.451 (new) | same | 154.8 m/s, 30.9 Hz | 146.8 m/s, 23.7 Hz | -5.2 %, **-23.2 %** (2D strips: -18.9 %) | | | |
+| solid 2.5 ft model 2, Mach 0.463 (new) | same | 159.4 m/s, 30.6 Hz | 157.2 m/s, 24.2 Hz | -1.4 % (was +0.5 %), -20.9 % (2D strips: -14.9 %) | | | |
+| solid 3.75 ft model, Mach 0.496 (new) | same; the panels are geometrically similar | 173.4 m/s, 20.0 Hz | 155.9 m/s, 15.0 Hz | **-10.1 %**, **-25.1 %** (2D strips: -21.8 %) | | | |
 
 Every point table II has in air under Mach 0.7 with a measured frequency; the 1.25 ft model did not flutter and the
 rest are transonic (Mach 0.83-1.14), where strip methods miss the dip.
 
 AGARD 445.6 inputs, all from the report: panel span 2.5 ft, root chord 1.833 ft, tip 1.208 ft, 45° quarter-chord
-sweep (figure 1); panel mass and the measured first bending (f_h1) and uncoupled torsion (f_α) frequencies of each
-model (table I); Mach, density and measured flutter speed (table II). The elastic axis at 50 % chord is where figure
+sweep (figure 1); panel mass and the measured first bending and first torsion natural frequencies (f_h,1 and f_t,1,
+coupled modes) of each model (table I); Mach, density and measured flutter speed (table II). The elastic axis at 50 % chord is where figure
 1's 43.15° elastic-axis sweep puts it. The centre of mass (44.7 % chord) and radius of gyration (0.228 chord) are the
 NACA 65A004 section's own, from its ordinates (TM-100492 table I), as the models were homogeneous laminated mahogany.
-With EI and GJ fitted to f_h1 and f_α, the model's second bending and torsion land at 50.9 and 93.6 Hz against the
-measured 50.7 and 98.5 Hz (table I), so the structure is not where the error is.
+With EI and GJ fitted to f_h,1 and f_t,1, weakened model 3's beam has its second bending and torsion at 50.9 and
+93.7 Hz against the measured 50.7 and 98.5 Hz (table I). The solid models' beams are further off: their second bending
+reads 11-12 % high (76.8, 74.5, 45.5 Hz against 67.3, 69.3, 40.9), their second torsion within 1-2 %.
 
 ### What changed on 10 Dec 2026 (overnight), and why
 
@@ -153,8 +154,6 @@ measured 50.7 and 98.5 Hz (table I), so the structure is not where the error is.
    -16.4 / -21.9 %: more conservative, and no spurious roots. The free-plane form now agrees with V-g within 1 % on the
    Goland wing (lifting surface: 178.8 against 180.4 m/s).
 
-### Where it is still off and why
-
 ### Round 2 (10 Dec 2026, night): the frequency, three candidates tried one at a time
 
 Each was run on all six AGARD 445.6 points, the Goland wing (strip) held at +0.2 %. Mean |error| over the six:
@@ -173,14 +172,52 @@ pumping-moment arm (round 1: -4.8 / -17.2 % on the first two points), which drov
 thing to try is a true unsteady lifting surface (a doublet lattice) at the flutter k, rather than the steady lattice's
 c_lα,n put into Theodorsen's strips.
 
+### Round 3 (11 Dec 2026): the frequencies the beam is fitted to, and a doublet lattice
+
+1. **The fit now matches the coupled modes (kept).** `f_bend_Hz` and `f_tors_Hz` come from a tap test or
+   stress_and_modes, which give a wing's natural (coupled) modes. The tool fitted EI and GJ to the beam's *uncoupled*
+   bending and torsion, so its coupled torsion mode came out 2-2.4 % above the frequency given (AGARD 445.6's centre of
+   mass sits 5 % chord ahead of the axis). It now fits the first mostly-bending and first mostly-twisting coupled modes
+   (by kinetic energy) to them, and reports those. The case now gives each model's measured first torsion natural
+   frequency f_t,1 (table I; TM-100492 p. 3 asks that the measured modal frequencies be used), where it gave f_α, the
+   report's own uncoupled torsion, 0.03-0.3 % lower. Every AGARD speed moved down 1.5-2 %: mean |error| 6.2 to 7.6 %,
+   the frequency's 20.1 to 21.0 %, and the one point above the measured speed (solid model 2, +0.5 %) is now -1.4 %.
+   This is a correctness fix, not a gain in agreement: the old fit's 2 % stiffer torsion had been helping. The fit no
+   longer runs a V-g sweep per step, so the case runs in 28 s, not 84 s. Goland (EI and GJ given) is unchanged.
+2. **A doublet lattice under the same beam (tried, not adopted).** Albano & Rodden's doublet lattice (AIAA J. 7(2),
+   1969; planar, the parabolic numerator, Laschka's series for the kernel's I1 integral as in Rodden, Taylor & McIntosh,
+   J. Aircraft 35(5), 1998), the root on a mirror plane, the beam's bending and twist carried onto the boxes. Checked
+   against Theodorsen on a wing of semispan 200 chords (its root strip within 2.5 % of Theodorsen in lift and moment at k 0.1-0.3, 0.3 % steady) and settled to
+   0.1 % in boxes (20 x 6 to 45 x 12), k samples and modes. `evals/validation/flutter_dlm.py` (40 s):
+
+   | Point | Speed (modified strip / doublet lattice) | Frequency (modified strip / doublet lattice) |
+   |---|---|---|
+   | weakened 4, M 0.338 | -4.6 / +6.0 % | -15.5 / -0.8 % |
+   | weakened 3, M 0.499 | -9.8 / +8.7 % | -22.1 / -3.4 % |
+   | weakened 3, M 0.678 | -14.3 / +7.6 % | -19.0 / -0.9 % |
+   | solid 1, M 0.451 | -5.2 / +5.6 % | -23.2 / -13.8 % |
+   | solid 2, M 0.463 | -1.4 / +10.6 % | -20.9 / -10.3 % |
+   | solid 3.75 ft, M 0.496 | -10.1 / +1.9 % | -25.1 / -13.4 % |
+   | mean \|error\| | 7.6 / 6.7 % | 21.0 / 7.1 % |
+
+   What it says: **the frequency error was the strips'**. Under a real unsteady lifting surface the weakened wings'
+   flutter frequency is within 1-3.4 %; the solid wings' stays 10-14 % low, and those are the beams whose second
+   bending reads 11-12 % high (above), so that remainder is the beam's. But the speed then reads **2-11 % high**, on the
+   unsafe side, so part of the modified strip analysis's agreement is its low lift cancelling the beam's error (a
+   plate's modes have chordwise bending and a root the beam lacks). Not adopted: a flutter speed that reads high is
+   the wrong way to be wrong, and the strips' band is measured. With the FE mode shapes TM-100492 tabulates (tables 3
+   and 4) in place of the beam, the doublet lattice would test the aerodynamics alone; not done (the tables are a scan).
+
 ### Where it is still off and why
 
-- **The flutter frequency reads 15-24 % low** (2D strips: 3-8 % low on the first two points). The coalescence moves
-  toward bending as the circulatory coupling falls. Tried and dropped on 10 Dec (round 2): the compressible C(k) and
-  the 3D apparent mass (above). The structure is not the cause: the fitted beam's second bending and torsion (50.9,
-  93.6 Hz) match the measured 50.7 and 98.5 Hz.
-- **Speed 13 % low to 0.5 % high**, on one wing family (six points, three sizes, Mach 0.34-0.68). No measured unswept
-  case; no structural damping credited (Yates suggests 0.02, which would raise the speed slightly).
+- **The flutter frequency reads 16-25 % low** with the default modified strip analysis. Round 3 shows why: the strips'
+  steady lift slopes in Theodorsen's 2D unsteady terms. A doublet lattice brings it within 1-14 % but reads the speed
+  2-11 % high with the tool's beam (above), so it is not the default. Read the flutter frequency as a lower bound.
+- **Speed 1-14 % low** (mean 7.6 %), on one wing family (six points, three sizes, Mach 0.34-0.68), every point on the
+  safe side. No measured unswept case; no structural damping credited (TM-100492 p. 3 suggests 0.02, which would raise
+  the speed slightly).
+- The beam is the limit now: a plate wing's chordwise bending and its swept root are not in it. On the solid AGARD
+  models its second bending reads 11-12 % high from the same first two frequencies.
 - Past normal Mach 0.7 neither form has the transonic dip: read the speed high there.
 
 ## airflow (OpenFOAM RANS, k-ω SST, snappyHexMesh)

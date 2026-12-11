@@ -13,8 +13,8 @@ on a joint.
 Strips normal to the elastic axis at V cos(sweep), the bending slope's angle of attack included (Barmby, Cunningham &
 Garrick, NACA Rep. 1014). By default Yates's modified strip analysis (J. Aircraft 3(1), 1966): each strip's lift-curve
 slope and aerodynamic centre from a steady vortex lattice on the panel's planform at the flutter point's Mach number, so
-the tip carries the little lift a finite wing's tip does (AGARD 445.6's six subsonic points 13 % low to 0.5 % high, 2D
-strips 13-22 % low); the bending slope's and the twist rate's terms on swept strips as Yates's eqs. 5b-7 (RM L57L10);
+the tip carries the little lift a finite wing's tip does (AGARD 445.6's six subsonic points 1-14 % low, 2D strips 15-23 %
+low); the bending slope's and the twist rate's terms on swept strips as Yates's eqs. 5b-7 (RM L57L10);
 aero "strip" gives 2D strips with Prandtl-Glauert (Goland's own method). No structural damping. Each V-g root is
 followed over k and its g = 0 crossing read between samples.
 
@@ -195,13 +195,14 @@ def vg(M, Kinv, nb, sh, b, a, sw, w, bref, rho, mach, aero=None):
     return best
 
 
-def flutter(s, b, a, m, s_a, i_a, ei, gj, rho, nb=6, nt=6, k_flap=None, k_pitch=None, sw=0.0, sound=None, aero=None):
+def flutter(s, b, a, m, s_a, i_a, ei, gj, rho, nb=6, nt=6, k_flap=None, k_pitch=None, sw=0.0, sound=None, aero=None, modes_only=False):
     """V-g flutter of a cantilever. Arrays along the elastic axis from the root (s from 0): semichord b, elastic axis a
     (semichords aft of mid-chord), mass m per length, static moment s_a (m times the centre of mass's distance aft of
     the elastic axis), inertia i_a about the elastic axis, EI, GJ, sine of the axis's sweep (+ back). Given k_flap and k_pitch (N
     m/rad) the root turns on them; given the speed of sound (m/s), the Mach number at the flutter speed is matched; aero(mach)
     gives each strip's lift-curve slope / 2 pi and aerodynamic centre (strips()'s, the modified strip analysis), else 2D strips.
-    Returns the flutter speed (m/s, inf if none), its frequency and the first bending and torsion frequencies (Hz)."""
+    Returns the flutter speed (m/s, inf if none; not sought if modes_only), its frequency and the first bending and torsion
+    frequencies (Hz)."""
     import numpy as np
     L = s[-1]
     w = weights(s)
@@ -219,8 +220,15 @@ def flutter(s, b, a, m, s_a, i_a, ei, gj, rho, nb=6, nt=6, k_flap=None, k_pitch=
         K[0, 0] += k_flap / L ** 2                       # the flap mode's slope at the root is 1/L
     if k_pitch is not None:
         K[nb, nb] += k_pitch
-    f_bend = math.sqrt(min(np.linalg.eigvals(np.linalg.solve(M[:nb, :nb], K[:nb, :nb])).real)) / (2 * math.pi)
-    f_tors = math.sqrt(min(np.linalg.eigvals(np.linalg.solve(M[nb:, nb:], K[nb:, nb:])).real)) / (2 * math.pi)
+    # the coupled modes, as a tap test or stress_and_modes sees them: the first mostly bending and the first mostly
+    # twisting by kinetic energy (fitting the uncoupled ones read the torsion 2-2.4 % high on AGARD 445.6)
+    lam, vec = np.linalg.eig(np.linalg.solve(M, K))
+    order = np.argsort(lam.real)
+    lam, vec = lam.real[order], vec.real[:, order]
+    bend = np.einsum("im,ij,jm->m", vec[:nb], M[:nb, :nb], vec[:nb]) / np.einsum("im,ij,jm->m", vec, M, vec)
+    f_bend, f_tors = (math.sqrt(lam[np.argmax(sel)]) / (2 * math.pi) for sel in (bend > 0.5, bend <= 0.5))
+    if modes_only:
+        return math.inf, 0.0, f_bend, f_tors
     Kinv = np.linalg.inv(K)
     bref = b[int(0.75 * (len(b) - 1))]
     sw = np.broadcast_to(np.asarray(sw, float), b.shape)
@@ -284,10 +292,12 @@ def surface(sec, st, rho, aft=(-1.0, 0.0, 0.0), sound=None, lifting=True):
     kf, kp = root.get("k_flap_Nm_rad"), root.get("k_pitch_Nm_rad")
     args = lambda: (g["s"], g["b"], g["a"], g["m"], g["s_a"], g["i_a"], g["ei"], g["gj"], rho)
     fitted = []
-    for _ in range(3):                                     # the joint springs make the fit not quite square: settle it
+    for _ in range(12):                                    # coupling and the joint springs make the fit not quite square: settle it
         if not ("f_bend_Hz" in st and "EI_Nm2" not in st or "f_tors_Hz" in st and "GJ_Nm2" not in st):
             break
-        _, _, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp, sw=g["sw"])
+        _, _, fb, ft = flutter(*args(), k_flap=kf, k_pitch=kp, sw=g["sw"], modes_only=True)
+        if abs(fb / st.get("f_bend_Hz", fb) - 1) < 1e-4 and abs(ft / st.get("f_tors_Hz", ft) - 1) < 1e-4:
+            break
         if "f_bend_Hz" in st and "EI_Nm2" not in st:
             g["ei"] = g["ei"] * (st["f_bend_Hz"] / fb) ** 2
             fitted.append("EI")
@@ -518,8 +528,8 @@ def run(spec: dict) -> dict:
              + (f"compressible at the flutter point's Mach number (sound {sound} m/s): past normal Mach 0.7 it misses the transonic "
                 "dip, read it high; " if sound else "incompressible; ")
              + "no structural damping credited.",
-             "est: against the AGARD 445.6 wing's six measured flutter points (Mach 0.34-0.68) the speed read 13 % low to 0.5 % high "
-             "and the frequency 15-24 % low" + (" (2D strips: speed 13-22 % low)" if lifting else "") + "; a tap test's frequencies, the "
+             "est: against the AGARD 445.6 wing's six measured flutter points (Mach 0.34-0.68) the speed read 1-14 % low "
+             "and the frequency 16-25 % low" + (" (2D strips: speed 15-23 % low)" if lifting else "") + "; a tap test's frequencies, the "
              "elastic axis and the centre of mass move it more than that. Clear the dive speed by 20 % (14 CFR 23.629) and "
              "flight-test with care.",
              "Each surface clamped at its root (or on root's springs); free: true adds the whole plane free in the air."]

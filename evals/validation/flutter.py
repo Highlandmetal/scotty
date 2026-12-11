@@ -9,7 +9,7 @@
    the solid 3.75 ft model; all the panels geometrically similar). The 2.5 ft panel:
    panel span 0.762 m, root chord 0.559 m, tip 0.368 m, 45 deg quarter-chord sweep, NACA 65A004 streamwise. Elastic axis
    at 50 % chord (its 43.15 deg sweep in figure 1 puts it there); the centre of mass and radius of gyration are the
-   65A004 section's own (the models were homogeneous laminated mahogany). Mass and uncoupled frequencies from table I,
+   65A004 section's own (the models were homogeneous laminated mahogany). Mass and the measured first bending and torsion natural frequencies (f_h1, f_t1) from table I,
    the flutter points (Mach, density, speed, frequency) from table II. x is forward (the tool's default), so the tip's leading edge sits
    at -x: swept back. The tool's strips are normal to the elastic axis with the sweep terms, at the tunnel's speed of
    sound (V / Mach): by default Yates's modified strip analysis (the lift-curve slope and aerodynamic centre of each
@@ -39,14 +39,16 @@ GOLAND = dict(name="goland", sections=[[0, 0, 0, C, 0], [0, L, 0, C, 0]],
 X = [0, .005, .0075, .0125, .025, .05, .075, .1, .15, .2, .25, .3, .35, .4, .45, .5, .55, .6, .65, .7, .75, .8, .85, .9, .95, 1]
 Z = [0, .00304, .00368, .00469, .00647, .00875, .01059, .01213, .01459, .01645, .01788, .01892, .01962, .01997, .01996,
      .01954, .01868, .01743, .01586, .01402, .01195, .00967, .00729, .00490, .00250, .00009]
-# table I and II: model, mass slugs, f_h1, f_alpha (uncoupled torsion) Hz; Mach, rho slugs/ft3, V ft/s, omega rad/s
+# table I and II: model, mass slugs, f_h1 and f_t1 (the measured first bending and torsion natural modes, coupled, as
+# the tool fits them; table I's f_alpha is the report's uncoupled torsion, 0.03-0.3 % lower) Hz; Mach, rho slugs/ft3,
+# V ft/s, omega rad/s
 # every point measured in air under Mach 0.7 with a flutter frequency (the 1.25 ft model did not flutter); span ft
-AGARD = [dict(model="weakened model 4", span=2.5, mass=0.12143, f_h=9.80, f_a=39.07, mach=0.338, rho=0.00221, v=383.4, w=137.5),
-         dict(model="weakened model 3", span=2.5, mass=0.12764, f_h=9.60, f_a=38.09, mach=0.499, rho=0.000830, v=565.8, w=128.1),
-         dict(model="weakened model 3", span=2.5, mass=0.12764, f_h=9.60, f_a=38.09, mach=0.678, rho=0.000404, v=759.1, w=113.0),
-         dict(model="solid 2.5 ft model 1", span=2.5, mass=0.14347, f_h=14.60, f_a=47.54, mach=0.451, rho=0.00216, v=507.8, w=194.1),
-         dict(model="solid 2.5 ft model 2", span=2.5, mass=0.14658, f_h=14.10, f_a=50.68, mach=0.463, rho=0.00209, v=522.9, w=192.2),
-         dict(model="solid 3.75 ft", span=3.75, mass=0.51304, f_h=8.60, f_a=32.29, mach=0.496, rho=0.00194, v=569.0, w=125.6)]
+AGARD = [dict(model="weakened model 4", span=2.5, mass=0.12143, f_h=9.80, f_t=39.20, mach=0.338, rho=0.00221, v=383.4, w=137.5),
+         dict(model="weakened model 3", span=2.5, mass=0.12764, f_h=9.60, f_t=38.10, mach=0.499, rho=0.000830, v=565.8, w=128.1),
+         dict(model="weakened model 3", span=2.5, mass=0.12764, f_h=9.60, f_t=38.10, mach=0.678, rho=0.000404, v=759.1, w=113.0),
+         dict(model="solid 2.5 ft model 1", span=2.5, mass=0.14347, f_h=14.60, f_t=47.70, mach=0.451, rho=0.00216, v=507.8, w=194.1),
+         dict(model="solid 2.5 ft model 2", span=2.5, mass=0.14658, f_h=14.10, f_t=50.70, mach=0.463, rho=0.00209, v=522.9, w=192.2),
+         dict(model="solid 3.75 ft", span=3.75, mass=0.51304, f_h=8.60, f_t=32.30, mach=0.496, rho=0.00194, v=569.0, w=125.6)]
 
 
 def trap(y, x):
@@ -87,7 +89,7 @@ def main():
         cr, ct, span = 1.833 * k * FT * 1000, 1.208 * k * FT * 1000, c["span"] * FT * 1000
         le_tip = span * math.tan(math.radians(45)) + 0.25 * (cr - ct)
         surf = dict(name="agard", sections=[[0, 0, 0, cr, 0], [-le_tip, span, 0, ct, 0]],
-                    structure=dict(f_bend_Hz=c["f_h"], f_tors_Hz=c["f_a"], mass_kg=c["mass"] * SLUG, ea_frac=0.50,
+                    structure=dict(f_bend_Hz=c["f_h"], f_tors_Hz=c["f_t"], mass_kg=c["mass"] * SLUG, ea_frac=0.50,
                                    cg_frac=round(cg, 4), r_cg_frac=round(rg, 4)))
         r = run(tmp, surf, c["rho"] * SLUG_FT3, c["v"] * FT / c["mach"])
         r2 = run(tmp, surf, c["rho"] * SLUG_FT3, c["v"] * FT / c["mach"], aero="strip")

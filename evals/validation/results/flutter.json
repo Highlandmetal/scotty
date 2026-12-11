@@ -16,121 +16,121 @@
   {
    "quantity": "AGARD 445.6 weakened model 4, Mach 0.338: flutter speed (m/s)",
    "published": 116.9,
-   "scotty": 113.1,
-   "error_pct": -3.22
+   "scotty": 111.5,
+   "error_pct": -4.59
   },
   {
    "quantity": "AGARD 445.6 weakened model 4, Mach 0.338: flutter frequency (Hz)",
    "published": 21.88,
-   "scotty": 18.69,
-   "error_pct": -14.59
+   "scotty": 18.48,
+   "error_pct": -15.55
   },
   {
    "quantity": "AGARD 445.6 weakened model 4, Mach 0.338, 2D strips: flutter speed (m/s)",
    "published": 116.9,
-   "scotty": 97.3,
-   "error_pct": -16.74
+   "scotty": 95.8,
+   "error_pct": -18.02
   },
   {
    "quantity": "AGARD 445.6 weakened model 3, Mach 0.499: flutter speed (m/s)",
    "published": 172.5,
-   "scotty": 158.2,
-   "error_pct": -8.27
+   "scotty": 155.5,
+   "error_pct": -9.83
   },
   {
    "quantity": "AGARD 445.6 weakened model 3, Mach 0.499: flutter frequency (Hz)",
    "published": 20.39,
-   "scotty": 16.06,
-   "error_pct": -21.23
+   "scotty": 15.89,
+   "error_pct": -22.06
   },
   {
    "quantity": "AGARD 445.6 weakened model 3, Mach 0.499, 2D strips: flutter speed (m/s)",
    "published": 172.5,
-   "scotty": 141.0,
-   "error_pct": -18.24
+   "scotty": 138.5,
+   "error_pct": -19.69
   },
   {
    "quantity": "AGARD 445.6 weakened model 3, Mach 0.678: flutter speed (m/s)",
    "published": 231.4,
-   "scotty": 201.2,
-   "error_pct": -13.04
+   "scotty": 198.2,
+   "error_pct": -14.34
   },
   {
    "quantity": "AGARD 445.6 weakened model 3, Mach 0.678: flutter frequency (Hz)",
    "published": 17.98,
-   "scotty": 14.69,
-   "error_pct": -18.32
+   "scotty": 14.57,
+   "error_pct": -18.99
   },
   {
    "quantity": "AGARD 445.6 weakened model 3, Mach 0.678, 2D strips: flutter speed (m/s)",
    "published": 231.4,
-   "scotty": 181.3,
-   "error_pct": -21.64
+   "scotty": 178.3,
+   "error_pct": -22.94
   },
   {
    "quantity": "AGARD 445.6 solid 2.5 ft model 1, Mach 0.451: flutter speed (m/s)",
    "published": 154.8,
-   "scotty": 149.3,
-   "error_pct": -3.54
+   "scotty": 146.8,
+   "error_pct": -5.15
   },
   {
    "quantity": "AGARD 445.6 solid 2.5 ft model 1, Mach 0.451: flutter frequency (Hz)",
    "published": 30.89,
-   "scotty": 24.01,
-   "error_pct": -22.28
+   "scotty": 23.74,
+   "error_pct": -23.15
   },
   {
    "quantity": "AGARD 445.6 solid 2.5 ft model 1, Mach 0.451, 2D strips: flutter speed (m/s)",
    "published": 154.8,
-   "scotty": 127.9,
-   "error_pct": -17.37
+   "scotty": 125.6,
+   "error_pct": -18.85
   },
   {
    "quantity": "AGARD 445.6 solid 2.5 ft model 2, Mach 0.463: flutter speed (m/s)",
    "published": 159.4,
-   "scotty": 160.1,
-   "error_pct": 0.45
+   "scotty": 157.2,
+   "error_pct": -1.37
   },
   {
    "quantity": "AGARD 445.6 solid 2.5 ft model 2, Mach 0.463: flutter frequency (Hz)",
    "published": 30.59,
-   "scotty": 24.5,
-   "error_pct": -19.91
+   "scotty": 24.19,
+   "error_pct": -20.92
   },
   {
    "quantity": "AGARD 445.6 solid 2.5 ft model 2, Mach 0.463, 2D strips: flutter speed (m/s)",
    "published": 159.4,
-   "scotty": 138.4,
-   "error_pct": -13.16
+   "scotty": 135.7,
+   "error_pct": -14.86
   },
   {
    "quantity": "AGARD 445.6 solid 3.75 ft, Mach 0.496: flutter speed (m/s)",
    "published": 173.4,
-   "scotty": 158.7,
-   "error_pct": -8.49
+   "scotty": 155.9,
+   "error_pct": -10.11
   },
   {
    "quantity": "AGARD 445.6 solid 3.75 ft, Mach 0.496: flutter frequency (Hz)",
    "published": 19.99,
-   "scotty": 15.16,
-   "error_pct": -24.16
+   "scotty": 14.97,
+   "error_pct": -25.11
   },
   {
    "quantity": "AGARD 445.6 solid 3.75 ft, Mach 0.496, 2D strips: flutter speed (m/s)",
    "published": 173.4,
-   "scotty": 138.2,
-   "error_pct": -20.31
+   "scotty": 135.6,
+   "error_pct": -21.81
   }
  ],
- "runtime_s": 63.5,
- "commit": "fa68129",
+ "runtime_s": 28.1,
+ "commit": "46fe194",
  "machine": "Darwin arm64",
- "date": "2026-12-10",
+ "date": "2026-12-11",
  "goland": {
   "flutter_ms": 137.3,
   "flutter_Hz": 10.85,
-  "bend_Hz": 7.88,
-  "torsion_Hz": 12.99,
+  "bend_Hz": 7.65,
+  "torsion_Hz": 14.18,
   "span_m": 6.096,
   "mass_kg": 217.688,
   "sweep_deg": 0.0,
@@ -163,15 +163,15 @@
    "measured_ms": 116.9,
    "measured_hz": 21.88,
    "scotty": {
-    "flutter_ms": 113.1,
-    "flutter_Hz": 18.69,
+    "flutter_ms": 111.5,
+    "flutter_Hz": 18.48,
     "bend_Hz": 9.8,
-    "torsion_Hz": 39.07,
+    "torsion_Hz": 39.2,
     "span_m": 1.044,
     "mass_kg": 1.772,
     "sweep_deg": 43.2,
-    "EI_root_Nm2": 676.5309,
-    "GJ_root_Nm2": 310.9938,
+    "EI_root_Nm2": 678.7033,
+    "GJ_root_Nm2": 300.561,
     "fitted_to_frequencies": [
      "EI",
      "GJ"
@@ -185,15 +185,15 @@
    "measured_ms": 172.5,
    "measured_hz": 20.39,
    "scotty": {
-    "flutter_ms": 158.2,
-    "flutter_Hz": 16.06,
+    "flutter_ms": 155.5,
+    "flutter_Hz": 15.89,
     "bend_Hz": 9.6,
-    "torsion_Hz": 38.09,
+    "torsion_Hz": 38.1,
     "span_m": 1.044,
     "mass_kg": 1.863,
     "sweep_deg": 43.2,
-    "EI_root_Nm2": 682.3996,
-    "GJ_root_Nm2": 310.7046,
+    "EI_root_Nm2": 684.6287,
+    "GJ_root_Nm2": 298.3441,
     "fitted_to_frequencies": [
      "EI",
      "GJ"
@@ -207,15 +207,15 @@
    "measured_ms": 231.4,
    "measured_hz": 17.98,
    "scotty": {
-    "flutter_ms": 201.2,
-    "flutter_Hz": 14.69,
+    "flutter_ms": 198.2,
+    "flutter_Hz": 14.57,
     "bend_Hz": 9.6,
-    "torsion_Hz": 38.09,
+    "torsion_Hz": 38.1,
     "span_m": 1.044,
     "mass_kg": 1.863,
     "sweep_deg": 43.2,
-    "EI_root_Nm2": 682.3996,
-    "GJ_root_Nm2": 310.7046,
+    "EI_root_Nm2": 684.6287,
+    "GJ_root_Nm2": 298.3441,
     "fitted_to_frequencies": [
      "EI",
      "GJ"
@@ -229,15 +229,15 @@
    "measured_ms": 154.8,
    "measured_hz": 30.89,
    "scotty": {
-    "flutter_ms": 149.3,
-    "flutter_Hz": 24.01,
+    "flutter_ms": 146.8,
+    "flutter_Hz": 23.74,
     "bend_Hz": 14.6,
-    "torsion_Hz": 47.54,
+    "torsion_Hz": 47.7,
     "span_m": 1.044,
     "mass_kg": 2.094,
     "sweep_deg": 43.2,
-    "EI_root_Nm2": 1774.0928,
-    "GJ_root_Nm2": 544.0244,
+    "EI_root_Nm2": 1782.9924,
+    "GJ_root_Nm2": 522.5089,
     "fitted_to_frequencies": [
      "EI",
      "GJ"
@@ -251,15 +251,15 @@
    "measured_ms": 159.4,
    "measured_hz": 30.59,
    "scotty": {
-    "flutter_ms": 160.1,
-    "flutter_Hz": 24.5,
+    "flutter_ms": 157.2,
+    "flutter_Hz": 24.19,
     "bend_Hz": 14.1,
-    "torsion_Hz": 50.68,
+    "torsion_Hz": 50.7,
     "span_m": 1.044,
     "mass_kg": 2.139,
     "sweep_deg": 43.2,
-    "EI_root_Nm2": 1690.5283,
-    "GJ_root_Nm2": 631.665,
+    "EI_root_Nm2": 1697.3834,
+    "GJ_root_Nm2": 604.5889,
     "fitted_to_frequencies": [
      "EI",
      "GJ"
@@ -273,15 +273,15 @@
    "measured_ms": 173.4,
    "measured_hz": 19.99,
    "scotty": {
-    "flutter_ms": 158.7,
-    "flutter_Hz": 15.16,
+    "flutter_ms": 155.9,
+    "flutter_Hz": 14.97,
     "bend_Hz": 8.6,
-    "torsion_Hz": 32.29,
+    "torsion_Hz": 32.3,
     "span_m": 1.567,
     "mass_kg": 7.487,
     "sweep_deg": 43.2,
-    "EI_root_Nm2": 7429.0182,
-    "GJ_root_Nm2": 3029.0051,
+    "EI_root_Nm2": 7456.3941,
+    "GJ_root_Nm2": 2902.6158,
     "fitted_to_frequencies": [
      "EI",
      "GJ"
