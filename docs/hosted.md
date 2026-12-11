@@ -36,6 +36,10 @@ accounts can't connect.
 | `rented_sim_stop` | sims:run | Stops a run on Highland's computers. |
 | `search_papers`, `find_open_pdf`, `read_paper` | (any) | Search and read papers. Links and ids only, never a file path. |
 | `show_model` | quotes:price or sims:run | Shows an uploaded STEP, IGES or STL file in 3D in the chat. |
+| `request_feature` | (any) | Sends Highland what you'd like Scotty to do, in your words, when you say yes. |
+
+Hosted Scotty runs on Highland's server, which counts each tool call by its name under your account (never what you
+asked or a file), to see what Scotty is used for.
 
 A run on Highland's computers goes ahead only when your [dashboard](https://highlandmetal.ca/dashboard#sims) sets
 that kind to **Highland's computers**. If it's set to **Ask me**, you must say yes when Scotty asks you directly. The model can't say yes for

@@ -1159,7 +1159,7 @@ def report(record: str, title: str = "", summary: str = "", conclusions: str = "
     left blank, the last ones given are kept. pictures: PNG paths (default: the PNGs in the run's folder, six at most).
     model: the model's name when the record's file doesn't say it. issue: true also writes the next revision (Rev A,
     B, ...), a file that is never written again. Written to reports/ in the record's folder, with an index.html of
-    every report there. Works offline and sends nothing; the user prints the file from a browser for a PDF. Needs Node."""
+    every report there. Works offline and sends none of it; the user prints the file from a browser for a PDF. Needs Node."""
     from . import reports
     return reports.make(record, title, summary, conclusions, notes, pictures, issue, model)
 

@@ -35,6 +35,7 @@ With the switch on:
 - uv, npm and Julia run in their own offline modes.
 - A tool whose solver was not fetched answers with what is missing and how to fetch it.
 - Tools that need Highland or the internet (prices, quotes, shop finder, paper search) answer with an error.
+- The tool counts a signed-in Scotty sends Highland (the README's Your data) stop: offline, nothing is counted or sent.
 
 What the switch does not do: the solvers Scotty starts as separate programs (gmsh, CalculiX, SU2, OpenFOAM, Blender,
 Julia...) are not watched by it. They make no network calls in normal use, but only a closed network guarantees it.
@@ -80,6 +81,6 @@ An airflow report shows the same numbers, by the same names, as one run on Highl
 Document settings and saves it as that file, logo included, so both places draw the same report. It only reads, and
 it leaves a brand file you already have alone unless you say replace.
 
-`save_report_to_highland` is separate and is the only part that sends anything about a run: it sends one report's numbers,
+`save_report_to_highland` is separate and is the only part that sends what a run found: it sends one report's numbers,
 findings, settings, hashes and pictures (never the CAD, a path or the record) to your Documents at highlandmetal.ca,
 when you say so. Offline it refuses.

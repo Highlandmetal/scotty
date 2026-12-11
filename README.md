@@ -317,7 +317,7 @@ uv run python -m scotty.checks design.json
   your temp folder so reading another section of it doesn't fetch it again.
 - The tools read the design file you point them at and write pictures next to it, and a run record in `records/`
   beside it (or in `SCOTTY_RECORDS`).
-- `report` writes a run's report (one HTML file, your logo and colours) into `records/reports/` and sends nothing.
+- `report` writes a run's report (one HTML file, your logo and colours) into `records/reports/` and sends none of it.
   `save_report_to_highland` sends one report's numbers, findings, settings, file hashes and pictures to your Documents
   at highlandmetal.ca, only when you ask for it; where your app lets Scotty ask you itself, it asks first. The CAD
   files, their paths and the record stay on your computer (docs/offline.md).
