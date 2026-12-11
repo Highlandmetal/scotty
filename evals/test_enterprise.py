@@ -85,6 +85,20 @@ def test_records_are_private_and_chained(tmp_path, monkeypatch):
     assert not r["intact"] and paths[2].name in r["broken"][0]
 
 
+def test_a_runs_result_is_recorded_beside_its_design(tmp_path, monkeypatch):
+    """airflow_status and the like name only the run folder (in Scotty's cache): their record, the one with the result,
+    goes beside the design the run's job names, where its start's record is; else in the run folder."""
+    monkeypatch.delenv("SCOTTY_RECORDS", raising=False)
+    (tmp_path / "wing").mkdir()
+    (tmp_path / "wing" / "design.json").write_text("{}")
+    run = tmp_path / "cache" / "run"
+    run.mkdir(parents=True)
+    (run / "job.json").write_text(json.dumps(dict(design=str(tmp_path / "wing" / "design.json"))))
+    assert record.folder(dict(run_dir=str(run))) == (tmp_path / "wing" / "records").resolve()
+    (run / "job.json").write_text(json.dumps(dict(design=str(tmp_path / "gone.json"))))
+    assert record.folder(dict(run_dir=str(run))) == run.resolve() / "records"
+
+
 def test_still_running_is_not_recorded():
     f = record.recorded(lambda run_dir: dict(stage="meshing"))
     assert "record" not in f("x")

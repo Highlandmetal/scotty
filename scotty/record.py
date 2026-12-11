@@ -97,6 +97,13 @@ def inputs(args: dict) -> dict:
 def folder(args: dict) -> Path:
     if os.environ.get("SCOTTY_RECORDS"):
         return Path(os.environ["SCOTTY_RECORDS"]).expanduser()
+    try:                                # a run's result goes beside the design its job names, with the start's record
+        job = json.loads((Path(args["run_dir"]).expanduser() / "job.json").read_bytes()) if args.get("run_dir") else {}
+        design = job.get("design") if isinstance(job, dict) else None
+        if isinstance(design, str) and Path(design).is_file():
+            return Path(design).resolve().parent / "records"
+    except (OSError, ValueError, TypeError):
+        pass
     for v in declared(args):
         p = Path(v).expanduser()
         try:
