@@ -480,19 +480,19 @@ def antenna_status(run_dir: str) -> dict:
 
 @mcp.tool(annotations=ToolAnnotations(title="Rotor in hover", read_only_hint=True, open_world_hint=True))
 @recorded
-def rotor_hover(diameter_mm: float, stations: list[list[float]], blades: int = 2, airfoil: str = "sd7037",
+def rotor_hover(diameter_mm: float, stations: list[list[float]], blades: int = 2, airfoil: str | list[list[float]] = "sd7037",
                 thrust_g: float = 0, rpm: list[float] | None = None, rotors: int = 1, noise_at_m: list[float] | None = None,
                 transition: str = "rotor", observer_deg: float = 35, te_thickness_mm: float | None = None,
                 te_angle_deg: float | None = None) -> dict:
     """A prop or rotor hovering: blade-element momentum on NeuralFoil airfoil polars. stations: [radius mm, chord mm,
     pitch angle deg] from hub to tip, each with an optional 4th value, its thickness ratio (t/c). airfoil: a UIUC
-    database name (sd7037, clarky, naca4412, e63...). thrust_g (per rotor) gives the hover: rpm, shaft power, figure of
+    database name (sd7037, clarky, naca4412, e63...) or the section's own [x/c, y/c] points (Selig order). thrust_g (per rotor) gives the hover: rpm, shaft power, figure of
     merit, tip speed, and its noise at noise_at_m (1 and 10 m by default) for one rotor and for all of them: Gutin
     loading tones and a Brooks-Pope-Marcolini broadband 1/3-octave spectrum per source, observer_deg below the rotor
     plane (35 by default). te_thickness_mm and te_angle_deg (trailing-edge thickness, and the angle between the faces
     there) add bluntness noise. rpm gives thrust and power at each. transition: rotor (default), clean or tripped; the
     noise's boundary layer is untripped for clean, tripped otherwise. The first run fetches the airfoil model (about
-    100 MB, through uv); then a run takes seconds. Power reads low: see the notes it returns."""
+    100 MB, through uv); then a run takes seconds. How far to trust it against measured props: see the notes it returns."""
     return rotor.run(dict(diameter_mm=diameter_mm, stations=stations, blades=blades, airfoil=airfoil, thrust_g=thrust_g,
                           rpm=rpm or [], rotors=rotors, noise_at_m=noise_at_m, transition=transition,
                           observer_deg=observer_deg, te_thickness_mm=te_thickness_mm, te_angle_deg=te_angle_deg))

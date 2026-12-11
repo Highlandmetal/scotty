@@ -4,74 +4,74 @@
   {
    "quantity": "APC 10x5 at 3093 rpm: CT",
    "published": 0.0937,
-   "scotty": 0.085,
-   "error_pct": -9.28
+   "scotty": 0.0898,
+   "error_pct": -4.16
   },
   {
    "quantity": "APC 10x5 at 3093 rpm: CP",
    "published": 0.0371,
-   "scotty": 0.0388,
-   "error_pct": 4.58
+   "scotty": 0.0401,
+   "error_pct": 8.09
   },
   {
    "quantity": "APC 10x5 at 5025 rpm: CT",
    "published": 0.0964,
-   "scotty": 0.0932,
-   "error_pct": -3.32
+   "scotty": 0.0975,
+   "error_pct": 1.14
   },
   {
    "quantity": "APC 10x5 at 5025 rpm: CP",
    "published": 0.0369,
-   "scotty": 0.0367,
-   "error_pct": -0.54
+   "scotty": 0.0379,
+   "error_pct": 2.71
   },
   {
    "quantity": "APC 10x5 at 6708 rpm: CT",
    "published": 0.0994,
-   "scotty": 0.0964,
-   "error_pct": -3.02
+   "scotty": 0.1002,
+   "error_pct": 0.8
   },
   {
    "quantity": "APC 10x5 at 6708 rpm: CP",
    "published": 0.0379,
-   "scotty": 0.0361,
-   "error_pct": -4.75
+   "scotty": 0.0371,
+   "error_pct": -2.11
   },
   {
    "quantity": "DA4002 5x3.75 at 3060 rpm: CT",
    "published": 0.1225,
-   "scotty": 0.0939,
-   "error_pct": -23.35
+   "scotty": 0.0967,
+   "error_pct": -21.06
   },
   {
    "quantity": "DA4002 5x3.75 at 3060 rpm: CP",
    "published": 0.0934,
-   "scotty": 0.0912,
-   "error_pct": -2.36
+   "scotty": 0.0931,
+   "error_pct": -0.32
   },
   {
    "quantity": "DA4002 5x3.75 at 4967 rpm: CT",
    "published": 0.1248,
-   "scotty": 0.105,
-   "error_pct": -15.87
+   "scotty": 0.1127,
+   "error_pct": -9.7
   },
   {
    "quantity": "DA4002 5x3.75 at 4967 rpm: CP",
    "published": 0.0905,
-   "scotty": 0.0866,
-   "error_pct": -4.31
+   "scotty": 0.0897,
+   "error_pct": -0.88
   },
   {
    "quantity": "DA4002 5x3.75 at 6913 rpm: CT",
    "published": 0.1296,
-   "scotty": 0.118,
-   "error_pct": -8.95
+   "scotty": 0.127,
+   "error_pct": -2.01
   },
   {
    "quantity": "DA4002 5x3.75 at 6913 rpm: CP",
    "published": 0.0893,
-   "scotty": 0.0822,
-   "error_pct": -7.95
+   "scotty": 0.0849,
+   "error_pct": -4.93
   },
   {
    "quantity": "BPM figure 12a: largest deviation over 51 points (dB)",
@@ -92,8 +92,8 @@
    "error_pct": null
   }
  ],
- "runtime_s": 4.7,
- "commit": "674f5d1",
+ "runtime_s": 3.7,
+ "commit": "43ffa00",
  "machine": "Darwin arm64",
  "date": "2026-12-10"
 }
