@@ -100,7 +100,6 @@ def isa(alt_m):
 
 def start(spec: dict) -> dict:
     import numpy as np
-    from .drop_sim import box_tris, read_stl
     design = Path(spec["design"])
     if not design.is_file():
         return {"error": f"no design at {design}"}
@@ -124,32 +123,11 @@ def start(spec: dict) -> dict:
             return {"error": f"airflow_run: no finished airflow run at {spec['airflow_run']}"}
         ref = json.loads(f.read_text())
     d = json.loads(design.read_text())
-    base = design.parent
-    leave = set(spec.get("leave_out") or [])
-    if bad := leave - {p["id"] for p in d.get("parts", [])}:
-        return {"error": f"leave_out: no part {sorted(bad)}"}
-    parts = [p for p in d.get("parts", []) if (p.get("mesh") or p.get("box")) and p["id"] not in leave]
-    if not parts:
-        return {"error": "no part with a mesh or a box"}
+    air = cfd.in_air(spec, d, design.parent)
+    if "error" in air:
+        return air
+    shapes, about = air["shapes"], air["about"]
     M, f, u, r = cfd.frame(fwd, up, spec.get("alpha_deg", 0), spec.get("beta_deg", 0))
-    shapes = {}
-    for p in parts:
-        pos = np.array(p.get("pos", (0, 0, 0)), float)
-        if p.get("mesh"):
-            files = [p["mesh"]] if isinstance(p["mesh"], str) else p["mesh"]
-            if miss := [x for x in files if not (base / x).is_file()]:
-                return {"error": f"{p['id']}: no mesh {miss}"}
-            tris = np.concatenate([read_stl(base / x) for x in files]) + pos
-        else:
-            tris = box_tris(pos - np.array(p["box"]) / 2, pos + np.array(p["box"]) / 2)
-        name = "p_" + re.sub(r"\W", "_", str(p["id"]))
-        while name in shapes:
-            name += "_"
-        shapes[name] = (p["id"], tris)
-    allp = np.concatenate([t.reshape(-1, 3) for _, t in shapes.values()])
-    asm = Path(spec.get("assembly_dir") or base / "assembly") / "assembly.json"
-    cg = (json.loads(asm.read_text()).get("cg") or {}).get("at") if asm.is_file() else None
-    about = spec.get("moment_about_mm") or cg or ((allp.min(0) + allp.max(0)) / 2).tolist()
     case_tris = {n: (t - np.array(about, float)) @ M.T / 1000 for n, (_, t) in shapes.items()}   # metres, case axes
     boxes = {n: (t.reshape(-1, 3).min(0), t.reshape(-1, 3).max(0)) for n, t in case_tris.items()}
     # a part inside another's closed skin never meets the air: out of the mesh (gmsh wants separate skins)
@@ -171,7 +149,7 @@ def start(spec: dict) -> dict:
                boxes={shapes[n][0]: [a.tolist(), b.tolist()] for n, (a, b) in boxes.items()},
                forward=f.tolist(), up=u.tolist(), right=r.tolist(), airflow=ref,
                moment_about_mm=[round(float(x), 2) for x in about],
-               moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
+               moment_about=air["about_from"],
                iterations=int(spec.get("iterations") or 1000), started=time.time())
     (run / "job.json").write_text(json.dumps(job, indent=1))
     V = mach * isa(job["alt_m"])[3]

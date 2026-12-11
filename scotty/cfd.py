@@ -86,32 +86,17 @@ def write_stl(path, tris):
         fh.write(b"scotty".ljust(80, b" ") + len(tris).to_bytes(4, "little") + rec.tobytes())
 
 
-def start(spec: dict) -> dict:
+def in_air(spec, d, base):
+    """The parts in the air (a mesh or a box, not left out) as {name: (part id, triangles in mm at pos)}, and the
+    point the moments are taken about with where it came from; or an error."""
     import numpy as np
     from .drop_sim import box_tris, read_stl
-    design = Path(spec["design"])
-    if not design.is_file():
-        return {"error": f"no design at {design}"}
-    if not (spec.get("speed_ms") or 0) > 0:
-        return {"error": "speed_ms: the airspeed, above 0"}
-    level = spec.get("mesh") or "normal"
-    if level not in LEVELS:
-        return {"error": f"mesh: one of {', '.join(LEVELS)}"}
-    fwd, up = spec.get("forward") or [1, 0, 0], spec.get("up") or [0, 0, 1]
-    if not unit(fwd) or not unit(up) or abs(sum(a * b for a, b in zip(unit(fwd), unit(up)))) > 0.99:
-        return {"error": "forward and up: two directions in the design's axes, not along each other"}
-    of = openfoam()
-    if not of:
-        return {"error": INSTALL}
-    d = json.loads(design.read_text())
-    base = design.parent
     leave = set(spec.get("leave_out") or [])
-    parts = [p for p in d.get("parts", []) if (p.get("mesh") or p.get("box")) and p["id"] not in leave]
     if bad := leave - {p["id"] for p in d.get("parts", [])}:
         return {"error": f"leave_out: no part {sorted(bad)}"}
+    parts = [p for p in d.get("parts", []) if (p.get("mesh") or p.get("box")) and p["id"] not in leave]
     if not parts:
         return {"error": "no part with a mesh or a box"}
-    M, f, u, r = frame(fwd, up, spec.get("alpha_deg", 0), spec.get("beta_deg", 0))
     shapes = {}
     for p in parts:
         pos = np.array(p.get("pos", (0, 0, 0)), float)
@@ -130,6 +115,32 @@ def start(spec: dict) -> dict:
     asm = Path(spec.get("assembly_dir") or base / "assembly") / "assembly.json"
     cg = (json.loads(asm.read_text()).get("cg") or {}).get("at") if asm.is_file() else None
     about = spec.get("moment_about_mm") or cg or ((allp.min(0) + allp.max(0)) / 2).tolist()
+    return dict(shapes=shapes, about=about,
+                about_from="given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts")
+
+
+def start(spec: dict) -> dict:
+    import numpy as np
+    design = Path(spec["design"])
+    if not design.is_file():
+        return {"error": f"no design at {design}"}
+    if not (spec.get("speed_ms") or 0) > 0:
+        return {"error": "speed_ms: the airspeed, above 0"}
+    level = spec.get("mesh") or "normal"
+    if level not in LEVELS:
+        return {"error": f"mesh: one of {', '.join(LEVELS)}"}
+    fwd, up = spec.get("forward") or [1, 0, 0], spec.get("up") or [0, 0, 1]
+    if not unit(fwd) or not unit(up) or abs(sum(a * b for a, b in zip(unit(fwd), unit(up)))) > 0.99:
+        return {"error": "forward and up: two directions in the design's axes, not along each other"}
+    of = openfoam()
+    if not of:
+        return {"error": INSTALL}
+    d = json.loads(design.read_text())
+    air = in_air(spec, d, design.parent)
+    if "error" in air:
+        return air
+    shapes, about = air["shapes"], air["about"]
+    M, f, u, r = frame(fwd, up, spec.get("alpha_deg", 0), spec.get("beta_deg", 0))
     stem = re.sub(r"[^\w-]", "_", str(d.get("name") or design.stem))
     run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
     (run / "geometry").mkdir(parents=True, exist_ok=True)
@@ -145,7 +156,7 @@ def start(spec: dict) -> dict:
                parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(),
                boxes={pid: [t.reshape(-1, 3).min(0).tolist(), t.reshape(-1, 3).max(0).tolist()] for pid, t in shapes.values()}, forward=f.tolist(), up=u.tolist(),
                right=r.tolist(), cavities=cavities(case_tris), moment_about_mm=[round(float(x), 2) for x in about],
-               moment_about=("given" if spec.get("moment_about_mm") else "centre of mass" if cg else "middle of the parts"),
+               moment_about=air["about_from"],
                iterations=int(spec.get("iterations") or 1000), transition=bool(spec.get("transition")),
                smooth=not any(sharp_edges(t) for t in case_tris.values()), started=time.time())
     (run / "job.json").write_text(json.dumps(job, indent=1))
