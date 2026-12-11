@@ -98,7 +98,9 @@ def check_board(pcb_path: str) -> dict:
 def run_spice(netlist_path: str) -> dict:
     """Run a SPICE netlist (.cir) in ngspice in batch mode and return every .meas result it declares, any errors, and
     the end of the log. Put a .meas in the netlist for each number the question needs (a rail's peak, a ripple, a
-    settling time). Needs ngspice installed."""
+    settling time): .tran, .ac or .dc (there is no .meas op: sweep a .dc over the one point). In an .ac .meas use
+    vdb(), vm() or vp() and add a `.save all` line (ngspice 47 runs no .ac otherwise); a bare v() there is the real
+    part, not the magnitude. Needs ngspice installed."""
     return spice.run(netlist_path)
 
 

@@ -159,7 +159,8 @@ def _box(pts):
 
 
 def board_fill(pcb):
-    """Courtyard area over board area, side by side, as the Scout's populate.py counts it (each courtyard's box)."""
+    """Courtyard area over board area, side by side, as the Scout's populate.py counts it (each courtyard's box in the
+    footprint's own frame)."""
     b = parse(Path(pcb).read_text(encoding="utf-8", errors="replace"))
     edge = [p for item in b if isinstance(item, list) and item[0].startswith("gr_") and val(item, "layer") == "Edge.Cuts"
             for p in _pts(item)]
@@ -167,16 +168,13 @@ def board_fill(pcb):
     sides, bare = {"top": [0, 0.0], "bottom": [0, 0.0]}, []
     for fp in kids(b, "footprint"):
         side = "bottom" if val(fp, "layer") == "B.Cu" else "top"
-        at = kid(fp, "at")
-        x0, y0, rot = float(at[1]), float(at[2]), math.radians(float(at[3]) if len(at) > 3 else 0.0)
         local = [p for item in fp if isinstance(item, list) and item[0].startswith("fp_") and val(item, "layer").endswith("CrtYd")
                  for p in _pts(item)]
         sides[side][0] += 1
         if not local:
             bare.append(next((p[2] for p in kids(fp, "property") if len(p) > 2 and p[1] == "Reference"), "?"))
             continue
-        c, s = math.cos(rot), math.sin(rot)
-        sides[side][1] += _box([(x0 + x * c + y * s, y0 - x * s + y * c) for x, y in local])
+        sides[side][1] += _box(local)      # in the footprint's own frame, so a part turned 45 degrees is not counted as its box
     out = dict(board_mm2=round(area, 1), no_courtyard=bare,
                sides={k: dict(parts=n, fill_pct=round(100 * a / area, 1) if area else None) for k, (n, a) in sides.items()})
     out["findings"] = [dict(code="board_crowded", level="improve", where=f"{Path(pcb).stem} {k}",

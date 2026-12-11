@@ -247,8 +247,9 @@ def face_info(gmsh, t):
     if kind == "Plane":
         f["normal"] = r3(gmsh.model.getNormal(t, uv))
     elif kind == "Cylinder":
-        kmax, _, _, dmin = gmsh.model.getPrincipalCurvatures(t, uv)
-        f.update(radius_mm=round(1 / abs(kmax[0]), 3), axis=r3(dmin))
+        k1, k2, d1, d2 = gmsh.model.getPrincipalCurvatures(t, uv)
+        (k, _), (_, axis) = sorted([(k1[0], d1), (k2[0], d2)], key=lambda x: -abs(x[0]))  # gmsh's signs: 1/r is either one
+        f.update(radius_mm=round(1 / abs(k), 3), axis=r3(axis))
     return f
 
 
