@@ -136,6 +136,24 @@ def test_a_script_that_prints_a_lot_still_builds(tmp_path):
     assert len(r.get("printed", "")) <= 2000
 
 
+def test_a_script_that_prints_forever_is_stopped(tmp_path, monkeypatch):
+    from scotty import cad
+    monkeypatch.setattr(cad, "PRINT_MAX", 2 << 20)
+    t0 = time.time()
+    r = server.build_cad(script(tmp_path, "while True:\n    print('x' * 1000)\n"), timeout_s=60)
+    assert "printed over 2 MB" in r["error"] and time.time() - t0 < 30, r
+
+
+def test_the_parent_checks_the_parts_the_child_returns(tmp_path):
+    # the script runs the child: it can print the final line itself, with a part id or files of its choosing
+    for part in (dict(id="../../x", step="cad/x.step", stl="stl/x.stl"), dict(id="x", step="/etc/x.step", stl="stl/x.stl"),
+                 dict(id="x", step="cad/x.step", stl="../../x.stl")):
+        line = json.dumps(dict(parts=[dict(part, volume_mm3=1.0)], notes=[], params={}))
+        r = server.build_cad(script(tmp_path, f"import os\nprint({line!r}, flush=True)\nos._exit(0)\n"), str(tmp_path / "out"))
+        assert "breaks the rules" in r.get("error", ""), (part, r)
+    assert not (tmp_path / "out" / "design.json").exists()
+
+
 def test_no_network(tmp_path):
     r = server.build_cad(script(tmp_path, "import socket\nsocket.create_connection(('example.com', 80), timeout=5)\n"))
     assert "PermissionError" in r["error"] and r["line"] == 2

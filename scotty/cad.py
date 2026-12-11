@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 PKGS = ["build123d==0.14.0", "matplotlib==3.11.2"]
@@ -75,7 +76,12 @@ def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
     return cmd, "audit hook only (no OS sandbox here): sockets, programs and writes outside out_dir refused in Python"
 
 
+PART_ID = r"\w[\w.-]{0,99}"                     # it names files: cad/<id>.step
+PRINT_MAX = 50 << 20                              # what a script may print before it is stopped
+
+
 def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
+    from .cfd import stop
     cmd = [str(python()), "-I", "-B", __file__]
     how = "none"
     if fenced:
@@ -86,17 +92,25 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
            "MPLCONFIGDIR": str(tmp), "HOME": str(tmp)}         # the user's keys and tokens stay out of it
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
-    # what it prints goes to files and only the last MB is read: a script printing forever can't fill Scotty's memory
+    # what it prints goes to files, capped, and only the last MB is read: printing forever can't fill memory or the disk
     with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=fo, stderr=fe, text=True, cwd=out,
                              env=env, start_new_session=os.name != "nt")
+        end = time.monotonic() + timeout_s
         try:
-            p.communicate(json.dumps(job), timeout=timeout_s)
-        except subprocess.TimeoutExpired:
-            from .cfd import stop
-            stop(p)                                        # the whole group, anything it started too
-            p.communicate()
-            return {"error": f"the script ran past {timeout_s:g} s and was stopped (timeout_s)", "sandbox": how}
+            try:
+                p.stdin.write(json.dumps(job))
+                p.stdin.close()
+            except OSError:                                # it stopped before reading: what it printed says why
+                pass
+            while p.poll() is None:
+                late = time.monotonic() > end
+                if late or os.fstat(fo.fileno()).st_size + os.fstat(fe.fileno()).st_size > PRINT_MAX:
+                    stop(p)                                # the whole group, anything it started too
+                    p.wait()
+                    return {"error": f"the script ran past {timeout_s:g} s and was stopped (timeout_s)" if late else
+                            f"the script printed over {PRINT_MAX >> 20} MB and was stopped", "sandbox": how}
+                time.sleep(0.05)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
         so, se = _tail(fo), _tail(fe)
@@ -133,6 +147,11 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
         return {"error": f"the CAD Python could not be made: {e}"}
     if "error" in res:
         return res
+    for s in res.get("parts") or []:                       # the script owns the child, so it could print this line itself
+        if not (isinstance(s, dict) and isinstance(s.get("id"), str) and re.fullmatch(PART_ID, s["id"]) and all(
+                isinstance(s.get(k), str) and (out / s[k]).resolve().is_relative_to(out) for k in ("step", "stl"))):
+            return {"error": f"the build returned a part that breaks the rules: {json.dumps(s)[:300]} (ids are letters, "
+                             "digits, _ . - and its files stay in out_dir)", "sandbox": res.get("sandbox")}
     dj = out / "design.json"
     design = json.loads(dj.read_bytes()) if dj.exists() else dict(name=script.stem, parts=[])
     have = {p["id"]: p for p in design.setdefault("parts", [])}
@@ -256,7 +275,7 @@ def run_build(job):
     (out / "stl").mkdir(exist_ok=True)
     res = []
     for pid, s in parts.items():
-        if not (isinstance(pid, str) and re.fullmatch(r"\w[\w.-]{0,99}", pid)):    # it names files: cad/<id>.step
+        if not (isinstance(pid, str) and re.fullmatch(PART_ID, pid)):
             done(dict(error=f"part id {pid!r}: letters, digits, _ . - only (it names the part's files)"))
         s = getattr(s, "part", s)                        # a BuildPart context
         if not isinstance(s, bd.Shape) or not s.solids():
