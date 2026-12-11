@@ -103,7 +103,7 @@ def payload(pos, tris, fields=None, title="", numbers=None, units="mm", cap=MAX_
 
 # ------------------------------------------------------------------------------------------------ models
 def step_mesh(path):
-    """A STEP or IGES file's surface (OpenCascade, the quote page's reader): pos, tris."""
+    """A STEP or IGES file's surface (OpenCascade, the site's reader): pos, tris."""
     import numpy as np
     from . import machining
     node = shutil.which("node")

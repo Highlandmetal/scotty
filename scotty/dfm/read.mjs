@@ -1,5 +1,5 @@
 // A STEP or IGES file read the way highlandmetal.ca's server reads every upload (its api/_lib/cad.js): OpenCascade
-// (occt-import-js), then the quote page's own geometry and design checks (cad-worker.js, cad-dfm.js, copied unchanged).
+// (occt-import-js), then the site's own geometry and design checks (cad-worker.js, cad-dfm.js, copied unchanged).
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';

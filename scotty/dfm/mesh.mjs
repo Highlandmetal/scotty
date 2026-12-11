@@ -1,4 +1,4 @@
-// A STEP or IGES file's surface as triangles, read the way the quote page reads it (read.mjs): for Scotty's viewer.
+// A STEP or IGES file's surface as triangles, read the way the site reads it (read.mjs): for Scotty's viewer.
 //   node mesh.mjs <occt-import-js.js> <occt-import-js.wasm> <model>  ->  {"pos": [x, y, z, ...] (mm), "idx": [...]} on stdout
 import fs from 'node:fs';
 import path from 'node:path';

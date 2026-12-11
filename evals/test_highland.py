@@ -108,7 +108,7 @@ def test_sign_in_keeps_the_session_private(fake):
     assert FakeSite.calls[1][3]["code"] == "123456" and all(c[2] == base for c in FakeSite.calls)
 
 
-def test_send_does_what_the_dashboard_does(fake):
+def test_send_makes_a_draft_uploads_then_sends(fake):
     site, base = fake
     highland.sign_in("maker@x.com", "123456", site=site)
     FakeSite.calls.clear()
@@ -122,10 +122,10 @@ def test_send_does_what_the_dashboard_does(fake):
     assert FakeSite.calls[9][3]["files"] == [dict(id="f0", kind="cad", line=0, here=True), dict(id="f1", kind="cad", line=1, here=True)]
 
 
-def test_an_unsent_quote_on_the_site_is_left_alone(fake):
+def test_a_half_sent_draft_on_the_dashboard_is_left_alone(fake):
     site, _ = fake
     FakeSite.draft = dict(ref="RNKMINE")
-    with pytest.raises(highland.SiteError, match="unsent quote"):
+    with pytest.raises(highland.SiteError, match="half-sent quote is on your dashboard"):
         highland.send(PARTS, site=site)
     assert [c[1] for c in FakeSite.calls] == ["/api/portal/data"]
 

@@ -1,7 +1,7 @@
-// The instant price of machined parts, worked out the way highlandmetal.ca's quote page works it out: each STEP or
+// The instant price of machined parts, worked out the way highlandmetal.ca works it out: each STEP or
 // IGES read here (read.mjs), then the site's own pricing (its quote-engine.js and price list, both fetched from the site
-// by Scotty, never kept in this repo). Prints the price, each part's checks, and the request and draft the site's
-// dashboard would send (Q.requestItem, its draft state).
+// by Scotty, never kept in this repo). Prints the price, each part's checks, and the request and draft Scotty
+// sends (Q.requestItem, its draft state).
 //   node price.mjs < {js, wasm, engine, pricing, options: {tol, lead, docs}, parts: [{path, name, material, qty, finish}]}
 import fs from 'node:fs';
 import path from 'node:path';

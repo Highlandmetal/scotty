@@ -5,8 +5,8 @@ price list, fetched from the site each time; no customer data goes out). Nothing
 Signing in: `scotty login` approves Scotty in the browser (login.py); its token goes with every call to the site.
 sign_in(), for machines without a browser: the site emails a 6-digit code; the user gives it back. The session is kept
 in Scotty's config folder, readable only by this user, for the site's 30 days.
-send(): what the site's dashboard does: a draft, each model uploaded to it, then the request. A machinist confirms the
-price within a business day; the customer pays from the quote's page, never here.
+send(): a draft, each model uploaded to it, then the request. A machinist confirms the price within a business day;
+the customer accepts and pays by card on the quote's page (highlandmetal.ca/jobs/{ref}), never here.
 """
 from __future__ import annotations
 
@@ -349,8 +349,8 @@ def send_token(parts, tolerance="standard", lead="standard"):
 
 
 def send(parts, tolerance="standard", lead="standard", site=None):
-    """Sends the parts to Highland for a firm price, as the dashboard does. Only after the user has seen the price and
-    said to send it. Never touches a draft the user already has on the site."""
+    """Sends the parts to Highland for a firm price. Only after the user has seen the price and said to send it. Never
+    touches a half-sent draft already on the user's dashboard."""
     site = site or Site()
     try:
         me = site.call("GET", "/api/portal/data")
@@ -360,7 +360,8 @@ def send(parts, tolerance="standard", lead="standard", site=None):
             raise SiteError(note or "Not signed in to highlandmetal.ca: sign in first.") from None
         me = site.call("GET", "/api/portal/data")
     if me.get("draft"):
-        raise SiteError(f"There is an unsent quote on {SITE}/quote already. Send or discard it there first, so it isn't overwritten.")
+        raise SiteError(f"A half-sent quote is on your dashboard ({SITE}/dashboard). Discard it there, then send again, so "
+                        "it isn't overwritten.")
     priced = price(parts, tolerance, lead)
     ref = site.call("POST", "/api/portal/draft", dict(state=priced["state"], item=priced["item"]))["ref"]
     files = []
@@ -376,6 +377,7 @@ def send(parts, tolerance="standard", lead="standard", site=None):
         site.call("POST", "/api/portal/draft", dict(ref=ref, state=priced["state"], item=priced["item"]))
         sent = site.call("POST", "/api/portal/quote", dict(item=priced["item"], draft=ref, files=files))
     except (OSError, SiteError) as e:
-        raise SiteError(f"Not sent: {e}. What got up is on {SITE}/quote as a draft; finish it there or discard it.") from None
+        raise SiteError(f"Not sent: {e}. What got up is a draft on your dashboard ({SITE}/dashboard). Discard it there, "
+                        "then send again.") from None
     return dict(ref=sent["ref"], link=f'{SITE}/jobs/{sent["ref"]}', estimate=priced["estimate"],
-                next="A machinist confirms the price within a business day; the email has the link to pay.")
+                next="A machinist confirms the price within a business day. Then accept and pay by card on the link.")

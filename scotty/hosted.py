@@ -173,11 +173,11 @@ def fetch_part(url):
 
 @mcp.tool(annotations=ro("Price machined parts at Highland", open_world=False))
 def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "standard") -> dict:
-    """The instant price Highland's quote page (highlandmetal.ca) would show for machined parts. parts: [{upload_id (from
+    """The instant price Highland (highlandmetal.ca) gives machined parts. parts: [{upload_id (from
     highland_upload, once the user has dropped a STEP or IGES there), material ("Aluminum 6061 T6"), qty, finish
     ("None", "Anodize Type II"...)}]; tolerance standard, precision or tight; lead standard, expedite or rush. Returns
     the price in CAD with its range, lead days, the breakdown and each part's design checks: show the user all of it,
-    failures first. To order, the user sends the quote from highlandmetal.ca/dashboard."""
+    failures first. To order, the user sends the quote from Scotty on their computer (highland_send_quote)."""
     if e := denied("quotes:price"):
         return e
     if not parts or len(parts) > 20:
