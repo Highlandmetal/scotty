@@ -311,11 +311,11 @@ def may_rent(kind):
     if place == "rented":
         return None, cap
     if place != "auto":
-        return f"{kind} is set to This computer: nothing goes to Highland. Set {kind} to Highland's computers (rented) on {DASHBOARD} to send it.", None
+        return f"{kind} is set to This computer: nothing goes to Highland. Set {kind} to Highland's computers on {DASHBOARD} to send it.", None
     ask = (CALL.get() or {}).get("ask")
     yes = ask(rent_message(kind, cap)) if ask else None
     if yes is None:
-        return f"set {kind} to Highland's computers (rented) on {DASHBOARD}, or use a host that can ask you", None
+        return f"set {kind} to Highland's computers on {DASHBOARD}, or use a host that can ask you", None
     return (None, cap) if yes else (f"The user said no: this {kind} run was not sent to Highland's computers.", None)
 
 

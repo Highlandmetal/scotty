@@ -101,7 +101,7 @@ def start(design, out, render=True, where_=""):
         if not blender:
             from .cfd import ASK
             return dict(error="Blender was not found. Install it from blender.org, set SCOTTY_BLENDER to its path, or "
-                              + ASK + ". The user can also set assemble to Highland's computers (rented) at highlandmetal.ca/dashboard#sims")
+                              + ASK + ". The user can also set assemble to Highland's computers at highlandmetal.ca/dashboard#sims")
         return local(blender, design, out, render)
     from .cfd import send_out
     out.mkdir(parents=True, exist_ok=True)

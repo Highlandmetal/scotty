@@ -60,7 +60,7 @@ def rented(st):
 # ------------------------------------------------------------------------------------------- 1. the spending gate
 def test_the_models_where_alone_never_rents(site, design):
     r = server.assemble_in_blender(design, where="rented")            # Ask me, and no host to ask the user
-    assert "set assemble to Highland's computers (rented) on highlandmetal.ca/dashboard#sims, or use a host that can ask you" in r["error"]
+    assert "set assemble to Highland's computers on highlandmetal.ca/dashboard#sims, or use a host that can ask you" in r["error"]
     assert not rented(site)
 
 
