@@ -255,3 +255,12 @@ def test_ask_me_through_a_real_client(site, mode):
     assert r["confirmed"] is True and len(asked) == 1 and "$5.00" in asked[0]
     r, asked = call(t.ElicitResult(action="decline"))
     assert r["confirmed"] is False and asked
+
+
+def test_the_hosted_image_is_pinned():
+    """What runs every user's hosted session is built from images fixed by digest, not by a tag that can move."""
+    import re
+    from pathlib import Path
+    df = (Path(__file__).parents[1] / "deploy" / "Dockerfile").read_text()
+    images = re.findall(r"^FROM (\S+)|--from=(\S+)", df, re.M)
+    assert images and all("@sha256:" in (a or b) for a, b in images)
