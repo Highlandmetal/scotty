@@ -915,7 +915,8 @@ def plain(v, depth=0):
     if isinstance(v, float):
         return v if math.isfinite(v) else None
     if isinstance(v, str):
-        return re.sub(r"[\x00-\x1f\x7f\u200b-\u200f\u202a-\u202e\u2066-\u2069]", " ", v)[:300]
+        # controls, line separators, direction marks, and the invisible tag characters a model reads but a person can't see
+        return re.sub(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff\U000e0000-\U000e007f]", " ", v)[:300]
     if isinstance(v, list) and depth < 8:
         return [plain(x, depth + 1) for x in v[:5000]]
     if isinstance(v, dict) and depth < 8:
