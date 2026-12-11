@@ -10,8 +10,6 @@ numbers are its authors', under their conditions; a user's measurement is theirs
   read, split into passages under their headings.
 - **Numbers from papers**: values quoted from those papers with the exact quote, kept only where the quote was checked
   against the paper's text.
-- **Highland's research notes**: each passage marked as a takeaway, a cited finding, a gap, or an inference (our own
-  reasoning, not a measurement).
 - **Entries users shared**: measurements, material properties, lessons from failures and costs, each with where it
   came from and what the user was asked when they said yes.
 

@@ -225,8 +225,8 @@ It runs on your own machine. Your design files never leave it.
   from a PDF you have. PDFs are read in memory and never saved. Unpaywall asks for a contact email: set
   `SCOTTY_CONTACT_EMAIL`. Free keys make searching faster and less often busy: `OPENALEX_API_KEY`
   (openalex.org/settings/api) and `SEMANTIC_SCHOLAR_API_KEY` (semanticscholar.org).
-- **Learning store** (`search_knowledge`, `contribute_knowledge`, `my_contributions`): Highland's library of papers,
-  numbers quoted from them and research notes, searched by meaning and by word, which grows as Scotty is used: papers
+- **Learning store** (`search_knowledge`, `contribute_knowledge`, `my_contributions`): Highland's library of papers and
+  numbers quoted from them, searched by meaning and by word, which grows as Scotty is used: papers
   you read from a free public copy go in (`SCOTTY_SHARE_PAPERS=off` stops it), and measurements or lessons you choose to
   share go in after Highland reviews them. Nothing of yours is sent without your yes, never files. Signed in only. See
   [docs/learning.md](docs/learning.md).
