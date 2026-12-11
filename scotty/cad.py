@@ -21,7 +21,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -85,10 +84,8 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
     try:
         so, se = p.communicate(json.dumps(job), timeout=timeout_s)
     except subprocess.TimeoutExpired:
-        if os.name == "nt":
-            p.kill()
-        else:
-            os.killpg(p.pid, signal.SIGKILL)               # the whole group, anything it started too
+        from .cfd import stop
+        stop(p)                                            # the whole group, anything it started too
         p.communicate()
         return {"error": f"the script ran past {timeout_s:g} s and was stopped (timeout_s)", "sandbox": how}
     finally:
