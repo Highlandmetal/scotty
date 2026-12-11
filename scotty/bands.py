@@ -25,12 +25,13 @@ AIRFLOW_TR = dict(drag_N=dict(band_pct=truth(-67.2, -82.3, -88.8), basis="transi
 SU2_SUB = dict(lift_N=dict(band_pct=truth(-3.8, -3.9, 3.4), basis="NACA 0012 at Mach 0.5, 2 deg, across meshes"))
 SU2_TRANS = dict(lift_N=dict(band_pct=truth(8.3), basis="NACA 0012 at Mach 0.8, 1.25 deg (shocks)"),
                  pressure_drag_N=dict(band_pct=truth(6.5), basis="NACA 0012 at Mach 0.8, wave drag"))
-ROTOR = dict(ct=dict(band_pct=truth(-4.2, 1.1, 0.8, -9.7, -2.0), basis="UIUC APC 10x5 and DA4002 5x3.75 static thrust, "
-                     "Reynolds number at 75 % radius over 20,000"),
-             cp=dict(band_pct=truth(8.1, 2.7, -2.1, -0.9, -4.9), basis="UIUC APC 10x5 (the drag factor fitted to it) and "
-                     "DA4002 (held out) static power, Reynolds number at 75 % radius over 20,000"))
-ROTOR_LOW_RE = dict(ct=dict(band_pct=truth(-21.1), basis="UIUC DA4002 5x3.75 at Reynolds number 11,000 at 75 % radius: one "
-                            "point; read thrust as a lower bound"), cp=dict(band_pct=truth(-0.3), basis="same point, power"))
+ROTOR = dict(ct=dict(band_pct=truth(-5.1, 0.3, 0.1, -1.6, -4.6, 1.5, 0.8, 5.5, 11.5, 7.6, 12.2, 9.7), basis="five UIUC props' "
+                     "static thrust (APC 10x5, DA4002 5 and 9 in, DA4022 5 and 9 in), Reynolds number at 75 % radius over 20,000"),
+             cp=dict(band_pct=truth(7.3, 1.9, -2.6, -4.8, -6.0, -8.7, -9.6, 18.9, 18.5, 19.9, 18.8, 11.7), basis="the same "
+                     "points' power (the drag factor fitted to the APC's)"))
+ROTOR_LOW_RE = dict(ct=dict(band_pct=truth(-21.1, -9.2, -13.7), basis="UIUC's 5 in DA4002 and DA4022 at Reynolds numbers "
+                            "11,000-19,000 at 75 % radius: read thrust as a lower bound"),
+                    cp=dict(band_pct=truth(-0.3, -0.7, 18.4), basis="the same points' power"))
 FLUTTER = dict(band_pct=truth(-4.3, -7.3), basis="AGARD 445.6 (45 deg sweep, Mach 0.34 and 0.50), modified strip analysis; "
                "no measured unswept case")
 FLUTTER_STRIP = dict(band_pct=truth(-17.3, -17.8), basis="AGARD 445.6, 45 deg sweep: 2D strips read swept wings low")

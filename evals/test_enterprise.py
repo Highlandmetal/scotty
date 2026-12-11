@@ -181,7 +181,7 @@ def test_bands_follow_the_regime():
     assert swept["surfaces.w.flutter_ms"]["band_pct"] == [20.9, 21.7] and swept["surfaces.t.flutter_ms"]["band_pct"][1] <= 0
     assert bands.uncertainty("flutter_check", dict(surfaces=surfaces, aero="lifting_surface"))["surfaces.t.flutter_ms"]["band_pct"] == [4.5, 7.9]
     low = bands.uncertainty("rotor_hover", dict(curve=[dict(ct=0.1, re_75=11000), dict(ct=0.1, re_75=40000)]))
-    assert low["curve.0.ct"]["band_pct"][0] > 20 > low["curve.1.ct"]["band_pct"][1]
+    assert low["curve.0.ct"]["band_pct"][0] > 10 > low["curve.1.ct"]["band_pct"][1]
     assert bands.uncertainty("airflow_compressible_status", dict(drag_N=1, mach=0.8))["lift_N"]["band_pct"][1] < 0
     tr, ft = (bands.uncertainty("airflow_status", dict(drag_N=1, transition=t))["drag_N"]["band_pct"] for t in (True, False))
     assert tr[0] > ft[1] > 100                                                  # the sphere read low either way, lower with transition

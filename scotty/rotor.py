@@ -5,8 +5,8 @@ They are not Scotty's dependencies: run() starts this file as its own program un
 100 MB) and caches them. JSON goes in on stdin and comes back on stdout.
 
 The method is the one Highland's Scout props were sized with (polars at each element's Reynolds number), with Prandtl's
-tip and hub losses, swirl (the tangential induction, Ning 2014), rotation's stall delay on the inner blade (Snel et al.
-1994), Prandtl-Glauert on each element's lift at its own Mach number, and the profile drag scaled by CD_FACTOR, fitted to
+tip and hub losses, swirl (the tangential induction, Ning 2014), rotation's stall delay on the inner blade (Du & Selig
+1998), Prandtl-Glauert on each element's lift at its own Mach number, and the profile drag scaled by CD_FACTOR, fitted to
 one measured prop. It is static hover only: no climb, no forward flight (a warning past tip Mach 0.5, where
 Prandtl-Glauert gets rough). The noise is an
 isolated rotor's: Gutin's loading tones and the Brooks-Pope-Marcolini broadband (bpm.py, ported from AcousticAnalogies.jl).
@@ -25,7 +25,6 @@ from pathlib import Path
 NEURALFOIL = "neuralfoil==0.3.3"
 RHO, MU, C0, G = 1.225, 1.81e-5, 340.3, 9.81
 CD_FACTOR = 1.6        # NeuralFoil's profile drag x this: fitted to UIUC's APC 10x5 power (3 rpm, mean -0.2 %); DA4002 held out
-SNEL = 3.0             # rotation's stall delay, Snel et al. 1994's coefficient (published, not fitted here)
 LOW_RE = 20000         # at 75 % radius: under it the polars (XFOIL's teacher) are unreliable
 TRANSITION = dict(clean=dict(n_crit=9.0), rotor=dict(n_crit=5.0), tripped=dict(n_crit=9.0, xtr_upper=0.25))
 
@@ -78,10 +77,11 @@ def foil(airfoil):
     return asb.Airfoil(name="own", coordinates=np.array(airfoil, float))
 
 
-def section(pol, tc, th, phi, u, c, ap, cr):
-    """Each element's CL and CD at inflow angle phi with swirl ap (u the blade's speed there, cr its chord / radius):
-    NeuralFoil's, incompressible, with rotation's stall delay on CL (Snel, Houwink & Bosschers, ECN-C--93-052, 1994:
-    CL + 3 (c/r)^2 (CL_lin - CL), CL_lin the polar's own slope from 0 to 4 deg carried on, the factor held to 1) and
+def section(pol, tc, th, phi, u, c, ap, cr, rR):
+    """Each element's CL and CD at inflow angle phi with swirl ap (u the blade's speed there, cr its chord / radius, rR
+    its radius / the tip's): NeuralFoil's, incompressible, with rotation's stall delay on CL (Du & Selig, AIAA
+    98-0021, 1998, hovering so Lambda = 1, a = b = d = 1: CL + f (CL_lin - CL), f = (1.6 (c/r) / 0.1267 (1 - (c/r)^(R/r))
+    / (1 + (c/r)^(R/r)) - 1) / 2 pi held to 0-1, CL_lin the polar's own slope from 0 to 4 deg carried on) and
     Prandtl-Glauert's 1 / sqrt(1 - M^2) at the element's own Mach number."""
     import numpy as np
     cl_f, cd_f, _, (TC, AL, LRE) = pol
@@ -92,7 +92,9 @@ def section(pol, tc, th, phi, u, c, ap, cr):
     p0[:, 1], p4[:, 1] = 0.0, 4.0
     c0 = cl_f(p0)
     lin = c0 + (cl_f(p4) - c0) / 4 * pts[:, 1]
-    cl = cl + np.minimum(SNEL * cr ** 2, 1.0) * np.maximum(lin - cl, 0)
+    e = cr ** (1 / rR)
+    f = np.clip((1.6 * cr / 0.1267 * (1 - e) / (1 + e) - 1) / (2 * math.pi), 0.0, 1.0)
+    cl = cl + f * np.maximum(lin - cl, 0)
     return cl / np.sqrt(1 - np.minimum(W / C0, 0.9) ** 2), CD_FACTOR * cd_f(pts), pts, W, re
 
 
@@ -111,11 +113,11 @@ def bemt(geo, R, B, rpm, pol, n=60):
         sp, cp = np.sin(phi), np.cos(phi)
         F = (2 / np.pi * np.arccos(np.minimum(1.0, np.exp(-B * (R - rs) / (2 * rs * sp))))           # Prandtl's tip loss
              * 2 / np.pi * np.arccos(np.minimum(1.0, np.exp(-B * (rs - hub) / (2 * hub * sp)))))     # and hub loss
-        cl, cd, pts, W, re = section(pol, tc, th, phi, om * rs, c, 0.0, c / rs)
+        cl, cd, pts, W, re = section(pol, tc, th, phi, om * rs, c, 0.0, c / rs, rs / R)
         for _ in range(3):                               # swirl: a' / (1 - a') = sigma' Cy / (4 F sin cos) (Ning, 2014)
             k = B * c * (cl * sp + cd * cp) / (8 * np.pi * rs * np.maximum(F, 1e-3) * sp * cp)
             ap = np.clip(k / (1 + k), 0, 0.5)
-            cl, cd, pts, W, re = section(pol, tc, th, phi, om * rs, c, ap, c / rs)
+            cl, cd, pts, W, re = section(pol, tc, th, phi, om * rs, c, ap, c / rs, rs / R)
         dT = B * 0.5 * RHO * W ** 2 * c * (cl * cp - cd * sp)
         more = dT > 4 * np.pi * RHO * rs * F * (W * sp) ** 2
         lo, hi = np.where(more, phi, lo), np.where(more, hi, phi)
@@ -230,13 +232,13 @@ def main():
             notes.append("trailing-edge bluntness left out: give te_thickness_mm and te_angle_deg to add it")
     if low_re:
         notes.append(f"Reynolds number at 75 % radius down to {int(min(low_re)):,}: under {LOW_RE:,} the airfoil polars are "
-                     "past what XFOIL (NeuralFoil's teacher) predicts well; on UIUC's 5 in DA4002 at 11,000 thrust read 21 % low. "
-                     "Read thrust there as a lower bound")
+                     "past what XFOIL (NeuralFoil's teacher) predicts well; on UIUC's 5 in props at 11,000-19,000 thrust read "
+                     "9-21 % low. Read thrust there as a lower bound")
     notes.append(f"est: hover blade-element momentum with swirl and stall delay on NeuralFoil polars (profile drag x {CD_FACTOR}, "
-                 "fitted to one prop), isolated rotor. Against UIUC's measured props at 75 % radius Reynolds numbers over 20,000: "
-                 "thrust within -4 to +1 % on an APC 10x5 (Clark-Y assumed) and -10 to -2 % on a printed 5 in DA4002 (its own "
-                 "SDA1075), power -2 to +8 % and -5 to -1 %. The airfoil you name moves it more than that. Noise leaves out arm, "
-                 "duct and rotor-rotor tones, which a bench microphone measures")
+                 "fitted to one prop), isolated rotor. Against five UIUC props measured static, at 75 % radius Reynolds numbers "
+                 "over 20,000: thrust -5 to +12 %, power -10 to +20 % (the narrow-bladed APC 10x5 and DA4002 within 5 % on "
+                 "thrust, the wide-bladed DA4022, c/R 0.23, 6-12 % high on thrust and 12-20 % on power). The airfoil you name "
+                 "moves it as much. Noise leaves out arm, duct and rotor-rotor tones, which a bench microphone measures")
     out["notes"] = notes
     print(json.dumps(out))
 
