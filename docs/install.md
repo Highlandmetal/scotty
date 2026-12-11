@@ -4,14 +4,14 @@ Scotty is an MCP server that runs on your own computer (over stdio). Every tool 
 command, pinned to a release so you get exactly the code that was tagged:
 
 ```sh
-uvx --from git+https://github.com/Highlandmetal/scotty@v0.37.0 scotty
+uvx --from git+https://github.com/Highlandmetal/scotty@v0.38.0 scotty
 ```
 
 ChatGPT and claude.ai on the web can't start a program on your computer: they use hosted Scotty, a smaller set of
 tools at `https://scotty.highlandmetal.ca/mcp` ([hosted.md](hosted.md)).
 
 You need [uv](https://docs.astral.sh/uv/). The first start downloads Scotty and its packages (a minute or so); after
-that it starts at once. For a newer release, change `v0.37.0` to its tag.
+that it starts at once. For a newer release, change `v0.38.0` to its tag.
 
 Formats checked against each tool's own documentation on 2026-12-10. The `uvx` command above was checked by
 starting the server from the tag and from a clone. The Claude Code `claude mcp add` line was run, and its output is
@@ -35,7 +35,7 @@ claude plugin install scotty@highland
 Or just the server, for one project (`.mcp.json`, shared with the repo):
 
 ```sh
-claude mcp add --transport stdio --scope project scotty -- uvx --from git+https://github.com/Highlandmetal/scotty@v0.37.0 scotty
+claude mcp add --transport stdio --scope project scotty -- uvx --from git+https://github.com/Highlandmetal/scotty@v0.38.0 scotty
 ```
 
 That writes:
@@ -46,7 +46,7 @@ That writes:
     "scotty": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.37.0", "scotty"]
+      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.38.0", "scotty"]
     }
   }
 }
@@ -71,7 +71,7 @@ Or by hand: Settings > Developer > Edit Config opens `claude_desktop_config.json
   "mcpServers": {
     "scotty": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.37.0", "scotty"]
+      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.38.0", "scotty"]
     }
   }
 }
@@ -83,7 +83,7 @@ Quit the app fully and open it again. Its docs don't say whether it supports eli
 ## OpenAI Codex CLI
 
 ```sh
-codex mcp add scotty -- uvx --from git+https://github.com/Highlandmetal/scotty@v0.37.0 scotty
+codex mcp add scotty -- uvx --from git+https://github.com/Highlandmetal/scotty@v0.38.0 scotty
 ```
 
 or in `~/.codex/config.toml` (or `.codex/config.toml` in a trusted project):
@@ -91,7 +91,7 @@ or in `~/.codex/config.toml` (or `.codex/config.toml` in a trusted project):
 ```toml
 [mcp_servers.scotty]
 command = "uvx"
-args = ["--from", "git+https://github.com/Highlandmetal/scotty@v0.37.0", "scotty"]
+args = ["--from", "git+https://github.com/Highlandmetal/scotty@v0.38.0", "scotty"]
 ```
 
 The CLI, the IDE extension and the desktop app read the same file. Codex turns down MCP questions unless your
@@ -108,7 +108,7 @@ approval policy allows them (`approval_policy.granular.mcp_elicitations = true`)
     "scotty": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.37.0", "scotty"]
+      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.38.0", "scotty"]
     }
   }
 }
@@ -117,7 +117,7 @@ approval policy allows them (`approval_policy.granular.mcp_elicitations = true`)
 Or for every workspace:
 
 ```sh
-code --add-mcp '{"name":"scotty","type":"stdio","command":"uvx","args":["--from","git+https://github.com/Highlandmetal/scotty@v0.37.0","scotty"]}'
+code --add-mcp '{"name":"scotty","type":"stdio","command":"uvx","args":["--from","git+https://github.com/Highlandmetal/scotty@v0.38.0","scotty"]}'
 ```
 
 Copilot asks Scotty's questions only during an active turn, and cancels them in Autopilot.
@@ -132,7 +132,7 @@ Copilot asks Scotty's questions only during an active turn, and cancels them in 
     "scotty": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.37.0", "scotty"]
+      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.38.0", "scotty"]
     }
   }
 }
@@ -143,7 +143,7 @@ Copilot asks Scotty's questions only during an active turn, and cancels them in 
 As an extension (this repo has a `gemini-extension.json`, and it loads `AGENTS.md` as context):
 
 ```sh
-gemini extensions install https://github.com/Highlandmetal/scotty --ref v0.37.0
+gemini extensions install https://github.com/Highlandmetal/scotty --ref v0.38.0
 ```
 
 Or just the server, in `~/.gemini/settings.json` (or `.gemini/settings.json` in a project):
@@ -153,7 +153,7 @@ Or just the server, in `~/.gemini/settings.json` (or `.gemini/settings.json` in 
   "mcpServers": {
     "scotty": {
       "command": "uvx",
-      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.37.0", "scotty"]
+      "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.38.0", "scotty"]
     }
   }
 }
@@ -173,7 +173,7 @@ from agents.mcp import MCPServerStdio
 async def main():
     async with MCPServerStdio(
         name="scotty",
-        params={"command": "uvx", "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.37.0", "scotty"]},
+        params={"command": "uvx", "args": ["--from", "git+https://github.com/Highlandmetal/scotty@v0.38.0", "scotty"]},
         client_session_timeout_seconds=60,      # the default is 5 s; the first start fetches Scotty
     ) as scotty:
         agent = Agent(name="Engineer", instructions="Use Scotty's tools.", mcp_servers=[scotty])
@@ -196,7 +196,7 @@ root_agent = LlmAgent(
     name="engineer",
     instruction="Use Scotty's tools.",
     tools=[McpToolset(connection_params=StdioConnectionParams(server_params=StdioServerParameters(
-        command="uvx", args=["--from", "git+https://github.com/Highlandmetal/scotty@v0.37.0", "scotty"])))],
+        command="uvx", args=["--from", "git+https://github.com/Highlandmetal/scotty@v0.38.0", "scotty"])))],
 )
 ```
 
@@ -212,7 +212,7 @@ offer a hosted address yet, so use one of the tools above.
 
 You only need this to send parts for a quote, or to use your simulation settings and credit:
 
-1. Run `uvx --from git+https://github.com/Highlandmetal/scotty@v0.37.0 scotty login` in a terminal, or ask your AI
+1. Run `uvx --from git+https://github.com/Highlandmetal/scotty@v0.38.0 scotty login` in a terminal, or ask your AI
    for something that needs your account: either way your browser opens Highland's "Connect Scotty on this computer?"
    page.
 2. Click **Approve** (sign in with the emailed code first if you aren't signed in to the site). The page says Scotty
