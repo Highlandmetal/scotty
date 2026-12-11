@@ -10,12 +10,14 @@ temp folder of this server's own naming, deleted after pricing.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
 import re
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -44,6 +46,20 @@ SECRET = os.environ.get("SCOTTY_HOST_SECRET", "")
 SCOPES = ["quotes:price", "sims:run", "sims:read"]
 CACHE_S = 60                                       # a revoked token keeps working here at most this long
 MAX_PART = 60 * 1024 * 1024                        # the site's own limit for an upload
+HEAVY = threading.BoundedSemaphore(2)              # uploads read at once: one 60 MB part can take a GB, the machine has 2
+BUSY_S = 120
+
+
+@contextlib.contextmanager
+def heavy():
+    """One of the few slots for reading an uploaded file; one user's many calls wait rather than run the server out of
+    memory (which would end every user's session)."""
+    if not HEAVY.acquire(timeout=BUSY_S):
+        raise RuntimeError("Scotty is busy reading other files: try again in a minute")
+    try:
+        yield
+    finally:
+        HEAVY.release()
 
 
 class Introspect(TokenVerifier):
@@ -165,7 +181,7 @@ def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "
     if not parts or len(parts) > 20:
         return dict(error="parts: 1 to 20 parts, each with the upload_id highland_upload gave")
     try:
-        with tempfile.TemporaryDirectory(prefix="scotty-price-") as tmp:
+        with heavy(), tempfile.TemporaryDirectory(prefix="scotty-price-") as tmp:
             local = []
             for i, p in enumerate(parts):
                 u = site("upload", upload_id=str(p.get("upload_id", "")))
@@ -231,7 +247,7 @@ def show_model(upload_id: str) -> dict:
         ext = Path(name).suffix.lower()
         if ext not in (".step", ".stp", ".iges", ".igs", ".stl"):
             return dict(error=f"{name}: the viewer reads STEP, IGES or STL")
-        with tempfile.TemporaryDirectory(prefix="scotty-view-") as tmp:
+        with heavy(), tempfile.TemporaryDirectory(prefix="scotty-view-") as tmp:
             f = Path(tmp) / f"model{ext}"                              # this server's own name, never the upload's
             f.write_bytes(fetch_part(u["url"]))
             v = view.model_payload(f, title=name)

@@ -187,7 +187,7 @@ def test_show_model_from_an_upload(site):
     t = box_tris(np.zeros(3), np.array([30.0, 20, 10]))
     Fake.blob = b"\0" * 80 + len(t).to_bytes(4, "little") + b"".join(np.zeros(3, "<f4").tobytes() + x.astype("<f4").tobytes() + b"\0\0" for x in t)
     Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "../Bracket <b>.STL", "url": site + "/blob"})
-    tok = as_user("sims:run")
+    tok = as_user("sims:run", "quotes:price")
     try:
         r = hosted.show_model("u1")
         assert r.structured_content == dict(model="Bracket <b>.STL", size_mm=[30.0, 20.0, 10.0], triangles=12, shown_triangles=12)
@@ -196,7 +196,12 @@ def test_show_model_from_an_upload(site):
         assert "STEP, IGES or STL" in hosted.show_model("u1")["error"]
         Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "a.stl", "url": "http://169.254.169.254/x"})
         assert "store" in hosted.show_model("u1")["error"]
+        import threading
+        hosted.HEAVY, hosted.BUSY_S = threading.BoundedSemaphore(1), 0.1
+        hosted.HEAVY.acquire()                                            # every slot taken: busy, not one more in memory
+        assert "busy" in hosted.show_model("u1")["error"] and "busy" in hosted.highland_price([dict(upload_id="u1")])["error"]
     finally:
+        hosted.HEAVY, hosted.BUSY_S = threading.BoundedSemaphore(2), 120
         auth_context_var.reset(tok)
     assert "permission" in hosted.show_model("u1")["error"]
 
