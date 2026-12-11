@@ -31,7 +31,7 @@ KEY = dict(roll="RLL", pitch="PIT", yaw="YAW")
 def read_params(path):
     """An ArduPilot .parm or .param file: NAME,VALUE or NAME VALUE per line, # comments."""
     out = {}
-    for line in Path(path).read_text().splitlines():
+    for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         line = line.split("#")[0].strip()
         bits = line.replace(",", " ").replace("\t", " ").split()
         if len(bits) >= 2:

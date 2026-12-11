@@ -70,7 +70,7 @@ def netlist(schematic):
                            capture_output=True, text=True, timeout=300, stdin=subprocess.DEVNULL)
         if r.returncode or not out.exists():
             raise RuntimeError(f"kicad-cli failed: {(r.stdout + r.stderr)[-1000:]}")
-        return parse(out.read_text())
+        return parse(out.read_text(encoding="utf-8", errors="replace"))
 
 
 def kind_of(net):
@@ -160,7 +160,7 @@ def _box(pts):
 
 def board_fill(pcb):
     """Courtyard area over board area, side by side, as the Scout's populate.py counts it (each courtyard's box)."""
-    b = parse(Path(pcb).read_text())
+    b = parse(Path(pcb).read_text(encoding="utf-8", errors="replace"))
     edge = [p for item in b if isinstance(item, list) and item[0].startswith("gr_") and val(item, "layer") == "Edge.Cuts"
             for p in _pts(item)]
     area = _box(edge)       # shortcut: the outline's box, not its shape; a round or notched board reads emptier than it is
