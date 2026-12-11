@@ -224,6 +224,26 @@ def test_grid_convergence_index():
     assert "why" in cfd.gci([1.0, 1.0], [1000, 1000])
     wobble = cfd.gci([0.083, 0.053, 0.083], [2.5e6, 552e3, 150e3])           # the transition sphere's three finest: no order
     assert wobble["oscillating"] and wobble["safety"] == 3.0 and wobble["r"] == [1.655] and "why" in wobble, wobble
+    for bad in (([2.0, 2.1, 2.15], [1200000, 1000000, 640000]), ([1.0, 1.05, 1.08], [1000000, 455166, 78045])):
+        g = cfd.gci(*bad)                                                     # r32 > r21: the order runs away (it raised)
+        assert g["safety"] == 3.0 and g["observed_order"] is None and "why" in g and math.isfinite(g["band_pct"]), g
+    flat = cfd.gci([1.0, 1.05, 1.05], [8000, 1000, 125])                    # the two coarser agree: no observed order
+    assert flat["safety"] == 3.0 and flat["observed_order"] is None and "agree" in flat["why"], flat
+
+
+def test_grid_convergence_index_never_raises():
+    """A sweep of refinement ratios and error ratios, cells as ints and numpy ints: an answer or a why, never an error."""
+    n = 0
+    for r21 in np.linspace(1.06, 2, 12):
+        for r32 in np.linspace(1.06, 2, 12):
+            for ratio in [-3, -1, -0.1, 0, *np.linspace(0.1, 3, 15)]:
+                cells = [int(1e6), int(1e6 / r21 ** 3), int(1e6 / (r21 * r32) ** 3)]
+                for c in (cells, [np.int64(x) for x in cells]):
+                    g = cfd.gci([2.0, 2.1, 2.1 + 0.1 * ratio], c)
+                    assert "why" in g or g["safety"] == 1.25, g
+                    assert "band_pct" not in g or math.isfinite(g["band_pct"]), g
+                    n += 1
+    assert n == 12 * 12 * 19 * 2
     job = dict(axes=np.eye(3).tolist(), speed_ms=20, forward=[1, 0, 0], up=[0, 0, 1], right=[0, -1, 0], lo=[0, 0, 0],
                hi=[0.1, 0.1, 0.1], moment_about_mm=[0, 0, 0], moment_about="given", run=".", started=time.time(),
                boxes=dict(cube=[[0, 0, 0], [100, 100, 100]]))

@@ -804,6 +804,7 @@ def gci(phi, cells, order=2.0, dim=3):
     (1/cells)^(1/dim). Two meshes: the scheme's formal order and the safety factor 3 (Roache, Verification and Validation
     in Computational Science and Engineering, 1998). Three: the observed order and 1.25, by Celik et al., J. Fluids Eng.
     130, 078001, 2008, eqs. 1-7. Returns order, extrapolated value, band_pct (the GCI, % of phi[0]), r (h ratios), or why not."""
+    cells = [float(c) for c in cells]
     r = [(cells[i] / cells[i + 1]) ** (1 / dim) for i in range(len(cells) - 1)]
     if min(r) <= 1.05:
         return dict(why="the meshes are too close in size to compare (refinement ratio under 1.05)")
@@ -815,16 +816,23 @@ def gci(phi, cells, order=2.0, dim=3):
     if len(phi) == 3:
         e32 = phi[2] - phi[1]
         s = math.copysign(1, e32 / e21) if e32 else 1.0
-        p = 1.0
-        for _ in range(100):                                             # eqs. 5a-c, fixed point
-            q = math.log((r[0] ** p - s) / (r[1] ** p - s)) if (r[0] ** p - s) / (r[1] ** p - s) > 0 else 0.0
-            p, last = abs(math.log(abs(e32 / e21)) + q) / math.log(r[0]) if e32 else order, p
-            if abs(p - last) < 1e-9:
-                break
-        if s < 0 or not 0.5 <= p <= 2 * order:                          # no asymptotic range: the two finest at the formal order
-            return dict(gci(phi[:2], cells[:2], order, dim), observed_order=round(p, 3), oscillating=s < 0,
-                        why=f"the three meshes give no settled order ({'the value oscillates' if s < 0 else f'observed {p:.2f}'}): "
-                            "the band is from the two finest")
+        p, why = None, "the two coarser agree exactly" if not e32 else None
+        if e32:
+            p = 1.0
+            try:
+                for _ in range(100):                                     # eqs. 5a-c, fixed point
+                    a = (r[0] ** p - s) / (r[1] ** p - s)
+                    p, last = abs(math.log(abs(e32 / e21)) + (math.log(a) if a > 0 else 0.0)) / math.log(r[0]), p
+                    if abs(p - last) < 1e-9:
+                        break
+                else:
+                    p, why = None, "its iteration didn't converge"
+            except (OverflowError, ZeroDivisionError, ValueError):       # r32 > r21 can run p off to infinity or to 0
+                p, why = None, "its iteration ran away"
+        if s < 0 or p is None or not 0.5 <= p <= 2 * order:             # no asymptotic range: the two finest at the formal order
+            return dict(gci(phi[:2], cells[:2], order, dim), observed_order=None if p is None else round(p, 3), oscillating=s < 0,
+                        why="the three meshes give no settled order ("
+                            + ("the value oscillates" if s < 0 else why or f"observed {p:.2f}") + "): the band is from the two finest")
         fs = 1.25
         out["oscillating"] = False
     rp = r[0] ** p
