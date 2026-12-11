@@ -19,6 +19,11 @@ the proof that the numbers are right, support, and tools built for them.
 1. **Ready to show (this work).** The fixes above, merged and tested on Linux, Mac and Windows.
    - Exit: a fresh offline install runs a STEP assembly through stress, airflow and flutter, and every result has a run
      record.
+     Passed on a Mac 11 Dec 2026 (fresh caches, prefetch, then offline with the network blocked): a three-solid wing in
+     about two minutes, every record beside the design and marked offline. Fixed on the way: joints where one face
+     lies wholly on another were missed, airflow's result record sat in the cache, and Scotty still tried Highland's
+     site offline. Rerun before a release: `uv run pytest -m nightly evals/test_offline_gate.py`. Linux and Windows
+     not yet.
    - Exit: `docs/validation.md` covers every tool.
 2. **Enterprise offer.** An install guide for a closed network, sign-on through their company login on the dashboard, an audit log,
    a support plan, a price. A page on the site ("coming soon" with a wait list until the first contract).

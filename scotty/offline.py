@@ -156,11 +156,14 @@ def steps():
             ("blender", f"Blender (this computer's, or {assemble.VERSION} portable on Linux)", blender),
             ("openfoam", "OpenFOAM (airflow): only checked", openfoam),
             ("opencourant", "OpenCourant (crush; x86-64 Linux)", opencourant),
-            ("openems", "openEMS (antennas; built from source, about ten minutes)", openems)]
+            ("openems", "openEMS (antennas; built from source, about ten minutes; installs build tools with apt or brew, so only when named)", openems)]
+
+
+NAMED_ONLY = {"openems"}   # changes the system (apt/brew), so never part of "everything"
 
 
 def prefetch(argv) -> int:
-    """scotty prefetch [name ...] | --list: fetch each solver (all by default) and say what worked."""
+    """scotty prefetch [name ...] | --list: fetch each solver (all but NAMED_ONLY by default) and say what worked."""
     if on():
         print("Scotty is offline (SCOTTY_OFFLINE): prefetch needs the network")
         return 1
@@ -175,7 +178,7 @@ def prefetch(argv) -> int:
         return 2
     report, failed = [], 0
     for name, what, fn in todo:
-        if argv and name not in argv:
+        if (argv and name not in argv) or (not argv and name in NAMED_ONLY):
             continue
         print(f"{name}: {what} ...", flush=True)
         try:

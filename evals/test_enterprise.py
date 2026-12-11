@@ -49,11 +49,28 @@ def test_offline_says_what_is_missing(offline_on, monkeypatch):
     assert offline.prefetch([]) == 1                                 # prefetch needs the network
 
 
+def test_offline_never_tries_highland(offline_on, monkeypatch):
+    """A local run asks the site for the user's settings: offline it does not even try (the guard would refuse it, but
+    a closed network's logs would still show the attempt)."""
+    from scotty import highland
+    tried = []
+    monkeypatch.setattr(socket, "getaddrinfo", lambda host, *a, **k: tried.append(host) or [])
+    assert highland.sims_settings() is None and tried == []
+    assert cfd.place({})[0] == "local" and tried == []
+
+
 def test_prefetch_lists_its_steps(capsys):
     assert offline.prefetch(["--list"]) == 0
     names = [l.split()[0] for l in capsys.readouterr().out.splitlines()]
     assert {"uv", "calculix", "su2", "blender", "ardupilot"} <= set(names)
     assert offline.prefetch(["nope"]) == 2
+
+
+def test_prefetch_never_changes_the_system_unless_named(monkeypatch, capsys):
+    ran = []
+    monkeypatch.setattr(offline, "steps", lambda: [("uv", "x", lambda: ran.append("uv")), ("openems", "x", lambda: ran.append("openems"))])
+    assert offline.prefetch([]) == 0 and ran == ["uv"]                # apt/brew only when asked for by name
+    assert offline.prefetch(["openems"]) == 0 and ran == ["uv", "openems"]
 
 
 def test_run_record(tmp_path, monkeypatch):
@@ -83,6 +100,20 @@ def test_records_are_private_and_chained(tmp_path, monkeypatch):
     paths[1].write_text(paths[1].read_text().replace('"check_design"', '"edited"', 1))   # changed afterwards
     r = record.check(tmp_path / "r")
     assert not r["intact"] and paths[2].name in r["broken"][0]
+
+
+def test_a_runs_result_is_recorded_beside_its_design(tmp_path, monkeypatch):
+    """airflow_status and the like name only the run folder (in Scotty's cache): their record, the one with the result,
+    goes beside the design the run's job names, where its start's record is; else in the run folder."""
+    monkeypatch.delenv("SCOTTY_RECORDS", raising=False)
+    (tmp_path / "wing").mkdir()
+    (tmp_path / "wing" / "design.json").write_text("{}")
+    run = tmp_path / "cache" / "run"
+    run.mkdir(parents=True)
+    (run / "job.json").write_text(json.dumps(dict(design=str(tmp_path / "wing" / "design.json"))))
+    assert record.folder(dict(run_dir=str(run))) == (tmp_path / "wing" / "records").resolve()
+    (run / "job.json").write_text(json.dumps(dict(design=str(tmp_path / "gone.json"))))
+    assert record.folder(dict(run_dir=str(run))) == run.resolve() / "records"
 
 
 def test_still_running_is_not_recorded():

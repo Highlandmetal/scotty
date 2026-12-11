@@ -280,9 +280,10 @@ def touching_faces(gmsh, vols, own, vol, size):
 
     def common(dim, a, b):
         try:
-            out, _ = occ.intersect([(dim, a)], [(dim, b)], removeObject=False, removeTool=False)
+            out, img = occ.intersect([(dim, a)], [(dim, b)], removeObject=False, removeTool=False)
         except Exception:                                                    # OpenCascade gives up on some pairs
             return 0.0
+        out = list(dict.fromkeys(out + [x for x in img[0] if x in img[1]]))   # a common that is all of one face is only in the map
         m = sum(occ.getMass(d, t) for d, t in out if d == dim)
         occ.remove([x for x in out if x not in keep], recursive=True)
         return m

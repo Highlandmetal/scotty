@@ -119,6 +119,19 @@ def test_part_faces_gives_a_holes_radius_and_axis():
     assert [(f["radius_mm"], f["axis"]) for f in holes] == [(2.25, [0, 0, 1])] * 2, holes
 
 
+def test_a_face_wholly_on_a_bigger_face_is_found_touching(tmp_path):
+    """A pad on a plate's top and an end plate over the plate's end (edges shared): each common is all of the smaller
+    face, which gmsh hands back only in its map; both joints were missed and the parts left loose."""
+    make = tmp_path / "make.py"
+    make.write_text("import sys, gmsh\ngmsh.initialize()\no = gmsh.model.occ\no.addBox(0, 0, 0, 100, 100, 10)\n"
+                    "o.addBox(20, 20, 10, 30, 30, 5)\no.addBox(100, 0, -10, 3, 100, 30)\no.synchronize()\ngmsh.write(sys.argv[1])\n")
+    step = tmp_path / "pads.step"
+    __import__("subprocess").run(["uv", "run", "--no-project", "--quiet", "--with", "gmsh==4.15.2", "python", "-I", str(make),
+                                  str(step)], check=True, capture_output=True)
+    faces = server.part_faces(str(step))
+    assert [(t["solids"], t["area_mm2"]) for t in faces["touching"]] == [([1, 2], 900.0), ([1, 3], 1000.0)], faces["touching"]
+
+
 @needs_uv
 def test_a_bolted_joint_holds_its_preload_carries_its_shear_and_all_of_a_load_that_opens_it():
     """Two 30 x 30 x 5 mm blocks and an M4 at 2000 N, the lower block held by its sides. With no friction the bolt
