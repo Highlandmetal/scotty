@@ -189,7 +189,33 @@ c_lα,n put into Theodorsen's strips.
 |---|---|---|---|---|---|---|---|
 | Smooth sphere, 100 mm at 20 m/s (Re 1.3e5, subcritical): Cd, fully turbulent (the default) | The standard sphere drag curve, Cd about 0.47 for 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner, Fluid-Dynamic Drag, 1965) | 0.47 (unverified) | 0.250 (0.34) | **-47 %** | 0.34: 45k, 92k, 382k, 2.1M cells: 0.180, 0.200, 0.233, 0.250, still rising, the drag swinging 5-20 %; y+ 6 on the finest. After 0.35 (coarse only): 40k, 87k cells: 0.223, 0.223 (the second the mean over 8 shedding cycles, std 1.8 %, its halves within 0.5 %); y+ 26 | 0.34: 73 min; after 0.35, coarse: 17 min on 3 cores | `uv run python evals/validation/airflow_sphere.py` |
 | same, `transition: true` (k-ω SST-LM, the wall resolved) | same | 0.47 (unverified) | 0.083 | **-82 %** | 62k, 150k, 552k, 2.5M cells: 0.154, 0.083, 0.053, 0.083: **no trend toward 0.47**, each level settled steady (spread 0.1-3 %); y+ 0.5 mean, 0.8 max (12-16 prism layers, all of the surface); laminar separation at 95-105° | fine 45 min (5 cores, a busy machine), coarse 2.4 min | `uv run python evals/validation/airflow_sphere.py transition` |
-| 100 mm cube face on at 20 m/s: Cd (from `evals/test_airflow.py`) | Hoerner, Fluid-Dynamic Drag, 1965 | 1.05 (unverified) | 1.043 (coarse mesh) | -0.6 % (was -0.5 %) | one level (coarse) in that test, settled steady | 3.4 min | `uv run pytest -q evals/test_airflow.py -k cube` |
+| 100 mm cube face on at 20 m/s: Cd (from `evals/test_airflow.py`) | Hoerner, Fluid-Dynamic Drag, 1965 | 1.05 (unverified) | 1.043 (coarse mesh) | -0.6 % (was -0.5 %) | one level (coarse) in that test, settled steady; with `meshes: 3`, GCI ±3.4 % (below) | 3.4 min | `uv run pytest -q evals/test_airflow.py -k cube` |
+
+### Grid convergence index (10 Dec 2026, round 2)
+
+The mesh check used to give only the drag's % change from the coarser mesh. It now gives Roache's grid convergence
+index and the drag's band (`mesh_check.drag_gci`, `mesh_check.drag_band_N`, and a note), from results the run already
+has. The mesh size is h = (1/cells)^(1/3) (Celik et al., J. Fluids Eng. 130, 078001, 2008, eq. 1), because
+snappyHexMesh refines the surface and the boxes, not the whole domain evenly.
+
+- **Two meshes (the default).** Safety factor 3 at the formal order 2: linearUpwind momentum and linear gradients.
+  k and ω are first-order upwind, but a factor of 3 at order 2 still covers order 1 for refinement ratios up to
+  about 2.
+- **`meshes: 3`.** This adds a mesh one level coarser still, which is cheap. It uses Celik et al.'s procedure with the
+  observed order and a factor of 1.25. If the value oscillates between meshes, or the order lands outside 0.5 to 4,
+  the three meshes are not in the asymptotic range. The band then falls back to the two finest meshes, and it says
+  why.
+- **Unit test:** Celik's table 1, first column. Scotty gives p 1.53, φ_ext 6.1685, e_ext 1.7 % and GCI 2.2 %, as
+  published (`evals/test_airflow.py::test_grid_convergence_index`).
+
+| Case | Meshes (cells) | Drag | GCI |
+|---|---|---|---|
+| Cube, coarse, `meshes: 3` (new run, 1.8 min) | 31,859 / 75,460 / 169,275 | 2.647 / 2.577 / 2.556 N | observed order 4.15, outside 0.5-4, so two meshes: **±3.4 %**, 2.47-2.64 N (Cd 1.043, handbook 1.05) |
+| Sphere, fully turbulent (0.34's recorded study) | 92k / 382k / 2.1M | Cd 0.200 / 0.233 / 0.250 | observed order 1.64: **±5.5 %** (two finest alone: ±9.6 %) |
+| Sphere, `transition: true` (recorded) | 150k / 552k / 2.5M | Cd 0.083 / 0.053 / 0.083 | oscillates, so two finest: **±62 %** |
+
+The sphere shows what a GCI is not. Its band is ±5.5 %, but the drag is 47 % below the measured value. The GCI is
+the mesh's share of the error only; the turbulence model's share is separate. The tool's note says so.
 
 ### Where it is off and why
 

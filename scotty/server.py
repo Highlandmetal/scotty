@@ -169,13 +169,15 @@ def crush_status(run_dir: str) -> dict:
 def airflow(design_path: str, speed_ms: float, forward: list[float] | None = None, up: list[float] | None = None,
             alpha_deg: float = 0, beta_deg: float = 0, leave_out: list[str] | None = None, mesh: str = "normal",
             iterations: int = 1000, cores: int = 0, moment_about_mm: list[float] | None = None, where: str = "",
-            transition: bool = False, fresh: bool = False,
+            transition: bool = False, fresh: bool = False, meshes: int = 2,
             rented: Annotated[Answer, Resolve(RENT["airflow"])] = None) -> dict:
     """Start an airflow run on the design in OpenFOAM (steady RANS, k-omega SST, snappyHexMesh) on this machine: the
     parts' meshes (or boxes) at their pos, flying along forward ([1, 0, 0] by default; up [0, 0, 1]) at speed_ms,
     alpha_deg nose up and beta_deg nose left of the flight path. leave_out: part ids not in the air (props, for
     top-speed drag). mesh: coarse, normal or fine; each run is first done one level coarser as the mesh check, and
-    the finer starts from its answer. iterations: the most a steady run takes (it stops once the drag settles; a drag
+    the finer starts from its answer; the result gives Roache's grid convergence index and the drag's band from the two
+    (order 2 assumed, safety factor 3). meshes: 3 adds a mesh one level coarser still (cheap) for the observed order
+    (Celik et al. 2008). iterations: the most a steady run takes (it stops once the drag settles; a drag
     still swinging goes on in time and is averaged). transition: Langtry-Menter transition on a wall resolved to y+ 1:
     it places laminar separation and laminar skin friction, but on a bluff round body its steady wake closes and the
     drag reads lower still (a sphere at Re 1.3e5: Cd 0.083 on the finest mesh, for 0.47), so it is not the fix there;
@@ -191,7 +193,7 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
     return sim(rented, lambda: cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
                                            beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations,
                                            cores=cores or None, moment_about_mm=moment_about_mm, where=where or None,
-                                           transition=transition)))
+                                           transition=transition, meshes=meshes)))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True), meta=view.TOOL_META)
@@ -199,7 +201,7 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
 def airflow_status(run_dir: str) -> dict:
     """How far an airflow run has got (its stage, iteration and drag so far), then its result: drag, lift and side
     force, CdA, the moments about the centre of mass (pitch up, yaw left, roll right), each part's drag and share,
-    whether it settled, y+, the change from the coarser mesh, findings (not settled, mesh unsettled, air inside the skin, compressible
+    whether it settled, y+, the change from the coarser mesh with its grid convergence index and drag band, findings (not settled, mesh unsettled, air inside the skin, compressible
     needed) and notes."""
     return cfd.status(run_dir)
 
