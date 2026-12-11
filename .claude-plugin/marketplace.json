@@ -10,8 +10,8 @@
       "source": {
         "source": "github",
         "repo": "Highlandmetal/scotty",
-        "ref": "v0.36.0",
-        "sha": "b1c23cf6836de541dd0f795fb59bf2e8f4683a9e"
+        "ref": "v0.37.0",
+        "sha": "d7ff994c090904c84bc46c338c1ea287f2eb5049"
       },
       "description": "Engineering agent: design checks, piece-by-piece Blender assembly, and skills for designing things that can really be built"
     }
