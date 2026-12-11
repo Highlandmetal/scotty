@@ -35,14 +35,14 @@ What Scotty trusts, where data goes, and what stops each way it could go wrong. 
 | Highland keeps customer files | The case is deleted once the machine has it, or when the job ends. The result is deleted 7 days after the run. |
 | A tampered solver or package | Every download is checked by sha256 or by git commit. Highland's computers run a fixed Scotty commit with `uv sync --frozen` (hashed lock), and pinned uv and Ubuntu. |
 | A bad Scotty release | Releases come from tags only, built by GitHub Actions, with signed provenance and an SBOM. CodeQL and a package audit run on every push. |
-| A run's host injects instructions into the agent | Results are reduced to numbers and short one-line text, with control characters removed, and marked `untrusted`. |
+| A run's host injects instructions into the agent | Results and the progress shown while a run goes are reduced to numbers and short one-line text, with control characters, line separators, direction marks and invisible tag characters removed, and marked `untrusted`. A result that unpacks to over 2 GB is refused. |
 | A run's host forges a result | Not prevented: the host computes the result. For work that matters, rerun locally; the run record says where it ran. |
 | A compromised highlandmetal.ca runs code on users | Its quote engine runs under Node's permission model: it reads only the pricer and the parts, and can't write or start programs. It can still use the network. |
-| A prompt makes the agent send a quote | The send needs a token from the price of exactly those files and options, keyed by a secret on the user's computer. The client also asks the user before any tool that isn't read-only. |
+| A prompt makes the agent send a quote | Where the host can ask the user itself (MCP elicitation), Scotty asks before anything is uploaded; the model can't answer for them. Either way the send needs a token from the price of exactly those files and options, keyed by a secret on the user's computer, and the client asks before any tool that isn't read-only. |
 | Records altered after the fact | Each record holds the sha256 of the one before; `scotty check-records` finds a break. Records are readable by the user only. |
 | A stolen session | The cookie file is mode 600; `highland_sign_out` ends the session and deletes the file. |
 | A spice netlist runs shell commands | `.control`, `shell` and `.exec` are refused, including in included files. |
-| A paper fetch reaches private addresses | Only public http(s) addresses, checked again on every redirect. |
+| A paper fetch reaches private addresses | Only public http(s) addresses, checked again on every redirect and on the address each connection actually reached (a name that turns private after the check is refused). |
 
 ## Hosted Scotty (`scotty host`)
 
@@ -64,13 +64,13 @@ What is trusted here differs from local Scotty:
 | A token stolen or replayed | Access tokens last 1 h. Refresh tokens rotate, and a rotated one shown again revokes the whole connection. A code works once, and showing it twice revokes what it made. PKCE S256 is required. Highland stores every code and token as a hash. |
 | A code sent to an attacker's site | Callbacks are matched exactly, and only the official ChatGPT and claude.ai callbacks can be registered. Metadata documents are fetched only from chatgpt.com and claude.ai, so a fetch can't be turned against other servers (no SSRF). The consent screen names the app from its callback host, not from the name the client gives itself. |
 | A forged consent (CSRF) | The consent form needs the site as Origin. It carries the request signed by Highland and bound to the signed-in customer, for 10 minutes. |
-| A token for another service used here, or ours used elsewhere | Scotty accepts a token only when Highland's introspection says it is active, from highlandmetal.ca, and for this server (its audience). Highland accepts the user's token only at its `host-*` actions, and only together with the server's secret. |
+| A token for another service used here, or ours used elsewhere | Scotty accepts a token only when Highland's introspection says it is active, from highlandmetal.ca, for this server (its audience), with a customer (sub) and an expiry. An MCP session works only with tokens of the customer and app that opened it. Highland accepts the user's token only at its `host-*` actions, and only together with the server's secret. |
 | The model widens its own permissions | Each tool checks its scope, and Highland checks it again for every action. A refresh can narrow the scope but never widen it. |
 | The model spends money | A run on Highland's computers starts only when the dashboard place is set to them (rented), or it is Ask me and the user says yes through the host's own question (MCP elicitation, never a tool argument). Highland checks this again, and the job cap applies. Hosted Scotty can't send quotes or pay. |
 | A revoked connection keeps working | Scotty caches introspection for 60 s, so a revoked or expired token works here for at most a minute. |
 | A user path read on the server | No hosted tool takes a path. `read_paper` refuses file paths (`files=False`). Uploaded parts are fetched only from Highland's private store, into a temp folder named by the server, and deleted after pricing. Uploads belong to one customer and one app, and last a day. |
 | An admin account exposed through a chat app | Admin emails can't authorize, and their tokens stop working if they become admin. |
-| One customer floods the server | Highland limits registration, consent, token, upload and shop-finder calls, counted per account where all calls come from Scotty's one address. |
+| One customer floods the server | Highland limits registration, consent, token, upload and shop-finder calls, counted per account where all calls come from Scotty's one address. Scotty reads at most two uploaded files at once; more wait, then are told it's busy. Request bodies are capped at 4 MB (the MCP SDK). |
 
 ## Known gaps
 
@@ -81,5 +81,8 @@ What is trusted here differs from local Scotty:
   tokens are scoped.
 - Hosted: a stolen `SCOTTY_HOST_SECRET` alone can't act for anyone (each call also needs a user's live token), but it
   can introspect tokens it has; rotate it on both sides if it leaks. Sessions live in one machine's memory.
+- `build_cad` runs code the agent wrote. On macOS `sandbox-exec` holds its network and writes; on Linux only the network
+  is fenced at the OS level (where user namespaces are allowed), and the audit hook that refuses writes outside out_dir
+  is a fence for mistakes: a script written to escape can write wherever the user can. Hosted Scotty doesn't offer it.
 - Solver dependencies fetched at first run (gmsh, CalculiX from conda-forge, npm kernels) are pinned by version, not
   all by hash.

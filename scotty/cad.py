@@ -63,7 +63,7 @@ def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
             "sandbox-exec (no network, writes only in out_dir, Scotty's sign-in unreadable) + audit hook"
     if sys.platform.startswith("linux") and shutil.which("unshare") and \
             subprocess.run(["unshare", "-rn", "true"], capture_output=True).returncode == 0:
-        return ["unshare", "-rn", *cmd], "unshare -rn (no network) + RLIMIT_AS + audit hook (writes only in out_dir)"
+        return ["unshare", "-rn", *cmd], "unshare -rn (no network) + RLIMIT_AS + audit hook (writes outside out_dir refused in Python only)"
     return cmd, "audit hook only (no OS sandbox here): sockets, programs and writes outside out_dir refused in Python"
 
 

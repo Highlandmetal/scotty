@@ -67,7 +67,8 @@ and stray code:
 
 The tool's answer says which applied (`sandbox`). The audit hook cannot be removed once set, but it is a fence for
 mistakes, not a jail for code written to escape: a script could, for example, load a compiled extension of its own.
-Where that matters, run Scotty in a container or VM with no network. Reading files is not limited.
+Where that matters, run Scotty in a container or VM with no network. Reading files is not limited, except that on macOS
+the script can't read Scotty's own folder (`~/.config/scotty`: the Highland sign-in and the send key).
 
 ## Limits
 
