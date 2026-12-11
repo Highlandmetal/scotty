@@ -31,6 +31,8 @@ What Scotty trusts, where data goes, and what stops each way it could go wrong. 
 | Threat | What stops it |
 |---|---|
 | A design leaves the user's computer without them knowing | Runs go out only when the user sets a kind to Highland's computers or says yes (`where: rented`). The default never sends. `SCOTTY_OFFLINE=1` blocks the network inside Scotty's Python. |
+| The user's data goes to the learning store without them knowing | `contribute_knowledge` sends only on the user's own yes, asked by their app itself with exactly what would go shown; an app that can't ask sends nothing, and the model can't answer for them. Highland refuses paths and anything file-sized. Papers go only when read from a free public copy (`SCOTTY_SHARE_PAPERS=off` stops that); a PDF on the computer never goes ([learning.md](learning.md)). |
+| A poisoned paper or entry in the learning store | A paper goes in only when OpenAlex lists it with a free public copy and the text looks like it; its title, DOI and abstract come from OpenAlex. A user's entry is served to others only after Highland approves it. Results are returned as data with their sources. |
 | Controlled data (ITAR, CGP, nuclear) leaves the user's computer | The dashboard and README say not to send controlled designs to Highland's computers. For controlled work, use offline mode. |
 | Highland keeps customer files | The case is deleted once the machine has it, or when the job ends. The result is deleted 7 days after the run. |
 | A tampered solver or package | Every download is checked by sha256 or by git commit. Highland's computers run a fixed Scotty commit with `uv sync --frozen` (hashed lock), and pinned uv and Ubuntu. |

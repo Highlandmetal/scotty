@@ -130,7 +130,7 @@ def test_search_openalex(web, monkeypatch):
     monkeypatch.setenv("SCOTTY_CONTACT_EMAIL", "maker@example.com")
     fake = web({"https://api.openalex.org/works": (200, "", dict(meta=dict(count=1, notice="get a key for your user"),
                                                                    results=[OA_WORK]))})
-    r = papers.search("titanium lattice fatigue", 5, since_year=2020, open_only=True)
+    r = papers.search("titanium lattice fatigue", 5, "openalex", since_year=2020, open_only=True)
     q = query(fake.calls[0][0])
     assert q["search"] == "titanium lattice fatigue" and q["per-page"] == "5" and q["mailto"] == "maker@example.com"
     assert q["filter"] == "publication_year:>2019,is_oa:true" and "api_key" not in q
@@ -284,3 +284,26 @@ def test_a_name_that_turns_private_after_the_check_is_refused(monkeypatch):
         assert papers.get(f"http://127.0.0.1:{srv.server_port}/x", tries=1) is None
     finally:
         srv.shutdown()
+
+
+def test_search_both_merges_and_dedupes(web):
+    """The default: OpenAlex and Semantic Scholar together, one row a paper: the same DOI once, with what each adds."""
+    same = dict(paperId="s2same", title="Fatigue of printed titanium lattices", year=2024, externalIds=dict(DOI="10.5555/LATTICE.7"),
+                isOpenAccess=True, openAccessPdf=dict(url="https://repo.example.edu/7.pdf"), authors=[dict(name="A. Lee")], citationCount=30)
+    other = dict(paperId="s2other", title="Ducted fan noise", year=2023, externalIds=dict(ArXiv="2301.00001"), authors=[], citationCount=4)
+    fake = web({"https://api.openalex.org/works": (200, "", dict(meta=dict(count=1), results=[OA_WORK])),
+                "https://api.semanticscholar.org/graph/v1/paper/search": (200, "", dict(total=2, data=[same, other]))})
+    r = papers.search("titanium lattice fatigue", 5)
+    assert [p["title"] for p in r["papers"]] == ["Fatigue of printed titanium lattices", "Ducted fan noise"]
+    first = r["papers"][0]
+    assert first["id"] == "W42" and first["s2_id"] == "s2same" and first["from"] == ["OpenAlex", "Semantic Scholar"]
+    assert first["pdf"] == "https://journal.example/7.pdf"           # OpenAlex's own, kept
+    assert r["papers"][1]["s2_id"] == "s2other" and r["papers"][1]["from"] == ["Semantic Scholar"]
+    assert len(fake.calls) == 2
+
+
+def test_search_both_keeps_one_index_when_the_other_is_busy(web):
+    web({"https://api.openalex.org/works": (200, "", dict(meta=dict(count=1), results=[OA_WORK])),
+         "https://api.semanticscholar.org": (429, "application/json", b"{}")})
+    r = papers.search("titanium lattice fatigue")
+    assert [p["id"] for p in r["papers"]] == ["W42"] and "Semantic Scholar is busy" in r["note"]

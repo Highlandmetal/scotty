@@ -224,6 +224,11 @@ It runs on your own machine. Your design files never leave it.
   from a PDF you have. PDFs are read in memory and never saved. Unpaywall asks for a contact email: set
   `SCOTTY_CONTACT_EMAIL`. Free keys make searching faster and less often busy: `OPENALEX_API_KEY`
   (openalex.org/settings/api) and `SEMANTIC_SCHOLAR_API_KEY` (semanticscholar.org).
+- **Learning store** (`search_knowledge`, `contribute_knowledge`, `my_contributions`): Highland's library of papers,
+  numbers quoted from them and research notes, searched by meaning and by word, which grows as Scotty is used: papers
+  you read from a free public copy go in (`SCOTTY_SHARE_PAPERS=off` stops it), and measurements or lessons you choose to
+  share go in after Highland reviews them. Nothing of yours is sent without your yes, never files. Signed in only. See
+  [docs/learning.md](docs/learning.md).
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
   and how to run and report a simulation honestly.
 - **A reviewer agent** that audits a design from its files alone, so the builder does not mark their own work.
@@ -231,8 +236,7 @@ It runs on your own machine. Your design files never leave it.
 It has learnt from four real designs: a sub-250 g cinewhoop, a turbojet speed drone, a folding throw drone and a
 472 km/h electric speed quad.
 
-Not in this version yet: drops with the parts' own flex, 4- and 5-axis tool paths,
-and a library of papers to search by meaning. Those are next.
+Not in this version yet: drops with the parts' own flex, and 4- and 5-axis tool paths. Those are next.
 
 ## Install
 

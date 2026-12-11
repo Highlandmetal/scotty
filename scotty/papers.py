@@ -207,9 +207,9 @@ def openalex(path, params=None):
                                            api_key=os.environ.get("OPENALEX_API_KEY"))), "OpenAlex")
 
 
-def semantic_scholar(path, params):
+def semantic_scholar(path, params, tries=3):
     key = os.environ.get("SEMANTIC_SCHOLAR_API_KEY")
-    a = get(S2 + path, params, {"x-api-key": key} if key else None)
+    a = get(S2 + path, params, {"x-api-key": key} if key else None, tries)
     if a is not None and a.status == 429:
         raise PaperError("Semantic Scholar is busy" + ("" if key else ": without a key it shares one limit with everyone. "
                          "Set SEMANTIC_SCHOLAR_API_KEY (free from semanticscholar.org), or search OpenAlex"))
@@ -225,8 +225,10 @@ def s2_row(p):
                 abstract=(p.get("abstract") or "")[:1500] or None)
 
 
-def search(query, limit=10, source="openalex", since_year=0, open_only=False):
+def search(query, limit=10, source="both", since_year=0, open_only=False):
     limit = max(1, min(int(limit), 25))
+    if source == "both":
+        return both(query, limit, since_year, open_only)
     if source == "openalex":
         flt = ",".join(f for f in (since_year and f"publication_year:>{int(since_year) - 1}", open_only and "is_oa:true") if f)
         j = openalex("/works", {"search": query, "filter": flt or None, "per-page": limit, "select": "id,doi,title,"
@@ -237,7 +239,51 @@ def search(query, limit=10, source="openalex", since_year=0, open_only=False):
                              "openAccessPdf": "" if open_only else None, "fields": "title,year,venue,citationCount,"
                              "externalIds,openAccessPdf,isOpenAccess,authors,abstract"})
         return dict(source="Semantic Scholar", found=j.get("total"), papers=[s2_row(p) for p in j.get("data") or []])
-    raise PaperError("source is openalex or semantic_scholar")
+    raise PaperError("source is both, openalex or semantic_scholar")
+
+
+def both(query, limit, since_year=0, open_only=False):
+    """OpenAlex and Semantic Scholar together: one row a paper (matched by DOI, arXiv id or title), taking turns so
+    both indexes show, OpenAlex's row first with what Semantic Scholar adds (its id, a free PDF, the arXiv id). One
+    index failing leaves the other's answer, with a note."""
+    got, notes = {}, []
+    for name, src in (("OpenAlex", "openalex"), ("Semantic Scholar", "semantic_scholar")):
+        try:
+            got[name] = search(query, limit, src, since_year, open_only)["papers"] if src == "openalex" else \
+                [s2_row(p) for p in semantic_scholar("/paper/search", {
+                    "query": query, "limit": limit, "year": f"{since_year}-" if since_year else None,
+                    "openAccessPdf": "" if open_only else None, "fields": "title,year,venue,citationCount,externalIds,"
+                    "openAccessPdf,isOpenAccess,authors,abstract"}, tries=1).get("data") or []]  # busy: no waiting
+        except PaperError as e:
+            got[name] = []
+            notes.append(str(e))
+    if not got["OpenAlex"] and not got["Semantic Scholar"] and notes:
+        raise PaperError("; ".join(notes))
+    rows, index = [], {}
+
+    def keys(r):
+        return [k for k in (r.get("doi") and "doi:" + r["doi"], r.get("arxiv") and "arxiv:" + r["arxiv"].lower(),
+                            _norm(r.get("title")) and "title:" + _norm(r.get("title"))) if k]
+    for r in got["Semantic Scholar"]:
+        r["s2_id"] = r.pop("id")
+    for pair in zip(got["OpenAlex"] + [None] * len(got["Semantic Scholar"]), got["Semantic Scholar"] + [None] * len(got["OpenAlex"])):
+        for r in filter(None, pair):
+            same = next((index[k] for k in keys(r) if k in index), None)
+            if same is None:
+                r["from"] = ["Semantic Scholar" if "s2_id" in r and "id" not in r else "OpenAlex"]
+                rows.append(r)
+                same = r
+            elif same is not r:
+                for k, v in r.items():
+                    if v and not same.get(k):
+                        same[k] = v
+                same["from"] = sorted(set(same["from"]) | {"Semantic Scholar" if "s2_id" in r and "id" not in r else "OpenAlex"})
+            for k in keys(r):
+                index.setdefault(k, same)
+    out = dict(source="OpenAlex and Semantic Scholar", papers=rows[:limit])
+    if notes:
+        out["note"] = "Only one index answered: " + "; ".join(notes)
+    return out
 
 
 # ---------- open copies ----------
@@ -646,8 +692,13 @@ def full_text(paper, files=True):
     return dict(source=None, url=None, md=None, title=title, tried=tried)
 
 
+def cached(paper):
+    """Where read() keeps a paper's text on this computer."""
+    return CACHE / (hashlib.sha1(paper.strip().encode()).hexdigest()[:20] + ".json")
+
+
 def read(paper, section="", files=True):
-    key = CACHE / (hashlib.sha1(paper.strip().encode()).hexdigest()[:20] + ".json")
+    key = cached(paper)
     doc = json.loads(key.read_bytes()) if key.exists() else None
     if not doc:
         doc = full_text(paper, files)
