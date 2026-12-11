@@ -93,7 +93,7 @@ def test_the_report_is_one_file_that_stands_alone(rec, tmp_path):
                                                                            logo=str(tmp_path / "logo.png"), approved="R. Roe")))
     r = reports.make(rec, summary="Drag is 12.3 N <i>at</i> 25 m/s.")
     page = Path(r["report"]).read_text(encoding="utf-8")
-    assert r["number"] == f"AA-{r['report'].split('/')[-1][:4]}-0001" and r["revision"] == "draft" and r["pictures"] == ["pressure.png", "wake.png"]
+    assert r["number"] == f"AA-{Path(r['report']).name[:4]}-0001" and r["revision"] == "draft" and r["pictures"] == ["pressure.png", "wake.png"]
     assert "12.34 N" in page and "<svg" in page and "fuselage" in page and "Acme &lt;Aero&gt;" in page and "rp-dark" in page and "R. Roe" in page
     assert "Drag is 12.3 N &lt;i&gt;at&lt;/i&gt; 25 m/s." in page and "plain &lt;b&gt;one&lt;/b&gt;" in page and "<script" not in page
     assert page.count("data:image/png;base64,") == 3 and "http://" not in page and "Highland did not run or check it" in page   # the logo and both pictures, inside
