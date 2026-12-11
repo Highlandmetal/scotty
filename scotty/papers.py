@@ -91,8 +91,37 @@ class PublicOnly(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+def _peer_checked(cls):
+    """cls whose connection is refused once open if the address it reached isn't public: the name may have resolved
+    to a public address for public() and to a private one a moment later (DNS rebinding)."""
+    class Checked(cls):
+        def connect(self):
+            import ipaddress
+            super().connect()
+            ip = self.sock.getpeername()[0].split("%")[0]
+            if not ipaddress.ip_address(ip).is_global:
+                self.close()
+                raise OSError(f"{ip} is not a public address")
+    return Checked
+
+
+class _Direct:
+    def do_open(self, http_class, req, **kw):
+        # a proxy the user set is theirs to trust (its own address is local); a direct connection must reach a public one
+        direct = req.host == urllib.parse.urlsplit(req.full_url).netloc
+        return super().do_open(_peer_checked(http_class) if direct else http_class, req, **kw)
+
+
+class PublicHTTP(_Direct, urllib.request.HTTPHandler):
+    pass
+
+
+class PublicHTTPS(_Direct, urllib.request.HTTPSHandler):
+    pass
+
+
 def opener():
-    return urllib.request.build_opener(PublicOnly)
+    return urllib.request.build_opener(PublicOnly, PublicHTTP, PublicHTTPS)
 
 
 def get(url, params=None, headers=None, tries=3):

@@ -258,3 +258,29 @@ def test_only_public_addresses():
     for u in ("http://127.0.0.1:8080/x", "http://169.254.169.254/latest/meta-data", "http://10.0.0.5/", "file:///etc/passwd",
               "http://localhost/x", "ftp://example.com/x"):
         assert not public(u) and get(u, tries=1) is None, u
+
+
+def test_a_name_that_turns_private_after_the_check_is_refused(monkeypatch):
+    """DNS rebinding: public() saw a public address, the connection reached a private one."""
+    import http.server
+    import threading
+    from scotty import papers
+
+    class Ok(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"secret")
+
+        def log_message(self, *a):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Ok)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    monkeypatch.setattr(papers, "public", lambda u: True)
+    monkeypatch.setattr(papers.time, "sleep", lambda s: None)
+    for k in ("http_proxy", "HTTP_PROXY", "all_proxy", "ALL_PROXY"):
+        monkeypatch.delenv(k, raising=False)
+    try:
+        assert papers.get(f"http://127.0.0.1:{srv.server_port}/x", tries=1) is None
+    finally:
+        srv.shutdown()
