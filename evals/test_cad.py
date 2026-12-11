@@ -128,6 +128,14 @@ def test_a_script_past_its_time_is_stopped(tmp_path):
     assert "ran past 20 s" in r["error"] and time.time() - t0 < 60
 
 
+def test_a_script_that_prints_a_lot_still_builds(tmp_path):
+    # its output goes to a file and only the tail comes back: printing can't fill Scotty's memory or hide the result
+    r = server.build_cad(script(tmp_path, "from build123d import *\nfor i in range(100000):\n    print('x' * 50)\n"
+                                          "parts = {'b': Box(10, 10, 10)}\n"))
+    assert "error" not in r, r.get("error")
+    assert len(r.get("printed", "")) <= 2000
+
+
 def test_no_network(tmp_path):
     r = server.build_cad(script(tmp_path, "import socket\nsocket.create_connection(('example.com', 80), timeout=5)\n"))
     assert "PermissionError" in r["error"] and r["line"] == 2

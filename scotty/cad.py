@@ -86,17 +86,20 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
            "MPLCONFIGDIR": str(tmp), "HOME": str(tmp)}         # the user's keys and tokens stay out of it
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
-    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=out,
-                         env=env, start_new_session=os.name != "nt")
-    try:
-        so, se = p.communicate(json.dumps(job), timeout=timeout_s)
-    except subprocess.TimeoutExpired:
-        from .cfd import stop
-        stop(p)                                            # the whole group, anything it started too
-        p.communicate()
-        return {"error": f"the script ran past {timeout_s:g} s and was stopped (timeout_s)", "sandbox": how}
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    # what it prints goes to files and only the last MB is read: a script printing forever can't fill Scotty's memory
+    with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
+        p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=fo, stderr=fe, text=True, cwd=out,
+                             env=env, start_new_session=os.name != "nt")
+        try:
+            p.communicate(json.dumps(job), timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            from .cfd import stop
+            stop(p)                                        # the whole group, anything it started too
+            p.communicate()
+            return {"error": f"the script ran past {timeout_s:g} s and was stopped (timeout_s)", "sandbox": how}
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        so, se = _tail(fo), _tail(fe)
     lines = so.strip().splitlines()
     if not lines or not lines[-1].startswith("{"):
         return {"error": (se or so).strip()[-2000:] or f"the build stopped (exit {p.returncode})", "sandbox": how}
@@ -104,6 +107,11 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
     if len(lines) > 1:
         res["printed"] = "\n".join(lines[:-1])[-2000:]
     return dict(res, sandbox=how)
+
+
+def _tail(f, n=1 << 20) -> str:
+    f.seek(max(0, f.seek(0, 2) - n))
+    return f.read().decode("utf-8", "replace")
 
 
 def build(script_path: str, out_dir: str = "", params: dict | None = None, material=None, timeout_s: float = 120,
