@@ -37,6 +37,7 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | flutter_check | AGARD 445.6 weakened, Mach 0.338 | 116.9 m/s | 111.5 m/s | **-4.6 %** (was -3.2 % with the uncoupled fit, -6.6 % before the twist-rate terms, **-18.7 %** before 10 Dec: 2D strips, and a sign slip) | validation |
 | flutter_check | AGARD 445.6 weakened, Mach 0.499 | 172.5 m/s | 155.5 m/s | **-9.8 %** (was -8.3 %, -10.0 %, and **-20.4 %** before 10 Dec) | validation |
 | flutter_check | AGARD 445.6, four more points (Mach 0.45-0.68, solid and weakened, 2.5 and 3.75 ft), new | 155-231 m/s | | **-14.3 to -1.4 %**, none above the measured speed now (was -13.0 to +0.5 %; 2D strips: -14.9 to -22.9 %); frequency **16-25 % low** | validation |
+| flutter_check's beam under a doublet lattice (an experiment, not in the tool) | AGARD 445.6, the same six points | | | speed **+1.9 to +10.6 %** (high: why it is not the default), frequency -0.8 to -13.8 % | validation |
 | airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.043 | -0.6 % | validation |
 | airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250; 0.083 with transition | **-47 %**, not mesh-settled; **-82 %** with transition | validation |
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
@@ -207,6 +208,10 @@ c_lα,n put into Theodorsen's strips.
    plate's modes have chordwise bending and a root the beam lacks). Not adopted: a flutter speed that reads high is
    the wrong way to be wrong, and the strips' band is measured. With the FE mode shapes TM-100492 tabulates (tables 3
    and 4) in place of the beam, the doublet lattice would test the aerodynamics alone; not done (the tables are a scan).
+3. **A bug in `free: true`, fixed.** The free-body form rebuilt each surface's strips without the fit, so a wing given
+   by `f_bend_Hz` and `f_tors_Hz` flew on unscaled stiffness: the Goland wing given its own frequencies showed a
+   still root growing at 2.2 m/s and no flutter, against 137.9 m/s with EI and GJ given. Both forms now share the fit
+   (`evals/test_flutter.py::test_free_fits_given_frequencies`). No validation number moves: the cases give EI and GJ.
 
 ### Where it is still off and why
 
@@ -366,6 +371,17 @@ earlier on 10 Dec, so its CP row is a calibration) are as before. Re is at 75 % 
   factor refitted to the APC (1.64, the calibration the factor already has), the two means were 7.00 % and 9.86 %.
   So it is no better overall and is not in. What the DA4022 needs is a better 2D drag for wide printed blades, not a
   rotational correction.
+- **Tried on 11 Dec and dropped (round 3):**
+  - Du & Selig's stall delay with their own potential lift, C_l,p = 2π(α − α0) (AIAA 98-0021), where the tool uses
+    the polar's own slope from 0 to 4°. Thrust's mean |error| over the 15 points went 6.96 to 6.14 %, all of it under
+    Re 20,000 (DA4002 5 in at Re 11,000: -21.1 to -12.7 %; DA4022 5 in at 2953 rpm: -13.7 to -8.3 %). Above Re 20,000
+    it went 5.04 to 5.32 % and power 9.87 to 10.13 %, so it is not in.
+  - No drag factor at all (NeuralFoil's drag as it is), to see what the factor hides: the DA4022's power comes within
+    -4.9 to +8.6 %, the DA4002's falls to 18-23 % low and the APC's to 8-11 % low. The two DA props share the airfoil,
+    the pitch and the twist; only the chord differs ("the geometry of the DA4022 is the same as the DA4002 with only
+    the c/R at 0.23", Deters, Ananda & Selig, AIAA 2014-2151). So the 25-point power gap between them comes with the
+    chord, not the section's drag: BEMT on 2D polars has no term for a blade that wide (c/r 0.6-0.8 inboard, where 2D
+    polars and the stall delay both strain). That is a limit of the method, and the band says so.
 - **Under Re 20,000 at 75 % radius thrust reads 9-21 % low** (the 5 in props at 3000-5000 rpm). The polars come from
   an XFOIL-trained net and XFOIL's laminar-bubble model is weak there; the polar table's floor is Re 10,000. The tool
   now says so in its notes and its uncertainty band.
