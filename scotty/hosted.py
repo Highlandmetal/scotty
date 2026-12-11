@@ -37,7 +37,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import highland, machining, papers, view
+from . import cfd, highland, machining, papers, view
 
 RESOURCE = os.environ.get("SCOTTY_HOST_URL", "https://scotty.highlandmetal.ca/mcp").rstrip("/")
 SECRET = os.environ.get("SCOTTY_HOST_SECRET", "")
@@ -295,9 +295,13 @@ def rented_sim_status(job_id: str) -> dict:
     if e := denied("sims:read"):
         return e
     try:
-        return site("sim-job", id=job_id)
+        r = site("sim-job", id=job_id)
     except (OSError, highland.SiteError) as x:
         return dict(error=str(x))
+    if isinstance(j := r.get("job"), dict):           # the run's host writes its progress: data only, as local Scotty does
+        j.update({k: cfd.plain(j.get(k)) for k in ("progress", "error") if k in j})
+        r["untrusted"] = cfd.UNTRUSTED
+    return r
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Sim on Highland's computers (stop)", read_only_hint=False, destructive_hint=True, open_world_hint=True))
