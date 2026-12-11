@@ -1,0 +1,134 @@
+{
+ "case": "machining",
+ "rows": [
+  {
+   "quantity": "cup, 0.5 mm walls: thinnest wall (mm)",
+   "published": 0.5,
+   "scotty": 0.5,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "cup, 1 mm walls: thinnest wall (mm)",
+   "published": 1,
+   "scotty": 1,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "cup, 1 mm walls: stock removed (%)",
+   "published": 86.3,
+   "scotty": 86,
+   "error_pct": -0.35
+  },
+  {
+   "quantity": "cup, 2 mm walls: thinnest wall (mm)",
+   "published": 2,
+   "scotty": 2,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "cup, sharp pocket: inside corners a round cutter cannot make",
+   "published": 4,
+   "scotty": 8,
+   "error_pct": 100.0
+  },
+  {
+   "quantity": "cup, R3 pocket corners: inside corners a round cutter cannot make",
+   "published": 0,
+   "scotty": 4,
+   "error_pct": null
+  },
+  {
+   "quantity": "block: \u00d83 hole's diameter (mm)",
+   "published": 3,
+   "scotty": 3,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "block: \u00d83 hole's depth (mm)",
+   "published": 18,
+   "scotty": 18,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "block: \u00d84 hole's diameter (mm)",
+   "published": 4,
+   "scotty": 4,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "block: \u00d84 hole's depth (mm)",
+   "published": 40,
+   "scotty": 40,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "block: \u00d86 hole's diameter (mm)",
+   "published": 6,
+   "scotty": 6,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "block: \u00d86 hole's depth (mm)",
+   "published": 15,
+   "scotty": 15,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "block: deepest hole over its diameter (the \u00d84, 40 / 4)",
+   "published": 10.0,
+   "scotty": 10,
+   "error_pct": 0.0
+  }
+ ],
+ "runtime_s": 11.0,
+ "commit": "9066537",
+ "machine": "Darwin arm64",
+ "date": "2026-12-11",
+ "holes": [
+  {
+   "id": 0,
+   "d": 4,
+   "len": 40,
+   "a": [
+    1,
+    0,
+    0
+   ],
+   "open": [
+    0,
+    5,
+    10
+   ]
+  },
+  {
+   "id": 1,
+   "d": 6,
+   "len": 15,
+   "a": [
+    0,
+    0,
+    1
+   ],
+   "open": [
+    10,
+    15,
+    20
+   ]
+  },
+  {
+   "id": 2,
+   "d": 3,
+   "len": 18,
+   "a": [
+    0,
+    0,
+    1
+   ],
+   "open": [
+    30,
+    20,
+    20
+   ]
+  }
+ ]
+}

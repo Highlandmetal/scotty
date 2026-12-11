@@ -1,0 +1,51 @@
+{
+ "case": "spice",
+ "rows": [
+  {
+   "quantity": "RC: v at one time constant (V)",
+   "published": 0.632121,
+   "scotty": 0.632121,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "RC: time to half (ms)",
+   "published": 0.693148,
+   "scotty": 0.693148,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "RLC: overshoot (fraction of the step)",
+   "published": 0.604679,
+   "scotty": 0.60468,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "RLC: first time through the step's value (us)",
+   "published": 55.39128,
+   "scotty": 55.3913,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "Sallen-Key: -3 dB frequency (Hz)",
+   "published": 1125.395395,
+   "scotty": 1125.39,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "diode at 10 mA (V)",
+   "published": 0.688514,
+   "scotty": 0.688774,
+   "error_pct": 0.04
+  },
+  {
+   "quantity": "RMS of a 1 V sine (V)",
+   "published": 0.707107,
+   "scotty": 0.707107,
+   "error_pct": 0.0
+  }
+ ],
+ "runtime_s": 0.5,
+ "commit": "9066537",
+ "machine": "Darwin arm64",
+ "date": "2026-12-11"
+}
