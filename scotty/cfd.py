@@ -387,6 +387,8 @@ def say(run, stage, **kw):
 
 def gone(run, st, stage):
     """None while a run's worker is going, else the error that it stopped without a result (and its log's tail)."""
+    if stage == "done":                                  # its result was written first: status() just looked too early
+        return None
     try:
         running(st["pid"])
         return None

@@ -171,3 +171,32 @@ def test_status_never_reads_a_half_written_progress_file(tmp_path):
         stop.set()
         t.join()
     assert not list(tmp_path.rglob("*.tmp"))
+
+
+def test_two_writers_of_one_status_file_dont_race(tmp_path):
+    """The launcher writes 'starting' as the worker writes its first stage: each through its own tmp file."""
+    import threading
+    errors = []
+
+    def write(who):
+        try:
+            for k in range(400):
+                S.put(tmp_path / "status.json", json.dumps(dict(stage=f"{who} {k}")))
+        except OSError as e:
+            errors.append(e)
+    ts = [threading.Thread(target=write, args=(w,)) for w in ("launcher", "worker")]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert not errors and json.loads((tmp_path / "status.json").read_bytes())["stage"].endswith("399")
+    assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_a_run_that_just_finished_is_not_called_stopped(tmp_path):
+    """status() looks for result.json, the worker writes it, says 'done' and exits, then status() reads 'done'."""
+    import subprocess
+    import sys
+    from scotty import cfd
+    p = subprocess.Popen([sys.executable, "-c", "pass"])
+    p.wait()                                                                  # a pid that has ended
+    assert cfd.gone(tmp_path, dict(pid=p.pid, stage="done"), "done") is None
+    assert "stopped at 'meshing'" in cfd.gone(tmp_path, dict(pid=p.pid, stage="meshing"), "meshing")["error"]

@@ -325,7 +325,7 @@ def _busy(f, tries=50):
 
 def put(path, text):
     """Write a file status() may be reading right now: whole or not at all (a half-written JSON read as empty failed CI)."""
-    tmp = path.with_name(path.name + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{os.urandom(4).hex()}.tmp")   # its own: the launcher and the worker both write
     tmp.write_text(text)
     _busy(lambda: os.replace(tmp, path))
 

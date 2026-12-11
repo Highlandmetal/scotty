@@ -346,7 +346,7 @@ def work(run):
     cores = int(os.environ.get("SCOTTY_CORES") or job.get("cores") or 0)       # 0: all
 
     def say(stage, **kw):                                                 # written whole: status() may be reading it
-        tmp = run / "status.json.tmp"
+        tmp = run / f"status.json.{os.getpid()}.{os.urandom(4).hex()}.tmp"    # its own: the launcher writes status.json too
         tmp.write_text(json.dumps(dict(stage=stage, pid=os.getpid(), **kw)))
         os.replace(tmp, run / "status.json")
 
