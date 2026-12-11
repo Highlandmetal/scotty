@@ -958,8 +958,57 @@ def log_test(record: str, quantity: str, value: float, unit: str, uncertainty: f
     return log(record, quantity, value, unit, uncertainty, method)
 
 
+class ReportYes(BaseModel):
+    send: bool = Field(description="Send this run's report to my Documents at highlandmetal.ca")
+
+
+def report_question(record: str, ctx: Context):
+    """The resolver that asks the user, through the host, before a report leaves this computer."""
+    from . import reports
+    return Elicit(reports.send_message(record), ReportYes) if can_ask(ctx) else None
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Report for a run", read_only_hint=False, destructive_hint=False, open_world_hint=False))
+def report(record: str, title: str = "", summary: str = "", conclusions: str = "", notes: str = "",
+           pictures: list[str] | None = None, issue: bool = False, model: str = "") -> dict:
+    """A run's report as one HTML file on this computer, from its run record (a result's "record" path): the model, the
+    setup, the result's numbers, findings and uncertainty bands, pictures, the record's hashes and a sign-off block, in
+    the firm's look (~/.config/scotty/report-brand.json: company, lines, logo (a picture's path), accent (#rrggbb),
+    font, page (light or dark), paper (letter or a4), prefix, prepared, checked, approved, footer, disclaimer). The
+    numbers come from the record and can't be changed here. title, summary, conclusions and notes are the words around
+    them: write them for the user from the result, in plain engineering language, and say only what the run shows;
+    left blank, the last ones given are kept. pictures: PNG paths (default: the PNGs in the run's folder, six at most).
+    model: the model's name when the record's file doesn't say it. issue: true also writes the next revision (Rev A,
+    B, ...), a file that is never written again. Written to reports/ in the record's folder, with an index.html of
+    every report there. Works offline and sends nothing; the user prints the file from a browser for a PDF. Needs Node."""
+    from . import reports
+    return reports.make(record, title, summary, conclusions, notes, pictures, issue, model)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Save a run's report to Highland", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+def save_report_to_highland(record: str, pictures: list[str] | None = None, model: str = "",
+                            said: Annotated[ElicitationResult[ReportYes], Resolve(report_question)] = None) -> dict:
+    """Send one run's report to the user's Documents at highlandmetal.ca/dashboard#docs, where they edit it, give it
+    their look, issue revisions and print it beside the reports of their runs on Highland's computers. Free. Only when
+    the user asked for it: this leaves the computer. What goes: the record's numbers, findings, notes, simple settings,
+    the input's and result's sha256, the record's file name and up to six PNG pictures (3 MB in all; left_out names
+    any that didn't fit). What never goes: CAD files, paths, the record itself. Where the host can ask the user, Scotty
+    asks them itself first. record: a result's "record" path. Needs the user signed in; refused offline."""
+    from . import reports
+    if said is not None and not (said.action == "accept" and said.data is None):   # the user was asked: only their yes sends
+        if not (said.action == "accept" and said.data.send):
+            return dict(sent=False, note="The user said no: nothing was sent.")
+    return reports.send(record, pictures, model)
+
+
 def main():
     import sys
+    if sys.argv[1:2] == ["report"]:                    # scotty report <record.json> [--issue]: the report, without an agent
+        from . import reports
+        r = reports.make(sys.argv[2] if len(sys.argv) > 2 else "", issue="--issue" in sys.argv[3:])
+        print(json.dumps(r, indent=1))
+        sys.exit(1 if "error" in r else 0)
     if sys.argv[1:2] == ["prefetch"]:
         from .offline import prefetch
         sys.exit(prefetch(sys.argv[2:]))

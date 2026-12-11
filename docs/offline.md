@@ -52,3 +52,29 @@ Every engineering tool writes a run record beside its result (`records/` next to
 one central folder). It holds the request, the sha256 of every input file and of Scotty's own code, every solver
 version Scotty pins, the machine, whether it ran offline, and the result. Keep them with the design's quality records.
 Results support an engineer's decision; they do not replace one.
+
+## Reports
+
+`report` (or `scotty report <record.json> [--issue]` in a terminal) turns a run record into a report: one HTML file in
+`records/reports/`, with the model, the setup, the result's numbers, findings and uncertainty bands, the run's
+pictures, the record's hashes and a sign-off block. It is the page the dashboard's Documents shows, drawn here by the
+same code (`scotty/report-core.js`, the site's file copied unchanged, run under Node), so it needs Node and nothing
+else: no network, no script in the file, pictures inside it. Print it from a browser for a PDF. `index.html` beside
+the reports lists them all by month.
+
+- The numbers come from the record and can't be edited. The title, summary, conclusions and notes are yours (or the
+  agent's, for you to check); they are kept in `reports/reports.json` with each report's number and revision.
+- `issue` writes the next revision (`…-rev-A.html`, B, …): a file that is never written again. The draft beside it
+  is redrawn each time.
+- The look is `~/.config/scotty/report-brand.json` (`SCOTTY_CONFIG` moves the folder), the same fields as Document
+  settings in the dashboard:
+
+  ```json
+  {"company": "Acme Aero Ltd.", "lines": "1200 Harbour Road\nVictoria BC", "logo": "/path/to/logo.png",
+   "accent": "#2f6fed", "font": "sans", "page": "light", "paper": "letter", "prefix": "AA",
+   "prepared": "J. Doe", "checked": "", "approved": "", "footer": "", "disclaimer": ""}
+  ```
+
+`save_report_to_highland` is separate and is the only part that leaves the computer: it sends one report's numbers,
+findings, settings, hashes and pictures (never the CAD, a path or the record) to your Documents at highlandmetal.ca,
+when you say so. Offline it refuses.

@@ -302,6 +302,10 @@ uv run python -m scotty.checks design.json
   another section of it doesn't fetch it again.
 - The tools read the design file you point them at and write pictures next to it, and a run record in `records/`
   beside it (or in `SCOTTY_RECORDS`).
+- `report` writes a run's report (one HTML file, your logo and colours) into `records/reports/` and sends nothing.
+  `save_report_to_highland` sends one report's numbers, findings, settings, file hashes and pictures to your Documents
+  at highlandmetal.ca, only when you ask for it; where your app lets Scotty ask you itself, it asks first. The CAD
+  files, their paths and the record stay on your computer (docs/offline.md).
 - A run goes to Highland's computers (airflow, compressible airflow, antennas, assembly) only when your Highland
   settings say so for that kind, or you say yes when Scotty asks (`where: rented`). The default, Ask me, never sends
   anything by itself. Such a run uploads that run's case to Highland: the design file and the meshes it names. The
