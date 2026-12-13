@@ -1,0 +1,69 @@
+{
+ "case": "heat_transient",
+ "rows": [
+  {
+   "quantity": "rise after 2 min (K), against Runge-Kutta at 0.05 s",
+   "published": 6.08,
+   "scotty": 6.1,
+   "error_pct": 0.4
+  },
+  {
+   "quantity": "rise after 4 min (K), against Runge-Kutta at 0.05 s",
+   "published": 10.95,
+   "scotty": 10.9,
+   "error_pct": -0.41
+  },
+  {
+   "quantity": "rise after 8 min (K), against Runge-Kutta at 0.05 s",
+   "published": 17.68,
+   "scotty": 17.7,
+   "error_pct": 0.1
+  },
+  {
+   "quantity": "rise after 16 min (K), against Runge-Kutta at 0.05 s",
+   "published": 23.84,
+   "scotty": 23.8,
+   "error_pct": -0.16
+  },
+  {
+   "quantity": "rise after 32 min (K), against Runge-Kutta at 0.05 s",
+   "published": 26.38,
+   "scotty": 26.4,
+   "error_pct": 0.07
+  }
+ ],
+ "runtime_s": 2.0,
+ "commit": "5777655",
+ "machine": "Darwin arm64",
+ "date": "2026-12-13",
+ "levels": [
+  {
+   "minutes": 2,
+   "reference_c": 26.076,
+   "scotty_c": 26.1
+  },
+  {
+   "minutes": 4,
+   "reference_c": 30.945,
+   "scotty_c": 30.9
+  },
+  {
+   "minutes": 8,
+   "reference_c": 37.682,
+   "scotty_c": 37.7
+  },
+  {
+   "minutes": 16,
+   "reference_c": 43.839,
+   "scotty_c": 43.8
+  },
+  {
+   "minutes": 32,
+   "reference_c": 46.382,
+   "scotty_c": 46.4
+  }
+ ],
+ "settled_conductance_W_K": 0.188,
+ "time_constant_s": 478.8,
+ "frozen_film_rise_at_8_min_K": 16.84
+}
