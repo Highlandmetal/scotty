@@ -78,9 +78,10 @@ WHERE_DOC = """
     user's setting for it, or their yes when Scotty asks them itself; where: rented alone spends nothing."""
 
 
-def anywhere(tool):
+def anywhere(tool, refused=None):
     """A tool that runs here or, by the user's setting or a where: rented they say yes to, on Highland's computers
-    (remote.start: the same tool there, on the files its arguments name). The tool's own body never sees where."""
+    (remote.start: the same tool there, on the files its arguments name). The tool's own body never sees where.
+    refused(args): an error for a call that can't run, given here before anything is sent or paid for."""
     def wrap(fn):
         sig = inspect.signature(fn)
 
@@ -92,6 +93,8 @@ def anywhere(tool):
             where, answer = args.pop("where", ""), args.pop("rented", None)
             if not remote.goes(tool, where):
                 return fn(*a, **k)
+            if refused and (no := refused(args)):
+                return no
             return sim(answer, lambda: remote.start(tool, args))
         call.__doc__ = (fn.__doc__ or "") + WHERE_DOC
         return call
@@ -649,7 +652,9 @@ def list_models() -> dict:
 @mcp.tool(annotations=ToolAnnotations(title="Run a model: spec to part and checks", read_only_hint=False,
                                       destructive_hint=False, open_world_hint=True))
 @recorded
-def run_model(model: str, spec: dict | None = None, out_dir: str = "") -> dict:
+@anywhere("run_model", lambda a: models.refused(a["model"], a["spec"], a["out_dir"]))
+def run_model(model: str, spec: dict | None = None, out_dir: str = "",
+              where: str = "", rented: Annotated[Answer, Resolve(RENT["models"])] = None) -> dict:
     """Build a part from a model (list_models names them and their spec fields). spec: only the fields to change, e.g.
     {"thrust_n": 8, "diameter_mm": 300, "blades": 3}; the rest take their defaults. A field that is not the model's, or
     a value outside its range, is refused with the allowed range: nothing is clamped. out_dir (needed): the folder for
@@ -665,15 +670,25 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "") -> dict:
     rotor_hover's own method, iterated until rotor_hover gives the thrust within 3 %), checked for blade stress
     (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses that print. Its method and every
     simplification: docs/models.md. The first run fetches the airfoil model and the CAD Python (through uv); then
-    about 15 s. A grey picture of the part comes with the answer (four views, as show_model's): look at it."""
+    about 15 s. A grey picture of the part comes with the answer (four views, as show_model's): look at it.
+    On Highland's computers the spec is checked here first, only the model's name and spec go (no file), and the part
+    comes back into out_dir/highland-runs/<run>/files/s0 (the answer's paths point there; no picture: show_model draws it)."""
     return models.run(model, spec, out_dir)
+
+
+def _sweep_refused(a):
+    from .models import sweep
+    p = sweep.plan(a["model"], a["spec"], a["vary"], a["out_dir"], a["objective"])
+    return p if isinstance(p, dict) else None
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Sweep a model over a grid of specs", read_only_hint=False,
                                       destructive_hint=False, open_world_hint=True))
 @recorded
+@anywhere("sweep_model", _sweep_refused)
 def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, out_dir: str = "",
-                objective: str | list[str] = "", build: int = 3, top: int = 10, time_limit_s: float = 900) -> dict:
+                objective: str | list[str] = "", build: int = 3, top: int = 10, time_limit_s: float = 900,
+                where: str = "", rented: Annotated[Answer, Resolve(RENT["models"])] = None) -> dict:
     """Try many sizes of a model at once and rank them: the computer runs the grid, with no language model in the loop.
     Use it instead of calling run_model over and over. spec: the fields held fixed, as run_model's. vary: the fields to
     step, each a list of values or {"min": , "max": , "steps": }, e.g. {"diameter_mm": {"min": 200, "max": 320,
@@ -689,7 +704,10 @@ def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, 
     design.json) with its run record in out_dir/records. NOT built: every other variant. Those have their checks but no
     geometry and no number that comes from the solid (mass_g is empty); run_model with a row's values builds it. Ranking
     by such a number (mass_g) builds every passing variant instead, about 12 s each. time_limit_s is the wall clock for
-    the whole sweep: variants not reached by then are rows that say so. This computer only.
+    the whole sweep: variants not reached by then are rows that say so. On Highland's computers the grid is checked
+    here first (the same limits), every core of the machine works on it, and the table and the built variants come back
+    into out_dir/highland-runs/<run>/files/s0 (the answer's paths point there); the variants' own run records stay on
+    the machine, the sweep's record is written here when the result arrives.
 
     Returns rows, best first (passing before failing), capped to `top`: n, the varied values, the model's numbers,
     result (pass, fail, or error for a variant that was refused or broke: a row with its reason, never a stopped sweep),

@@ -75,15 +75,21 @@ def validate(decl: dict, spec: dict | None) -> tuple[dict, str | None]:
     return clean, None
 
 
-def size(model: str, spec: dict | None, out_dir: str) -> dict:
-    """The spec validated, sized and checked: all of run() but the geometry (params is what the build script reads)."""
+def refused(model: str, spec: dict | None, out_dir: str) -> dict | None:
+    """Why this call can't run, as an error, before anything is sized or sent to Highland's computers; else None."""
     if model not in names():                             # also what keeps a name from being a path
         return {"error": f"no model called {model!r}: the models are {', '.join(names())}"}
     if not out_dir or not isinstance(out_dir, str):
         return {"error": "out_dir is needed: the folder the model's CAD, design.json and records go in"}
-    clean, bad = validate(declaration(model), spec)
-    if bad:
-        return {"error": bad}
+    _, bad = validate(declaration(model), spec)
+    return {"error": bad} if bad else None
+
+
+def size(model: str, spec: dict | None, out_dir: str) -> dict:
+    """The spec validated, sized and checked: all of run() but the geometry (params is what the build script reads)."""
+    if no := refused(model, spec, out_dir):
+        return no
+    clean, _ = validate(declaration(model), spec)
     mod = importlib.import_module(f"{__name__}.{model}")
     sized = mod.size(clean, out_dir)
     if "error" in sized:
