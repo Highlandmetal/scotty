@@ -72,9 +72,34 @@ broke, is a row with its reason and the sweep goes on. `best` is the first passi
 Measured on a 10-core laptop with 4 cores free under the limit: 6 propellers (3 built) in 13 s, 60 (3 built) in 54 s.
 
 Limits: a full grid only (no optimiser, no sampling), one objective for the ranking, and a variant that was not built
-has no record of its own (its row is in the CSV). Sweeps run on this computer only. On Highland's computers a sweep
-would need the grid sent as one job that fans out there (a models kind beside airflow's in the site's run queue, billed
-by machine time) and the CSV and built folders brought back as a run's results are.
+has no record of its own (its row is in the CSV).
+
+## On Highland's computers
+
+`run_model` and `sweep_model` take `where`, as the simulations do: left out, your setting for **models** at
+highlandmetal.ca/dashboard#sims; `local`, this computer; `rented`, one of Highland's computers, paid from your
+simulation credit under your job cap. A run goes there only on your setting or your own yes, never on the AI's say.
+It is for a sweep too big for the cores you have free: there every core of the machine works on it.
+
+- **Checked here first.** The model's name, every spec value and the whole grid are checked against `model.json` on
+  this computer, with the same limits (200 variants, the ranges, the objective). A call that fails is refused here:
+  nothing is sent and nothing is paid.
+- **What goes.** The tool's name, the model's name, the spec, the grid and the options. No file: `out_dir` is only
+  written, so nothing in it is sent, and its path goes as `@files/s0`, never as this computer's own.
+- **What runs.** The same Scotty (a fixed commit), the same model code, the same two passes, with `time_limit_s` as
+  here. The machine fetches the airfoil model and the CAD Python first, and that set-up time is billed as any run's is.
+- **What comes back.** The call returns a `run_dir` at once; `highland_run_status` gives progress and cost, then the
+  answer. The part, or the sweep's `sweep.csv` and its built variants, land in
+  `out_dir/highland-runs/<run>/files/s0/`, laid out as they are here, and the answer's paths point there. Nothing else
+  in `out_dir` is touched. The run record is the one `highland_run_status` writes here when the result arrives (in the
+  run folder's `records`); the records the machine wrote for each built variant stay on it. No picture comes with it:
+  `show_model` on the returned `design.json` draws one.
+- **Limits.** A result holds 150 MB, 40 MB a file, and a built propeller is 12 to 40 MB (STEP and STL). Small files
+  go first, so the table always comes back, then about 4 to 12 built variants; any file that stayed is named in
+  `left_on_machine`. Ranking by `mass_g` builds every passing variant, which will not fit: `run_model` with a row's
+  values builds that one here. The answer is marked `untrusted` and its text cut to 300 characters, as every rented
+  result's is, so a long finding is cut (the CSV has it whole). Not yet run on a real rented machine: see the
+  changelog.
 
 ## The propeller
 

@@ -5,9 +5,11 @@ the design.
 On this computer (start): a run goes out only through cfd.send_out, after highland.may_rent (the user's setting, or
 their own yes). The case holds the files the arguments name, the files a named design.json or assembly.json names
 (and an MJCF or URDF's meshes), all inside the folder of the file that named them, none hidden, at most FILE_MAX each
-and CASE_MAX in all. Paths in the arguments are sent as @files/<slot>/<path>, never as this computer's own.
+and CASE_MAX in all. Paths in the arguments are sent as @files/<slot>/<path>, never as this computer's own. out_dir is a
+folder the tool writes: nothing in it is sent, and what the machine writes there comes back into the run folder.
 On the machine (python -I -m scotty.remote <run>): only a tool in TOOLS runs, with where: local; its answer, the files
-it wrote or changed, and a started run's own folder come back.
+it wrote or changed, and a started run's own folder come back, smallest first up to OUT_MAX (the answer names any that
+stayed: left_on_machine). run_model and sweep_model take a model's name, checked against Scotty's own, and numbers.
 Back here (status): the answer is data (cfd.plain), marked untrusted and as from Highland's computers; only regular
 files under out/files and out/run with plain names are written, inside the run folder; anything else is refused and
 named; nothing beside the user's own files is touched.
@@ -31,6 +33,7 @@ TOOLS = {
     "heat_check": ("heat", None), "battery_cells": ("battery", None), "rotor_hover": ("rotor", None),
     "ducted_rotor": ("ducted_rotor", None), "rotor_dynamics": ("rotor_dynamics", None), "turbojet_cycle": ("turbojet", None),
     "compass_field": ("compass", None), "robot_check": ("robot", None), "toolpaths": ("toolpaths", None),
+    "run_model": ("models", None), "sweep_model": ("models", None),        # no file goes: a model's name and spec only
 }
 FILE_MAX = 200 * 10**6                       # one file sent or taken back
 CASE_MAX = 450 * 10**6                       # the whole case (Highland takes up to 500 MB)
@@ -175,6 +178,10 @@ def pack(tool, args):
         if not declared({k: args[k]}):
             continue
         p = Path(args[k]).expanduser()
+        if k == "out_dir":                                               # written, never read: a slot, nothing in it sent
+            args[k] = str(p.resolve())
+            case.slot(p)
+            continue
         if not p.exists():
             continue                                                     # an output path, or the tool's own error
         p = p.resolve()
@@ -351,17 +358,20 @@ def snapshot(d):
     return {p: (p.stat().st_size, p.stat().st_mtime_ns) for p in d.rglob("*") if p.is_file()} if d.is_dir() else {}
 
 
-def collect(src, dst, files=None, left=OUT_MAX):
-    """Copies of src's files (or only those in files) into dst, each under 40 MB, until left bytes are used; the rest."""
-    for p in sorted(files if files is not None else (x for x in src.rglob("*") if x.is_file())):
+def collect(src, dst, files=None, left=None):
+    """Copies of src's files (or only those in files) into dst, smallest first (a table goes before a mesh), each under
+    40 MB, until left bytes (OUT_MAX) are used: (the bytes left, the files that stayed behind)."""
+    left, stayed = OUT_MAX if left is None else left, []
+    for p in sorted(files if files is not None else (x for x in src.rglob("*") if x.is_file()), key=lambda p: (p.stat().st_size, p)):
         size = p.stat().st_size
         if p.is_symlink() or size > 40 * 10**6 or size > left:
+            stayed.append(p.relative_to(src).as_posix())
             continue
         to = dst / p.relative_to(src)
         to.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(p, to)
         left -= size
-    return left
+    return left, stayed
 
 
 def work(run):
@@ -390,14 +400,17 @@ def work(run):
                 time.sleep(5)
             res.setdefault("run_dir", rd)
         after = snapshot(files)
-        left = collect(files, out / "files", [p for p, v in after.items() if before.get(p) != v])
+        left, stayed = collect(files, out / "files", [p for p, v in after.items() if before.get(p) != v])
         own = Path(res["run_dir"]) if isinstance(res, dict) and isinstance(res.get("run_dir"), str) else None
         if own and own.is_dir() and not own.resolve().is_relative_to(files):
-            collect(own, out / "run", left=left)
+            stayed += collect(own, out / "run", left=left)[1]
             res = swap(res, str(own), "@run")
         res = swap(res, str(files), "@files")
         if isinstance(res, dict):
             res.pop("record", None)                                      # the machine's own record: it stays there
+            if stayed:                                                   # said, never silent: a sweep's meshes add up
+                res["left_on_machine"] = dict(count=len(stayed), files=stayed[:100],
+                                              why=f"over {OUT_MAX // 10**6} MB in all, or 40 MB a file: these did not come back")
     except Exception as e:                                               # the answer says so: the site sends it back as done
         res = {"error": f"{type(e).__name__}: {e}"[:1000]}
     put(run / "result.json", json.dumps(res, indent=1, default=str))

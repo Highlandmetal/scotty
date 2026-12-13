@@ -1,5 +1,6 @@
 """A model over a grid of specs, with no language model in the loop: every variant is sized and checked in worker
-processes on this computer, the best few are built, and the table is ranked by a number the caller names.
+processes on this computer (or on one of Highland's computers, through remote.py: the same code there), the best few
+are built, and the table is ranked by a number the caller names.
 
 Two passes, because the geometry is the slow part (the propeller: about 3 s to size and check, 12 s more to build):
   1  every variant through models.size(): the spec validated, sized and checked, nothing built
@@ -98,10 +99,9 @@ def answer(f):
     return {"error": f"the worker process stopped: {e!r}"} if (e := f.exception()) else f.result()
 
 
-def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: int = 3, top: int = 10,
-        time_limit_s: float = 900) -> dict:
-    from .. import cfd, record
-    t0 = time.time()
+def plan(model: str, spec: dict | None, vary, out_dir: str, objective):
+    """(the model's declaration, the goals, the grid), or an error: every check, before a variant runs here or the
+    sweep is sent to Highland's computers."""
     if model not in names():
         return {"error": f"no model called {model!r}: the models are {', '.join(names())}"}
     if not out_dir or not isinstance(out_dir, str):
@@ -110,14 +110,22 @@ def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: i
     if (out / "sweep.csv").exists():                     # its variant folders would mix with this sweep's
         return {"error": f"{out} already holds a sweep (sweep.csv): give this one its own folder"}
     decl = declaration(model)
-    numbers = decl["numbers"]
     want = goals(decl, objective)
     if not want:
         return {"error": f'objective is "min <number>" or "max <number>", or a list of two for the Pareto set: '
-                         f"{model}'s numbers are {', '.join(numbers)}"}
+                         f"{model}'s numbers are {', '.join(decl['numbers'])}"}
     combos, bad = grid(decl, spec, vary)
-    if bad:
-        return {"error": bad}
+    return {"error": bad} if bad else (decl, want, combos)
+
+
+def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: int = 3, top: int = 10,
+        time_limit_s: float = 900) -> dict:
+    from .. import cad, cfd, record
+    t0 = time.time()
+    p = plan(model, spec, vary, out_dir, objective)
+    if isinstance(p, dict):
+        return p
+    (decl, want, combos), out, numbers = p, Path(out_dir).expanduser(), p[0]["numbers"]
     shown = {k: p for k, p in numbers.items() if k not in vary}          # a varied field keeps its column
 
     def cells(r):
@@ -136,7 +144,11 @@ def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: i
                                            sign * (r[name] or 0), r["n"]))
 
     # the same CPU limit airflow keeps (the Highland account's, else 70 %), counting what is busy now
-    _, cores, why = cfd.place(dict(where="local", cores=min(len(combos), os.cpu_count() or 1)), "models")
+    if os.environ.get("SCOTTY_CORES"):                   # as airflow reads it: Highland's computers set it to all of the
+        cores = max(1, min(len(combos), int(os.environ["SCOTTY_CORES"])))   # machine's, which is this run's alone
+        why = f"SCOTTY_CORES: {cores} worker processes"
+    else:
+        _, cores, why = cfd.place(dict(where="local", cores=min(len(combos), os.cpu_count() or 1)), "models")
     deadline, rows = t0 + time_limit_s, []
     out.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(cores) as ex:
@@ -151,6 +163,11 @@ def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: i
         passing = [r for r in ranked(rows) if r["result"] == "pass"]
         by_build = [k for k, _ in want if passing and all(r[k] is None for r in passing)]   # only the solid gives it
         todo = passing if by_build else passing[:max(0, n_build)]
+        if todo:
+            try:                                         # made once, here: workers making it at the same moment (a first
+                cad.python()                             # sweep, every rented machine) would clear each other's
+            except RuntimeError:
+                pass                                     # each build says why
         futs = [ex.submit(built, got[r["n"] - 1], str(out / f"{model}-{r['n']:03d}"), deadline) for r in todo]
         recs = record.folder(dict(out_dir=str(out)))
         for r, f in zip(todo, futs):
