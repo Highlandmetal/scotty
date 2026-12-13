@@ -603,7 +603,8 @@ from . import cad  # noqa: E402 (here, with its tools, so the tools other branch
 @recorded
 def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, material: str | float | dict | None = None,
               timeout_s: float = 120, memory_mb: int = 4096) -> dict:
-    """Make or change parts from a build123d script: CODE YOU WRITE, run on this computer. Write a .py that sets
+    """Make or change parts from a build123d script: CODE YOU WRITE, run on this computer. If list_models has a model
+    for the part, use run_model instead: it sizes and checks the part with fixed code. Write a .py that sets
     parts = {id: shape} (a build123d Part, Solid or BuildPart each) and reads every size it may change from params
     (w = params.get("width", 80)). Each part goes to out_dir/cad/<id>.step and stl/<id>.stl, and into out_dir/design.json
     (id, cad, mesh, volume, material and mass_g from the volume; fields already there, like held_by, are kept).
