@@ -168,6 +168,32 @@
     "nu": "est",
     "max_service_C": "est: well under its 145-150 C glass transition"
    }
+  },
+  "AlSi10Mg": {
+   "kind": "metal", "aliases": ["alsi10mg printed", "printed aluminium", "printed aluminum", "lpbf aluminium", "lpbf aluminum"],
+   "E_GPa": 70, "nu": 0.33, "density": 2670, "yield_MPa": 240, "uts_MPa": 460,
+   "endurance_MPa": 97, "endurance_cycles": 5e7, "endurance_limit": false,
+   "k_W_mK": 103, "cte_um_mK": 21, "max_service_C": 150,
+   "machinability": "Printed by laser powder bed, as built. Machines like a cast aluminium-silicon alloy: the silicon wears tools, so carbide or diamond; faces, bores and threads are finished after printing.",
+   "sources": {
+    "E_GPa, density, yield_MPa, uts_MPa, k_W_mK": "EOS Aluminium AlSi10Mg material data sheet (EOS M 290, as built; the weaker build direction for E and yield, the lower one for conductivity) (unverified). Stress relief (2 h at 300 C) raises the conductivity to about 170 W/m K and drops the yield to about 230 MPa and the UTS to about 345 MPa",
+    "endurance_MPa": "same sheet: fatigue strength 97 MPa at 5e7 cycles, as built, vertical (unverified). Aluminium has no true endurance limit",
+    "nu, cte_um_mK": "est: as wrought and cast aluminium-silicon alloys",
+    "max_service_C": "est: as 6061; it is stress-relieved at 300 C, and strength falls well before that"
+   }
+  },
+  "C110 copper": {
+   "kind": "metal", "aliases": ["copper", "c110", "c11000", "etp copper", "cu-etp"],
+   "E_GPa": 115, "nu": 0.33, "density": 8890, "yield_MPa": 250, "uts_MPa": 290,
+   "endurance_MPa": 90, "endurance_cycles": 1e8, "endurance_limit": false,
+   "k_W_mK": 388, "cte_um_mK": 17.0, "max_service_C": 150,
+   "machinability": "Poor: soft and gummy, about a fifth of free-cutting brass. Sharp polished tools, high rake, flood coolant; thin fins smear and burr. Tellurium copper (C145) cuts far better for a few percent less conductivity.",
+   "sources": {
+    "E_GPa, density, yield_MPa, uts_MPa, k_W_mK, cte_um_mK": "typical values for C11000 electrolytic tough pitch copper, half-hard (H02) flat product, as in the ASM handbook's copper tables and the Copper Development Association's data (unverified). Annealed copper yields at about 70 MPa",
+    "endurance_MPa": "same tables: about 90 MPa at 1e8 cycles for the hard tempers (unverified). Copper has no true endurance limit",
+    "nu": "est (0.33-0.34 is quoted)",
+    "max_service_C": "est: cold-worked tempers start to soften near 200 C"
+   }
   }
  }
 }

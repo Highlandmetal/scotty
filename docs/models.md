@@ -158,7 +158,8 @@ A model is a folder, `scotty/models/<name>/`, with three files. `scotty/models/p
 
 - `model.json`: `makes` (one line), `spec` (each field's `name`, `unit`, `default`, `min`, `max` and `about`;
   `"integer": true` for a count; `"choices": "materials"` for a material; a `null` default for a field that may be
-  left out), `checks` (each one's `name` and what `passes`) and `numbers` (each key number's name and where it sits
+  left out; `"choices": ["machined", "printed"]` for a field that is one of a few words), `checks` (each one's `name`
+  and what `passes`) and `numbers` (each key number's name and where it sits
   in `run_model`'s answer, `checks.shaft_W`: the columns `sweep_model` tabulates and ranks by).
 - `__init__.py`: `size(spec, out_dir)` returns `params` for the build script and a short `summary`, or an `error`.
   `check(spec, sized)` returns `checks` (numbers) and `findings`. Both are plain Python: no network, no randomness,
@@ -281,3 +282,104 @@ Read these before trusting a pack from it. No pack from this model has been buil
 It added two things a model may use: a spec field's `choices` may be a list of names (the value must be one of them),
 and `size()` may return `materials`, `{part id: a material or a density in kg/m³}`, when the parts are not all the
 spec's `material`.
+
+## The heat sink
+
+`heatsink`: a plate-fin heat sink as one solid, a flat base with straight parallel fins. It tries every fin count,
+thickness and height the footprint and the process allow and keeps the lightest that sheds the heat with 20 % of the
+allowed temperature rise in hand. When none does, it gives the one that sheds the most, and the temperature check fails.
+
+| Field | Unit | Default | Range | |
+|---|---|---|---|---|
+| `heat_w` | W | 10 | 0.5 to 1000 | Heat to shed, spread over the mounting face |
+| `ambient_c` | °C | 25 | -40 to 85 | Air reaching the fins |
+| `base_max_c` | °C | 70 | -20 to 200 | Highest allowed at the mounting face; at least 5 °C over ambient |
+| `air_speed_m_s` | m/s | 0 | 0, or 0.5 to 20 | 0: still air, base and fins vertical. Else air ducted through the fins at this approach speed |
+| `width_mm`, `length_mm` | mm | 100, 100 | 10 to 400 | Footprint across and along the fins (air flows along) |
+| `height_max_mm` | mm | 40 | 4 to 200 | Base and fins together |
+| `base_mm` | mm | 3 | 1 to 30 | Leaves at least 2 mm for fins |
+| `material` | | 6061-T6 | a row of [materials.json](../scotty/materials.json) | `6061-T6`, `AlSi10Mg` (printed, as built) and `C110 copper` are the usual ones |
+| `process` | | machined | machined, printed | Sets the limits below |
+| `emissivity` | | 0.1 | 0.02 to 0.98 | 0.1 bare metal, 0.8 black anodised or painted. Still air only |
+| `fins`, `fin_mm`, `fin_height_mm` | | chosen | 2 to 300; 0.3 to 20; 1 to 200 | Give any of them to fix it; the model picks the rest |
+
+Its numbers for `sweep_model`: `base_temp_c`, `thermal_resistance_k_w`, `margin_c`, `fins`, `fin_height_mm`,
+`pressure_drop_pa`, `mass_g`. The mass comes from the sizing, so a sweep ranks by it without building every variant.
+
+### Method
+
+All plain Python in `scotty/models/heatsink/size.py`, about 0.02 s a sink.
+
+1. **Still air between the fins.** Bar-Cohen & Rohsenow (1984) for vertical parallel plates at one temperature
+   (Incropera eq. 9.45): Nu = [576 / El² + 2.873 / √El]^-½ on the gap s, with El = g β ΔT s⁴ / (ν α L). The two end
+   fins' outer faces are lone vertical plates, Nu = 0.59 Ra^¼ (McAdams), the same formula's wide-gap limit.
+2. **Ducted air between the fins.** Teertstra, Yovanovich & Culham (1999): Nu = [(Re* Pr / 2)^-3 + (0.664 √Re* Pr^⅓
+   √(1 + 3.65 / √Re*))^-3]^-⅓ on the gap b, Re* = (V b / ν)(b / L), V the speed in the gap. It is on the inlet air's
+   temperature, so the air warming along the fins is in it; the heat is also capped at what the air can carry leaving
+   at the fins' temperature.
+3. **Fins.** Straight rectangular fin, adiabatic tip, corrected length H + t / 2 (Incropera eqs. 3.89, 3.94):
+   efficiency tanh(mHc) / (mHc), m = √(2h / kt). The base between the fins sheds at the same film coefficient.
+4. **Radiation**, still air only: the sink's outer envelope (top and four sides of the finned block) at the base's
+   temperature and the given emissivity.
+5. **Base.** One-dimensional conduction through its thickness, heat spread evenly.
+6. **Pressure drop**, ducted: developing laminar flow in the rectangular gap, f·Re = √((3.44 / √L⁺)² + (f·Re)fd²)
+   (Muzychka & Yovanovich) on Shah & London's fully developed f·Re, plus Kays & London's entry and exit losses, as
+   Culham & Muzychka (2001) assemble them. The flow is approach speed x width x fin height.
+7. **Air.** `heat_check`'s own fits for viscosity and conductivity at the film temperature, sea level.
+8. **Search.** Fin thickness at 1, 1.25, 1.5, 2, 3, 4 and 6 x the process's thinnest; every fin count the gap limit
+   allows; fin height in 1 mm steps (2 mm in an envelope over 60 mm). Lightest that sheds the heat at 80 % of the
+   allowed rise; ties go to fewer, shorter fins.
+
+Process limits, all estimates (a shop's or printer's own numbers override them):
+
+| | Thinnest fin | Narrowest gap | Fin height / gap | Fin height / thickness |
+|---|---|---|---|---|
+| machined (slitting saw or long end mill) | 1.0 mm | 2.0 mm | 8 | 20 |
+| printed (laser powder bed) | 0.6 mm | 1.0 mm | 30 | 40 |
+
+### Checks
+
+| Check | Passes when | Else |
+|---|---|---|
+| Temperature | The mounting face is at or under `base_max_c` | function |
+| | It keeps 20 % of the allowed rise in hand | improve |
+| Makeable | Fin thickness, gap, height / gap and height / thickness within the process's limits (only a given `fins`, `fin_mm` or `fin_height_mm` can break them) | function |
+| Fin efficiency | 0.6 or more | improve |
+| In range | Ducted: Reynolds number between the fins under 2300 | improve |
+
+Printing 6061 is flagged too (it cracks in laser powder bed; AlSi10Mg is the printed alloy).
+
+The default spec (10 W into 25 °C still air, base under 70 °C, 100 x 100 x 40 mm, machined 6061) comes out as 8 fins
+1 mm thick and 20 mm high with 13.1 mm gaps on the 3 mm base, 23 mm tall, 124 g: 3.53 K/W, base at 60.3 °C, 9.7 °C in
+hand, 0.46 W of the 10 radiated. With air ducted through at 3 m/s, 60 W in a 60 x 60 x 30 mm envelope comes out as
+20 fins 1 mm thick and 16 mm high with 2.1 mm gaps, 81 g: 0.60 K/W, base at 60.9 °C, 31 Pa at 10.4 m³/h.
+
+### Checked against
+
+- **A measured sink.** Kirinčić, Fadiga & Delač, *Thermo* 5(4), 57 (2025), doi 10.3390/thermo5040057: a bare
+  extruded aluminium sink, 123 x 100 mm, 6 mm base, 11 fins 3 mm thick and 30 mm high, vertical, shed a measured
+  9.22 W with its base at 50.0 °C in 29.0 °C air (2.28 K/W, film coefficient 5.46 W/m² K). The model with those fins
+  and its default emissivity of 0.1 gives 50.3 °C, 2.30 K/W and 5.32 W/m² K: the rise 1.3 % high. One sink at one
+  power; the emissivity of their bare surface was not measured.
+- **`heat_check`'s films**, fins far apart: a lone vertical plate in still air is 11 % over `heat_check`'s Churchill & Chu
+  side (6.0 against 5.4 W/m² K at a 25 °C rise, 100 mm tall), and a plate in a 3 m/s stream 3 % over its flat-plate
+  film (22.1 against 21.5).
+- **Energy.** Many long fins in slow air shed no more than the air can carry away at the fins' temperature.
+
+### Limits
+
+Read these before trusting a sink from it. No sink from this model has been made and measured yet.
+
+- **The heat is spread evenly over the whole base.** A chip or a transistor smaller than the base adds spreading
+  resistance the model does not have: the base is hotter under the source than it says. A thicker base spreads it better.
+- **No interface.** Paste, a pad or a dry joint between the part and the base adds its own rise.
+- **Still air means a vertical base and vertical fins**, air free to come in below and leave above, nothing nearby.
+  A horizontal base, a sink inside a box or under a shelf sheds less. Sea-level air.
+- **Ducted means every bit of the air goes between the fins.** An open sink in a breeze lets air go round and over it
+  and runs hotter. The speed is what reaches the sink: the fan's curve against the pressure drop is yours to match.
+- **Laminar correlations.** Past a Reynolds number of 2300 between the fins the answer is rough (flagged).
+- **Correlations are good to about ±20 %**, which is the margin the sizing keeps. Short fins in still air draw some
+  air in over their tips, which helps a little and is left out.
+- **Process limits are estimates**, not a shop's. `check_machining` on the built STEP is the real test for a cutter.
+- **Material values are the table's**: printed AlSi10Mg is as built (103 W/m K; stress relief raises it to about 170).
+- **Geometry.** Square corners, no root fillets, no mounting holes, fins flush with the base's edges.
