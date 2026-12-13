@@ -13,6 +13,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - run_model and sweep_model on Highland's computers (where: rented, kind models): the spec and grid checked here first, no file sent, every core of the machine on the sweep, the table and built variants back in the run folder; a rented result's small files come back first and any that don't fit are named (left_on_machine); an out_dir is never read or sent. Needs the site's models kind, not live yet
 - Pictures for the AI: show_model, build_cad, run_model, import_step and assemble_in_blender add one small grey picture of the result (four views, drawn with numpy, about 800 tokens) after their unchanged text; SCOTTY_PICTURES=off stops it (docs/hosted.md)
 - Model `pack`: a battery pack from a voltage, a current and a run time: the series x parallel count (the fewest cells that pass), 21700 cells in holders with nickel strips or a pouch stack as geometry, mass, sag, heat and a strip check, on flight_sim's battery model (docs/models.md). A model's spec can name a choice from a list, and a model can give each part its own material
+- Models: an outrunner brushless motor (`motor`): shaft power, rpm, voltage and an envelope in; stator, winding, Kv, resistance, losses, temperatures, mass and eight parts out, by formula (no field solution); compared with one real motor's published figures in docs/models.md, not built
 
 ## 0.41.0 (2026-12-11)
 

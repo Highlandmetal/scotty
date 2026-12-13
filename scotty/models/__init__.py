@@ -108,8 +108,9 @@ def size(model: str, spec: dict | None, out_dir: str) -> dict:
 def build(s: dict, out_dir: str) -> dict:
     """size()'s answer built through cad.build: run()'s answer."""
     from .. import cad
+    # a model of several materials names each part's, from size() or in params (a material, or a density in kg/m3)
     built = cad.build(str(ROOT / s["model"] / "build.py"), out_dir, s["params"],
-                      s.get("materials") or s["spec"].get("material"))     # a model of several materials names each part's
+                      s.get("materials") or s["params"].get("materials") or s["spec"].get("material"))
     if "error" in built:
         return built
     return dict(model=s["model"], spec=s["spec"], sizing=s["sizing"], parts=built["parts"],

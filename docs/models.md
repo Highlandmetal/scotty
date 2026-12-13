@@ -408,3 +408,131 @@ Read these before trusting a sink from it. No sink from this model has been made
 - **Process limits are estimates**, not a shop's. `check_machining` on the built STEP is the real test for a cutter.
 - **Material values are the table's**: printed AlSi10Mg is as built (103 W/m K; stress relief raises it to about 170).
 - **Geometry.** Square corners, no root fillets, no mounting holes, fins flush with the base's edges.
+
+## The motor
+
+An outrunner brushless motor as eight parts: a toothed stator, its winding, the magnets, a steel flux ring, an
+aluminium bell and base, the shaft and two bearings. It is sized by formula for a continuous shaft power at a speed.
+**No motor from this model has been built or run.**
+
+| Field | Unit | Default | Range | |
+|---|---|---|---|---|
+| `power_w` | W | 150 | 10 to 5,000 | Continuous shaft power at the design speed |
+| `rpm` | rpm | 6,000 | 500 to 40,000 | Design speed |
+| `volts` | V | 14.8 | 3 to 50.4 | Supply: 3.7 V a cell nominal, up to 12S full |
+| `throttle` | | 0.85 | 0.3 to 0.95 | Share of the supply the design point uses. 0.85 leaves battery sag, the ESC and the leads; a multirotor's hover point sits at 0.5 to 0.6 |
+| `max_diameter_mm` | mm | none | 12 to 250 | Limit over the bell |
+| `max_length_mm` | mm | none | 8 to 250 | Limit from the base to the bell's boss |
+| `magnet_grade` | | 42 | 35 to 52 | NdFeB grade number (N42 is 42) |
+| `magnet_max_c` | °C | 150 | 80 to 200 | The grade's working limit: 80 plain, 120 H, 150 SH, 180 UH |
+| `airflow_m_s` | m/s | 5 | 0 to 40 | Air speed over the motor: 0 is still air, a propeller's wash is 5 to 12 |
+
+Its numbers for `sweep_model`: `kv`, `resistance_ohm`, `efficiency`, `loss_w`, `current_a`, `winding_c`, `mass_g`,
+`stator_diameter_mm`, `stack_mm`, `outer_diameter_mm`, `length_mm`. All of them come from the sizing, so a sweep ranks
+by any of them without building.
+
+### Method
+
+`scotty/models/motor/size.py` is plain Python: about 0.05 s a motor. Sources: Hanselman, *Brushless Permanent Magnet
+Motor Design* (2006); Hendershot & Miller, *Design of Brushless Permanent-Magnet Machines* (2010); Pyrhönen, Jokinen &
+Hrabovcová, *Design of Rotating Electrical Machines* (2014); IEC 60404-8-4 for the lamination's loss; Becker & Kaye
+(1962) for heat across the gap; Scotty's own `heat.film` for the air films.
+
+1. **Torque** = power / speed. The shaft is the smallest standard size that keeps torsion under 40 MPa, with a
+   thin-section bearing for its bore.
+2. **Stator sizes** are tried from small to large in 0.5 mm steps, the stack 0.3 x the diameter. When the diameter
+   limit is reached the stack grows instead, up to twice the diameter.
+3. **Slots and poles** from the diameter: 9N12P under 16 mm, 12N14P under 45, 24N28P under 75, 36N42P above. Where
+   the iron loss comes out over the copper loss, the next combination with fewer poles is taken (12N10P, 9N6P, 6N4P):
+   a machine is most efficient where the two are equal.
+4. **Magnetic circuit** (Hanselman). Remanence from the grade (an ideal magnet's energy product is Br² / 4μ₀μᵣ: N42
+   gives 1.33 T), less 0.12 % a kelvin. Gap flux density = 0.9 x Br / (1 + μᵣ x 1.05 x gap / magnet thickness), flat
+   over magnets that cover 85 % of the pole. Teeth, yoke and flux ring are made wide enough to sit at 1.7, 1.4 and
+   1.6 T with cold magnets (Pyrhönen's permitted ranges). The slot is what is left.
+5. **Winding.** Concentrated, one coil a tooth, a phase's coils in series, in star. The line-to-line back-EMF constant
+   of one turn is √3 x pole pairs x winding factor x coils a phase x the fundamental flux a pole. Kt = Ke and
+   Kv = 60 / (2π Ke), the hobby convention `vibration_check`'s motor already uses. Turns are the most that reach the
+   design point inside throttle x supply (back EMF + resistance drop) with 40 % of the slot copper. The wire is the
+   thickest whole AWG gauge that fits, in parallel strands of AWG 18 or thinner.
+6. **Losses.** Copper: current² x resistance at the winding's temperature. Iron: 12 W/kg at 1 T and 400 Hz (0.2 mm
+   lamination, NO20-1200) x (frequency / 400)^1.4 x flux density², times 2.0 in the teeth and 1.6 in the yoke for a
+   built stator (Pyrhönen). The iron loss over the back EMF is the no-load current.
+7. **Heat.** Two nodes at steady state in 25 °C air. The winding, stator and base lose heat through `heat.film` (a
+   laminar flat plate's forced film, natural convection, radiation); the air inside moves at half the rotor's rim
+   speed and half the outside airflow. The gap carries heat to the bell and magnets by conduction, and the bell loses
+   it to the air at its rim speed. Losses and temperatures are solved together.
+8. **The motor** is the first size whose winding is at or under 120 °C with at most 30 A/mm² in the wire. When none
+   is, the largest that fits comes back and the checks fail it.
+
+### Checks
+
+| Check | Passes when | Else |
+|---|---|---|
+| Voltage | Back EMF + resistance drop at the design point is at most 95 % of the supply | function |
+| Winding temperature | At most 130 °C: 25 K under class F's 155 °C, for the hot spot one node misses | function; over 155 °C, safety |
+| Magnet temperature | At least 20 K under `magnet_max_c` | function |
+| Current density | At most 30 A/mm² RMS in the wire | function |
+| Slot fill | The turns fit at 40 % copper with wire no thinner than AWG 38 (0.1 mm) | function |
+| Bell | Hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa | function; under 1, safety |
+| | Efficiency over 75 %; more than 2 turns a coil | improve |
+
+The default spec (150 W at 6,000 rpm on 14.8 V, 5 m/s of air) comes out as a 32 x 9.5 mm stator, 12N14P, 8 turns of
+AWG 21 a tooth: Kv 532, 0.084 Ω, 14.1 A, 23.2 W copper + 4.1 W iron, 84.6 % efficient, winding 120 °C, magnets
+46 °C; 39.4 mm across, 19.3 mm long, 4 mm shaft, 84.9 g. The built parts weigh what the sizing says (84.93 g).
+
+### Against a real motor
+
+One motor, T-Motor's MN3508 KV380, from the maker's product page (read 2026-12-12): 12N14P, 35 x 8 mm stator,
+41.8 x 26.5 mm outside, 4 mm shaft, 82 g without cables, 205 mΩ, 0.4 A idle at 10 V. Its test table at 22.2 V with a
+14 x 4.8 propeller at full throttle: 11.5 A, 6,500 rpm, 1,730 g of thrust, 63 °C on the motor's surface after ten
+minutes. The model was given that point: 190 W at the shaft (back EMF x current less idle), 6,500 rpm, 22.2 V, and
+8.35 m/s of air (the propeller disc's mean induced speed). No constant was changed after seeing the result;
+`evals/test_model_motor.py` pins each gap.
+
+| | Real | Model on the real 35 x 8 stator | Model sized freely inside 41.8 x 26.5 mm |
+|---|---|---|---|
+| Stator | 35 x 8 mm | (given) | 33.5 x 10 mm |
+| Slots and poles | 12N14P | 12N14P | 12N14P |
+| Kv | 380 | 384 (+1 %) | 386 (+2 %) |
+| Resistance | 0.205 Ω | 0.149 Ω (-27 %) | 0.139 Ω (-32 %) |
+| Mass | 82 g | 89.5 g (+9 %) | 95.7 g (+17 %) |
+| Outside diameter | 41.8 mm | 42.9 mm (+3 %) | 41.1 mm |
+| Length | 26.5 mm | 18.5 mm (-30 %) | 20.1 mm |
+| Current at the test point | 11.5 A | 11.8 A (+3 %) | 11.9 A |
+| Idle current at 10 V | 0.4 A | 0.23 A (-42 %) | |
+| Temperature | 63 °C on the surface | winding 112 °C, bell 41 °C | winding 116 °C, bell 44 °C |
+
+How to read it:
+
+- **Kv is close mostly by definition**: the model picks turns so the test point sits at 85 % of the supply, and the
+  real motor's sat near 88 % (back EMF + resistance drop over 22.2 V). The flux formula is only tested as far as the
+  whole number of turns it led to, 12, being a plausible winding.
+- **Resistance is a quarter to a third low.** The model fills 40 % of the slot with copper and counts no leads; the
+  real motor carries 600 mm of AWG 18 lead a phase (about 25 mΩ a pair if the maker measured through them), and its
+  fill is not published. Copper loss, and so the efficiency, is optimistic by the same share.
+- **Idle current is 42 % low**: the model counts iron loss only; the real figure includes friction and windage.
+- **Mass is 9 to 17 % high**, and the length is short because no prop mount or shaft stub is drawn.
+- **Temperature cannot be compared**: the maker gives one surface reading with no ambient and does not say which
+  surface. If it is the bell, the model's bell and magnets read about 20 K cool. No measured winding temperature was
+  found, so the size the model picks (which the winding's temperature decides) is untested.
+
+### Limits
+
+- **Formulas, no field solution.** No saturation curve, armature reaction, demagnetisation check, cogging, torque
+  ripple or inductance, so no field weakening and no current-rise limit at speed. Tooth, yoke and ring are sized to
+  flux densities, not solved.
+- **Geometry rules are read off hobby motors** (gap, magnet thickness, shoe, tooth length, stack ratio, slot and pole
+  families), not optimised. The low-pole combinations a fast motor gets are less usual as outrunners.
+- **Star winding, series coils, whole turns.** Many hobby motors are wound delta: the same motor has 1.73 x fewer
+  turns. Kv moves in steps when turns are few, and the result says what share of the supply the design point then
+  uses. Resistance is direct-current: no skin or proximity loss.
+- **Losses left out**: bearing friction, windage, eddy loss in magnets and bell, the ESC.
+- **Heat is two lumped nodes** with estimated films, an open bell, 25 °C air, steady state, nothing into the mount.
+  The winding's hot spot is above its node. Short bursts above the continuous point are not modelled.
+- **Structure**: only the flux ring's hoop stress. Not checked: the magnets' bond, the bell's cap, the shaft bending
+  under a propeller, bearing life, balance and critical speeds (`rotor_dynamics` does the last on a design).
+- **Parts**: the winding is one solid ring at the copper's mean density, not wire. No mounting holes, prop mount,
+  shaft stub, clip, leads or fillets. Tests logged with `log_test` do not yet correct this model.
+
+A model of several materials, as this one, puts `materials` ({part id: a material's name or a density in kg/m3}) in the
+`params` its `size()` returns; `run_model` weighs each part by it.
