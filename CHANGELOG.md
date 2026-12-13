@@ -10,6 +10,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
   printability checks; out-of-range spec values are refused with the range
 - sweep_model: a model over a grid of specs (200 at most) in worker processes under the CPU limit; every variant sized and checked, the best few built, ranked by a number you name, with the Pareto set for two; the table as CSV
 - Pictures for the AI: show_model, build_cad, run_model, import_step and assemble_in_blender add one small grey picture of the result (four views, drawn with numpy, about 800 tokens) after their unchanged text; SCOTTY_PICTURES=off stops it (docs/hosted.md)
+- Model `pack`: a battery pack from a voltage, a current and a run time: the series x parallel count (the fewest cells that pass), 21700 cells in holders with nickel strips or a pouch stack as geometry, mass, sag, heat and a strip check, on flight_sim's battery model (docs/models.md). A model's spec can name a choice from a list, and a model can give each part its own material
 
 ## 0.41.0 (2026-12-11)
 
