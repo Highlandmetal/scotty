@@ -39,6 +39,12 @@ It runs on your own machine. Your design files never leave it.
   Scotty runs it on your computer in a separate process with a time limit, no network and no writes outside its output
   folder, and writes each part's STEP and STL and its entry in design.json (volume, material, mass). Change a size by
   running it again with `params`. See [docs/cad.md](docs/cad.md) for what fences the script on each system.
+- **Models** (`list_models`, `run_model`): fixed code that turns a spec into a part and its checks, the same spec
+  always giving the same part, with no language model in the loop once the model is written. A value outside a spec
+  field's range is refused, not clamped. The first is a hover propeller: thrust, diameter, blade count and material in;
+  chord and twist sized until `rotor_hover` gives the thrust within 3 %, one solid as STEP and STL through
+  `build_cad`, and findings for blade stress (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses
+  that print. Its method and limits: [docs/models.md](docs/models.md). Not yet checked against a printed propeller.
 - **Drawings** (`make_drawing`): a part's STEP as a dimensioned A3 drawing (SVG, PDF, PNG): three views with hidden
   lines and an iso view, baseline sizes, hole callouts, datums A, B, C, flatness and hole position frames, and a title
   block with the ISO 2768 class. The GD&T is a starting point for an engineer to check; one part a sheet, no assembly

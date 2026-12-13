@@ -1,0 +1,99 @@
+"""Models: fixed code that turns a spec into geometry and its checks, with no language model in the loop once written.
+
+A model is a folder here, scotty/models/<name>/, holding three things:
+
+  model.json    what it makes, its spec fields (name, unit, default, min, max, about) and the checks it must pass
+  __init__.py   size(spec, out_dir) -> dict with "params" for the build script and a short "summary" (pure Python, the
+                same spec always giving the same answer, no network), and check(spec, sized) -> dict with
+                "checks" (the numbers) and "findings" (safety / function / improve, as check_design's)
+  build.py      a build_cad script: it reads params and sets parts = {id: shape}
+
+run() validates the spec against the declared ranges (a value outside is refused with the range, never clamped), sizes,
+builds through cad.build (so the script runs fenced, and STEP, STL and design.json are written as build_cad writes
+them), then runs the model's checks. docs/models.md has the how-to.
+"""
+from __future__ import annotations
+
+import importlib
+import json
+import math
+from pathlib import Path
+
+ROOT = Path(__file__).parent
+LEVELS = ("safety", "function", "improve")
+
+
+def names() -> list[str]:
+    return sorted(p.name for p in ROOT.iterdir() if (p / "model.json").is_file())
+
+
+def declaration(name: str) -> dict:
+    return json.loads((ROOT / name / "model.json").read_bytes())
+
+
+def listing() -> dict:
+    out = []
+    for n in names():
+        d = declaration(n)
+        out.append(dict(model=n, makes=d["makes"], spec=d["spec"], checks=d["checks"]))
+    return dict(models=out, note="run_model(model, spec, out_dir) builds one: spec holds only the fields you want to "
+                                 "change, the rest take their defaults")
+
+
+def validate(decl: dict, spec: dict | None) -> tuple[dict, str | None]:
+    """The spec with defaults filled in, or what is wrong with it. Nothing is clamped or guessed."""
+    from ..fea import TABLE, find
+    spec = spec or {}
+    if not isinstance(spec, dict):
+        return {}, "spec is an object of field: value"
+    fields = {f["name"]: f for f in decl["spec"]}
+    if extra := sorted(set(spec) - set(fields)):
+        return {}, f"no spec field called {', '.join(map(repr, extra))}: the fields are {', '.join(fields)}"
+    clean = {}
+    for name, f in fields.items():
+        v = spec.get(name, f["default"])
+        if v is None:                                    # only a field whose default is null may be left out
+            if f["default"] is not None:
+                return {}, f"{name} needs a value"
+        elif f.get("choices") == "materials":
+            key = find(v) if isinstance(v, str) else None
+            if key is None:
+                return {}, f"{name}: no material called {v!r}: name one of {', '.join(TABLE)}"
+            v = key
+        else:
+            unit, rng = f.get("unit") or "", f"{f['min']:g} to {f['max']:g} {f.get('unit') or ''}".strip()
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+                return {}, f"{name} is a number, {rng}: got {v!r}"
+            if f.get("integer") and v != int(v):
+                return {}, f"{name} is a whole number, {rng}: got {v:g}"
+            if not f["min"] <= v <= f["max"]:
+                return {}, f"{name} = {v:g} {unit}".strip() + f" is outside the allowed range, {rng}"
+            v = int(v) if f.get("integer") else float(v)
+        clean[name] = v
+    return clean, None
+
+
+def run(model: str, spec: dict | None, out_dir: str) -> dict:
+    from .. import cad
+    if model not in names():                             # also what keeps a name from being a path
+        return {"error": f"no model called {model!r}: the models are {', '.join(names())}"}
+    if not out_dir or not isinstance(out_dir, str):
+        return {"error": "out_dir is needed: the folder the model's CAD, design.json and records go in"}
+    decl = declaration(model)
+    clean, bad = validate(decl, spec)
+    if bad:
+        return {"error": bad}
+    mod = importlib.import_module(f"{__name__}.{model}")
+    sized = mod.size(clean, out_dir)
+    if "error" in sized:
+        return sized
+    built = cad.build(str(ROOT / model / "build.py"), out_dir, sized["params"], clean.get("material"))
+    if "error" in built:
+        return built
+    res = mod.check(clean, sized)
+    findings = sorted(res["findings"], key=lambda f: LEVELS.index(f["level"]))
+    return dict(model=model, spec=clean, sizing=sized["summary"], parts=built["parts"],
+                mass_g=round(sum(p.get("mass_g") or 0 for p in built["parts"]), 3), checks=res["checks"], findings=findings,
+                passed=not any(f["level"] in ("safety", "function") for f in findings),
+                notes=res.get("notes", []) + [n for n in built["notes"] if not n.startswith("next:")],
+                sandbox=built["sandbox"], design=built["design"], out_dir=built["out_dir"])

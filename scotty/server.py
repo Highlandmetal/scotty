@@ -632,6 +632,41 @@ def make_drawing(step: str, design_path: str = "", part: str = "", out_dir: str 
     return cad.draw(step, design_path, part, out_dir)
 
 
+from . import models  # noqa: E402 (here, with its tools, as cad above)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="List the models", read_only_hint=True, open_world_hint=False))
+def list_models() -> dict:
+    """The models Scotty holds: fixed code that turns a spec into a part and its checks, the same spec always giving the
+    same part, with no language model in the loop. For each: its name, what it makes, its spec fields (name, unit,
+    default, min, max, what it means) and the checks it must pass. Build one with run_model. The first is propeller: a
+    hover propeller sized for a thrust."""
+    return models.listing()
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Run a model: spec to part and checks", read_only_hint=False,
+                                      destructive_hint=False, open_world_hint=True))
+@recorded
+def run_model(model: str, spec: dict | None = None, out_dir: str = "") -> dict:
+    """Build a part from a model (list_models names them and their spec fields). spec: only the fields to change, e.g.
+    {"thrust_n": 8, "diameter_mm": 300, "blades": 3}; the rest take their defaults. A field that is not the model's, or
+    a value outside its range, is refused with the allowed range: nothing is clamped. out_dir (needed): the folder for
+    cad/<id>.step, stl/<id>.stl, design.json (with the sized parameters, so the build repeats) and the run record.
+
+    The model sizes the part from the spec, builds it through build_cad's fenced CAD Python, then runs its own checks.
+    Returns the spec as used, sizing (the chosen numbers), parts with volume and mass_g, checks (the numbers behind
+    each check), findings (safety / function / improve, as check_design's; passed is false with any safety or function
+    finding), notes and the paths. A finding is the model saying this spec does not make a good part: change the spec,
+    it does not fix itself.
+
+    propeller: thrust_n per rotor, diameter_mm, blades and a material give a hover blade (chord and twist from
+    rotor_hover's own method, iterated until rotor_hover gives the thrust within 3 %), checked for blade stress
+    (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses that print. Its method and every
+    simplification: docs/models.md. The first run fetches the airfoil model and the CAD Python (through uv); then
+    about 15 s."""
+    return models.run(model, spec, out_dir)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="A part's faces", read_only_hint=True, open_world_hint=True))
 @recorded
 def part_faces(step: str) -> dict:

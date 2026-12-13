@@ -3,6 +3,12 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## Unreleased
+
+- Models: list_models and run_model turn a spec into a part and its checks with fixed code, no language model in the
+  loop (docs/models.md). The first is a hover propeller sized on rotor_hover's method, with blade-stress and
+  printability checks; out-of-range spec values are refused with the range
+
 ## 0.41.0 (2026-12-11)
 
 - request_feature (ask Highland for something Scotty can't do yet, on your yes); signed in, Scotty sends Highland the

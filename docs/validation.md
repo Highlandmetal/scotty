@@ -737,6 +737,7 @@ corners, five through holes and a blind Ø6 hole with a 140° drill point).
 | ducted_rotor against measurement | No public duct geometry with measured hover data found | A bench test of Highland's whoop duct |
 | turbojet_cycle against an engine | No public small-turbojet dataset with its maps | A hobby engine on a thrust stand |
 | heat_check, battery_cells against measurement | No measured case was run | A thermocouple on a hovering ESC; a discharge log at high C and in the cold |
+| run_model's propeller (list_models lists it; [models.md](models.md)) | Its thrust and power are rotor_hover's on the stations it built, within 3 % of the spec by its own check, so rotor_hover's error above is the propeller's; its volume and mass are build_cad's. Its blade stress is a hand formula not yet set against a finite-element run or a broken blade, and no propeller from it has been printed and spun | stress_and_modes on the built STEP at the hover loads; a printed propeller on a thrust stand, logged with log_test |
 | check_design, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
 
 ## Tools that do not calculate
