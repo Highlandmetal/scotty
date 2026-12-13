@@ -590,7 +590,8 @@ def import_step(step: str, out_dir: str = "", material: str | float | dict | Non
     out_dir: the folder to write (the file's name beside it if left out); it will not overwrite a design.json.
     material: 6061-T6, 7075-T6, Ti-6Al-4V, 304 stainless, PLA, PETG, or a density in kg/m3, for every part; or {part
     id or STEP name: one of those, "*": the rest}: gives each its mass_g. Returns the parts, the bounding box, the
-    solids that would not tessellate, and what to fill in next. The first run fetches gmsh (through uv)."""
+    solids that would not tessellate, and what to fill in next. The first run fetches gmsh (through uv). A grey picture
+    of the parts comes with the answer (four views, as show_model's): look at it."""
     return step_import.run(step, out_dir, material)
 
 
@@ -612,7 +613,8 @@ def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, m
     the material design.json gives it. The script runs in a separate process, cwd out_dir, stopped after timeout_s;
     sockets, starting programs, ctypes and writes outside out_dir are refused (a Python audit hook; on macOS
     sandbox-exec too, on Linux unshare -rn and a memory cap of memory_mb). Returns each part's volume, bounding box and
-    mass, or the error with the script's line. The first run fetches build123d (through uv)."""
+    mass, or the error with the script's line. The first run fetches build123d (through uv). A grey picture of the
+    parts comes with the answer (four views, as show_model's): look at it before you say the part is right."""
     return cad.build(script_path, out_dir, params, material, timeout_s, memory_mb)
 
 
@@ -663,7 +665,7 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "") -> dict:
     rotor_hover's own method, iterated until rotor_hover gives the thrust within 3 %), checked for blade stress
     (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses that print. Its method and every
     simplification: docs/models.md. The first run fetches the airfoil model and the CAD Python (through uv); then
-    about 15 s."""
+    about 15 s. A grey picture of the part comes with the answer (four views, as show_model's): look at it."""
     return models.run(model, spec, out_dir)
 
 
@@ -710,8 +712,11 @@ def part_faces(step: str) -> dict:
 @mcp.tool(annotations=ToolAnnotations(title="Show a model in 3D", read_only_hint=True, open_world_hint=False), meta=view.TOOL_META)
 def show_model(path: str) -> dict:
     """Show a model in 3D in the chat, where the app can (an MCP Apps host: Claude, ChatGPT): an STL, a STEP or IGES
-    part or assembly, or a design.json (its parts' meshes, or boxes, at pos). Returns its size and triangle count; the
-    picture goes to the app, not to you. stress_and_modes, airflow_status, drop_study and heat_check show theirs too."""
+    part or assembly, or a design.json (its parts' meshes, or boxes, at pos). Returns its size and triangle count. The
+    3D view goes to the app, not to you; what you get to look at, where the host passes pictures on, is one small grey
+    picture of four views at one scale: front (from -y) top left, side (from +x) top right, top (from +z) bottom left,
+    iso bottom right, each part of a design.json its own grey (SCOTTY_PICTURES=off: none). stress_and_modes,
+    airflow_status, drop_study and heat_check show theirs in the app too."""
     try:
         v = view.model_payload(path)
     except (OSError, ValueError, RuntimeError, KeyError) as e:
@@ -833,7 +838,8 @@ def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True
                         rented: Annotated[Answer, Resolve(RENT["assemble"])] = None) -> dict:
     """Build the design in Blender one part at a time, in the order the parts are listed, and report what floats,
     what passes through something else, and which bonds do not meet. Renders grey pictures (outside, inside, exploded)
-    with faults in red. Look at the pictures before showing the design to anyone. Blender runs headless: this
+    with faults in red. Look at the pictures before showing the design to anyone. (The answer also carries a quick grey
+    picture of the design as given, four views as show_model's, with no faults marked: Blender's are the ones to trust.) Blender runs headless: this
     computer's (or its portable Linux build, SCOTTY_BLENDER), or Highland's computers when the user's settings say so
     or there is no Blender here (where: auto, local or rented; paid from the simulation credit). A run on Highland's
     computers returns a run_dir: poll assemble_status until it gives the report.

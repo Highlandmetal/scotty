@@ -9,6 +9,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
   loop (docs/models.md). The first is a hover propeller sized on rotor_hover's method, with blade-stress and
   printability checks; out-of-range spec values are refused with the range
 - sweep_model: a model over a grid of specs (200 at most) in worker processes under the CPU limit; every variant sized and checked, the best few built, ranked by a number you name, with the Pareto set for two; the table as CSV
+- Pictures for the AI: show_model, build_cad, run_model, import_step and assemble_in_blender add one small grey picture of the result (four views, drawn with numpy, about 800 tokens) after their unchanged text; SCOTTY_PICTURES=off stops it (docs/hosted.md)
 
 ## 0.41.0 (2026-12-11)
 

@@ -48,14 +48,16 @@ you. Highland checks this again on its side. Where the app can't ask you, an Ask
 ## 3D viewer
 
 Some tools show the model in 3D in the chat, with the results painted on it. You can orbit, zoom, fit it to the view
-and switch between fields. This uses the MCP Apps standard (a `ui://scotty/viewer` page). The picture's data goes
-to the app only; the model reads the same text answer as before.
+and switch between fields. This uses the MCP Apps standard (a `ui://scotty/viewer` page). The 3D view's data goes
+to the app only; the model reads the same text answer as before, and after it the small grey picture described in
+[What the AI sees](#what-the-ai-sees).
 
-| Where | Shows it? |
-|---|---|
-| claude.ai, Claude Desktop | Yes. Claude may ask once to allow the app. |
-| ChatGPT (apps / developer mode) | Yes, through its MCP Apps support. |
-| Claude Code, Cursor and other hosts without MCP Apps | No. They get the text answer and the files as before. |
+| Where | You see the 3D viewer? | The AI is shown the grey picture? |
+|---|---|---|
+| claude.ai, Claude Desktop | Yes. Claude may ask once to allow the app. | Sent. Not yet checked that the app passes it to the model. |
+| ChatGPT (apps / developer mode) | Yes, through its MCP Apps support. | Sent. Not yet checked. |
+| Claude Code | No. Text and files as before. | Yes: checked on 2.1.337, the model described the parts from the picture. |
+| Cursor and other hosts without MCP Apps | No. Text and files as before. | Sent. Up to the host: MCP image content is standard, but not checked. |
 
 - **Hosted Scotty:** `show_model` with an `upload_id`.
 - **Scotty on your computer** (in Claude Desktop):
@@ -69,6 +71,26 @@ to the app only; the model reads the same text answer as before.
 The viewer shows at most 50,000 triangles; finer meshes are thinned, but the peaks keep their values. The page loads
 nothing from the internet, because three.js is built into it. To rebuild it, run `cd viewer && npm ci && npm run
 build`, which writes `scotty/viewer.html`.
+
+## What the AI sees
+
+The 3D viewer is for you: the model can't look at it. So that the AI can look at what it made, five tools put one
+small grey picture after their text answer, as a standard MCP image: `show_model` (hosted and on your computer),
+`build_cad`, `run_model`, `import_step` and `assemble_in_blender`. The simulations don't.
+
+- **The picture:** one PNG, 768 px square, four views at one scale: front (from -y) top left, side (from +x) top
+  right, top (from +z) bottom left, iso bottom right. Each part of a design has its own grey, with dark lines at
+  outlines and creases. No colours: `assemble_in_blender`'s red faults are in Blender's own pictures only.
+- **How it's made:** on the processor, from the mesh the tool already has (`scotty/picture.py`: numpy only, no
+  graphics card, no Blender), in about half a second. A design's parts are drawn whole up to 400,000 triangles and
+  thinned past that; `show_model` of an STL, STEP or IGES file is drawn from what the viewer shows (50,000 at most).
+- **What it costs:** about 800 tokens a picture for the model that reads it (Claude counts about width x height /
+  750). `SCOTTY_PICTURES=off` turns them off on your computer. Hosted Scotty has no switch for each user yet.
+- **The text answer is unchanged.** A host that ignores images loses nothing, and if a picture can't be drawn the
+  answer goes out without it.
+- **Where it goes:** only where the text answer already goes, to your own AI. It isn't sent to Highland, written to
+  disk or put in the run record. It does show your AI's provider the part's shape, where the text held only
+  numbers: for work a cloud AI shouldn't see, set `SCOTTY_PICTURES=off`.
 
 ## What it can't do (use Scotty on your computer)
 
