@@ -5,7 +5,8 @@ A model is a folder here, scotty/models/<name>/, holding three things:
   model.json    what it makes, its spec fields (name, unit, default, min, max, about), the checks it must pass and
                 its numbers (name: where it sits in run()'s answer), which sweep.py tabulates and ranks by
   __init__.py   size(spec, out_dir) -> dict with "params" for the build script and a short "summary" (pure Python, the
-                same spec always giving the same answer, no network), and check(spec, sized) -> dict with
+                same spec always giving the same answer, no network; "materials" {part id: material or kg/m3} when the
+                parts are not all the spec's material), and check(spec, sized) -> dict with
                 "checks" (the numbers) and "findings" (safety / function / improve, as check_design's)
   build.py      a build_cad script: it reads params and sets parts = {id: shape}
 
@@ -62,6 +63,9 @@ def validate(decl: dict, spec: dict | None) -> tuple[dict, str | None]:
             if key is None:
                 return {}, f"{name}: no material called {v!r}: name one of {', '.join(TABLE)}"
             v = key
+        elif isinstance(f.get("choices"), list):
+            if v not in f["choices"]:
+                return {}, f"{name}: no choice called {v!r}: name one of {', '.join(f['choices'])}"
         else:
             unit, rng = f.get("unit") or "", f"{f['min']:g} to {f['max']:g} {f.get('unit') or ''}".strip()
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
@@ -92,13 +96,14 @@ def size(model: str, spec: dict | None, out_dir: str) -> dict:
     findings = sorted(res["findings"], key=lambda f: LEVELS.index(f["level"]))
     return dict(model=model, spec=clean, sizing=sized["summary"], params=sized["params"], checks=res["checks"],
                 findings=findings, passed=not any(f["level"] in ("safety", "function") for f in findings),
-                notes=res.get("notes", []))
+                notes=res.get("notes", []), materials=sized.get("materials"))
 
 
 def build(s: dict, out_dir: str) -> dict:
     """size()'s answer built through cad.build: run()'s answer."""
     from .. import cad
-    built = cad.build(str(ROOT / s["model"] / "build.py"), out_dir, s["params"], s["spec"].get("material"))
+    built = cad.build(str(ROOT / s["model"] / "build.py"), out_dir, s["params"],
+                      s.get("materials") or s["spec"].get("material"))     # a model of several materials names each part's
     if "error" in built:
         return built
     return dict(model=s["model"], spec=s["spec"], sizing=s["sizing"], parts=built["parts"],
