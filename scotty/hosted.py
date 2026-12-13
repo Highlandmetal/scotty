@@ -270,7 +270,9 @@ def highland_account() -> dict:
 @mcp.tool(annotations=ro("Show a model in 3D", open_world=False), meta=view.TOOL_META)
 def show_model(upload_id: str) -> dict:
     """Show an uploaded model in 3D in the chat (STEP, IGES or STL, from highland_upload once the user has dropped it).
-    Returns its size and triangle count; the picture goes to the app, not to you."""
+    Returns its size and triangle count. The 3D view goes to the app, not to you; what you get to look at, where the
+    app passes pictures on, is one small grey picture of four views at one scale: front (from -y) top left, side
+    (from +x) top right, top (from +z) bottom left, iso bottom right."""
     if e := denied("quotes:price", "sims:run"):
         return e
     try:

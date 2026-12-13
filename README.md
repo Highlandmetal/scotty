@@ -28,6 +28,7 @@ It runs on your own machine. Your design files never leave it.
 - **3D viewer in the chat** (`show_model`): in Claude and ChatGPT (MCP Apps), the model in 3D on black, with
   `stress_and_modes` (von Mises, deflection), `airflow` (Cp, pressure), `drop_study` (peak g) and `heat_check` (peak
   temperature) painted on it. Elsewhere the tools answer in text as before: [docs/hosted.md](docs/hosted.md#3d-viewer).
+- **The AI sees what it made**: `show_model`, `build_cad`, `run_model`, `import_step` and `assemble_in_blender` send your AI one small grey picture of the result (four views, about 800 tokens; `SCOTTY_PICTURES=off` stops it): [docs/hosted.md](docs/hosted.md#what-the-ai-sees).
 - **CAD import** (`import_step`): a part or assembly from CATIA, NX, SolidWorks or any CAD program, as STEP or IGES
   (or Rhino .3dm, ACIS .sat/.smt and Inventor .ipt, converted on this computer with Highland's readers), becomes a design: one closed STL per solid in millimetres (whatever unit the file is in), named from the STEP's
   part names, and a design.json listing them in the file's order with each one's volume, and its mass when you give a

@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 
 URI = "ui://scotty/viewer"
@@ -241,19 +243,53 @@ def result(out, view):
     return CallToolResult(content=_convert_to_content(out), structured_content=out, meta={KEY: view} if view else None)
 
 
+PICTURED = {"show_model", "build_cad", "run_model", "import_step", "assemble_in_blender"}   # their answers carry a picture
+PICTURE_TRIS = 400_000                   # drawn whole up to here (under a second); a finer mesh is cut first, as the viewer's
+ONE_AT_A_TIME = threading.Lock()         # drawing takes memory; the hosted server has little
+
+
+def pictures_on():
+    return os.environ.get("SCOTTY_PICTURES", "").strip().lower() not in ("off", "0", "no", "false")
+
+
+def picture(out, args, shown=None):
+    """The PNG the AI gets to look at, from the mesh the tool already has: the design.json it wrote or was given (each
+    part its own grey), else the 3D viewer's payload."""
+    import numpy as np
+    from . import picture as p
+    design = out.get("design") or args.get("design_path") or args.get("path")
+    if isinstance(design, str) and design.lower().endswith(".json"):
+        pos, tris, part = design_mesh(design)
+        if len(tris) > PICTURE_TRIS:                                     # the cut folds thin walls, so only when it must
+            names = list(dict.fromkeys(part))
+            pos, tris, f = decimate(pos, tris, {"part": np.array([names.index(x) for x in part], float)})
+            part = f["part"]
+    elif shown and shown.get("positions"):
+        lo, hi = np.array(shown["lo"]), np.array(shown["hi"])
+        pos = lo + np.frombuffer(base64.b64decode(shown["positions"]), "<u2").reshape(-1, 3) / 65535 * (hi - lo)
+        tris = np.frombuffer(base64.b64decode(shown["indices"]), "<u4" if shown["index_bytes"] == 4 else "<u2").reshape(-1, 3)
+        part = None
+    else:
+        return None
+    with ONE_AT_A_TIME:
+        return p.render(pos, tris, part)
+
+
 def extension(builders):
     """The MCP Apps extension with the viewer page, adding the payload to the answers of the tools in builders
     ({tool: build(out, arguments) -> payload or None}) as they go out. The tools themselves are unchanged (and called
-    directly still return their dicts); a payload that fails to build costs the answer nothing."""
+    directly still return their dicts); a payload that fails to build costs the answer nothing. The tools in PICTURED
+    also get a small grey picture the model itself can look at, as an image after the text (SCOTTY_PICTURES=off: none);
+    the text is as it was, and a picture that fails to draw costs the answer nothing either."""
     import anyio.to_thread
     from mcp.server.apps import Apps
-    from mcp_types import CallToolResult
+    from mcp_types import CallToolResult, ImageContent
 
     class Viewer(Apps):
         async def intercept_tool_call(self, params, ctx, call_next):
             r = await call_next(ctx)
-            build = builders.get(params.name)
-            if not build or not isinstance(r, CallToolResult) or r.is_error:
+            build, pic = builders.get(params.name), params.name in PICTURED and pictures_on()
+            if not (build or pic) or not isinstance(r, CallToolResult) or r.is_error:
                 return r
             out = r.structured_content
             if out is None and len(r.content) == 1 and r.content[0].type == "text":   # the tools' dicts go out as JSON text
@@ -263,11 +299,23 @@ def extension(builders):
                     return r
             if not isinstance(out, dict) or "error" in out:
                 return r
-            try:
-                v = await anyio.to_thread.run_sync(lambda: build(out, dict(params.arguments or {})))
-            except Exception:                                            # noqa: BLE001: the picture is optional
-                v = None
-            return r.model_copy(update={"meta": {**(r.meta or {}), KEY: v}}) if v else r
+            args = dict(params.arguments or {})
+            if build:
+                try:
+                    v = await anyio.to_thread.run_sync(lambda: build(out, args))
+                except Exception:                                        # noqa: BLE001: the picture is optional
+                    v = None
+                if v:
+                    r = r.model_copy(update={"meta": {**(r.meta or {}), KEY: v}})
+            if pic:
+                try:
+                    png = await anyio.to_thread.run_sync(lambda: picture(out, args, (r.meta or {}).get(KEY)))
+                except Exception:                                        # noqa: BLE001: so is this one
+                    png = None
+                if png:
+                    image = ImageContent(type="image", data=base64.b64encode(png).decode(), mime_type="image/png")
+                    r = r.model_copy(update={"content": [*r.content, image]})
+            return r
 
     x = Viewer()
     x.add_resource(resource())

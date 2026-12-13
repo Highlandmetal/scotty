@@ -198,6 +198,14 @@ def test_show_model_from_an_upload(site):
         r = hosted.show_model("u1")
         assert r.structured_content == dict(model="Bracket <b>.STL", size_mm=[30.0, 20.0, 10.0], triangles=12, shown_triangles=12)
         assert r.meta[view.KEY]["title"] == "Bracket <b>.STL"
+
+        async def through_the_server():                                  # where the AI's grey picture is added
+            from mcp.client.client import Client
+            async with Client(hosted.mcp) as c:
+                return await c.call_tool("show_model", dict(upload_id="u1"))
+        seen = asyncio.run(through_the_server())
+        assert [c.type for c in seen.content] == ["text", "image"] and seen.content[1].mime_type == "image/png"
+        assert json.loads(seen.content[0].text) == r.structured_content and len(seen.content[1].data) < 20_000
         Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "a.3dm", "url": site + "/blob"})
         assert "STEP, IGES or STL" in hosted.show_model("u1")["error"]
         Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "a.stl", "url": "http://169.254.169.254/x"})
