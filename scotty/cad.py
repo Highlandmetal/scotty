@@ -92,6 +92,7 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
            "MPLCONFIGDIR": str(tmp), "HOME": str(tmp)}         # the user's keys and tokens stay out of it
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
+        env["USERPROFILE"] = str(tmp)                          # Path.home() there reads this, not HOME
     # what it prints goes to files, capped, and only the last MB is read: printing forever can't fill memory or the disk
     with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
         p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=fo, stderr=fe, text=True, cwd=out,
