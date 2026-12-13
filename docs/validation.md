@@ -77,6 +77,31 @@ Bold: an error an engineer must allow for. Each is explained in its section.
 Not yet validated, with the reason, is [at the end](#not-yet-validated). Tools that do not calculate anything physical
 are listed [after it](#tools-that-do-not-calculate), each with what it does.
 
+## On Highland's computers
+
+Every number above was computed on the laptop named at the top. The same cases can be run on Highland's rented
+machines, one published case for each kind Highland rents, with `evals/validation/rented.py`: it sends each case's
+own tool call there, compares the rented answer with the published value exactly as the case does here, and stops
+before a job whose cap could pass the spending cap it is given. `evals/validation/models.py` adds `run_model` for each
+model at its default spec and a six-variant `sweep_model`, against the same calls on this computer (every number, and
+the part files back whole).
+
+**Status, 13 Dec 2026: no rented run has been made yet, so no kind is proven on a rented machine.** The site's own
+record holds no rented run of any kind. The script was run with `--local` (the same path, on this computer): heat,
+compass, robot arm, fixed wing, turbojet and the models case all ran and matched their published or local values.
+What stopped the rented runs: Scotty on the validation computer was not signed in, and the account had no simulation
+credit. When they are made, the table goes here: kind, case, rented result against the reference, cost and machine.
+
+| Kind | Case run by `rented.py` | Rented result |
+|---|---|---|
+| heat | heat.py (the smoke run) | not run yet |
+| models | models.py: four models and a sweep against this computer | not run yet |
+| compass, robot, fixed_wing, turbojet, rotor, drop | compass_field.py, robot_arm.py, fixed_wing.py, turbojet.py, rotor_hover.py, drop_study.py | not run yet |
+| stress, flutter, battery, toolpaths | fea_cantilever.py, flutter.py, battery_cells.py, toolpaths.py | not run yet |
+| rotor_dynamics, ducted_rotor, antenna | rotor_dynamics.py, ducted_rotor.py, antenna.py | not run yet |
+| airflow_compressible, airflow | su2_sphere.py, airflow_sphere.py (each several meshes: the costly ones, last) | not run yet |
+| flight_sim, plane_sim, crush, assemble | no published case in `evals/validation` yet | not covered |
+
 ---
 
 ## stress_and_modes (gmsh + CalculiX, 10-node tetrahedra)
