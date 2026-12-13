@@ -62,6 +62,9 @@ def validate(decl: dict, spec: dict | None) -> tuple[dict, str | None]:
             if key is None:
                 return {}, f"{name}: no material called {v!r}: name one of {', '.join(TABLE)}"
             v = key
+        elif isinstance(f.get("choices"), list):         # a field that is one of a few words
+            if v not in f["choices"]:
+                return {}, f"{name} is one of {', '.join(f['choices'])}: got {v!r}"
         else:
             unit, rng = f.get("unit") or "", f"{f['min']:g} to {f['max']:g} {f.get('unit') or ''}".strip()
             if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):

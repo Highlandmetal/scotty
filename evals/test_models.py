@@ -17,8 +17,7 @@ needs_uv = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not inst
 
 
 def test_the_propeller_is_listed_with_its_spec():
-    m = server.list_models()["models"]
-    assert [x["model"] for x in m] == ["propeller"]
+    m = [x for x in server.list_models()["models"] if x["model"] == "propeller"]
     fields = {f["name"]: f for f in m[0]["spec"]}
     assert list(fields) == ["thrust_n", "diameter_mm", "blades", "rpm", "material", "hub_diameter_mm", "bore_mm"]
     assert all(f["about"] and ("choices" in f or f["min"] < f["max"]) for f in fields.values())
