@@ -4,8 +4,8 @@ A model is fixed code that turns a spec into a part and its checks. The same spe
 model is written, no language model takes part in sizing, building or checking. The agent's job shrinks to choosing the
 spec and reading the findings.
 
-Two tools: `list_models` names the models and their spec fields; `run_model` builds one. The first model is
-`propeller`.
+Three tools: `list_models` names the models and their spec fields; `run_model` builds one; `sweep_model` runs one
+over a grid of specs and ranks the table. The first model is `propeller`.
 
 ## Running one
 
@@ -33,6 +33,48 @@ It returns:
 
 A finding means the spec does not make a good part. The model does not repair it: change the spec (the finding says
 which way) and run it again.
+
+## Sweeping one
+
+```
+sweep_model("propeller", {"thrust_n": 8},
+            vary={"diameter_mm": {"min": 180, "max": 360, "steps": 10}, "blades": [2, 3, 4]},
+            out_dir="/path/to/sweep", objective="min power_w")
+```
+
+The computer tries the sizes, not the agent: no language model runs between variants. `vary` names the spec fields to
+step, each a list of values or `min`, `max` and `steps`; every combination is one variant. `spec` holds the fields kept
+fixed. A grid over 200 variants is refused with its count. Every value is checked against the model's ranges before
+anything runs, and one outside is refused with the range, as `run_model` does.
+
+`objective` is `"min <number>"` or `"max <number>"`, the number one of the model's (`list_models` names them; the
+propeller's are `rpm`, `thrust_n`, `power_w`, `figure_of_merit`, `mass_g`, `safety_factor`). Give a list of two and the
+answer also holds the Pareto set: the passing variants no other passing variant beats on both.
+
+What is built and what is not:
+
+- Every variant is sized and checked (for the propeller about 3 s each), in worker processes on this computer: as
+  many as keep it under your CPU limit (70 % unless you set another in your Highland account), counting what is busy.
+- Only the best `build` passing variants by the first objective (3 unless you say) are then built, each in
+  `out_dir/<model>-<n>` as `run_model` writes it, with a `run_model` record in `out_dir/records`.
+- Every other variant has its checks but no geometry, and no number that comes from the solid: `mass_g` is empty.
+  `run_model` with a row's values builds it. Ranking by such a number builds every passing variant instead (the
+  propeller: about 12 s each).
+- `time_limit_s` (900 unless you say) is the wall clock for the whole sweep. Variants not reached by then are rows
+  that say so; one already running finishes.
+
+It returns `rows`, best first (passing, then failing, then errors), capped to `top` (10): `n`, the varied values, the
+model's numbers, `result`, `worst` (the worst finding, or the reason) and `built` (its folder). `result` is `pass`,
+`fail` (a safety or function finding) or `error`: a variant that a limit tying two fields together refused, or that
+broke, is a row with its reason and the sweep goes on. `best` is the first passing row. The whole table is
+`out_dir/sweep.csv`, whose sha256 is in the sweep's own record in `out_dir/records`. One sweep to a folder.
+
+Measured on a 10-core laptop with 4 cores free under the limit: 6 propellers (3 built) in 13 s, 60 (3 built) in 54 s.
+
+Limits: a full grid only (no optimiser, no sampling), one objective for the ranking, and a variant that was not built
+has no record of its own (its row is in the CSV). Sweeps run on this computer only. On Highland's computers a sweep
+would need the grid sent as one job that fans out there (a models kind beside airflow's in the site's run queue, billed
+by machine time) and the CSV and built folders brought back as a run's results are.
 
 ## The propeller
 
@@ -116,7 +158,8 @@ A model is a folder, `scotty/models/<name>/`, with three files. `scotty/models/p
 
 - `model.json`: `makes` (one line), `spec` (each field's `name`, `unit`, `default`, `min`, `max` and `about`;
   `"integer": true` for a count; `"choices": "materials"` for a material; a `null` default for a field that may be
-  left out) and `checks` (each one's `name` and what `passes`).
+  left out), `checks` (each one's `name` and what `passes`) and `numbers` (each key number's name and where it sits
+  in `run_model`'s answer, `checks.shaft_W`: the columns `sweep_model` tabulates and ranks by).
 - `__init__.py`: `size(spec, out_dir)` returns `params` for the build script and a short `summary`, or an `error`.
   `check(spec, sized)` returns `checks` (numbers) and `findings`. Both are plain Python: no network, no randomness,
   no language model. A calculation that needs a package Scotty does not depend on runs as its own program under uv,

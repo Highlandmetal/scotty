@@ -20,5 +20,8 @@
     {"name": "hover", "passes": "reports shaft power, figure of merit and tip Mach; tip Mach under 0.6 (function), tip speed under 120 m/s, figure of merit over 0.5 and Reynolds number at 75 % radius over 20,000 (improve)"},
     {"name": "blade stress", "passes": "centrifugal + thrust-bending stress at every station, by hand formula: safety factor on the material's strength at least 4 at hover, which is 2 at twice the hover thrust (function; under 1 at hover is safety)"},
     {"name": "printable", "passes": "trailing edge at least 0.4 mm thick and the tip section at least 0.8 mm thick, in a material stiffer than 1 GPa (function)"}
-  ]
+  ],
+  "numbers": {"rpm": "checks.rpm", "thrust_n": "checks.thrust_n", "power_w": "checks.shaft_W",
+              "figure_of_merit": "checks.figure_of_merit", "mass_g": "mass_g",
+              "safety_factor": "checks.blade_stress.safety_factor"}
 }

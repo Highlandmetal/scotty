@@ -667,6 +667,37 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "") -> dict:
     return models.run(model, spec, out_dir)
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Sweep a model over a grid of specs", read_only_hint=False,
+                                      destructive_hint=False, open_world_hint=True))
+@recorded
+def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, out_dir: str = "",
+                objective: str | list[str] = "", build: int = 3, top: int = 10, time_limit_s: float = 900) -> dict:
+    """Try many sizes of a model at once and rank them: the computer runs the grid, with no language model in the loop.
+    Use it instead of calling run_model over and over. spec: the fields held fixed, as run_model's. vary: the fields to
+    step, each a list of values or {"min": , "max": , "steps": }, e.g. {"diameter_mm": {"min": 200, "max": 320,
+    "steps": 7}, "blades": [2, 3]}; every combination is one variant, 200 at most (a larger grid is refused with its
+    count). Every value is checked against the model's ranges first and one outside is refused with the range: nothing
+    is clamped. objective: "min <number>" or "max <number>", or a list of two for the Pareto set too; the numbers are
+    the model's (list_models: the propeller's are rpm, thrust_n, power_w, figure_of_merit, mass_g, safety_factor).
+    out_dir (needed): a folder of this sweep's own.
+
+    What runs: every variant is sized and checked (the propeller: about 3 s each) in worker processes on this computer,
+    as many as keep it under the user's CPU limit (70 % unless they set it). Then only the best `build` passing
+    variants by the first objective are built, each in out_dir/<model>-<n> exactly as run_model writes it (STEP, STL,
+    design.json) with its run record in out_dir/records. NOT built: every other variant. Those have their checks but no
+    geometry and no number that comes from the solid (mass_g is empty); run_model with a row's values builds it. Ranking
+    by such a number (mass_g) builds every passing variant instead, about 12 s each. time_limit_s is the wall clock for
+    the whole sweep: variants not reached by then are rows that say so. This computer only.
+
+    Returns rows, best first (passing before failing), capped to `top`: n, the varied values, the model's numbers,
+    result (pass, fail, or error for a variant that was refused or broke: a row with its reason, never a stopped sweep),
+    worst (its worst finding or the reason) and built (its folder). best is the first passing row; pareto (two
+    objectives) the passing rows no other beats on both. The whole table is out_dir/sweep.csv (csv_sha256 pins it in the
+    record)."""
+    from .models import sweep
+    return sweep.run(model, spec, vary, out_dir, objective, build, top, time_limit_s)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="A part's faces", read_only_hint=True, open_world_hint=True))
 @recorded
 def part_faces(step: str) -> dict:

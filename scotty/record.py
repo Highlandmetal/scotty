@@ -124,7 +124,7 @@ def make(d: Path) -> Path:
     return d
 
 
-def write(tool: str, args: dict, out, t0: float) -> str:
+def write(tool: str, args: dict, out, t0: float, d: Path | None = None) -> str:
     when = time.gmtime(t0)
     try:
         version = metadata.version("scotty")
@@ -137,7 +137,7 @@ def write(tool: str, args: dict, out, t0: float) -> str:
                             python=platform.python_version()),
                args=args, inputs_sha256=inputs(args), result_sha256=hashlib.sha256(body.encode()).hexdigest(),
                result=out, offline=offline.on(), note=NOTE)
-    d = make(folder(args))
+    d = make(d or folder(args))                         # d: a sweep keeps its variants' records beside its own
     last = sorted(x for x in d.glob("*.json") if x.name != CALIBRATION)
     rec["previous_sha256"] = hashlib.sha256(last[-1].read_bytes()).hexdigest() if last else None   # a chain: see check()
     now = time.time()                                   # named by when it's written, so names sort in chain order

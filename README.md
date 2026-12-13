@@ -45,6 +45,7 @@ It runs on your own machine. Your design files never leave it.
   chord and twist sized until `rotor_hover` gives the thrust within 3 %, one solid as STEP and STL through
   `build_cad`, and findings for blade stress (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses
   that print. Its method and limits: [docs/models.md](docs/models.md). Not yet checked against a printed propeller.
+  `sweep_model` runs a model over a grid of specs on this computer and ranks the table: every variant sized and checked, the best few built.
 - **Drawings** (`make_drawing`): a part's STEP as a dimensioned A3 drawing (SVG, PDF, PNG): three views with hidden
   lines and an iso view, baseline sizes, hole callouts, datums A, B, C, flatness and hole position frames, and a title
   block with the ISO 2768 class. The GD&T is a starting point for an engineer to check; one part a sheet, no assembly

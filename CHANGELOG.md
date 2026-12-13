@@ -8,6 +8,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - Models: list_models and run_model turn a spec into a part and its checks with fixed code, no language model in the
   loop (docs/models.md). The first is a hover propeller sized on rotor_hover's method, with blade-stress and
   printability checks; out-of-range spec values are refused with the range
+- sweep_model: a model over a grid of specs (200 at most) in worker processes under the CPU limit; every variant sized and checked, the best few built, ranked by a number you name, with the Pareto set for two; the table as CSV
 
 ## 0.41.0 (2026-12-11)
 
