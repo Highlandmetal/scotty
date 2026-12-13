@@ -10,6 +10,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
   printability checks; out-of-range spec values are refused with the range
 - sweep_model: a model over a grid of specs (200 at most) in worker processes under the CPU limit; every variant sized and checked, the best few built, ranked by a number you name, with the Pareto set for two; the table as CSV
 - Pictures for the AI: show_model, build_cad, run_model, import_step and assemble_in_blender add one small grey picture of the result (four views, drawn with numpy, about 800 tokens) after their unchanged text; SCOTTY_PICTURES=off stops it (docs/hosted.md)
+- Models: an outrunner brushless motor (`motor`): shaft power, rpm, voltage and an envelope in; stator, winding, Kv, resistance, losses, temperatures, mass and eight parts out, by formula (no field solution); compared with one real motor's published figures in docs/models.md, not built
 
 ## 0.41.0 (2026-12-11)
 

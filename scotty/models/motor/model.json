@@ -1,0 +1,35 @@
+{
+  "name": "motor",
+  "makes": "An outrunner brushless motor as eight parts: a toothed stator, its winding, the magnets, a steel flux ring, an aluminium bell and base, the shaft and two bearings, sized for a continuous shaft power at a speed",
+  "spec": [
+    {"name": "power_w", "unit": "W", "default": 150, "min": 10, "max": 5000,
+     "about": "Continuous shaft power at the design speed (torque = power / speed)"},
+    {"name": "rpm", "unit": "rpm", "default": 6000, "min": 500, "max": 40000, "about": "Design speed"},
+    {"name": "volts", "unit": "V", "default": 14.8, "min": 3, "max": 50.4,
+     "about": "Supply voltage: 3.7 V a cell nominal, up to 12S full (50.4 V)"},
+    {"name": "throttle", "unit": "", "default": 0.85, "min": 0.3, "max": 0.95,
+     "about": "Share of the supply the design point uses (back EMF + resistance drop): 0.85 leaves battery sag, the ESC and the leads; a multirotor's hover point sits at 0.5 to 0.6"},
+    {"name": "max_diameter_mm", "unit": "mm", "default": null, "min": 12, "max": 250,
+     "about": "Outer diameter limit over the bell. Left out: no limit, the stack is 0.3 x the stator's diameter"},
+    {"name": "max_length_mm", "unit": "mm", "default": null, "min": 8, "max": 250,
+     "about": "Length limit, base to the bell's boss (no shaft stub or prop mount). Left out: no limit"},
+    {"name": "magnet_grade", "unit": "", "default": 42, "min": 35, "max": 52, "integer": true,
+     "about": "NdFeB grade number (N42 is 42): its energy product in MGOe, which sets the remanence"},
+    {"name": "magnet_max_c", "unit": "C", "default": 150, "min": 80, "max": 200,
+     "about": "The grade's working limit: 80 plain, 120 H, 150 SH, 180 UH"},
+    {"name": "airflow_m_s", "unit": "m/s", "default": 5, "min": 0, "max": 40,
+     "about": "Air speed over the motor: 0 for still air, a propeller's wash is 5 to 12"}
+  ],
+  "checks": [
+    {"name": "voltage", "passes": "back EMF + resistance drop at the design point, at the solved temperatures, is no more than 95 % of the supply (function)"},
+    {"name": "winding temperature", "passes": "the lumped winding and stator node is at most 130 C in 25 C air: 25 K under class F's 155 C for the hot spot one node misses (function; over 155 C, safety)"},
+    {"name": "magnet temperature", "passes": "the bell and magnets are at least 20 K under magnet_max_c (function)"},
+    {"name": "current density", "passes": "RMS phase current over the wire's copper is at most 30 A/mm2 (function)"},
+    {"name": "slot fill", "passes": "the turns fit at no more than 40 % copper in the slot with wire no thinner than AWG 38 (function)"},
+    {"name": "bell", "passes": "hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa (function; under 1, safety); the bell's rim speed is reported"}
+  ],
+  "numbers": {"kv": "checks.kv", "resistance_ohm": "checks.resistance_ohm", "efficiency": "checks.efficiency",
+              "loss_w": "checks.loss_W", "current_a": "checks.current_A", "winding_c": "checks.winding_C",
+              "mass_g": "checks.mass_g", "stator_diameter_mm": "sizing.stator_diameter_mm", "stack_mm": "sizing.stack_mm",
+              "outer_diameter_mm": "sizing.outer_diameter_mm", "length_mm": "sizing.length_mm"}
+}

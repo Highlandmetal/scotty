@@ -641,8 +641,8 @@ from . import models  # noqa: E402 (here, with its tools, as cad above)
 def list_models() -> dict:
     """The models Scotty holds: fixed code that turns a spec into a part and its checks, the same spec always giving the
     same part, with no language model in the loop. For each: its name, what it makes, its spec fields (name, unit,
-    default, min, max, what it means) and the checks it must pass. Build one with run_model. The first is propeller: a
-    hover propeller sized for a thrust."""
+    default, min, max, what it means) and the checks it must pass. Build one with run_model. So far: propeller (a
+    hover propeller sized for a thrust) and motor (an outrunner brushless motor sized for a shaft power at a speed)."""
     return models.listing()
 
 
@@ -665,7 +665,13 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "") -> dict:
     rotor_hover's own method, iterated until rotor_hover gives the thrust within 3 %), checked for blade stress
     (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses that print. Its method and every
     simplification: docs/models.md. The first run fetches the airfoil model and the CAD Python (through uv); then
-    about 15 s. A grey picture of the part comes with the answer (four views, as show_model's): look at it."""
+    about 15 s. A grey picture of the part comes with the answer (four views, as show_model's): look at it.
+
+    motor: power_w at the shaft, rpm and volts (with an envelope, a magnet grade and the airflow over it) give an
+    outrunner brushless motor as eight parts: stator size, slots and poles, turns and wire, Kv, resistance, losses,
+    efficiency, winding and magnet temperatures and mass, by formula (no field solution), with voltage, temperature,
+    current-density, slot-fill and bell-stress checks. About 3 s. None has been built: docs/models.md shows how far it
+    is from one real motor's published figures."""
     return models.run(model, spec, out_dir)
 
 
