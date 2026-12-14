@@ -344,13 +344,13 @@ def finish(run, res):
 
 # ------------------------------------------------------------------------------------------------ on the machine
 def swap(v, a, b, depth=0):
-    """Every string starting with a, as starting with b."""
+    """Every string starting with a, as starting with b; the rest with forward slashes (the @files form on any system)."""
     if isinstance(v, dict) and depth < 12:
         return {k: swap(x, a, b, depth + 1) for k, x in v.items()}
     if isinstance(v, list) and depth < 12:
         return [swap(x, a, b, depth + 1) for x in v]
-    if isinstance(v, str) and (v == a or v.startswith(a + "/")):
-        return b + v[len(a):]
+    if isinstance(v, str) and (v == a or v.startswith((a + "/", a + os.sep))):
+        return b + v[len(a):].replace(os.sep, "/")
     return v
 
 

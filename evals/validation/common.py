@@ -19,15 +19,23 @@ def err_pct(got, want):
 
 
 def save(case: str, rows: list[dict], t0: float, **extra):
-    """rows: [{quantity, published, scotty, error_pct, ...}]. Adds the runtime, the commit and the machine."""
+    """rows: [{quantity, published, scotty, error_pct, ...}]. Adds the runtime, the commit and the machine. A record
+    belongs to the machine that first made it: a run on another kind of machine is kept under "machines", beside it."""
     RESULTS.mkdir(exist_ok=True)
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=HERE, capture_output=True, text=True).stdout.strip()
     out = dict(case=case, rows=rows, runtime_s=round(time.time() - t0, 1), commit=commit,
                machine=f"{platform.system()} {platform.machine()}", date=time.strftime("%Y-%m-%d"), **extra)
-    (RESULTS / f"{case}.json").write_text(json.dumps(out, indent=1) + "\n")
+    path = RESULTS / f"{case}.json"
+    old = json.loads(path.read_text()) if path.is_file() else {}
+    if old.get("machine") not in (None, out["machine"]):     # another machine's record stays; this run goes beside it
+        old.setdefault("machines", {})[out["machine"]] = {k: v for k, v in out.items() if k not in ("case", "machine")}
+        out = old
+    elif "machines" in old:
+        out["machines"] = old["machines"]
+    path.write_text(json.dumps(out, indent=1) + "\n")
     for r in rows:
         print(f"{case}: {r['quantity']}: published {r['published']}, Scotty {r['scotty']}, error {r.get('error_pct')} %")
-    print(f"{case}: {out['runtime_s']} s")
+    print(f"{case}: {round(time.time() - t0, 1)} s")
     return out
 
 

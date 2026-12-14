@@ -431,7 +431,9 @@ def gmsh_mesh(s):
     import numpy as np
     gmsh.initialize(interruptible=False)
     gmsh.option.setNumber("General.Terminal", 1)
-    gmsh.option.setNumber("General.NumThreads", max(1, int(s["cores"])))
+    # one thread: HXT on several gives another mesh each run (81,154 then 81,096 cells on the same sphere), so the same
+    # design and settings would not give the same answer twice; on one it is the same mesh every time
+    gmsh.option.setNumber("General.NumThreads", 1)
     own = {}                                                             # each part's STL points, to name its patches
     for n in s["parts"]:
         gmsh.merge(str(Path(s["geometry"]) / f"{n}.stl"))
@@ -468,7 +470,7 @@ def gmsh_mesh(s):
     gmsh.option.setNumber("Mesh.MeshSizeFromPoints", 0)
     gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", s["n"])         # points round a full circle
     gmsh.option.setNumber("Mesh.MeshSizeMin", s["h"] / 6)
-    gmsh.option.setNumber("Mesh.Algorithm3D", 10)                        # HXT: parallel
+    gmsh.option.setNumber("Mesh.Algorithm3D", 10)                        # HXT
     gmsh.option.setNumber("Mesh.Optimize", 1)
     # each patch to the part whose STL points it sits on
     who = {}

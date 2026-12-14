@@ -37,6 +37,8 @@ def safe(name):
 EPS0 = 8.854187817e-12
 OPENEMS_REF = "13a54ec06eeb4d1e9fde15c253900ea591df006c"   # openEMS-Project, 2026-12-03: openEMS v0.37.0-87, CSXCAD v0.7.0-11
 ROOT = Path.home() / ".cache" / "scotty" / "antenna"
+# --python-venv-mode=venv: openEMS's Python goes into ~/opt/openEMS/venv even when a venv is active (under uv one
+# always is, and the script's default then installs into that one, where openems_python() does not look)
 SETUP = f"""set -e
 if ! command -v git >/dev/null; then apt-get update -qq && apt-get install -y -qq git ca-certificates; fi
 mkdir -p ~/.cache/scotty && cd ~/.cache/scotty
@@ -44,7 +46,7 @@ mkdir -p ~/.cache/scotty && cd ~/.cache/scotty
 cd openems-src && git fetch -q origin && git checkout -q {OPENEMS_REF} && test "$(git rev-parse HEAD)" = {OPENEMS_REF}
 git submodule update -q --init --recursive
 scripts/install_deps.sh --auto --python --disable-gui
-./update_openEMS.sh ~/opt/openEMS --python --disable-GUI
+./update_openEMS.sh ~/opt/openEMS --python --python-venv-mode=venv --disable-GUI
 """
 INSTALL = ("openEMS is not installed: python -m scotty.antenna setup builds it into ~/opt/openEMS (Linux or macOS, about ten "
            "minutes). Windows: run Scotty in WSL.")

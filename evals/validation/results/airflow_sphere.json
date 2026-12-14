@@ -4,100 +4,77 @@
   {
    "quantity": "Cd (finest mesh)",
    "published": 0.47,
-   "scotty": 0.2499,
-   "error_pct": -46.83
+   "scotty": 0.2305,
+   "error_pct": -50.96
   }
  ],
- "runtime_s": 4368.7,
- "commit": "dd32f38",
+ "runtime_s": 2507.5,
+ "commit": "5777655",
  "machine": "Darwin arm64",
- "date": "2026-12-09",
+ "date": "2026-12-13",
  "levels": [
   {
    "level": "coarse/check",
-   "cells": 44984,
-   "cd": 0.1803,
-   "iterations": 600,
-   "drag_spread_pct": 15.51
+   "cells": 39516,
+   "cd": 0.2264,
+   "iterations": 1000,
+   "drag_spread_pct": 20.49
   },
   {
    "level": "coarse/asked",
-   "cells": 92069,
-   "cd": 0.1999,
-   "iterations": 600,
-   "drag_spread_pct": 10.28,
-   "minutes": 2.4,
+   "cells": 86573,
+   "cd": 0.2251,
+   "iterations": 0,
+   "drag_spread_pct": 2.6,
+   "minutes": 26.9,
    "y_plus": {
-    "min": 1.8,
-    "max": 32.8,
-    "average": 21.5
+    "min": 2.6,
+    "max": 39.5,
+    "average": 25.8
    },
    "settled": {
-    "iterations": 600,
-    "drag_spread_pct": 10.28
-   }
+    "iterations": 2855,
+    "drag_spread_pct": 6.44,
+    "transient": true,
+    "drag_std_pct": 1.73,
+    "halves_differ_pct": -0.74,
+    "cycles": 8
+   },
+   "findings": [
+    "smooth_body_low_re"
+   ]
   },
   {
    "level": "fine/check",
-   "cells": 382224,
-   "cd": 0.2332,
-   "iterations": 600,
-   "drag_spread_pct": 20.41
+   "cells": 376623,
+   "cd": 0.2569,
+   "iterations": 948,
+   "drag_spread_pct": 1.05
   },
   {
    "level": "fine/asked",
-   "cells": 2110313,
-   "cd": 0.2499,
-   "iterations": 600,
-   "drag_spread_pct": 5.41,
-   "minutes": 70.4,
+   "cells": 2104817,
+   "cd": 0.2305,
+   "iterations": 522,
+   "drag_spread_pct": 0.39,
+   "minutes": 14.9,
    "y_plus": {
-    "min": 0.2,
-    "max": 9.4,
+    "min": 0.6,
+    "max": 9.6,
     "average": 6.0
    },
    "settled": {
-    "iterations": 600,
-    "drag_spread_pct": 5.41
-   }
+    "iterations": 522,
+    "drag_spread_pct": 0.39,
+    "transient": false,
+    "drag_std_pct": 0.12
+   },
+   "findings": [
+    "smooth_body_low_re",
+    "mesh_unsettled"
+   ]
   }
  ],
  "re": 133333,
- "rerun_coarse": {
-  "date": "2026-12-10",
-  "commit": "sphere-fix (after 0.35)",
-  "levels": [
-   {
-    "level": "coarse/check",
-    "cells": 39502,
-    "cd": 0.2227,
-    "iterations": 1000,
-    "drag_spread_pct": 25.53
-   },
-   {
-    "level": "coarse/asked",
-    "cells": 86727,
-    "cd": 0.2227,
-    "minutes": 16.9,
-    "cores": 3,
-    "y_plus": {
-     "min": 2.0,
-     "max": 39.5,
-     "average": 25.8
-    },
-    "settled": {
-     "iterations": 2854,
-     "drag_spread_pct": 5.98,
-     "transient": true,
-     "drag_std_pct": 1.82,
-     "halves_differ_pct": -0.46,
-     "cycles": 8
-    },
-    "findings": [
-     "smooth_body_low_re"
-    ]
-   }
-  ],
-  "note": "the coarse mesh only, with Spalding's wall function, the layers on the design only and the 8-cycle transient mean; the fine levels and rows above are 0.34's (not re-run: the finest transient would take hours here)"
- }
+ "transition": false
 }
