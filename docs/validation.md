@@ -119,20 +119,31 @@ before a job whose cap could pass the spending cap it is given. `evals/validatio
 model at its default spec and a six-variant `sweep_model`, against the same calls on this computer (every number, and
 the part files back whole).
 
-**Status, 13 Dec 2026: no rented run has been made yet, so no kind is proven on a rented machine.** The site's own
-record holds no rented run of any kind. The script was run with `--local` (the same path, on this computer): heat,
-compass, robot arm, fixed wing, turbojet and the models case all ran and matched their published or local values.
-What stopped the rented runs: Scotty on the validation computer was not signed in, and the account had no simulation
-credit. When they are made, the table goes here: kind, case, rented result against the reference, cost and machine.
+**Status, 14 Dec 2026: every kind Highland rents that has a published case has run on a rented machine, and each
+gave the answer it gives here.** 82 rented jobs, $10.16 CAD of simulation credit, on rented AMD EPYC machines (56-128
+cores) installing Scotty v0.42.0 (from 92caa18 for the runs before the release; the rows that differ between the two
+were run again). "Same as here" means the rented answer equals this computer's for the same code, row for row; the
+error against the published value is then the model's own, discussed in its section below, not the machine's.
 
-| Kind | Case run by `rented.py` | Rented result |
+| Kind | Case | Rented result |
 |---|---|---|
-| heat | heat.py (the smoke run) | not run yet |
-| models | models.py: four models and a sweep against this computer | not run yet |
-| compass, robot, fixed_wing, turbojet, rotor, drop | compass_field.py, robot_arm.py, fixed_wing.py, turbojet.py, rotor_hover.py, drop_study.py | not run yet |
-| stress, flutter, battery, toolpaths | fea_cantilever.py, flutter.py, battery_cells.py, toolpaths.py | not run yet |
-| rotor_dynamics, ducted_rotor, antenna | rotor_dynamics.py, ducted_rotor.py, antenna.py | not run yet |
-| airflow_compressible, airflow | su2_sphere.py, airflow_sphere.py (each several meshes: the costly ones, last) | not run yet |
+| heat | heat.py | within 0.16 % of published; 4 of 4 rows same as here |
+| models | models.py: four models and a six-variant sweep against this computer | 433 numbers, none different from this computer's run (propeller 107, pack 79, heat sink 38, motor 147, sweep 62); all 28 part files back complete (an STL by its triangle count: OCCT meshes the curved blade 7.5 % finer on Linux) |
+| compass | compass_field.py | within 0.34 %; 5 of 5 same as here |
+| robot | robot_arm.py | within 0.03 %; 9 of 9 same as here |
+| fixed_wing | fixed_wing.py | within 1.11 %; 2 of 2 same as here |
+| turbojet | turbojet.py | within 0.005 %; 10 of 10 same as here |
+| rotor | rotor_hover.py | 33 of 33 rows same as here; worst 21 % against published (the DA4002 5 in at low rpm, the model's known low-Re miss) |
+| drop | drop_study.py | within 0.56 %; 3 of 3 same as here |
+| stress | fea_cantilever.py (four mesh levels) | within 0.87 %; 3 of 4 same as here, mid-span stress 29.99 MPa there against 29.97 here |
+| flutter | flutter.py | 20 of 20 same as here; worst 25 % against published (the swept-wing strip-theory gap) |
+| battery | battery_cells.py | within 2.84 %; 2 of 2 same as here |
+| toolpaths | toolpaths.py | 6 of 6 same as here |
+| rotor_dynamics | rotor_dynamics.py | within 0.83 %; 5 of 5 same as here |
+| ducted_rotor | ducted_rotor.py | within 0.34 %; 2 of 2 same as here (the power ratio 0.582, with v0.42.0's blade tables) |
+| antenna | antenna.py | within 5.9 %; 7 of 9 same as here, the other two 0.001 dB apart (openEMS built on the machine) |
+| airflow_compressible | su2_sphere.py (coarse and fine) | pressure drag coefficient -0.00493 on the fine mesh (exact 0; the Linux nightlies give -0.0049 to -0.0052). Only the solver's logs come back, not surface.csv, so the stagnation-pressure row is checked here only |
+| airflow | airflow_sphere.py (coarse and fine, 2.1 million cells) | Cd 0.2307, settled (0.59 % spread); 0.2305 here at the same settings, Linux nightlies 0.2300 and 0.2308; -51 % against 0.47, the fully turbulent RANS miss in its section |
 | flight_sim, plane_sim, crush, assemble | no published case in `evals/validation` yet | not covered |
 
 ---
