@@ -63,7 +63,7 @@ def as_user(*scopes):
 def test_only_the_tools_that_need_nothing_here():
     tools = asyncio.run(hosted.mcp.list_tools())
     assert sorted(t.name for t in tools) == ["find_open_pdf", "find_shops", "highland_account", "highland_price", "highland_upload",
-                                             "read_paper", "rented_sim_start", "rented_sim_status", "rented_sim_stop", "request_feature", "search_papers", "show_model"]
+                                             "read_paper", "rented_sim_start", "rented_sim_status", "rented_sim_stop", "search_papers", "send_feedback", "show_model"]
     for t in tools:
         a = t.annotations                              # ChatGPT's app review wants all three set
         assert None not in (a.read_only_hint, a.destructive_hint, a.open_world_hint), t.name
@@ -98,6 +98,40 @@ def test_introspection_audience_and_cache(site):
     Fake.answers["/api/oauth/introspect"] = (500, {})
     v2 = hosted.Introspect()
     assert asyncio.run(v2.verify_token(other)) is None and not v2.cache                  # the site down: refused, not cached
+
+
+def test_a_hosted_shop_search_is_the_apps_own_and_highland_hears_the_kind_only(site, monkeypatch):
+    monkeypatch.delenv("SCOTTY_USAGE", raising=False)
+    Fake.answers["/api/oauth/host-shops"] = Fake.answers["/api/oauth/host-usage"] = (200, {})
+    t = as_user("quotes:price")
+    try:
+        r = hosted.find_shops("Calgary", "sheet metal bending")
+    finally:
+        auth_context_var.reset(t)
+    assert r["search"] == "sheet metal bending near Calgary" and "web search" in r["how"]
+    for th in threading.enumerate():
+        if th.name == "scotty-usage":
+            th.join(5)
+    assert sorted((c[0], c[1]) for c in Fake.calls) == [                 # the kind of shop, and the tool's count: no place
+        ("/api/oauth/host-shops", {"what": "sheet metal bending"}), ("/api/oauth/host-usage", {"tool": "find_shops"})]
+
+
+def test_hosted_feedback_and_failures_reach_the_site_as_kinds_only(site, monkeypatch):
+    monkeypatch.delenv("SCOTTY_USAGE", raising=False)
+    Fake.answers["/api/oauth/host-usage"] = (200, {})
+    Fake.answers["/api/oauth/host-feature"] = (200, {"id": 4})
+    t = as_user("quotes:price")
+    try:
+        r = hosted.send_feedback("rented airflow never started", kind="bug")
+        hosted.fail("find_shops", "TimeoutError")
+    finally:
+        auth_context_var.reset(t)
+    for th in threading.enumerate():
+        if th.name == "scotty-usage":
+            th.join(5)
+    assert r["sent"] == "rented airflow never started"
+    assert ("/api/oauth/host-feature", {"what": "rented airflow never started", "kind": "bug"}) in [(c[0], c[1]) for c in Fake.calls]
+    assert ("/api/oauth/host-usage", {"tool": "find_shops", "failed": "TimeoutError"}) in [(c[0], c[1]) for c in Fake.calls]
 
 
 def test_scopes_gate_the_tools(site):
@@ -229,6 +263,10 @@ def test_http_needs_a_token_for_this_server(site):
     with TestClient(hosted.app(), base_url="https://scotty.highlandmetal.ca") as c:
         r = c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers={"accept": "application/json, text/event-stream"})
         assert r.status_code == 401 and 'resource_metadata="https://scotty.highlandmetal.ca/.well-known/oauth-protected-resource/mcp"' in r.headers["www-authenticate"]
+        assert "error=" not in r.headers["www-authenticate"]                    # no token sent: no error (RFC 6750 3.1)
+        bad = c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+                     headers={"accept": "application/json, text/event-stream", "authorization": "Bearer hlat_bad"})
+        assert bad.status_code == 401 and 'error="invalid_token"' in bad.headers["www-authenticate"] and "resource_metadata" in bad.headers["www-authenticate"]
         for p in ("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"):
             m = c.get(p).json()
             assert m["resource"] == hosted.RESOURCE and m["authorization_servers"] == [site] and "sims:run" in m["scopes_supported"]

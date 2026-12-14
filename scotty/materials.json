@@ -171,25 +171,25 @@
   },
   "AlSi10Mg": {
    "kind": "metal", "aliases": ["alsi10mg printed", "printed aluminium", "printed aluminum", "lpbf aluminium", "lpbf aluminum"],
-   "E_GPa": 70, "nu": 0.33, "density": 2670, "yield_MPa": 240, "uts_MPa": 460,
-   "endurance_MPa": 97, "endurance_cycles": 5e7, "endurance_limit": false,
-   "k_W_mK": 103, "cte_um_mK": 21, "max_service_C": 150,
+   "E_GPa": 70, "nu": 0.33, "density": 2670, "yield_MPa": 233, "uts_MPa": 461,
+   "endurance_MPa": 110, "endurance_cycles": 2e7, "endurance_limit": false,
+   "k_W_mK": 100, "cte_um_mK": 21, "max_service_C": 150,
    "machinability": "Printed by laser powder bed, as built. Machines like a cast aluminium-silicon alloy: the silicon wears tools, so carbide or diamond; faces, bores and threads are finished after printing.",
    "sources": {
-    "E_GPa, density, yield_MPa, uts_MPa, k_W_mK": "EOS Aluminium AlSi10Mg material data sheet (EOS M 290, as built; the weaker build direction for E and yield, the lower one for conductivity) (unverified). Stress relief (2 h at 300 C) raises the conductivity to about 170 W/m K and drops the yield to about 230 MPa and the UTS to about 345 MPa",
-    "endurance_MPa": "same sheet: fatigue strength 97 MPa at 5e7 cycles, as built, vertical (unverified). Aluminium has no true endurance limit",
-    "nu, cte_um_mK": "est: as wrought and cast aluminium-silicon alloys",
+    "density, yield_MPa, uts_MPa, k_W_mK": "EOS process data sheet EOS Aluminium AlSi10Mg, EOS M 290, 30 um (eos.info, read 14 Dec 2026), as manufactured, the weaker build direction: density at least 2.67 g/cm3 (EN ISO 3369); yield 233 MPa vertical (270 horizontal) and UTS 461 MPa horizontal (466 vertical), EN ISO 6892-1, turned samples; conductivity 100 W/m K vertical (110 horizontal), EN ISO 22007-2. EOS T6 (30 min at 530 C, water quench, 6 h at 165 C) gives yield 250-260, UTS 310-320 MPa and 155-165 W/m K; stress relief (90 min at 270 C) yield 200, UTS 310 MPa and 160-165 W/m K",
+    "endurance_MPa": "same sheet: fatigue strength 110 MPa at 2e7 cycles, as manufactured, turned, fully reversed (ASTM E466-15). Aluminium has no true endurance limit",
+    "E_GPa, nu, cte_um_mK": "est: as wrought and cast aluminium-silicon alloys (the EOS sheet leaves the modulus blank)",
     "max_service_C": "est: as 6061; it is stress-relieved at 300 C, and strength falls well before that"
    }
   },
   "C110 copper": {
    "kind": "metal", "aliases": ["copper", "c110", "c11000", "etp copper", "cu-etp"],
-   "E_GPa": 115, "nu": 0.33, "density": 8890, "yield_MPa": 250, "uts_MPa": 290,
+   "E_GPa": 117, "nu": 0.33, "density": 8900, "yield_MPa": 255, "uts_MPa": 286,
    "endurance_MPa": 90, "endurance_cycles": 1e8, "endurance_limit": false,
-   "k_W_mK": 388, "cte_um_mK": 17.0, "max_service_C": 150,
+   "k_W_mK": 391, "cte_um_mK": 17.6, "max_service_C": 150,
    "machinability": "Poor: soft and gummy, about a fifth of free-cutting brass. Sharp polished tools, high rake, flood coolant; thin fins smear and burr. Tellurium copper (C145) cuts far better for a few percent less conductivity.",
    "sources": {
-    "E_GPa, density, yield_MPa, uts_MPa, k_W_mK, cte_um_mK": "typical values for C11000 electrolytic tough pitch copper, half-hard (H02) flat product, as in the ASM handbook's copper tables and the Copper Development Association's data (unverified). Annealed copper yields at about 70 MPa",
+    "E_GPa, density, yield_MPa, uts_MPa, k_W_mK, cte_um_mK": "Aurubis technical data sheet C11000 (Cu-ETP), 18 08 US, a maker's sheet: E 117 GPa, density 8.9 g/cm3, 391 W/m K and 17.6 um/m K at 20 C; H02 (half-hard) yield 255 MPa nominal, UTS 255-317 MPa (the middle, 286, here); soft temper yields at 69 MPa. The Copper Development Association's page refused an automated reader and was not read",
     "endurance_MPa": "same tables: about 90 MPa at 1e8 cycles for the hard tempers (unverified). Copper has no true endurance limit",
     "nu": "est (0.33-0.34 is quoted)",
     "max_service_C": "est: cold-worked tempers start to soften near 200 C"

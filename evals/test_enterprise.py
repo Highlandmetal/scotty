@@ -215,6 +215,22 @@ def test_an_exact_repeat_answers_from_the_cache(tmp_path, monkeypatch):
     assert first["uncertainty"]["peak_away_MPa"]["band_pct"][1] > 2           # the measured errors as a band
 
 
+def test_a_started_run_that_failed_runs_again(tmp_path, monkeypatch):
+    monkeypatch.setattr(record, "CACHE", tmp_path / "cache")
+    monkeypatch.setenv("SCOTTY_RECORDS", str(tmp_path / "r"))
+    (tmp_path / "part.step").write_text("one")
+    runs = []
+
+    def stress_and_modes(step: str, material: str) -> dict:                  # a rented start: a run folder, no result yet
+        runs.append(tmp_path / f"run{len(runs)}")
+        runs[-1].mkdir()
+        return dict(run_dir=str(runs[-1]), status="started")
+    f = record.recorded(stress_and_modes)
+    f(str(tmp_path / "part.step"), "6061-T6")
+    (runs[0] / "result.json").write_text(json.dumps(dict(error="OSError: libgomp.so.1")))   # the machine's fault
+    assert "cached" not in f(str(tmp_path / "part.step"), "6061-T6") and len(runs) == 2
+
+
 def test_bands_follow_the_regime():
     from scotty import bands
     surfaces = dict(w=dict(flutter_ms=100, sweep_deg=43), t=dict(flutter_ms=90, sweep_deg=0))

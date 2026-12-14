@@ -191,7 +191,8 @@ def cached(key: str):
         if "result" in c:
             return c["result"]
         res = Path(c["run_dir"]) / "result.json"
-        return json.loads(res.read_bytes()) if res.is_file() else None
+        out = json.loads(res.read_bytes()) if res.is_file() else None
+        return None if isinstance(out, dict) and "error" in out else out    # a run that failed is run again, not repeated
     except (OSError, ValueError, KeyError):
         return None
 

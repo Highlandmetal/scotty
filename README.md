@@ -223,7 +223,7 @@ It runs on your own machine. Your design files never leave it.
   heightmap of the stock to look for gouges, stock left, holder and shank hits and rapids through metal, and timed with
   acceleration; you get the findings and a preview picture. Always dry-run it on the machine first. See
   [docs/toolpaths.md](docs/toolpaths.md).
-- **Shop finder** (`find_shops`): machine shops near you from Google Maps (through Highland's server), with a
+- **Shop finder** (`find_shops`): machine shops near you, found by your AI's own web search, with a
   request-for-quote email drafted for each, for you to send from your own email.
 - **Shop quotes** (`add_shop_quote`): a machine shop's quote for a part, read from the PDF or email you have, goes
   on that part of the parts list. If you say yes for that quote, its numbers go to Highland's rates index (below).
@@ -238,8 +238,9 @@ It runs on your own machine. Your design files never leave it.
   you read from a free public copy go in (`SCOTTY_SHARE_PAPERS=off` stops it), and measurements or lessons you choose to
   share go in after Highland reviews them. Nothing of yours is sent without your yes, never files. Signed in only. See
   [docs/learning.md](docs/learning.md).
-- **Feature requests** (`request_feature`): when you want something Scotty can't do yet, it offers to send Highland
-  the request in your words. What ships is in the changelog.
+- **Feedback** (`send_feedback`): when a tool fails, you're stuck, or you want something Scotty can't do yet, it
+  offers to send Highland a bug report, a question, an idea or praise in your words. A person reads every one and
+  answers bugs and questions by email. What ships is in the changelog.
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
   and how to run and report a simulation honestly.
 - **A reviewer agent** that audits a design from its files alone, so the builder does not mark their own work.
@@ -260,12 +261,18 @@ claude plugin marketplace add Highlandmetal/scotty
 claude plugin install scotty@highland
 ```
 
+To update: `claude plugin marketplace update highland`, then `claude plugin update scotty@highland`.
+
 **Any other tool that takes an MCP server** (Claude Desktop, Codex, VS Code with Copilot, Cursor, Gemini CLI, the
 OpenAI Agents SDK, Google ADK): start it with
 
 ```sh
-uvx --from git+https://github.com/Highlandmetal/scotty@v0.41.0 scotty
+uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.42.0/scotty-0.42.0-py3-none-any.whl scotty
 ```
+
+That is the release's wheel, so you need no git. Always use the full `--from` command: `scotty` on PyPI is an
+unrelated project, so `uvx scotty` runs someone else's code. To update, change the version in the command or config
+(both `v0.42.0` and `scotty-0.42.0`); for the Gemini CLI extension, `gemini extensions update scotty`.
 
 The exact settings for each tool are in [docs/install.md](docs/install.md). The skills are plain `SKILL.md` folders
 under `skills/`; copy them to wherever your tool reads skills from. [AGENTS.md](AGENTS.md) is the short version for
@@ -273,10 +280,11 @@ tools that read one.
 
 **Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
 
-1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.41.0 scotty login`),
-   or just ask your AI for something that needs your account: your browser opens Highland's page.
-2. Click **Approve** (sign in with the emailed code first if you aren't). The page says you can close the tab, and
-   Scotty carries on. On a computer without a browser (SSH), `scotty login` asks for the emailed code instead.
+1. Ask your AI for something that needs your account: Scotty opens Highland's Approve page in your browser. Or run
+   the full command in a terminal: `uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.42.0/scotty-0.42.0-py3-none-any.whl scotty login`.
+2. Click **Approve** (sign in with the emailed code first if you aren't). Your browser goes on to your Highland
+   dashboard, which says Scotty is connected, and Scotty carries on. On a computer without a browser (SSH), sign in
+   with the emailed code instead: `scotty login` asks for it, or the AI calls `highland_sign_in`.
 3. `scotty whoami` says who Scotty is signed in as; `scotty logout` signs it out. Or ask for `highland_account` to check who you are signed in as, your credit, and where each sim runs.
 
 Nothing runs on Highland's computers just because the AI asks for it. Your setting for that kind of sim must be
@@ -303,11 +311,12 @@ uv run python -m scotty.checks design.json
 
 - Nothing of your work is uploaded unless you say so. Not signed in to highlandmetal.ca, Scotty tells Highland
   nothing at all. Signed in, it sends Highland one thing by itself: the names of the tools that ran and how many
-  times (for example airflow 3, toolpaths 1), so Highland can see what Scotty is used for and what to build next.
-  Never a file or its name, what you asked, a tool's settings or its results. `SCOTTY_USAGE=off` stops it, and so
+  times (for example airflow 3, toolpaths 1), and which of them failed by the error's type only (airflow:
+  TimeoutError 1), so Highland can see what Scotty is used for, what breaks and what to build next. Never a file or
+  its name, what you asked, a tool's settings, its results or an error's message. `SCOTTY_USAGE=off` stops it, and so
   does `SCOTTY_OFFLINE=1`. Scotty in ChatGPT or Claude runs on Highland's server, which counts its own tool calls.
-- `request_feature` sends Highland what you'd like Scotty to do, in your words, with your account, and only when
-  you say yes.
+- `send_feedback` sends Highland a bug report, a question, an idea or praise, in your words, with your account,
+  and only when you say yes.
 - When you say yes to
   sharing a shop's quote, `add_shop_quote` sends Highland the quote's numbers (shop, city, date, material, quantity,
   price, lead time) and the part's size (box, volume, area). Never the quote, the model or a file path. Highland uses
@@ -315,9 +324,10 @@ uv run python -m scotty.checks design.json
 - `highland_price` downloads Highland's pricing (its quote-engine.js and price list) and works the price out here;
   nothing about your parts is sent. `highland_send_quote` uploads the files you send, and only when you say so.
   Signing in keeps the site's session in `~/.config/scotty/highland-cookies.txt`, readable only by you.
-- `find_shops` sends Highland the place and the kind of shop you search for, and Highland asks Google Maps. Neither
-  keeps it. Highland counts the search by its process, one of a fixed list (CNC machining, sheet metal, laser cutting,
-  3D printing and so on), as a day's total with no account and no place.
+- `find_shops` asks nobody for shops: your AI runs the web search itself. Signed in, it tells Highland the kind of
+  shop you looked for, never the place, by the same rule as the tool counts above (`SCOTTY_USAGE=off` stops it).
+  Highland counts it by its process, one of a fixed list (CNC machining, sheet metal, laser cutting, 3D printing and
+  so on), as a day's total with no account and no place.
 - The paper tools send your search words to OpenAlex or Semantic Scholar, a paper's DOI to Unpaywall, and fetch the
   paper from arXiv, Europe PMC or the site holding its free copy. `SCOTTY_CONTACT_EMAIL`, if you set it, goes only to
   OpenAlex and Unpaywall, as they ask. Signed in, a paper read from a free public copy also goes to Highland's

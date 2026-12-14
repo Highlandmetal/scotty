@@ -21,6 +21,7 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -30,12 +31,33 @@ from pathlib import Path
 from . import machining
 
 SITE = os.environ.get("SCOTTY_HIGHLAND", "https://highlandmetal.ca").rstrip("/")
-CONFIG = Path(os.environ.get("SCOTTY_CONFIG") or Path.home() / ".config" / "scotty")
+
+
+def config_folder():
+    """~/.config/scotty; on Windows %APPDATA%\\scotty, the user's own (chmod does nothing there). One an older Scotty kept
+    in %USERPROFILE%\\.config\\scotty moves over, so nobody is signed out."""
+    if os.environ.get("SCOTTY_CONFIG"):
+        return Path(os.environ["SCOTTY_CONFIG"])
+    old = Path.home() / ".config" / "scotty"
+    if sys.platform != "win32" or not os.environ.get("APPDATA"):
+        return old
+    new = Path(os.environ["APPDATA"]) / "scotty"
+    if old.exists() and not new.exists():
+        try:
+            new.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(old, new)
+        except OSError:
+            return old                                 # in use by another Scotty: it moves next time
+    return new
+
+
+CONFIG = config_folder()
 PRICER = Path(__file__).with_name("dfm") / "price.mjs"
 try:
-    AGENT = f"scotty/{metadata.version('scotty')}"     # the site tells Scotty from a browser by this (admins can't sign in)
+    VERSION = metadata.version("scotty")
 except metadata.PackageNotFoundError:
-    AGENT = "scotty/0+unknown"
+    VERSION = "0+unknown"
+AGENT = f"scotty/{VERSION}"                            # the site tells Scotty from a browser by this (admins can't sign in)
 DASHBOARD = "highlandmetal.ca/dashboard#sims"
 SIGN_IN_NOTE = "sign in to use your dashboard settings"
 
@@ -182,10 +204,16 @@ def price(parts, tolerance="standard", lead="standard"):
     return out
 
 
-def shops(near, what="CNC machine shop", site=None):
-    """Machine shops near a place, from Google Maps through Highland's server: name, address, website, phone, rating."""
-    site = site or Site()
-    return site.call("GET", "/api/site/shops?" + urllib.parse.urlencode(dict(near=near, what=what)))
+def shops(near, what="CNC machine shop"):
+    """What to search the web for to find shops near a place, and how to show them. Nobody is asked here: neither
+    Scotty nor Highland keeps a list of shops, so the agent's own web search finds them."""
+    near, what = str(near or "").strip()[:100], str(what or "").strip()[:60] or "CNC machine shop"
+    if len(near) < 2:
+        return dict(error="Say where: a city or an address.")
+    return dict(search=f"{what} near {near}", how=(
+        "Scotty keeps no list of shops. Search the web for this with your own web search and give the user each shop's "
+        "name, address, website and phone, with the page it came from. With no web search, say so and give the user "
+        "the search to run."))
 
 
 def sign_in(email, code="", site=None):
@@ -298,7 +326,9 @@ def sims_settings():
         o = Site().call("GET", "/api/portal/sims")
     except SiteError as e:
         o = None
-        signed_in = False if e.status in (None, 401, 403) else None
+        signed_in = False if e.status in (None, 401) else None             # 403: signed in, without the permission
+        if e.status == 403 and (c := CALL.get()) is not None:
+            c["denied"] = missing_permission(e)
     except (OSError, ValueError):
         o, signed_in = None, None                                          # offline: not known
     else:
@@ -306,6 +336,12 @@ def sims_settings():
     if (c := CALL.get()) is not None:
         c["signed_in"] = signed_in
     return o
+
+
+def missing_permission(e):
+    """A 403: Scotty is signed in, but its connection wasn't given what this needs (an older sign-in, say)."""
+    return (f"highlandmetal.ca refused: {e}. Scotty's connection is missing a permission this needs: reconnect it "
+            "(scotty logout, then scotty login, and click Approve).")
 
 
 def rent_message(kind, cap):
@@ -324,6 +360,8 @@ def may_rent(kind):
         o = sims_settings() if ok else None
         if o is None:
             return note or "Not signed in to highlandmetal.ca: sign in, then ask again.", None
+    if o is None and (CALL.get() or {}).get("denied"):
+        return CALL.get()["denied"], None
     if o is None:
         return "Not signed in to highlandmetal.ca: sign in (scotty login, or highland_sign_in) to run on Highland's computers.", None
     st = o.get("settings", {})
@@ -340,15 +378,20 @@ def may_rent(kind):
 
 
 def sign_out(site=None):
-    """Ends the session at the site when it can, and deletes this computer's copy either way."""
+    """Ends the session at the site when it can, and deletes this computer's copy either way; says so when the site
+    couldn't be reached, as the connection then stays on there."""
     from . import login
     site = site or Site()
-    login.logout()
+    reached = login.logout()
     try:
         site.call("POST", "/api/auth/logout", {})
-    except (OSError, SiteError):
+    except OSError:
+        reached = reached and not len(site.jar)                            # no session here: nothing left on the site
+    except SiteError:
         pass
     Path(site.jar.filename).unlink(missing_ok=True)
+    if not reached:
+        return dict(signed_out=True, note="Couldn't reach Highland: disconnect Scotty in Settings on highlandmetal.ca to end it there too.")
     return dict(signed_out=True)
 
 

@@ -69,6 +69,27 @@ def test_static_thrust_and_power_against_measured_props(name, table, d_mm, airfo
     assert any("lower bound" in n for n in r["notes"]) == (name == "DA4002 5x3.75"), r["notes"]
 
 
+UIUC = {p["name"]: p for p in json.loads((Path(__file__).parent / "validation" / "uiuc_props.json").read_text())["props"]}
+
+
+@needs_uv
+@pytest.mark.parametrize("name, ct_band, cp_band, wide", [
+    ("da4002_9x8.95", (-0.07, 0.02), (-0.16, -0.08), False),     # high pitch: power low (seen -11 to -13 %)
+    ("da4022_9x6.75_4b", (0.07, 0.14), (0.09, 0.20), False),     # wide blade, 4 blades: power high (seen +12 to +16 %)
+    ("da4052_9x6.75", (0.22, 0.37), (0.34, 0.41), True),         # chord 1.16 of the radius inboard: flagged, reads far high
+])
+def test_more_measured_props(name, ct_band, cp_band, wide):
+    """Three more of evals/validation/rotor_hover_uiuc.py's props at their two rpm over Re 20,000. Each band is the error
+    seen on 13 Dec 2026 (docs/validation.md) widened by 3 points: it catches the model moving, and the sign of its bias."""
+    p, d = UIUC[name], UIUC[name]["diameter_in"] * 25.4
+    r = server.rotor_hover(d, [[x * d / 2, c * d / 2, b] for x, c, b in p["stations"]], blades=p["blades"],
+                           airfoil=coords(SDA1075), rpm=[x[0] for x in p["points"][1:]])
+    assert "error" not in r, r
+    for row, (_, ct, cp) in zip(r["curve"], p["points"][1:]):
+        assert ct_band[0] < row["ct"] / ct - 1 < ct_band[1] and cp_band[0] < row["cp"] / cp - 1 < cp_band[1], (name, row, ct, cp)
+    assert any("of the local radius" in n for n in r["notes"]) == wide, r["notes"]
+
+
 @needs_uv
 def test_hover_and_its_noise():
     """The hover lifts what was asked; four rotors are 6 dB over one; ten times as far is 20 dB quieter."""

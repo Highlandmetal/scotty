@@ -8,7 +8,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from mcp.server.elicitation import ElicitationResult
 from mcp.server.mcpserver import Context, MCPServer
@@ -22,7 +22,7 @@ from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea,
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
-mcp = MCPServer("scotty", title="Scotty, the engineering agent", extensions=[view.extension(view.BUILDERS)])
+mcp = MCPServer("scotty", title="Scotty, the engineering agent", version=highland.VERSION, extensions=[view.extension(view.BUILDERS)])
 usage.counting(mcp)                                     # signed in, each tool's name and count go to Highland (usage.py)
 
 
@@ -949,13 +949,12 @@ def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "
 
 @mcp.tool(annotations=ToolAnnotations(title="Find machine shops", read_only_hint=True, open_world_hint=True))
 def find_shops(near: str, what: str = "CNC machine shop") -> dict:
-    """Machine shops near a place (a city, or an address), from Google Maps through Highland: name, address, website,
-    phone, rating. Say the results are from Google Maps. To ask them for quotes, draft each a request-for-quote email
-    for the user to send from their own email; never send it yourself. Sends Highland only the place and kind of shop."""
-    try:
-        return highland.shops(near, what)
-    except (OSError, highland.SiteError) as e:
-        return dict(error=str(e))
+    """Finding machine shops near a place (a city, or an address): the web search to run with your own web search, and
+    how to show the shops. Scotty keeps no list of shops. To ask them for quotes, draft each a request-for-quote email
+    for the user to send from their own email; never send it yourself. Signed in, tells Highland only the kind of shop,
+    never the place (SCOTTY_USAGE=off stops it)."""
+    usage.shop(what)
+    return highland.shops(near, what)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Tool paths for a 3-axis mill", read_only_hint=False, destructive_hint=False,
@@ -1080,28 +1079,35 @@ def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: st
 
 
 class AskYes(BaseModel):
-    send: bool = Field(description="Send this feature request to Highland, with my account")
+    send: bool = Field(description="Send this to Highland, with my account")
 
 
-def feature_question(what: str, ctx: Context):
+FEEDBACK = dict(bug="a bug report", idea="a feature request", question="a question", praise="feedback")
+
+
+def feature_question(what: str, ctx: Context, kind: str = "idea"):
     """The user's own yes, where their app lets Scotty ask, showing exactly what would go."""
     if not can_ask(ctx) or len(str(what or "").strip()) < 3:
         return None
-    return Elicit(f"Send this to Highland as a feature request for Scotty, from your account?\n\n{str(what).strip()[:2000]}", AskYes)
+    return Elicit(f"Send this to Highland as {FEEDBACK.get(kind, FEEDBACK['idea'])} for Scotty, from your account?\n\n{str(what).strip()[:2000]}", AskYes)
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Ask Highland for a feature", read_only_hint=False, destructive_hint=False,
+@mcp.tool(annotations=ToolAnnotations(title="Send Highland feedback", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
-def request_feature(what: str, said: Annotated[ElicitationResult[AskYes], Resolve(feature_question)] = None) -> dict:
-    """Send Highland a feature request for Scotty. Offer it whenever the user wants something no tool here does: a way
-    of making parts Scotty doesn't cover (sheet metal and bending, laser or waterjet cutting, 3D printing, casting,
-    welding), a solver, a file format, a machine or a post. Send only once the user says yes. what: one to a few
-    sentences in the user's words, what they want to do and what they are making; never a file, a path or anyone's
-    name. It goes with their Highland account (Scotty opens the sign-in). The people who build Scotty read every one,
-    and what ships is listed in the release notes."""
+def send_feedback(what: str, kind: Literal["bug", "idea", "question", "praise"] = "idea",
+                  said: Annotated[ElicitationResult[AskYes], Resolve(feature_question)] = None) -> dict:
+    """Send the people who build Scotty feedback, in the user's words. kind: bug (a tool failed, crashed, or gave an
+    answer that looks wrong), idea (something no tool here does: sheet metal and bending, laser or waterjet cutting,
+    3D printing, casting, welding, a solver, a file format, a machine or a post), question (for Highland), or praise
+    (what worked). Offer it when a tool fails or its answer looks wrong, when the user is stuck or frustrated, when
+    they want something no tool does, and when they say something worked well. Send only once the user says yes.
+    what: one to a few sentences in the user's words: what they were doing, what happened and what they expected,
+    and for a bug the tool's name and its error; never a file, a path or anyone's name. It goes with their Highland
+    account (Scotty opens the sign-in). A person reads every one; bugs and questions are answered by email, and what
+    ships is listed in the release notes."""
     if said is not None and not (said.action == "accept" and (said.data is None or said.data.send)):
         return dict(sent=False, note="The user said no: nothing was sent.")
-    return usage.feature(what)
+    return usage.feature(what, kind)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Search Highland's learning store", read_only_hint=True, open_world_hint=True))
@@ -1289,8 +1295,26 @@ def save_report_to_highland(record: str, pictures: list[str] | None = None, mode
     return reports.send(record, pictures, model)
 
 
+USAGE = """Scotty, the open-source engineering agent: an MCP server your AI app starts (docs/install.md).
+
+  scotty                                  the MCP server, over stdio (your AI app runs this)
+  scotty login [--code] [email]           connect to highlandmetal.ca (Approve in the browser; --code: an emailed code)
+  scotty logout | scotty whoami           sign out, or say who is signed in
+  scotty prefetch [name ...] | --list     fetch the solvers ahead of time
+  scotty report <record.json> [--issue]   a sim report from a run record
+  scotty check-records [folder]           check that run records are untouched
+  scotty host                             the hosted server (docs/hosted.md)
+  scotty --version | --help"""
+
+
 def main():
     import sys
+    if sys.argv[1:2] in (["--help"], ["-h"], ["help"]):
+        print(USAGE)
+        sys.exit(0)
+    if sys.argv[1:2] in (["--version"], ["-V"]):
+        print(f"scotty {highland.VERSION}")
+        sys.exit(0)
     if sys.argv[1:2] == ["report"]:                    # scotty report <record.json> [--issue] | scotty report --look [--replace]
         from . import reports
         r = (reports.look_from_highland("--replace" in sys.argv[3:]) if sys.argv[2:3] == ["--look"]

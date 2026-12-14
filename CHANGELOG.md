@@ -5,12 +5,33 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- The exact-repeat cache no longer answers with a run that failed: a rented run that ended in an error (a machine fault since fixed) runs again
+
+## 0.42.0 (2026-12-14)
+
+- Install without git: every documented `uvx` command now runs the release's wheel (`uvx --from https://github.com/Highlandmetal/scotty/releases/download/vX.Y.Z/scotty-X.Y.Z-py3-none-any.whl scotty`); the docs warn that `scotty` on PyPI is someone else's project, say how to update each install, and add a PowerShell line for VS Code
+- Claude Desktop: each release attaches scotty.mcpb, and the docs link to the latest (the old download link was gone)
+- `scotty --help` and `scotty --version` print and exit (they started the server and seemed to hang); the server tells the app its version
+- Signing in: the dashboard Approve leads to says Scotty is connected; a second tool asking while the Approve tab is open says to use that tab; the browser's callback no longer stalls on an idle connection; a slow token refresh keeps its lock (no two refreshes racing)
+- A missing permission (403) says so and how to reconnect, instead of opening the Approve tab for someone already signed in; signing out offline says to disconnect Scotty in Settings on highlandmetal.ca, as the site still has it
+- Windows: the sign-in and keys are kept in %APPDATA%\scotty (moved from %USERPROFILE%\.config\scotty, so nobody is signed out)
+- Hosted: a request with no token gets a plain sign-in challenge (no `error`, RFC 6750); a bad token still gets `invalid_token`
+- send_feedback replaces request_feature: a bug report, a question, an idea or praise, in the user's words, on their
+  yes; Scotty offers it when a tool fails or its answer looks wrong, when the user is stuck, or when they want
+  something no tool does. A person at Highland reads every one and answers bugs and questions by email
+- Signed in, Scotty also tells Highland which tools failed, by the error's type only (airflow: TimeoutError 1, or
+  `error` for an answer that says it failed), never the message, a file or an argument; same rules as the tool counts
+  (`SCOTTY_USAGE=off`, offline or signed out: nothing is sent)
+- Signing in from your computer: once you click Approve, the browser goes on to your Highland dashboard instead of a page that says to close the tab. `scotty login` no longer exits before the browser has its answer (it could leave a blank page), the Approve page waits 15 minutes (was 5), and a failed sign-in no longer says admin accounts can't connect
+- docs/credibility.md: every tool and model against seven credibility questions (code and solution verification, validation, input pedigree, uncertainty, traceability, use history), a level for each, the gaps ranked; no claim of compliance with any standard. New verification case: heat_check's time stepping within 0.4 % of an independent integration (evals/validation/heat_transient.py)
+- rotor_hover validated on all 96 UIUC props with a measured geometry (evals/validation/rotor_hover_uiuc.py): thrust -0.2 % mean, 8 % mean error; power -1.6 %, 10 %. It now warns when the chord passes 0.85 of the local radius inboard (measured blades that wide read 26 % high), and the propeller model's chord is capped there (docs/validation.md)
 - Models: list_models and run_model turn a spec into a part and its checks with fixed code, no language model in the
   loop (docs/models.md). The first is a hover propeller sized on rotor_hover's method, with blade-stress and
   printability checks; out-of-range spec values are refused with the range
 - sweep_model: a model over a grid of specs (200 at most) in worker processes under the CPU limit; every variant sized and checked, the best few built, ranked by a number you name, with the Pareto set for two; the table as CSV
 - A rented run's long error keeps its end (the first 100 and last 196 characters), so a traceback says what went wrong
 - airflow on Highland's computers (where: rented) no longer fails before sending: the run took its local core count, which a rented run has none of (int(None))
+- Rented runs: an error longer than 300 characters keeps its start and its end (100 + 196), so a traceback's last line is no longer cut off
 - build_cad: the script runs at most 4 threads (OCCT pool, OMP, OpenBLAS, MKL; 2 malloc arenas) under its memory cap, and a script stopped at timeout_s says where it was (file:line); an 8 s propeller ran past 120 s on a 128-core rented host
 - Model: heatsink, a plate-fin heat sink sized as the lightest that holds the base's temperature in still or ducted air (Bar-Cohen & Rohsenow, Teertstra, fin efficiency, pressure drop), 1.3 % off a measured sink; materials gain printed AlSi10Mg and C110 copper; a model's spec field can be one of a few words (docs/models.md)
 - run_model and sweep_model on Highland's computers (where: rented, kind models): the spec and grid checked here first, no file sent, every core of the machine on the sweep, the table and built variants back in the run folder; a rented result's small files come back first and any that don't fit are named (left_on_machine); an out_dir is never read or sent. Needs the site's models kind, not live yet
@@ -18,6 +39,10 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - Model `pack`: a battery pack from a voltage, a current and a run time: the series x parallel count (the fewest cells that pass), 21700 cells in holders with nickel strips or a pouch stack as geometry, mass, sag, heat and a strip check, on flight_sim's battery model (docs/models.md). A model's spec can name a choice from a list, and a model can give each part its own material
 - Models: an outrunner brushless motor (`motor`): shaft power, rpm, voltage and an envelope in; stator, winding, Kv, resistance, losses, temperatures, mass and eight parts out, by formula (no field solution); compared with one real motor's published figures in docs/models.md, not built
 - build_cad and the models on Windows: the script's process is given a home folder (without one every build failed there)
+- Model `motor` against twelve makers' outrunners (7 fit, 5 held out): resistance now 0.92 / 0.99 of theirs (was 0.74) with the stator's coat and a rounded turn; idle current 1.01 / 1.37 (was 0.58) with friction, windage and a no-load factor from the fit motors; length 0.92 / 0.80 (was 0.66) with the prop mount and mount bosses drawn; current density limit 40 A/mm² from the makers' points; the winding temperature is still unvalidated (docs/validation.md)
+- Models checked against measured data (docs/validation.md): `pack` loses heat from its own surface to still air (was a fixed 0.5 W/K: a lone cell read 76-95 % cool), its strip is a link welded to the cans on Nickel 200's data, and its capacity matches Molicel's curves within 3.1 %; AlSi10Mg and C110 copper rows from EOS's and Aurubis's data sheets
+- find_shops no longer asks Google Maps through Highland: it gives the agent the web search to run with its own web
+  search, works with no sign-in and offline, and (signed in) tells Highland only the kind of shop, never the place
 
 ## 0.41.0 (2026-12-11)
 

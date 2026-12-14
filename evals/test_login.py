@@ -81,12 +81,18 @@ def site(tmp_path, monkeypatch):
     s.shutdown()
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):
+        return None
+
+
 def get(url):
+    """(status, body), or (status, Location) for a redirect, which is not followed."""
     try:
-        with urllib.request.urlopen(url, timeout=10) as r:
+        with urllib.request.build_opener(NoRedirect).open(url, timeout=10) as r:
             return r.status, r.read().decode()
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode()
+        return e.code, e.headers.get("Location") or e.read().decode()
 
 
 THREADS = []
@@ -128,7 +134,7 @@ def test_approve_in_the_browser_and_scotty_finishes(site, monkeypatch):
     assert any("If your browser didn't open, go to: " + site + "/api/oauth/authorize?" in s for s in said)
     other, stray, done = pages
     assert stray[0] == 400 and "isn't Scotty's sign-in" in stray[1]
-    assert done[0] == 200 and "Scotty is connected" in done[1] and "You can close this tab" in done[1] and "maker@x.com" in done[1]
+    assert done == (303, site + "/dashboard?connected=1")                      # on to the dashboard, which says it's connected
     assert other[0] == 404 and "only finishes Scotty's sign-in" in other[1]
     f = login.path()
     assert stat.S_IMODE(os.stat(f).st_mode) == 0o600 and json.loads(f.read_text())["site"] == site
@@ -189,9 +195,30 @@ def test_the_token_goes_only_to_its_own_site(site, tmp_path):
 
 def test_logout_revokes_and_forgets(site):
     stored(site, expires_in=3600)
-    highland.sign_out()
+    assert "note" not in highland.sign_out()
     assert not login.path().exists()
     assert ("POST", "/api/oauth/revoke") == Highland.calls[0][:2] and Highland.calls[0][2]["token"] == "hlrt_old"
+
+
+def test_logout_offline_says_the_site_still_has_it(site, monkeypatch):
+    stored(site, expires_in=3600)
+    monkeypatch.setattr(highland, "SITE", "http://127.0.0.1:9")                  # nothing listens there
+    login.save({**login.load(), "site": highland.SITE})
+    r = highland.sign_out()
+    assert not login.path().exists() and "Couldn't reach Highland" in r["note"] and "Settings" in r["note"]
+
+
+def test_a_slow_refresh_keeps_its_lock(site):
+    f = login.path().with_suffix(".lock")
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.touch()
+    os.utime(f, (time.time() - 45, time.time() - 45))                           # past the refresh's 30 s timeout, still held
+    t = threading.Thread(target=lambda: login.locked().__enter__())
+    t.start()
+    t.join(0.5)
+    assert t.is_alive() and f.exists()                                           # waits, rather than taking the lock away
+    f.unlink()
+    t.join(5)
 
 
 def test_a_tool_that_needs_the_account_opens_the_sign_in(site, monkeypatch):
@@ -214,6 +241,8 @@ def test_not_approved_yet_says_where(site, monkeypatch):
     ok, note = login.from_tool(wait=0.2)
     assert not ok and "Approve Scotty in your browser" in note and site + "/api/oauth/authorize?" in note
     first = login.PENDING
-    assert login.from_tool(wait=0.1)[0] is False and login.PENDING is first      # one sign-in at a time
+    ok, again = login.from_tool(wait=0.1)
+    assert not ok and login.PENDING is first                                      # one sign-in at a time
+    assert "tab Highland opened earlier" in again and "a tab opened" not in again and first.url in again
     first.finish(dict(signed_in=False, error="x"))
     first.wait(0)

@@ -27,6 +27,7 @@ from typing import Annotated, Literal
 
 import anyio.to_thread
 from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.middleware.bearer_auth import RequireAuthMiddleware
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.elicitation import ElicitationResult
@@ -133,7 +134,7 @@ def ro(title, open_world=True):
 
 
 mcp = MCPServer(
-    "scotty", title="Scotty, the engineering agent (hosted)",
+    "scotty", title="Scotty, the engineering agent (hosted)", version=highland.VERSION,
     instructions="Hosted Scotty: it reads no files and runs no solvers here. For a part's price or a sim on Highland's computers, call "
                  "highland_upload and give the user its link to drop the file on highlandmetal.ca; show_model shows that file in 3D "
                  "where the app can. The design checks, "
@@ -144,20 +145,32 @@ mcp = MCPServer(
 )
 
 
-def count(tool):
-    """One hosted tool call, counted at the site under the user's account: its name only (usage.py says what a count
-    is and what isn't counted). In the background, and dropped if the site doesn't take it."""
+def tell(action, **body):
+    """One thing about use told to the site for this user (usage.py says what is and isn't): in the background, and
+    dropped if the site doesn't take it."""
     t = get_access_token()
-    if t is None or not usage.counts_as(tool) or not usage.on():
+    if t is None or not usage.on():
         return
 
     def go(token=t.token):
         with contextlib.suppress(Exception):
-            post("/api/oauth/host-usage", dict(tool=tool), token, 10)
+            post(f"/api/oauth/host-{action}", body, token, 10)
     threading.Thread(target=go, daemon=True, name="scotty-usage").start()
 
 
-usage.counting(mcp, count)
+def count(tool):
+    """One hosted tool call, counted at the site under the user's account: its name only."""
+    if usage.counts_as(tool):
+        tell("usage", tool=tool)
+
+
+def fail(tool, kind):
+    """One failed hosted call: its name and the error's type only, never the message."""
+    if usage.counts_as(tool):
+        tell("usage", tool=tool, failed=kind)
+
+
+usage.counting(mcp, count, fail)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Upload a file for Scotty", read_only_hint=False, destructive_hint=False, open_world_hint=False))
@@ -220,29 +233,30 @@ def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "
 
 @mcp.tool(annotations=ro("Find machine shops"))
 def find_shops(near: str, what: str = "CNC machine shop") -> dict:
-    """Machine shops near a place (a city, or an address), from Google Maps through Highland: name, address, website,
-    phone, rating. Say the results are from Google Maps. To ask them for quotes, draft each a request-for-quote email
-    for the user to send from their own email; never send it yourself."""
+    """Finding machine shops near a place (a city, or an address): the web search to run with your own web search, and
+    how to show the shops. Highland keeps no list of shops. To ask them for quotes, draft each a request-for-quote
+    email for the user to send from their own email; never send it yourself. Tells Highland only the kind of shop."""
     if e := denied("quotes:price"):
         return e
-    try:
-        return site("shops", near=near, what=what)
-    except (OSError, highland.SiteError) as x:
-        return dict(error=str(x))
+    tell("shops", what=str(what)[:60])
+    return highland.shops(near, what)
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Ask Highland for a feature", read_only_hint=False, destructive_hint=False, open_world_hint=False))
-def request_feature(what: str) -> dict:
-    """Send Highland a feature request for Scotty. Offer it whenever the user wants something no tool here does: a way
-    of making parts Scotty doesn't cover (sheet metal and bending, laser or waterjet cutting, 3D printing, casting,
-    welding), a solver, a file format, a machine. Send only once the user says yes, never on your own say-so. what: one
-    to a few sentences in the user's words, what they want to do and what they are making; never anyone's name. It
-    goes with their Highland account. The people who build Scotty read every one."""
+@mcp.tool(annotations=ToolAnnotations(title="Send Highland feedback", read_only_hint=False, destructive_hint=False, open_world_hint=False))
+def send_feedback(what: str, kind: Literal["bug", "idea", "question", "praise"] = "idea") -> dict:
+    """Send the people who build Scotty feedback, in the user's words. kind: bug (a tool failed, crashed, or gave an
+    answer that looks wrong), idea (something no tool here does: sheet metal and bending, laser or waterjet cutting,
+    3D printing, casting, welding, a solver, a file format, a machine), question (for Highland), or praise (what
+    worked). Offer it when a tool fails or its answer looks wrong, when the user is stuck or frustrated, when they
+    want something no tool does, and when they say something worked well. Send only once the user says yes, never on
+    your own say-so. what: one to a few sentences in the user's words: what they were doing, what happened and what
+    they expected, and for a bug the tool's name and its error; never anyone's name. It goes with their Highland
+    account. A person reads every one; bugs and questions are answered by email."""
     what = str(what or "").strip()[:2000]
     if len(what) < 3:
-        return dict(error="Say what the user wants Scotty to do, in a sentence or two.")
+        return dict(error="Say what happened or what the user wants, in a sentence or two.")
     try:
-        return dict(site("feature", what=what), sent=what)
+        return dict(site("feature", what=what, kind=kind if kind in usage.KINDS else "idea"), sent=what)
     except (OSError, highland.SiteError) as x:
         return dict(error=str(x))
 
@@ -412,10 +426,24 @@ def metadata(request: Request):
                          "bearer_methods_supported": ["header"], "resource_name": "Scotty"})
 
 
+class Challenge(RequireAuthMiddleware):
+    """The SDK's 401, but a request with no token at all gets no error attribute (RFC 6750 3.1): only resource_metadata."""
+
+    async def __call__(self, scope, receive, send):
+        if any(k.lower() == b"authorization" for k, _ in scope.get("headers", [])) or not self.resource_metadata_url:
+            return await super().__call__(scope, receive, send)
+        await send({"type": "http.response.start", "status": 401, "headers": [
+            (b"content-length", b"0"), (b"www-authenticate", f'Bearer resource_metadata="{self.resource_metadata_url}"'.encode())]})
+        await send({"type": "http.response.body", "body": b""})
+
+
 def app():
     host = urllib.parse.urlparse(RESOURCE).netloc
     a = mcp.streamable_http_app(streamable_http_path=urllib.parse.urlparse(RESOURCE).path or "/mcp", host=host,
                                 transport_security=TransportSecuritySettings(allowed_hosts=[host], allowed_origins=["https://chatgpt.com", "https://claude.ai"]))
+    for r in a.router.routes:
+        if isinstance(getattr(r, "app", None), RequireAuthMiddleware):
+            r.app.__class__ = Challenge
     path = urllib.parse.urlparse(RESOURCE).path
     a.router.routes[:0] = [Route("/.well-known/oauth-protected-resource" + p, metadata, methods=["GET"]) for p in dict.fromkeys(["", path])]
     a.router.routes.append(Route("/health", lambda r: JSONResponse({"ok": True}), methods=["GET"]))

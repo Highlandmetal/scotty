@@ -131,5 +131,55 @@
    "seconds": 466.7
   }
  ],
- "su2": "SU2 8.6.0 (macos64) at /Users/clayhowatt/.cache/scotty/su2/8.6.0/SU2_CFD"
+ "su2": "SU2 8.6.0 (macos64) at /Users/clayhowatt/.cache/scotty/su2/8.6.0/SU2_CFD",
+ "machines": {
+  "Linux x86_64": {
+   "rows": [
+    {
+     "quantity": "subsonic M0.5 2.0 deg: CL",
+     "published": 0.2864086,
+     "scotty": 0.29276,
+     "error_pct": 2.22
+    },
+    {
+     "quantity": "subsonic M0.5 2.0 deg: CD",
+     "published": 4.66427e-06,
+     "scotty": 8.2e-05,
+     "error_pct": null
+    },
+    {
+     "quantity": "transonic M0.8 1.25 deg: CL",
+     "published": 0.352914,
+     "scotty": 0.3823,
+     "error_pct": 8.33
+    },
+    {
+     "quantity": "transonic M0.8 1.25 deg: CD",
+     "published": 0.02274636,
+     "scotty": 0.024224,
+     "error_pct": 6.5
+    }
+   ],
+   "commit": "b5cab49",
+   "date": "2026-12-12",
+   "source": "the nightly goldens runs 48899844141 and 49033956099 on GitHub (ubuntu-latest), identical to five figures at every level; su2.py and this case unchanged since",
+   "levels_subsonic_cl": [
+    0.27528,
+    0.28548,
+    0.29006,
+    0.29276
+   ],
+   "levels_transonic_cl": [
+    0.38648,
+    0.36168,
+    0.3823
+   ],
+   "cells_subsonic": [
+    10352,
+    36852,
+    143658,
+    290943
+   ]
+  }
+ }
 }

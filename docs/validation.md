@@ -23,6 +23,28 @@ How to read the tables:
 Machine: Apple M1 Max laptop (10 cores), macOS. Runtimes are wall-clock for the whole script; the airflow runs
 overlapped with each other and with some FEA runs, so their times are on a busy machine.
 
+### The same case on two machines (13 Dec 2026)
+
+Every case is also a golden (`evals/test_goldens.py`): re-run, it must land within 2 % of its record, the quick ones
+in every CI run and the meshed ones nightly on Linux. The first nightly runs showed which answers do not repeat, and
+why:
+
+- **A mesher on several threads gives another mesh each run.** gmsh's HXT on 8 threads made the SU2 sphere's air
+  81,154 cells, then 81,096, from the same input; on one thread it gave the same mesh, byte for byte, twice (at
+  81,541 and at 254,562 cells), and on a busy laptop it was faster at the fine level (160 s against 445 s).
+  airflow_compressible now meshes on one thread, so the same design and settings give the same answer twice. SU2
+  sphere, re-run 13 Dec on the Mac on one thread: the same four meshes as on 9 Dec (52,044 / 81,284 / 139,101 /
+  259,846 cells), stagnation coefficient 1.0509 and pressure drag -0.00467, unchanged. Linux's own rows wait for its
+  first nightly run on one thread.
+- **Two kinds of machine give two meshes** where the answer is sensitive to the mesh. The NACA 0012's subsonic lift on
+  the finest mesh reads 0.2756 on the Mac and 0.2928 on Linux (x86-64), each the same every run; the cell counts
+  differ (290,929 against 290,943), so the triangles do. This is the scatter the section on airflow_compressible
+  states (±4-8 % mesh to mesh), now seen across machines. A record now keeps each kind of machine's own rows
+  ("machines" in the results file), and the golden compares a run with its own machine's. The Linux rows came from
+  the two nightly runs (identical to five figures at every level); every other case agrees across the two machines
+  within 2 %, so it keeps one record (the fully turbulent sphere: 0.2305 Mac, 0.2300 and 0.2308 Linux).
+- Nothing was tuned or widened to make a golden hold: where a record changed, the section says what moved it.
+
 ## Summary
 
 | Tool | Case | Published | Scotty | Error | Kind |
@@ -39,22 +61,28 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | flutter_check | AGARD 445.6, four more points (Mach 0.45-0.68, solid and weakened, 2.5 and 3.75 ft), new | 155-231 m/s | | **-14.3 to -1.4 %**, none above the measured speed now (was -13.0 to +0.5 %; 2D strips: -14.9 to -22.9 %); frequency **16-25 % low** | validation |
 | flutter_check's beam under a doublet lattice (an experiment, not in the tool) | AGARD 445.6, the same six points | | | speed **+1.9 to +10.6 %** (high: why it is not the default), frequency -0.8 to -13.8 % | validation |
 | airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.043 | -0.6 % | validation |
-| airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250; 0.083 with transition | **-47 %**, not mesh-settled; **-82 %** with transition | validation |
+| airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.231 (13 Dec; was 0.250, unsettled); 0.083 with transition | **-51 %**, mesh band ±16 %; **-82 %** with transition | validation |
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
-| airflow_compressible (SU2 settings) | NACA 0012, Mach 0.5, 2°, CL | 0.2864 | 0.2756 | -3.8 % (-3.9 to +3.4 % across meshes) | benchmark |
+| airflow_compressible (SU2 settings) | NACA 0012, Mach 0.5, 2°, CL | 0.2864 | 0.2756 (Mac); 0.2928 (Linux) | -3.8 % / +2.2 % (-3.9 to +3.4 % across meshes and machines) | benchmark |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.8, 1.25°, CL / CD | 0.3529 / 0.02275 | 0.3823 / 0.02422 | **+8.3 %** / +6.5 % | benchmark |
 | rotor_hover | APC 10x5, CT (3 rpm) | 0.094-0.099 | | -5.1 to +0.3 % (was -9.3 to -3.0 %) | validation |
 | rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | -2.6 to +7.3 % (was -4.8 to +4.6 %; the drag factor fitted here) | calibration |
 | rotor_hover | DA4002 5x3.75 (its own SDA1075, was Clark-Y), CT / CP (3 rpm) | | | **CT -21.1 to -1.6 %** (was -23.4 to -9.0 %; the -21 % at Re 11,000, which the tool flags), CP -4.8 to -0.3 % | validation |
 | rotor_hover | DA4002 9x6.75, DA4022 5x3.75 and 9x6.75 (new, 9 points) | | | CT -13.7 to +12.2 %, CP **-9.6 to +19.9 %** (the wide-bladed DA4022 high on both) | validation |
+| rotor_hover | 96 UIUC props measured static (19 with their section published, 77 bought with Clark-Y assumed), 3 rpm each, Re over 20,000, wide-root blades apart (13 Dec) | CT, CP | | section known: CT +4.3 % mean, 6.2 % mean \|error\|; CP +9.0 %, 14.4 %. Section assumed: CT -0.2 %, 8.0 %; CP -1.6 %, 9.9 % | validation |
+| rotor_hover | the 6 props wider than 0.85 x the local radius at 25-60 % radius (UIUC DA4052, Graupner CAM Slim 9x5) | CT, CP | | **CT +26.5 %, CP +35.9 % mean** (now flagged by the tool) | validation |
 | rotor_hover (noise) | BPM airfoil self-noise, 3 figures | measured spectra | | within 0.95 dB | validation |
-| ducted_rotor | Blades' share of thrust | 0.468 | 0.470 | +0.4 % | verification (ideal theory) |
+| ducted_rotor | Blades' share of thrust | 0.468 | 0.469 | +0.3 % | verification (ideal theory) |
 | rotor_dynamics | Jeffcott critical speed | 2374 rpm | 2370 rpm | -0.2 % | verification |
 | rotor_dynamics | Friswell Ex. 5.9.5, first two modes | 834.3 / 2890.7 rpm (unverified) | 834.6 / 2890.8 rpm | +0.03 / 0.00 % | benchmark |
 | turbojet_cycle | pyCycle's turbojet benchmark, 9 quantities | pyCycle regression values | | within 0.005 % | code-to-code |
 | heat_check | Network against hand sums (2) | | | within 0.05 % | verification |
+| heat_check | One part warming up: its rise at 2, 4, 8, 16 and 32 min (new 13 Dec) | the same balance by Runge-Kutta at 0.05 s | | within 0.4 % (the tool reports to 0.1 °C) | verification |
 | heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 % / +0.1 % (was +25 % / -19 %) | correlation |
 | battery_cells | LG M50T at 0.2C, capacity | 5.0 Ah (unverified) | 4.86 Ah | -2.8 % | maker's rating |
+| run_model's pack | Molicel P45B and P28A, charge to 2.5 V at 4.5-45 A (9 rates) | the makers' typical curves | | -1.8 to +3.1 % | validation (maker's data) |
+| run_model's pack | Same, volts at half charge | the makers' curves | | -44 to +60 mV to 10 A; **+150 mV at 45 A, +244 mV at 30 A** | validation (maker's data) |
+| run_model's pack | Surface temperature rise, 6 cells and packs, 19 points | measured | | **-65 to +6 %** (rms 36 %; was -95 to +125 %, rms 84 %); 2C and over -49 to +6 % | validation |
 | compass_field | Disc magnet on its axis | 8130.5 µT | 8130.5 µT | 0.0 % | verification |
 | drop_study | Flat, edge and turf hits | closed forms | | within 0.6 % | verification |
 | fixed_wing | Trainer's neutral point | 0.589 c (hand formula) | 0.571 c | -1.8 % of chord | verification (approximate) |
@@ -71,10 +99,15 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | check_machining | Inside corners a round cutter cannot make | 4 / 0 | 4 / 0 | exact (read 8 / 4 **until 11 Dec**) | verification |
 | build_cad, part_faces, import_step, make_drawing | A flanged tube: volume, mass, faces, sizes, ISO 2768 tolerances (12 values) | closed forms, ISO 2768 | | exact (part_faces' cylinders were **wrong until 11 Dec**) | verification |
 | toolpaths | Test block: holes found, drill depth, fillet clearance, cut back in a z-map | the drawn part | | within 0.007 mm; worst stock left 0.018 mm | verification |
+| run_model's motor | 12 makers' outrunners on their own stators: resistance x Kv², 7 fit / 5 held out (new 13 Dec) | makers' figures | | median 0.92 / 0.99, spread 0.58 to 1.35 (was **0.74 / 0.75**) | validation |
+| run_model's motor | The same: idle current | makers' figures | | 1.01 fitted / **1.37** held out, spread 0.62 to 2.34 (was **0.58 / 0.81**) | calibration / validation |
+| run_model's motor | The same: loss at full throttle (10 points) | V x I - torque x speed | | **0.73 / 0.75** (was 0.49 / 0.49) | validation |
+| run_model's motor | The same: winding temperature | none published | | not validated | |
 
 Bold: an error an engineer must allow for. Each is explained in its section.
 
-Not yet validated, with the reason, is [at the end](#not-yet-validated). Tools that do not calculate anything physical
+Not yet validated, with the reason, is [at the end](#not-yet-validated). The same evidence sorted by the questions the simulation
+standards ask, with a level for each and the gaps ranked, is in [credibility.md](credibility.md). Tools that do not calculate anything physical
 are listed [after it](#tools-that-do-not-calculate), each with what it does.
 
 ## On Highland's computers
@@ -264,9 +297,16 @@ c_lα,n put into Theodorsen's strips.
 
 | Benchmark | Source | Published | Scotty (finest) | Error | Mesh and convergence | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| Smooth sphere, 100 mm at 20 m/s (Re 1.3e5, subcritical): Cd, fully turbulent (the default) | The standard sphere drag curve, Cd about 0.47 for 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner, Fluid-Dynamic Drag, 1965) | 0.47 (unverified) | 0.250 (0.34) | **-47 %** | 0.34: 45k, 92k, 382k, 2.1M cells: 0.180, 0.200, 0.233, 0.250, still rising, the drag swinging 5-20 %; y+ 6 on the finest. After 0.35 (coarse only): 40k, 87k cells: 0.223, 0.223 (the second the mean over 8 shedding cycles, std 1.8 %, its halves within 0.5 %); y+ 26 | 0.34: 73 min; after 0.35, coarse: 17 min on 3 cores | `uv run python evals/validation/airflow_sphere.py` |
+| Smooth sphere, 100 mm at 20 m/s (Re 1.3e5, subcritical): Cd, fully turbulent (the default) | The standard sphere drag curve, Cd about 0.47 for 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner, Fluid-Dynamic Drag, 1965) | 0.47 (unverified) | 0.231 (13 Dec) | **-51 %** | 13 Dec, all four levels at 5777655: 40k, 87k, 377k, 2.1M cells: 0.226, 0.225 (the mean over 8 shedding cycles, std 1.7 %), 0.257, 0.231 (steady, spread 0.4 %); y+ 26 coarse, 6 finest. Linux (the nightly, twice): 0.230, 0.231. Before (0.34): 0.180, 0.200, 0.233, 0.250, the finest stopped at its 600-iteration cap with the drag still swinging 5.4 % | 13 Dec: 42 min (8 cores, a busy machine) | `uv run python evals/validation/airflow_sphere.py` |
 | same, `transition: true` (k-ω SST-LM, the wall resolved) | same | 0.47 (unverified) | 0.083 | **-82 %** | 62k, 150k, 552k, 2.5M cells: 0.154, 0.083, 0.053, 0.083: **no trend toward 0.47**, each level settled steady (spread 0.1-3 %); y+ 0.5 mean, 0.8 max (12-16 prism layers, all of the surface); laminar separation at 95-105° | fine 45 min (5 cores, a busy machine), coarse 2.4 min | `uv run python evals/validation/airflow_sphere.py transition` |
 | 100 mm cube face on at 20 m/s: Cd (from `evals/test_airflow.py`) | Hoerner, Fluid-Dynamic Drag, 1965 | 1.05 (unverified) | 1.043 (coarse mesh) | -0.6 % (was -0.5 %) | one level (coarse) in that test, settled steady; with `meshes: 3`, GCI ±3.4 % (below) | 3.4 min | `uv run pytest -q evals/test_airflow.py -k cube` |
+
+**13 Dec: the golden re-recorded.** The fully turbulent sphere's record (0.250) was 0.34's, whose finest level stopped
+at its 600-iteration cap with the drag still swinging 5.4 %; 0.35 changed the wall treatment and the stopping rule
+and only the coarse mesh was re-run then. The current code on all four meshes gives 0.231 (steady, spread 0.4 %), and
+the nightly on Linux gave 0.230 and 0.231. So the record is now that converged answer. It is further from the
+measured 0.47 than the old one (-51 % against -47 %): the old number was closer by not being converged, and the
+reason the answer is wrong (below) is the same.
 
 ### Grid convergence index (10 Dec 2026, round 2)
 
@@ -288,10 +328,10 @@ snappyHexMesh refines the surface and the boxes, not the whole domain evenly.
 | Case | Meshes (cells) | Drag | GCI |
 |---|---|---|---|
 | Cube, coarse, `meshes: 3` (new run, 1.8 min) | 31,859 / 75,460 / 169,275 | 2.647 / 2.577 / 2.556 N | observed order 4.15, outside 0.5-4, so two meshes: **±3.4 %**, 2.47-2.64 N (Cd 1.043, handbook 1.05) |
-| Sphere, fully turbulent (0.34's recorded study) | 92k / 382k / 2.1M | Cd 0.200 / 0.233 / 0.250 | observed order 1.64: **±5.5 %** (two finest alone: ±9.6 %) |
+| Sphere, fully turbulent (13 Dec, current code) | 87k / 377k / 2.1M | Cd 0.225 / 0.257 / 0.231 | oscillates, so two finest: **±16 %** (0.34's unsettled study read order 1.64, ±5.5 %) |
 | Sphere, `transition: true` (recorded) | 150k / 552k / 2.5M | Cd 0.083 / 0.053 / 0.083 | oscillates, so two finest: **±62 %** |
 
-The sphere shows what a GCI is not. Its band is ±5.5 %, but the drag is 47 % below the measured value. The GCI is
+The sphere shows what a GCI is not. Its band is ±16 %, but the drag is 51 % below the measured value. The GCI is
 the mesh's share of the error only; the turbulence model's share is separate. The tool's note says so.
 
 ### Where it is off and why
@@ -334,7 +374,7 @@ the mesh's share of the error only; the turbulence model's share is separate. Th
 |---|---|---|---|---|---|---|---|
 | Sphere, 100 mm, Mach 0.5, sea level, through the tool's entry point: stagnation pressure coefficient at the nose | Isentropic, 2/(γM²)((1 + (γ-1)/2 M²)^(γ/(γ-1)) - 1) | 1.0641 | 1.0509 | -1.2 % | 52k, 81k, 139k, 260k cells: 1.024, 1.030, 1.037, 1.051, closing on the exact value | 40 min (two runs, on a shared machine) | `uv run python evals/validation/su2_sphere.py` |
 | same: pressure drag coefficient | Zero: inviscid and shock-free (d'Alembert; Mach 0.5 is under the sphere's critical Mach of about 0.57, Kaplan, NACA TN 762, 1940) | 0 | -0.005 | (difference) | 0.013, 0.004, -0.002, -0.005: within ±0.005 of zero from the second level | | |
-| NACA 0012, Mach 0.5, 2°, inviscid: CL | 1st International Workshop on High-Order CFD Methods, case C1.2, adaptive hp reference (Balan, May & Woopen, RWTH Aachen; confirmed from the workshop's PDF) | 0.2864 | 0.2756 | -3.8 % | 10k, 37k, 144k, 291k cells: 0.2753, 0.2758, 0.2896, 0.2756: **no trend**; at 144k cells with the reference's 1000-chord far field instead of 100, 0.2960 | 49 min (all NACA runs; the finest subsonic level alone 26 min) | `uv run python evals/validation/su2_naca0012.py` |
+| NACA 0012, Mach 0.5, 2°, inviscid: CL | 1st International Workshop on High-Order CFD Methods, case C1.2, adaptive hp reference (Balan, May & Woopen, RWTH Aachen; confirmed from the workshop's PDF) | 0.2864 | 0.2756 (Linux 0.2928) | -3.8 % (Linux +2.2 %) | 10k, 37k, 144k, 291k cells: 0.2753, 0.2758, 0.2896, 0.2756: **no trend**; at 144k cells with the reference's 1000-chord far field instead of 100, 0.2960 | 49 min (all NACA runs; the finest subsonic level alone 26 min) | `uv run python evals/validation/su2_naca0012.py` |
 | same: CD | same (4.7e-6, nothing) | 0.0000 | 0.00007 | (difference) | -0.0001 to +0.0001 at every level | | |
 | NACA 0012, Mach 0.8, 1.25°, inviscid: CL | same | 0.3529 | 0.3823 | **+8.3 %** | 10k, 37k, 144k cells: 0.3865, 0.3617, 0.3823: **no trend**; at 144k cells and 1000 chords, 0.3636 | | |
 | same: CD (wave drag) | same | 0.02275 | 0.02422 | +6.5 % | 0.02315, 0.02276, 0.02422; at 1000 chords, 0.02312 | | |
@@ -424,15 +464,94 @@ earlier on 10 Dec, so its CP row is a calibration) are as before. Re is at 75 % 
   (0.12-0.26).
 - The noise model matches the measured airfoil spectra within 1 dB. It is an isolated rotor's noise: tones from an arm,
   a duct or another rotor, often louder on a small drone, are not modelled.
-- Next: Du & Selig's drag correction (left out here), a drag factor from more than one prop (UIUC has dozens of
-  measured APC and printed props, free with a citation), and polars below Re 20,000 from measured low-Re airfoil data.
+- Next: polars below Re 20,000 from measured low-Re airfoil data, and a measured case for the wide-root limit's
+  edge (no measured prop sits between 0.82 and 0.97 of the local radius).
+
+### 13 Dec 2026: every UIUC prop with a measured geometry (96), and the one limit it shows
+
+Data: J.B. Brandt, R.W. Deters, G.K. Ananda, O.D. Dantsker and M.S. Selig, UIUC Propeller Database, Vols 1-4,
+University of Illinois at Urbana-Champaign, Department of Aerospace Engineering, retrieved 13 Dec 2026 from
+https://m-selig.ae.illinois.edu/props/propDB.html. Volume 1 (Brandt & Selig, AIAA 2011-1255): all 77 props with a
+`<name>_geom.txt` and a static run (APC Thin Electric, Slow Flyer, Sport and 29FF; Graupner CAM, CAM Slim, Super Nylon;
+GWS Direct Drive and Slow Flyer; Kyosho; Master Airscrew, Electric, G/F and Scimitar); sections not published, Clark-Y
+assumed. Volume 2 (Deters, Ananda & Selig, AIAA 2014-2151): the 19 printed DA4002 (8 pitches, P/D 0.32-0.99, 5 and
+9 in), DA4022 (c/R 0.23, 2-4 blades) and DA4052 (tapered, 2-4 blades) configurations, all SDA1075. Each prop runs from
+its measured chord and twist at the lowest, middle and highest rpm of its `<name>_static_<run>.txt`. Volumes 3 and 4
+have no geometry files; NR640 is left out (its thickness distribution is not in the files). 35 of the 96 are embedded
+in `evals/validation/uiuc_props.json` (all 19 volume-2 configurations, 16 volume-1 props, file names in each entry),
+so the case runs offline; `--all` fetches the rest.
+
+Mean / mean |error| / worst, percent, at Re over 20,000 at 75 % radius (255 points; the method as shipped, stall
+delay Du & Selig, profile drag x 1.6 fitted to the APC 10x5 on 10 Dec):
+
+| Group | Points (props) | CT | CP |
+|---|---|---|---|
+| DA4002, P/D 0.32-0.53 | 7 (4) | +5.5 / 5.5 / +12.7 | +8.5 / 10.7 / +24.8 |
+| DA4002, P/D 0.75 | 3 (2) | +1.0 / 1.0 / +1.4 | -9.2 / 9.2 / -9.6 |
+| DA4002, P/D 0.98-0.99 | 3 (2) | -4.4 / 4.4 / -8.4 | -12.6 / 12.6 / -14.3 |
+| DA4022 (c/R 0.23), 2-4 blades | 14 (6) | +6.3 / 8.0 / +13.3 | **+17.8 / 17.8 / +29.9** |
+| Section known, all but the flagged | 27 (14) | +4.3 / 6.2 / +13.3 | +9.0 / 14.4 / +29.9 |
+| Section assumed (volume 1), all but the flagged | 228 (76) | -0.2 / 8.0 / +37.2 | -1.6 / 9.9 / -33.3 |
+| **Flagged: chord over 0.85 x local radius at 25-60 % R** | 10 (6) | **+26.5 / 26.5 / +49.0** | **+35.9 / 35.9 / +52.3** |
+| Under Re 20,000 (all but the flagged) | 15 | **-13.3 / 13.3 / -23.7** | |
+
+Over the 255 unflagged points, 68 % are within 9.3 % on thrust and 12.3 % on power, 90 % within 15.2 % and 20.7 %.
+By Re (unflagged): 20-35k CT -2.2 % CP +6.7 % (72 points); 35-60k +2.5 / +0.3 % (74); over 60k +0.4 / -5.7 % (109).
+By P/D: under 0.55 CT -2.2 % CP -0.5 % (70); 0.55-0.8 +1.5 / +1.3 % (152); over 0.8 -0.3 / **-8.5 %** (33). By
+volume-1 family the means run from CT -16 % / CP -16 % (APC Slow Flyer, whose unpublished section is evidently far
+from Clark-Y) to +11 / +12 % (Master Airscrew): the assumed section is most of the bought props' scatter.
+
+**The limit found: blades wide inboard.** Error against the widest chord / local radius between 25 and 60 % radius,
+props' mean at Re over 20,000: 0.4-0.5 (1 prop) CT -4 % CP -10 %; 0.5-0.6 (23) +2 / -3 %; 0.6-0.7 (47) -1 / -2 %;
+0.7-0.85 (19) +3 / +9 %; over 0.85 (6) +26 / +36 %. The six are the DA4052 5 and 9 in with 2, 3 and 4 blades (c/r 1.15,
+chord 1.0-1.1 of the radius from 24 to 33 % R) and Graupner's CAM Slim 9x5 (0.97), a different maker and process, so it
+is the planform, not the DA4052's print. On the 9 in DA4052 the error grows with blade count (2 blades +29 % thrust,
+3 blades +44 %), while the DA4022 at 0.74 shows none (+6 / +5 / +6 % with 2 / 3 / 4). Strip theory treats each
+element as a 2D section in its own inflow; at c/r near 1 the section's chord spans as much radius as it sits at, the
+spanwise flow and the rotational augmentation are three-dimensional, and the stall delay's (c/r)-driven boost runs
+past anything it was fitted on. No published correction for this was found that would not be a fit to these six.
+The tool now says so: `rotor_hover` notes when the chord passes 0.85 of the local radius between 25 and 60 % R
+(`WIDE` in rotor.py; the measured props fall at 0.82 and under, or 0.97 and over, so the edge is not pinned closer),
+with the measured bias, and the propeller model caps its chord there (models.md).
+
+**Tried and dropped (nothing improved the held-out props; the method is unchanged):**
+
+| Change | Why it was a candidate | Result |
+|---|---|---|
+| Viterna-Corrigan post-stall past the polar table's 20° (CD_max 1.25) | inner elements of high-pitch props pass 20° | volume 1 CT mean \|error\| 8.1 to 8.1 %, CP 10.1 to 10.0 %; P/D over 0.8 power -8.1 to -7.7 %: the inner blade carries too little to matter |
+| No stall delay | the DA props read high | DA4002 P/D 0.98 thrust -23 % and P/D 0.75 -10 %: stall delay is needed there |
+| Corrigan-Schillings stall delay (a shift in α) | another published model | DA set thrust +14.1 % mean (Du & Selig +10.2 %), power +18.7 % (+16.0 %) |
+| Chaviaropoulos-Hansen (lift and drag) | another published model | DA thrust +12.9 %, power +28.1 % |
+| Du & Selig anchored at the section's own stall point | the reference line choice | DA (unflagged) thrust -0.3 % mean, 6.4 % \|error\| (shipped +4.9 %, 6.2 %); volume 1 8.7 % (8.1 %) |
+| An induced-power factor with, or instead of, the drag factor (fitted on APC E + Sport, held out: other volume-1 families, 165 points, and DA4002 + DA4022, 27) | power's split between induced and profile parts | held-out power \|error\| 10.2 and 13.2 % (k = 1.15, drag x 1.52), against 7.1 and 8.8 % shipped; the two-factor fit is not identifiable (DA4002 wants drag x 1.81, DA4022 x 0.66 with k 1.17) |
+| An additive drag increment instead of the multiplier, same fit and hold-out | a roughness-like offset | held-out 10.8 and 14.6 % (cd + 0.040), 8.6 and 11.5 % (x 1.51 + 0.013): worse |
+
+A drag-only least-squares fit over all 231 volume-1 points gives 1.64, against the 1.6 fitted to one prop: the
+factor holds across 77 props in the mean. These figures are from a scratch harness calling rotor.py's `bemt()` with
+the same polars; the table above is from the tool itself.
+
+**Still off, and why:** power reads high under Re 35,000 (+7 %) and low over 60,000 (-6 %), and low at high pitch
+(P/D over 0.8: -8.5 %): one drag factor across Reynolds numbers, and polars (XFOIL-trained) whose laminar-bubble drag
+at low Re is weak. The printed DA4022's power is 18 % high with the same section and pitch as the DA4002, which is
+within 9 % on power: the chord is the only difference (Deters, Ananda & Selig), so it is the wide-chord limit
+starting below the flag, not the drag. With an unpublished section (any bought prop) the section moves the answer as
+much as the method: give `rotor_hover` the section's coordinates when you have them. For context, published RANS on
+two of these props (APC 14x12E and 19x12E, Fluent k-ω, "Analyzing UAV Propeller Performance at Various Advance
+Ratios Using Wind Tunnel Testing and CFD", 2026, from Scotty's learning store) differed from UIUC's static CT by
+10.1-10.8 % and CP by 1-17 %: the method's 8 % on thrust is in the band 3D CFD reaches on the same data.
+
+Tests: `evals/test_rotor.py` runs three of these (DA4002 9x8.95, DA4022 9x6.75 4-blade, DA4052 9x6.75) at their two
+rpm over Re 20,000 with each band the error seen widened by 3 points, and checks the flag fires only on the DA4052;
+`evals/validation/rotor_hover_uiuc.py` (47 s, nightly golden) reruns all 35 embedded props. Reproduce:
+`uv run python evals/validation/rotor_hover_uiuc.py` (the 35, writes results/rotor_hover_uiuc.json), or with
+`--all --cache <dir>` for all 96 (about 15 minutes, prints the table, saves nothing).
 
 ## ducted_rotor (DuctAPE)
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| DuctAPE's example duct and hub with made-up 3-blade rotor at 1500 g: the blades' share of the thrust | Ideal momentum theory for a ducted rotor, 1/(2σ), σ = exit area / disc area = 1.069 (e.g. Pereira, PhD thesis, Univ. of Maryland, 2008: not re-checked) | 0.468 | 0.470 | +0.4 % | DuctAPE's default panels | 2.7 min | `uv run python evals/validation/ducted_rotor.py` |
-| same: power against the same blades open | ideal 1/√(2σ) | 0.684 | 0.605 | (not scored) | | | |
+| DuctAPE's example duct and hub with made-up 3-blade rotor at 1500 g: the blades' share of the thrust | Ideal momentum theory for a ducted rotor, 1/(2σ), σ = exit area / disc area = 1.069 (e.g. Pereira, PhD thesis, Univ. of Maryland, 2008: not re-checked) | 0.468 | 0.469 | +0.3 % | DuctAPE's default panels | 1 min | `uv run python evals/validation/ducted_rotor.py` |
+| same: power against the same blades open | ideal 1/√(2σ) | 0.684 | 0.582 (was 0.605, then 0.555) | (not scored) | | | |
 
 ### Where it is off and why
 
@@ -440,6 +559,14 @@ earlier on 10 Dec, so its CP row is a calibration) are as before. Re is at 75 % 
   ratio reads below the ideal because a real open rotor loses more at its tips than the ideal one, so the duct saves
   more; it is not scored. The tip gap is taken as zero, which flatters a real duct. Validation against a measured
   ducted fan is still to do.
+- **Fixed 13 Dec: the two sides of the power ratio had different blades.** rotor_hover's changes of 10 Dec (profile
+  drag x 1.6, rotation's stall delay) went into the open rotor the duct is compared with, but not into the blade
+  tables DuctAPE gets, so from then on the open rotor carried 1.6 times the profile drag of the same blades in the
+  duct and the ratio read the duct's saving too large: 0.555 (open rotor 192.0 W against 106.5 W ducted). Found by
+  running the case at each of the 10 Dec commits (before them 0.605; with the drag factor 0.534; with the stall delay
+  0.555). DuctAPE now gets the same blades, each station's lift with the stall delay at its own c/r and r/R and its
+  drag x 1.6: the ducted rotor takes 111.8 W, the ratio is **0.582**, and the blades' share of the thrust moved
+  0.470 to 0.469. Prandtl-Glauert stays on the open side only (about 1 % at these tip speeds).
 
 ## rotor_dynamics (ROSS, about 40 Timoshenko beam elements)
 
@@ -485,6 +612,7 @@ radiation + 4 convection, for every part.
 | 3 W board in a sealed 100 mm box | Two 10 W/m²K inside films in series with the skin's outside films (the hand sum, `surface()` in evals/test_heat.py, written out from Incropera apart from the tool) | 109.45 °C | 109.4 °C | -0.05 % | one node a part | under 1 s (all) | `uv run python evals/validation/heat.py` |
 | 10 W motor in an 8 m/s prop wash | Forced 3.9√(V/L) and natural mixed by cubes, radiation at ε 0.9 | 54.09 °C | 54.1 °C | +0.04 % | | | |
 | 5 W in a 50 mm cube in still air: its rise over the air | Churchill & Chu (Int. J. Heat Mass Transfer 18, 1975) on the sides, the upper/lower-surface plate correlations on top and bottom (Incropera, Fundamentals of Heat and Mass Transfer, ch. 9), radiation at ε 0.9 and 0.1 | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 %, +0.1 % (was +25 %, -19 %) | | | |
+| 5 W in a 50 mm cube of 100 g in still air, warming from 20 °C: its rise at 2, 4, 8, 16 and 32 min (new 13 Dec 2026) | The same heat balance, C dT/dt = Q - G(T)(T - T_air), with the film written out from Incropera apart from the tool, by classical Runge-Kutta at 0.05 s (20 times finer than the tool's 1 s implicit Euler). Bound: the exponential with the film frozen at its settled value (16.8 K at 8 min) must lie below | 6.08, 10.95, 17.68, 23.84, 26.38 K | 6.1, 10.9, 17.7, 23.8, 26.4 K | +0.4, -0.4, +0.1, -0.2, +0.1 % | time step 1 s against a time constant of 479 s; the tool rounds to 0.1 °C, which is the 0.4 % | 2 s | `uv run python evals/validation/heat_transient.py` |
 
 ### Where it is off and why
 
@@ -750,6 +878,203 @@ corners, five through holes and a blind Ø6 hole with a 140° drill point).
 
 ---
 
+## The motor against twelve real motors
+
+run_model's `motor` (docs/models.md) on twelve real outrunners' own stators, 13 Dec 2026. Each motor's published
+stator, slots and poles go in, with the whole number of turns nearest its Kv; the model's wire, resistance, idle
+current, mass and size come out, and at the maker's full-throttle test point its current and loss with the winding at
+the measured surface + 20 K. Resistance is compared as R x Kv², which turns and star or delta do not change. Seven
+motors set the two constants taken from data; five were picked before any result and held out. The data and every
+median and spread are in `evals/test_model_motor.py`.
+
+Sources, read 2026-12-13: T-Motor's store pages (store.tmotor.com/product/ at2308-long-shaft-fixed-wing-motor,
+at2312-long-shaft-fixed-wing-motor, mn2806-motor-antigravity-type, mn4112-motor-navigator-type,
+mn4116-motor-navigator-type, mn5008-kv170-motor-antigravity-type, mn8014-motor-antigravity-type,
+at4120-long-shaft-fixed-wing-motor, at5220-a-fixed-wing-motor, at8020-fixed-wing-motor; goods-354-MN3508.html) and
+KDE Direct's (kdedirect.com/products/kde7215xf-135). Each gives slots and poles, Kv, resistance, idle current at a
+voltage, mass and size; T-Motor's test tables give volts, amps, rpm and measured torque at each throttle and "the
+motor's surface temperature" after 10 minutes (MN) or 3 minutes (AT) at full throttle. Stator size is from the model
+name. No independent dyno data was found for these motors; the learning store has measured motor losses and winding
+temperatures (Nukki et al. 2017; IEEE Access 2025, doi 10.1109/access.2025.3586240) but not with a geometry the model
+can be run on.
+
+Model / real, before (main, 5777655) → after:
+
+| Motor | Set | R x Kv² | Idle current | Mass | Length | Current at full throttle | Loss at full throttle |
+|---|---|---|---|---|---|---|---|
+| AT2308 KV1450 | fit | 0.56 → 0.89 | 0.74 → 1.28 | 0.82 → 0.93 | | 1.10 → 1.12 | 0.43 → 0.70 |
+| MN2806 KV400 | fit | 0.74 → 0.92 | 0.77 → 1.27 | 0.99 → 1.11 | 0.58 → 0.88 | 1.07 → 1.08 | 0.58 → 0.76 |
+| MN3508 KV380 | fit | 0.74 → 0.92 | 0.58 → 1.02 | 1.09 → 1.14 | 0.70 → 0.96 | | |
+| MN4112 KV320 | fit | 0.74 → 0.92 | 0.34 → 0.62 | 0.98 → 0.99 | 0.62 → 0.78 | 1.05 → 1.07 | 0.54 → 0.75 |
+| AT4120 KV250 | fit | 0.80 → 0.80 | 0.46 → 0.87 | 0.85 → 0.88 | | 1.08 → 1.10 | 0.40 → 0.45 |
+| MN8014 KV100 | fit | 1.09 → 1.35 | 0.60 → 1.01 | 1.14 → 1.16 | 1.02 → 1.18 | 0.97 → 0.99 | 0.60 → 0.80 |
+| AT8020 KV180 | fit | 0.73 → 0.71 | 0.40 → 0.70 | 0.82 → 0.84 | | 1.17 → 1.19 | 0.44 → 0.57 |
+| **Fit, median** | | **0.74 → 0.92** | **0.58 → 1.01** | 0.98 → 0.99 | **0.66 → 0.92** | 1.08 → 1.09 | **0.49 → 0.73** |
+| AT2312 KV1150 | held | 0.62 → 0.99 | 0.81 → 1.37 | 0.88 → 0.96 | | 1.19 → 1.21 | 0.51 → 0.84 |
+| MN4116 KV340 | held | 0.75 → 0.74 | 0.42 → 0.76 | 1.01 → 1.04 | 0.65 → 0.80 | 0.95 → 0.96 | 0.41 → 0.47 |
+| MN5008 KV170 | held | 0.83 → 1.03 | 0.86 → 1.43 | 1.03 → 1.05 | 0.65 → 0.80 | 1.21 → 1.24 | 0.75 → 1.03 |
+| AT5220-A KV220 | held | 0.98 → 1.23 | 0.46 → 0.81 | 0.66 → 0.67 | | 0.99 → 1.01 | 0.46 → 0.66 |
+| KDE7215XF-135 | held | 0.59 → 0.58 | 1.19 → 2.34 | 0.86 → 0.88 | 0.65 → 0.77 | | |
+| **Held out, median** | | **0.75 → 0.99** | **0.81 → 1.37** | 0.88 → 0.96 | **0.65 → 0.80** | 1.09 → 1.11 | **0.49 → 0.75** |
+
+Outside diameter was and is within 5 % on all twelve. Mass is the makers' with cables but for the MN3508 and the
+KDE7215, and the model draws no cables. Length is for the body types; the AT types' long shafts are not compared.
+
+What changed and why, one fix a bias:
+
+- **Resistance** (0.74 of the makers' figures): the slot's copper is now counted inside the stator's epoxy coat
+  (0.2 mm, est from hobby stators), and a turn runs round the coated tooth with rounded corners (2 x (stack + tooth
+  + 4 x coat) + π x the coil's thickness, geometry) where it had square corners a coil's thickness out. Fill stays
+  40 %: the fit motors then read 0.92, 0.96 with the leads the pages name taken off. Nothing was fitted.
+- **Idle current** (0.58): friction (SKF's 0.5 μ F d) and windage (Saari's cylinder and disc) are now computed, and
+  come to 10 to 50 mW: they are not the gap. The lamination's loss is split into hysteresis and classical eddy loss
+  (Bertotti; the eddy part from the sheet's thickness and resistivity), which moves little. The rest, loss that the
+  model does not compute (eddy loss in the magnets and solid bell, punching damage, PWM ripple, the ESC's own draw in
+  an idle reading), is one factor, `K_NOLOAD` = 1.8: the median over the seven fit motors of measured idle loss /
+  model iron loss (1.42 to 2.90 among them). Held out it reads 1.26 to 2.37 on the T-Motors and 0.77 on the KDE,
+  which is why the held-out idle current is 37 % high. Across one stator's Kv versions the makers' idle loss goes with
+  speed^0.6 to speed^1.4 (MN4112, MN4116, MN5008, AT2308, AT4120): no single exponent holds.
+- **Length** (0.66): the prop mount and four mount bosses under the base are now drawn as deep as their tapped holes
+  (Machinery's Handbook: twice the bolt's diameter in aluminium; M3 under a 60 mm stator, M4 above, est).
+- **Mass** stays near the makers' figures; making the whole base 6 mm thick for the tapped holes (a first try) put it
+  14 % over on the MN3508, so the depth is in four bosses, as on real motors.
+- **Current density limit**: at their full-throttle points the real motors run 22 to 76 A/mm² on the model's wire
+  (the four fit MN motors' 10-minute points 26 to 57, median 43); the old 30 A/mm² limit flagged nine of eleven.
+  `J_MAX` is now 40, and the MN3508 sized freely inside its own envelope passes, as the real one does.
+- **Heat**: the coil sides along the open channel each slot keeps between its two coils (40 % copper in round wire
+  fills about 57 % of the slot) now lose heat to the air inside, as the end turns did; the gap's film follows
+  Becker & Kaye above the Taylor-vortex onset. Not fitted (see below).
+
+### The winding temperature is not validated
+
+No measured winding temperature with a geometry the model can run was found: not on the makers' pages, not in the
+learning store. Makers publish "the motor's surface temperature" at full throttle without saying where on the motor,
+and T-Motor gives the air's temperature for two motors only. A surface reading bounds the winding from below and
+says nothing above. At the eleven full-throttle points (the model's films at an assumed 8 m/s of propeller wash):
+
+| Motor | Measured surface | Winding, before → after | Bell, before → after | Model loss at its temperatures / measured, after |
+|---|---|---|---|---|
+| AT2308 (3 min) | 53 °C | 324 → 463 °C | 84 → 124 °C | 1.75 |
+| MN2806 | 45 °C | 176 → 173 °C | 52 → 52 °C | 1.02 |
+| MN3508 | 63 °C | 113 → 108 °C | 41 → 43 °C | 0.68 |
+| MN4112 (15 °C air) | 79 °C | 75 → 71 °C | 27 → 29 °C | 0.69 |
+| AT4120 (3 min) | 65 °C | 460 → 218 °C | 122 → 88 °C | 0.61 |
+| MN8014 | 66 °C | 341 → 297 °C | 81 → 95 °C | 1.29 |
+| AT8020 (3 min) | 63 °C | 182 → 144 °C | 52 → 62 °C | 0.62 |
+| AT2312 (3 min) | 74 °C | 529 → runs away | 135 → 181 °C | 2.54 |
+| MN4116 (23 °C air) | 72 °C | 157 → 111 °C | 54 → 48 °C | 0.48 |
+| MN5008 | 63 °C | 144 → 139 °C | 44 → 50 °C | 1.15 |
+| AT5220-A (3 min) | 81 °C | 375 → 282 °C | 101 → 113 °C | 0.93 |
+
+How to read it: the model's winding is over the surface at ten points and under it at one, the MN4112 (also so
+before), whose loss the model has 30 % low. On the small fast AT motors it is far over: a 47 g motor shedding 70 W at
+a 53 °C surface needs about 2.4 W/K to the air, where the model has 0.3. Air pumped through an open motor by its bell
+and the propeller's wash, and heat into the test stand, are not modelled; with no winding measured, neither can be
+set honestly. The winding temperature decides the motor's size, so the size is untested: on these points the model
+errs towards a larger motor for small fast ones. The next step is a thermocouple in a winding on a thrust stand,
+logged with log_test.
+
+## run_model's pack (flight_sim's Pack)
+
+13 Dec 2026. One cell or pack through `flight_sim.Pack` at constant current to the cut-off, as the pack model steps
+it; the cases are in `evals/test_model_pack.py`. The makers' data sheets and the papers are in the sources column;
+the curves were read off the makers' graphs at 600 dpi (±30 mAh, ±10 mV). Before: the model of 5777655 (heat to the
+air a fixed 0.5 W/K). After: heat to still air from the pack's outer surface at 10 W/m² K. Nothing else in the
+model changed; nothing was fitted to these cases.
+
+**Charge delivered to 2.5 V at 23 °C**, against the typical curve (cell inputs: the data sheet's typical capacity,
+DC resistance and mass)
+
+| Cell | Source | A | Published mAh | Before | After |
+|---|---|---|---|---|---|
+| Molicel INR-21700-P45B (4.5 Ah, 15 mΩ, 70 g) | Molicel Product Data Sheet v1.2, molicel.com | 4.5 | 4,580 | -1.8 % | -1.8 % |
+| | | 10 | 4,560 | -1.4 % | -1.4 % |
+| | | 20 | 4,540 | -1.5 % | -0.9 % |
+| | | 30 | 4,520 | -1.5 % | -0.6 % |
+| | | 45 | 4,440 | -0.1 % | +1.4 % |
+| Molicel INR-18650-P28A (2.8 Ah, 20 mΩ, 46 g) | Molicel Product Data Sheet INR-18650-P28A | 2.8 | 2,730 | +2.5 % | +2.5 % |
+| | | 10 | 2,726 | +2.6 % | +2.7 % |
+| | | 20 | 2,775 | -0.3 % | +0.9 % |
+| | | 30 | 2,726 | +0.9 % | +2.7 % (+3.1 % in the pack model's 21700 box) |
+
+Against the P45B's guaranteed minimums (4,200, 4,150, 4,100 mAh at 4.5, 10, 20 A; Molicel's specification
+INR21700P45B-01 v0.2) the model is 7 to 9 % over, as a typical cell is: the old "7 to 9 % over" was that comparison.
+
+**Volts at half the rated charge** (model - curve). At the lowest rate the P45B's curve sits 55 mV over `flight_sim`'s
+generic li-ion open-circuit curve and the P28A's 3 mV.
+
+| Cell | A | Published V | Before | After |
+|---|---|---|---|---|
+| P45B | 4.5 / 10 / 20 / 30 / 45 | 3.66 / 3.60 / 3.50 / 3.41 / 3.27 | -51 / -66 / -67 / -39 / +48 mV | -44 / -38 / +1 / +51 / **+150** mV |
+| P28A | 2.8 / 10 / 20 / 30 | 3.60 / 3.46 / 3.31 / 3.18 | +20 / +29 / +60 / +123 mV | +25 / +76 / **+157 / +244** mV |
+
+**Surface temperature rise, discharge to the cut-off in still air** (cell resistance Scotty's estimate where none is
+published: 77 mΩ Ah / the Ah)
+
+| Case | Source | A (C-rate) | Published K | Before | After |
+|---|---|---|---|---|---|
+| Samsung INR18650-25R, 25.7 °C | Powar & Patil, JJMIE 19(3) 2025, doi 10.59038/jjmie/190303 | 2.5 (1C) / 5 / 7.5 | 11.8 / 16.8 / 20.2 | -95 / -86 / -77 % | -59 / -22 / +6 % |
+| Samsung NMC 21700 4 Ah, 23 °C | Buidin & Mariasiu, Batteries 8, 291 (2022), doi 10.3390/batteries8120291, Table 2 at the end of discharge | 4 / 8 / 12 | 11.7 / 20.3 / 29.6 | -91 / -82 / -76 % | -49 / -23 / -17 % |
+| Panasonic NCA 18650 3.1 Ah | same | 3.1 / 6.2 / 9.3 | 17.5 / 32.4 / 49.7 | -95 / -91 / -88 % | **-65 / -49 / -48 %** |
+| KeepPower 18650 2.6 Ah | same | 2.6 / 5.2 / 7.8 | 9.2 / 19.1 / 30.7 | -92 / -87 / -84 % | -43 / -25 / -25 % |
+| Power-Xtra PX105080 pouch 5.2 Ah (41 mΩ read off its Fig. 3, 69.5 g from its density and size), 25 °C | Ozdemir et al., MHMT'24, doi 10.11159/enfht24.346 | 1.3 / 2.6 / 5.2 | 2.55 / 5.45 / 14.0 | -90 / -83 / -76 % | -57 / -31 / -19 % |
+| 4S module of EiG ePLB-C020 20 Ah pouches, 7 mm gaps, 25 °C (3 mΩ from W2807277986's EIS, 364 g from the paper's density and size), mean of 8 thermocouples | Vehicles 1, 8 (2019), doi 10.3390/vehicles1010008 | 20 / 40 / 60 / 80 | 3.1 / 10.8 / 17.0 / 21.9 | +125 / +46 / +38 / +37 % | -12 / -23 / -14 / -5 % |
+
+All 19 points: before mean -55 %, rms 84 %, worst -95 / +125 %; after mean -31 %, rms 36 %, worst -65 / +6 %. The
+tests hold 12 points (2C and over, and the pouch at 1C) within 0.5 to 1.1 of the measured rise.
+
+Buidin & Mariasiu give fits, ΔT = a t³ - b t² + c t, not the end values; the minus on b is lost in the HTML and
+restored here because only with it do the fits match what the paper says of them (the NCA cell past 70 °C at 3C, the
+LCO 1C rise about 3 °C under the NMC's). Each is evaluated at the nominal end, 3600 / C s. Their measurement scatter:
+three cells a chemistry, a fourth run when one differed by over 5 %; thermocouples ±0.5 °C, up to 3 °C apart on one
+cell. Powar & Patil: 1.5 to 3.7 °C across the surface.
+
+### Where it is off and why
+
+- **The heat path was the cause of the optimistic temperature** (shown above: a lone cell lost ten times too much,
+  a big module too little). Fixed.
+- **Still low at 1C (43 to 65 %).** Reversible heat, I T dU/dT, is left out; for NMC/graphite the measured coefficient
+  is within ±0.3 mV/K across the charge (0.2 mV/K at half), which at 25 °C is up to 0.09 W an ampere: the size of I²R
+  at 1C, a fifth of it or less at 3C and over. It matters where the cell stays cool, not for the 60 °C check, so it
+  is not added.
+- **Low on the Panasonic NCA (-48 % at 3C).** Its resistance is Scotty's estimate (25 mΩ); a high-energy NCA cell is
+  likely higher. With measured resistances the round cells would read closer; none were published with these tests.
+- **Sag too high past 10 A, up to +244 mV.** With the cell now as hot as it gets, the Arrhenius law (x4 at -20 °C,
+  carried above 25 °C) takes the resistance to 0.46 of its cold value at 58 °C where the P45B's curves imply about 0.7.
+  The likely cause is a share of the resistance that does not fall with temperature (current collectors, contacts;
+  Ludwig et al., Batteries 8, 60, 2022, fit R = R0 + R1 exp(Ea / kT)). Splitting the law that way with Ludwig's
+  electrolyte activation energy (0.1 eV) on the 62 % instant share only brought +150 mV to +103 mV and needs a
+  measured R(T) for the cell, so `flight_sim`'s law is unchanged: it drives every flight simulation too.
+- **The strip.** The one published measurement found, Putra et al., *Mekanika* 24(1) 73-79 (2025), 0.1 x 5 mm nickel
+  links on an 18650 holder at 25 °C with 10 to 50 A, read 13.5, 18, 33.5, 38.5 and 53.5 K over the room after 60 s by
+  thermal camera. It cannot check a model: the rise grows about linearly with current where Joule heat grows with its
+  square, the camera's emissivity on bright nickel is not given (it reads low unless set), and the link's span is not
+  stated. Against it the old long-strip balance gave 299 to 9,080 K and the new link (20 mm span assumed) 28 to 809 K.
+  The change rests on physics and Special Metals' Nickel 200 data, not on a measurement.
+
+## run_model's heat sink: materials and ducted air
+
+13 Dec 2026. The two material rows are now from makers' sheets (`scotty/materials.json`, each source named):
+
+| Row | Field | Was | Now | Source |
+|---|---|---|---|---|
+| AlSi10Mg (printed, as built) | yield / UTS | 240 / 460 MPa | 233 / 461 MPa | EOS process data sheet, EOS M 290 30 µm (eos.info), weaker build direction |
+| | conductivity | 103 W/m K | 100 W/m K | same, EN ISO 22007-2, vertical |
+| | fatigue | 97 MPa at 5e7 | 110 MPa at 2e7, turned, R = -1 | same, ASTM E466-15 |
+| | modulus | 70 GPa | 70 GPa (est: the sheet leaves it blank) | |
+| C110 copper (H02) | E, density | 115 GPa, 8,890 | 117 GPa, 8,900 kg/m³ | Aurubis C11000 (Cu-ETP) technical data sheet |
+| | conductivity, expansion | 388, 17.0 | 391 W/m K, 17.6 µm/m K | same |
+| | yield / UTS | 250 / 290 MPa | 255 / 286 MPa (the middle of 255-317) | same |
+
+The Copper Development Association's page refused an automated reader; its fatigue figure (90 MPa at 1e8) is still
+unverified.
+
+**Ducted air and pressure drop are still not validated.** No measured plate-fin sink with its geometry and its own
+thermal resistance and pressure drop in a duct could be read: the papers found were paywalled, behind a bot check
+(not worked around), or plotted only finned variants (Heliyon 2024, PMC11226816, reports its plain copper sink
+agreeing with Teertstra's correlation at 12.7 % mean deviation and Copeland's pressure drop at 15.3 %, without the
+numbers). The one still-air case (1.3 %) stands.
+
 ## Not yet validated
 
 | Tool or case | Why | Next step |
@@ -762,6 +1087,9 @@ corners, five through holes and a blind Ø6 hole with a 140° drill point).
 | ducted_rotor against measurement | No public duct geometry with measured hover data found | A bench test of Highland's whoop duct |
 | turbojet_cycle against an engine | No public small-turbojet dataset with its maps | A hobby engine on a thrust stand |
 | heat_check, battery_cells against measurement | No measured case was run | A thermocouple on a hovering ESC; a discharge log at high C and in the cold |
+| run_model's motor: winding temperature, and so the size it picks | Makers publish only a surface temperature at full throttle; no measured winding with a known geometry was found ([above](#the-winding-temperature-is-not-validated)) | A thermocouple in the winding of a motor on a thrust stand, logged with log_test |
+| run_model's heat sink in ducted air, and its pressure drop | No measured plate-fin sink with its full geometry and numbers could be read (13 Dec 2026) | Teertstra 1999 or Jonsson & Moshfegh 2001's data from a library copy; or a bought extrusion in a duct with a fan and a manometer |
+| run_model's pack: the nickel strip; resistance against temperature | No credible measured strip; no measured R(T) for the P45B | A thermocouple on a welded link at 10-40 A; the P45B's DC resistance at 25, 45 and 60 °C |
 | run_model's propeller (list_models lists it, sweep_model runs it over a grid of specs; [models.md](models.md)) | Its thrust and power are rotor_hover's on the stations it built, within 3 % of the spec by its own check, so rotor_hover's error above is the propeller's; its volume and mass are build_cad's. Its blade stress is a hand formula not yet set against a finite-element run or a broken blade, and no propeller from it has been printed and spun | stress_and_modes on the built STEP at the hover loads; a printed propeller on a thrust stand, logged with log_test |
 | check_design, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
 
@@ -789,11 +1117,11 @@ what it does by its cases in evals/. A status tool's accuracy is its tool's.
 | highland_price | The price highlandmetal.ca's quote page would show for machined parts, worked out here | A price, not a physical prediction; its design checks are check_machining's |
 | highland_send_quote | Sends priced parts to Highland for a machinist's firm price, after the user says yes | Moves files; nothing calculated |
 | add_shop_quote | Puts another shop's quote for a part on the parts list | Records the user's numbers |
-| find_shops | Machine shops near a place, from Google Maps | A search |
+| find_shops | The web search for machine shops near a place, run by the agent's own web search | Nothing calculated |
 | highland_sign_in, highland_sign_out, highland_account | Signing in and out of highlandmetal.ca; the account's simulation credit and settings | Account tools |
 | search_papers, find_open_pdf, read_paper | Finding papers (OpenAlex, Semantic Scholar), their free legal copies (Unpaywall) and their text | Search and reading: a paper's numbers are its authors' |
 | search_knowledge, contribute_knowledge, my_contributions | Highland's learning store: searching what Highland and users have read and shared; sharing the user's own data with their yes; listing and withdrawing it ([docs/learning.md](learning.md)) | Search and bookkeeping: each result keeps its source, and a user's entry is their data, reviewed by Highland, not a standard |
-| request_feature | Sends Highland a feature request in the user's words, after their yes | Moves words; nothing calculated |
+| send_feedback | Sends Highland a bug report, question, idea or praise in the user's words, after their yes | Moves words; nothing calculated |
 
 ## Running it all
 
