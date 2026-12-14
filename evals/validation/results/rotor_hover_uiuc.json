@@ -1,0 +1,1500 @@
+{
+ "case": "rotor_hover_uiuc",
+ "rows": [
+  {
+   "quantity": "da4002_5x1.58 at 1530 rpm: CT",
+   "published": 0.059478,
+   "scotty": 0.0587,
+   "error_pct": -1.31,
+   "re_75": 5755
+  },
+  {
+   "quantity": "da4002_5x1.58 at 1530 rpm: CP",
+   "published": 0.041892,
+   "scotty": 0.0495,
+   "error_pct": 18.16
+  },
+  {
+   "quantity": "da4002_5x1.58 at 6063 rpm: CT",
+   "published": 0.075605,
+   "scotty": 0.0794,
+   "error_pct": 5.02,
+   "re_75": 23052
+  },
+  {
+   "quantity": "da4002_5x1.58 at 6063 rpm: CP",
+   "published": 0.035583,
+   "scotty": 0.0444,
+   "error_pct": 24.78
+  },
+  {
+   "quantity": "da4002_5x1.58 at 10397 rpm: CT",
+   "published": 0.085918,
+   "scotty": 0.0886,
+   "error_pct": 3.12,
+   "re_75": 39694
+  },
+  {
+   "quantity": "da4002_5x1.58 at 10397 rpm: CP",
+   "published": 0.038311,
+   "scotty": 0.0401,
+   "error_pct": 4.67
+  },
+  {
+   "quantity": "da4002_5x2.65 at 1533 rpm: CT",
+   "published": 0.088212,
+   "scotty": 0.0735,
+   "error_pct": -16.68,
+   "re_75": 5757
+  },
+  {
+   "quantity": "da4002_5x2.65 at 1533 rpm: CP",
+   "published": 0.0642,
+   "scotty": 0.0638,
+   "error_pct": -0.62
+  },
+  {
+   "quantity": "da4002_5x2.65 at 5033 rpm: CT",
+   "published": 0.098625,
+   "scotty": 0.092,
+   "error_pct": -6.72,
+   "re_75": 19084
+  },
+  {
+   "quantity": "da4002_5x2.65 at 5033 rpm: CP",
+   "published": 0.059781,
+   "scotty": 0.059,
+   "error_pct": -1.31
+  },
+  {
+   "quantity": "da4002_5x2.65 at 7960 rpm: CT",
+   "published": 0.103558,
+   "scotty": 0.1043,
+   "error_pct": 0.72,
+   "re_75": 30356
+  },
+  {
+   "quantity": "da4002_5x2.65 at 7960 rpm: CP",
+   "published": 0.058529,
+   "scotty": 0.0546,
+   "error_pct": -6.71
+  },
+  {
+   "quantity": "da4002_5x3.75 at 1410 rpm: CT",
+   "published": 0.117996,
+   "scotty": 0.0923,
+   "error_pct": -21.78,
+   "re_75": 5202
+  },
+  {
+   "quantity": "da4002_5x3.75 at 1410 rpm: CP",
+   "published": 0.097429,
+   "scotty": 0.0942,
+   "error_pct": -3.31
+  },
+  {
+   "quantity": "da4002_5x3.75 at 4513 rpm: CT",
+   "published": 0.125092,
+   "scotty": 0.1093,
+   "error_pct": -12.62,
+   "re_75": 16780
+  },
+  {
+   "quantity": "da4002_5x3.75 at 4513 rpm: CP",
+   "published": 0.089659,
+   "scotty": 0.091,
+   "error_pct": 1.5
+  },
+  {
+   "quantity": "da4002_5x3.75 at 7440 rpm: CT",
+   "published": 0.12902,
+   "scotty": 0.1302,
+   "error_pct": 0.91,
+   "re_75": 28000
+  },
+  {
+   "quantity": "da4002_5x3.75 at 7440 rpm: CP",
+   "published": 0.092551,
+   "scotty": 0.084,
+   "error_pct": -9.24
+  },
+  {
+   "quantity": "da4002_5x4.92 at 1527 rpm: CT",
+   "published": 0.141285,
+   "scotty": 0.1078,
+   "error_pct": -23.7,
+   "re_75": 5573
+  },
+  {
+   "quantity": "da4002_5x4.92 at 1527 rpm: CP",
+   "published": 0.148395,
+   "scotty": 0.1301,
+   "error_pct": -12.33
+  },
+  {
+   "quantity": "da4002_5x4.92 at 4457 rpm: CT",
+   "published": 0.144875,
+   "scotty": 0.1234,
+   "error_pct": -14.82,
+   "re_75": 16383
+  },
+  {
+   "quantity": "da4002_5x4.92 at 4457 rpm: CP",
+   "published": 0.145747,
+   "scotty": 0.1293,
+   "error_pct": -11.28
+  },
+  {
+   "quantity": "da4002_5x4.92 at 6867 rpm: CT",
+   "published": 0.148527,
+   "scotty": 0.136,
+   "error_pct": -8.43,
+   "re_75": 25314
+  },
+  {
+   "quantity": "da4002_5x4.92 at 6867 rpm: CP",
+   "published": 0.147532,
+   "scotty": 0.1264,
+   "error_pct": -14.32
+  },
+  {
+   "quantity": "da4002_9x2.85 at 1490 rpm: CT",
+   "published": 0.075445,
+   "scotty": 0.0704,
+   "error_pct": -6.69,
+   "re_75": 18314
+  },
+  {
+   "quantity": "da4002_9x2.85 at 1490 rpm: CP",
+   "published": 0.037219,
+   "scotty": 0.0442,
+   "error_pct": 18.76
+  },
+  {
+   "quantity": "da4002_9x2.85 at 3947 rpm: CT",
+   "published": 0.080444,
+   "scotty": 0.0863,
+   "error_pct": 7.28,
+   "re_75": 48884
+  },
+  {
+   "quantity": "da4002_9x2.85 at 3947 rpm: CP",
+   "published": 0.032624,
+   "scotty": 0.0365,
+   "error_pct": 11.88
+  },
+  {
+   "quantity": "da4002_9x2.85 at 6437 rpm: CT",
+   "published": 0.087413,
+   "scotty": 0.0884,
+   "error_pct": 1.13,
+   "re_75": 79856
+  },
+  {
+   "quantity": "da4002_9x2.85 at 6437 rpm: CP",
+   "published": 0.034084,
+   "scotty": 0.0338,
+   "error_pct": -0.83
+  },
+  {
+   "quantity": "da4002_9x4.76 at 1583 rpm: CT",
+   "published": 0.102911,
+   "scotty": 0.1021,
+   "error_pct": -0.79,
+   "re_75": 19345
+  },
+  {
+   "quantity": "da4002_9x4.76 at 1583 rpm: CP",
+   "published": 0.055749,
+   "scotty": 0.0693,
+   "error_pct": 24.31
+  },
+  {
+   "quantity": "da4002_9x4.76 at 3683 rpm: CT",
+   "published": 0.108939,
+   "scotty": 0.1228,
+   "error_pct": 12.72,
+   "re_75": 45444
+  },
+  {
+   "quantity": "da4002_9x4.76 at 3683 rpm: CP",
+   "published": 0.05172,
+   "scotty": 0.0602,
+   "error_pct": 16.4
+  },
+  {
+   "quantity": "da4002_9x4.76 at 5923 rpm: CT",
+   "published": 0.116237,
+   "scotty": 0.1264,
+   "error_pct": 8.74,
+   "re_75": 73209
+  },
+  {
+   "quantity": "da4002_9x4.76 at 5923 rpm: CP",
+   "published": 0.052092,
+   "scotty": 0.0571,
+   "error_pct": 9.61
+  },
+  {
+   "quantity": "da4002_9x6.75 at 1547 rpm: CT",
+   "published": 0.125931,
+   "scotty": 0.1113,
+   "error_pct": -11.62,
+   "re_75": 18481
+  },
+  {
+   "quantity": "da4002_9x6.75 at 1547 rpm: CP",
+   "published": 0.088432,
+   "scotty": 0.0866,
+   "error_pct": -2.07
+  },
+  {
+   "quantity": "da4002_9x6.75 at 3743 rpm: CT",
+   "published": 0.134311,
+   "scotty": 0.1362,
+   "error_pct": 1.41,
+   "re_75": 45441
+  },
+  {
+   "quantity": "da4002_9x6.75 at 3743 rpm: CP",
+   "published": 0.083174,
+   "scotty": 0.0758,
+   "error_pct": -8.87
+  },
+  {
+   "quantity": "da4002_9x6.75 at 5943 rpm: CT",
+   "published": 0.14045,
+   "scotty": 0.1416,
+   "error_pct": 0.82,
+   "re_75": 72304
+  },
+  {
+   "quantity": "da4002_9x6.75 at 5943 rpm: CP",
+   "published": 0.080081,
+   "scotty": 0.0724,
+   "error_pct": -9.59
+  },
+  {
+   "quantity": "da4002_9x8.95 at 1443 rpm: CT",
+   "published": 0.14769,
+   "scotty": 0.1205,
+   "error_pct": -18.41,
+   "re_75": 17079
+  },
+  {
+   "quantity": "da4002_9x8.95 at 1443 rpm: CP",
+   "published": 0.135736,
+   "scotty": 0.1201,
+   "error_pct": -11.52
+  },
+  {
+   "quantity": "da4002_9x8.95 at 3443 rpm: CT",
+   "published": 0.147582,
+   "scotty": 0.1429,
+   "error_pct": -3.17,
+   "re_75": 41112
+  },
+  {
+   "quantity": "da4002_9x8.95 at 3443 rpm: CP",
+   "published": 0.124246,
+   "scotty": 0.1106,
+   "error_pct": -10.98
+  },
+  {
+   "quantity": "da4002_9x8.95 at 5180 rpm: CT",
+   "published": 0.151425,
+   "scotty": 0.149,
+   "error_pct": -1.6,
+   "re_75": 62359
+  },
+  {
+   "quantity": "da4002_9x8.95 at 5180 rpm: CP",
+   "published": 0.120956,
+   "scotty": 0.1058,
+   "error_pct": -12.53
+  },
+  {
+   "quantity": "da4022_5x3.75_3b at 1573 rpm: CT",
+   "published": 0.199909,
+   "scotty": 0.1567,
+   "error_pct": -21.61,
+   "re_75": 7341
+  },
+  {
+   "quantity": "da4022_5x3.75_3b at 1573 rpm: CP",
+   "published": 0.155332,
+   "scotty": 0.1709,
+   "error_pct": 10.02
+  },
+  {
+   "quantity": "da4022_5x3.75_3b at 4253 rpm: CT",
+   "published": 0.19626,
+   "scotty": 0.2013,
+   "error_pct": 2.57,
+   "re_75": 20198
+  },
+  {
+   "quantity": "da4022_5x3.75_3b at 4253 rpm: CP",
+   "published": 0.126894,
+   "scotty": 0.1649,
+   "error_pct": 29.95
+  },
+  {
+   "quantity": "da4022_5x3.75_3b at 6947 rpm: CT",
+   "published": 0.212221,
+   "scotty": 0.2292,
+   "error_pct": 8.0,
+   "re_75": 33357
+  },
+  {
+   "quantity": "da4022_5x3.75_3b at 6947 rpm: CP",
+   "published": 0.133203,
+   "scotty": 0.1563,
+   "error_pct": 17.34
+  },
+  {
+   "quantity": "da4022_5x3.75_4b at 1473 rpm: CT",
+   "published": 0.23449,
+   "scotty": 0.192,
+   "error_pct": -18.12,
+   "re_75": 6834
+  },
+  {
+   "quantity": "da4022_5x3.75_4b at 1473 rpm: CP",
+   "published": 0.191201,
+   "scotty": 0.2139,
+   "error_pct": 11.87
+  },
+  {
+   "quantity": "da4022_5x3.75_4b at 3697 rpm: CT",
+   "published": 0.243464,
+   "scotty": 0.2339,
+   "error_pct": -3.93,
+   "re_75": 17409
+  },
+  {
+   "quantity": "da4022_5x3.75_4b at 3697 rpm: CP",
+   "published": 0.167871,
+   "scotty": 0.2095,
+   "error_pct": 24.8
+  },
+  {
+   "quantity": "da4022_5x3.75_4b at 5952 rpm: CT",
+   "published": 0.246599,
+   "scotty": 0.2693,
+   "error_pct": 9.21,
+   "re_75": 28370
+  },
+  {
+   "quantity": "da4022_5x3.75_4b at 5952 rpm: CP",
+   "published": 0.164362,
+   "scotty": 0.2018,
+   "error_pct": 22.78
+  },
+  {
+   "quantity": "da4022_5x3.75 at 2077 rpm: CT",
+   "published": 0.148436,
+   "scotty": 0.1178,
+   "error_pct": -20.64,
+   "re_75": 9769
+  },
+  {
+   "quantity": "da4022_5x3.75 at 2077 rpm: CP",
+   "published": 0.103637,
+   "scotty": 0.1218,
+   "error_pct": 17.53
+  },
+  {
+   "quantity": "da4022_5x3.75 at 4923 rpm: CT",
+   "published": 0.148096,
+   "scotty": 0.1563,
+   "error_pct": 5.54,
+   "re_75": 23586
+  },
+  {
+   "quantity": "da4022_5x3.75 at 4923 rpm: CP",
+   "published": 0.096453,
+   "scotty": 0.1147,
+   "error_pct": 18.92
+  },
+  {
+   "quantity": "da4022_5x3.75 at 7323 rpm: CT",
+   "published": 0.156857,
+   "scotty": 0.1704,
+   "error_pct": 8.63,
+   "re_75": 35368
+  },
+  {
+   "quantity": "da4022_5x3.75 at 7323 rpm: CP",
+   "published": 0.094087,
+   "scotty": 0.1086,
+   "error_pct": 15.43
+  },
+  {
+   "quantity": "da4022_9x6.75_3b at 1318 rpm: CT",
+   "published": 0.200438,
+   "scotty": 0.1885,
+   "error_pct": -5.96,
+   "re_75": 20187
+  },
+  {
+   "quantity": "da4022_9x6.75_3b at 1318 rpm: CP",
+   "published": 0.127043,
+   "scotty": 0.1489,
+   "error_pct": 17.2
+  },
+  {
+   "quantity": "da4022_9x6.75_3b at 3440 rpm: CT",
+   "published": 0.200898,
+   "scotty": 0.2236,
+   "error_pct": 11.3,
+   "re_75": 53420
+  },
+  {
+   "quantity": "da4022_9x6.75_3b at 3440 rpm: CP",
+   "published": 0.113009,
+   "scotty": 0.1335,
+   "error_pct": 18.13
+  },
+  {
+   "quantity": "da4022_9x6.75_3b at 5460 rpm: CT",
+   "published": 0.207195,
+   "scotty": 0.229,
+   "error_pct": 10.52,
+   "re_75": 84934
+  },
+  {
+   "quantity": "da4022_9x6.75_3b at 5460 rpm: CP",
+   "published": 0.114548,
+   "scotty": 0.1294,
+   "error_pct": 12.97
+  },
+  {
+   "quantity": "da4022_9x6.75_4b at 1505 rpm: CT",
+   "published": 0.243484,
+   "scotty": 0.2374,
+   "error_pct": -2.5,
+   "re_75": 23025
+  },
+  {
+   "quantity": "da4022_9x6.75_4b at 1505 rpm: CP",
+   "published": 0.161061,
+   "scotty": 0.1851,
+   "error_pct": 14.93
+  },
+  {
+   "quantity": "da4022_9x6.75_4b at 3203 rpm: CT",
+   "published": 0.241329,
+   "scotty": 0.2678,
+   "error_pct": 10.97,
+   "re_75": 49496
+  },
+  {
+   "quantity": "da4022_9x6.75_4b at 3203 rpm: CP",
+   "published": 0.14732,
+   "scotty": 0.1714,
+   "error_pct": 16.35
+  },
+  {
+   "quantity": "da4022_9x6.75_4b at 4938 rpm: CT",
+   "published": 0.247589,
+   "scotty": 0.2736,
+   "error_pct": 10.51,
+   "re_75": 76466
+  },
+  {
+   "quantity": "da4022_9x6.75_4b at 4938 rpm: CP",
+   "published": 0.148435,
+   "scotty": 0.1661,
+   "error_pct": 11.9
+  },
+  {
+   "quantity": "da4022_9x6.75 at 1327 rpm: CT",
+   "published": 0.146329,
+   "scotty": 0.1406,
+   "error_pct": -3.92,
+   "re_75": 20424
+  },
+  {
+   "quantity": "da4022_9x6.75 at 1327 rpm: CP",
+   "published": 0.087607,
+   "scotty": 0.1058,
+   "error_pct": 20.77
+  },
+  {
+   "quantity": "da4022_9x6.75 at 3710 rpm: CT",
+   "published": 0.147485,
+   "scotty": 0.1671,
+   "error_pct": 13.3,
+   "re_75": 57942
+  },
+  {
+   "quantity": "da4022_9x6.75 at 3710 rpm: CP",
+   "published": 0.076383,
+   "scotty": 0.0921,
+   "error_pct": 20.58
+  },
+  {
+   "quantity": "da4022_9x6.75 at 5940 rpm: CT",
+   "published": 0.156683,
+   "scotty": 0.1719,
+   "error_pct": 9.71,
+   "re_75": 92888
+  },
+  {
+   "quantity": "da4022_9x6.75 at 5940 rpm: CP",
+   "published": 0.079983,
+   "scotty": 0.0893,
+   "error_pct": 11.65
+  },
+  {
+   "quantity": "da4052_5x3.75_3b at 1478 rpm: CT",
+   "published": 0.139069,
+   "scotty": 0.1324,
+   "error_pct": -4.8,
+   "re_75": 5475
+  },
+  {
+   "quantity": "da4052_5x3.75_3b at 1478 rpm: CP",
+   "published": 0.116804,
+   "scotty": 0.1432,
+   "error_pct": 22.6
+  },
+  {
+   "quantity": "da4052_5x3.75_3b at 4998 rpm: CT",
+   "published": 0.149366,
+   "scotty": 0.1655,
+   "error_pct": 10.8,
+   "re_75": 18753
+  },
+  {
+   "quantity": "da4052_5x3.75_3b at 4998 rpm: CP",
+   "published": 0.099282,
+   "scotty": 0.143,
+   "error_pct": 44.03
+  },
+  {
+   "quantity": "da4052_5x3.75_3b at 7947 rpm: CT",
+   "published": 0.149294,
+   "scotty": 0.19,
+   "error_pct": 27.27,
+   "re_75": 30224
+  },
+  {
+   "quantity": "da4052_5x3.75_3b at 7947 rpm: CP",
+   "published": 0.094482,
+   "scotty": 0.1325,
+   "error_pct": 40.24
+  },
+  {
+   "quantity": "da4052_5x3.75_4b at 1490 rpm: CT",
+   "published": 0.162065,
+   "scotty": 0.1637,
+   "error_pct": 1.01,
+   "re_75": 5487
+  },
+  {
+   "quantity": "da4052_5x3.75_4b at 1490 rpm: CP",
+   "published": 0.128034,
+   "scotty": 0.1801,
+   "error_pct": 40.67
+  },
+  {
+   "quantity": "da4052_5x3.75_4b at 4473 rpm: CT",
+   "published": 0.172653,
+   "scotty": 0.1986,
+   "error_pct": 15.03,
+   "re_75": 16676
+  },
+  {
+   "quantity": "da4052_5x3.75_4b at 4473 rpm: CP",
+   "published": 0.120277,
+   "scotty": 0.1815,
+   "error_pct": 50.9
+  },
+  {
+   "quantity": "da4052_5x3.75_4b at 6935 rpm: CT",
+   "published": 0.174561,
+   "scotty": 0.2271,
+   "error_pct": 30.1,
+   "re_75": 26186
+  },
+  {
+   "quantity": "da4052_5x3.75_4b at 6935 rpm: CP",
+   "published": 0.114033,
+   "scotty": 0.1729,
+   "error_pct": 51.62
+  },
+  {
+   "quantity": "da4052_5x3.75 at 1543 rpm: CT",
+   "published": 0.12063,
+   "scotty": 0.097,
+   "error_pct": -19.59,
+   "re_75": 5764
+  },
+  {
+   "quantity": "da4052_5x3.75 at 1543 rpm: CP",
+   "published": 0.085647,
+   "scotty": 0.1022,
+   "error_pct": 19.33
+  },
+  {
+   "quantity": "da4052_5x3.75 at 5000 rpm: CT",
+   "published": 0.118171,
+   "scotty": 0.1194,
+   "error_pct": 1.04,
+   "re_75": 18856
+  },
+  {
+   "quantity": "da4052_5x3.75 at 5000 rpm: CP",
+   "published": 0.078325,
+   "scotty": 0.1018,
+   "error_pct": 29.97
+  },
+  {
+   "quantity": "da4052_5x3.75 at 7937 rpm: CT",
+   "published": 0.1175,
+   "scotty": 0.1312,
+   "error_pct": 11.66,
+   "re_75": 30271
+  },
+  {
+   "quantity": "da4052_5x3.75 at 7937 rpm: CP",
+   "published": 0.073174,
+   "scotty": 0.0924,
+   "error_pct": 26.27
+  },
+  {
+   "quantity": "da4052_9x6.75_3b at 1509 rpm: CT",
+   "published": 0.147827,
+   "scotty": 0.1666,
+   "error_pct": 12.7,
+   "re_75": 18509
+  },
+  {
+   "quantity": "da4052_9x6.75_3b at 1509 rpm: CP",
+   "published": 0.095074,
+   "scotty": 0.1461,
+   "error_pct": 53.67
+  },
+  {
+   "quantity": "da4052_9x6.75_3b at 3720 rpm: CT",
+   "published": 0.148889,
+   "scotty": 0.2064,
+   "error_pct": 38.63,
+   "re_75": 46470
+  },
+  {
+   "quantity": "da4052_9x6.75_3b at 3720 rpm: CP",
+   "published": 0.086006,
+   "scotty": 0.1271,
+   "error_pct": 47.78
+  },
+  {
+   "quantity": "da4052_9x6.75_3b at 5700 rpm: CT",
+   "published": 0.145621,
+   "scotty": 0.2169,
+   "error_pct": 48.95,
+   "re_75": 71361
+  },
+  {
+   "quantity": "da4052_9x6.75_3b at 5700 rpm: CP",
+   "published": 0.081547,
+   "scotty": 0.1242,
+   "error_pct": 52.3
+  },
+  {
+   "quantity": "da4052_9x6.75 at 1460 rpm: CT",
+   "published": 0.107294,
+   "scotty": 0.12,
+   "error_pct": 11.84,
+   "re_75": 17986
+  },
+  {
+   "quantity": "da4052_9x6.75 at 1460 rpm: CP",
+   "published": 0.066613,
+   "scotty": 0.1048,
+   "error_pct": 57.33
+  },
+  {
+   "quantity": "da4052_9x6.75 at 3770 rpm: CT",
+   "published": 0.114617,
+   "scotty": 0.1436,
+   "error_pct": 25.29,
+   "re_75": 47298
+  },
+  {
+   "quantity": "da4052_9x6.75 at 3770 rpm: CP",
+   "published": 0.063254,
+   "scotty": 0.0867,
+   "error_pct": 37.07
+  },
+  {
+   "quantity": "da4052_9x6.75 at 5947 rpm: CT",
+   "published": 0.115379,
+   "scotty": 0.1537,
+   "error_pct": 33.21,
+   "re_75": 74788
+  },
+  {
+   "quantity": "da4052_9x6.75 at 5947 rpm: CP",
+   "published": 0.060859,
+   "scotty": 0.0837,
+   "error_pct": 37.53
+  },
+  {
+   "quantity": "apce_9x4.5 at 2499 rpm: CT",
+   "published": 0.0893,
+   "scotty": 0.0868,
+   "error_pct": -2.8,
+   "re_75": 25566
+  },
+  {
+   "quantity": "apce_9x4.5 at 2499 rpm: CP",
+   "published": 0.0393,
+   "scotty": 0.0458,
+   "error_pct": 16.54
+  },
+  {
+   "quantity": "apce_9x4.5 at 4830 rpm: CT",
+   "published": 0.0978,
+   "scotty": 0.1014,
+   "error_pct": 3.68,
+   "re_75": 49640
+  },
+  {
+   "quantity": "apce_9x4.5 at 4830 rpm: CP",
+   "published": 0.0384,
+   "scotty": 0.042,
+   "error_pct": 9.38
+  },
+  {
+   "quantity": "apce_9x4.5 at 6922 rpm: CT",
+   "published": 0.1012,
+   "scotty": 0.1058,
+   "error_pct": 4.55,
+   "re_75": 71219
+  },
+  {
+   "quantity": "apce_9x4.5 at 6922 rpm: CP",
+   "published": 0.0392,
+   "scotty": 0.0409,
+   "error_pct": 4.34
+  },
+  {
+   "quantity": "apce_11x10 at 1989 rpm: CT",
+   "published": 0.1023,
+   "scotty": 0.0989,
+   "error_pct": -3.32,
+   "re_75": 24917
+  },
+  {
+   "quantity": "apce_11x10 at 1989 rpm: CP",
+   "published": 0.0743,
+   "scotty": 0.0791,
+   "error_pct": 6.46
+  },
+  {
+   "quantity": "apce_11x10 at 3963 rpm: CT",
+   "published": 0.1052,
+   "scotty": 0.1169,
+   "error_pct": 11.12,
+   "re_75": 50255
+  },
+  {
+   "quantity": "apce_11x10 at 3963 rpm: CP",
+   "published": 0.08,
+   "scotty": 0.0695,
+   "error_pct": -13.12
+  },
+  {
+   "quantity": "apce_11x10 at 5711 rpm: CT",
+   "published": 0.1075,
+   "scotty": 0.1246,
+   "error_pct": 15.91,
+   "re_75": 72636
+  },
+  {
+   "quantity": "apce_11x10 at 5711 rpm: CP",
+   "published": 0.0818,
+   "scotty": 0.0668,
+   "error_pct": -18.34
+  },
+  {
+   "quantity": "apce_19x12 at 1261 rpm: CT",
+   "published": 0.0884,
+   "scotty": 0.0825,
+   "error_pct": -6.67,
+   "re_75": 39316
+  },
+  {
+   "quantity": "apce_19x12 at 1261 rpm: CP",
+   "published": 0.0403,
+   "scotty": 0.0352,
+   "error_pct": -12.66
+  },
+  {
+   "quantity": "apce_19x12 at 2191 rpm: CT",
+   "published": 0.0936,
+   "scotty": 0.089,
+   "error_pct": -4.91,
+   "re_75": 68439
+  },
+  {
+   "quantity": "apce_19x12 at 2191 rpm: CP",
+   "published": 0.0397,
+   "scotty": 0.0329,
+   "error_pct": -17.13
+  },
+  {
+   "quantity": "apce_19x12 at 3007 rpm: CT",
+   "published": 0.0972,
+   "scotty": 0.0907,
+   "error_pct": -6.69,
+   "re_75": 93974
+  },
+  {
+   "quantity": "apce_19x12 at 3007 rpm: CP",
+   "published": 0.0399,
+   "scotty": 0.0323,
+   "error_pct": -19.05
+  },
+  {
+   "quantity": "apcsf_10x4.7 at 2377 rpm: CT",
+   "published": 0.1059,
+   "scotty": 0.085,
+   "error_pct": -19.74,
+   "re_75": 39465
+  },
+  {
+   "quantity": "apcsf_10x4.7 at 2377 rpm: CP",
+   "published": 0.0431,
+   "scotty": 0.0403,
+   "error_pct": -6.5
+  },
+  {
+   "quantity": "apcsf_10x4.7 at 4590 rpm: CT",
+   "published": 0.12,
+   "scotty": 0.096,
+   "error_pct": -20.0,
+   "re_75": 76457
+  },
+  {
+   "quantity": "apcsf_10x4.7 at 4590 rpm: CP",
+   "published": 0.0484,
+   "scotty": 0.0375,
+   "error_pct": -22.52
+  },
+  {
+   "quantity": "apcsf_10x4.7 at 6528 rpm: CT",
+   "published": 0.1299,
+   "scotty": 0.0995,
+   "error_pct": -23.4,
+   "re_75": 108842
+  },
+  {
+   "quantity": "apcsf_10x4.7 at 6528 rpm: CP",
+   "published": 0.0531,
+   "scotty": 0.0366,
+   "error_pct": -31.07
+  },
+  {
+   "quantity": "apcsp_10x6 at 2023 rpm: CT",
+   "published": 0.0948,
+   "scotty": 0.0892,
+   "error_pct": -5.91,
+   "re_75": 26120
+  },
+  {
+   "quantity": "apcsp_10x6 at 2023 rpm: CP",
+   "published": 0.0541,
+   "scotty": 0.0531,
+   "error_pct": -1.85
+  },
+  {
+   "quantity": "apcsp_10x6 at 4404 rpm: CT",
+   "published": 0.109,
+   "scotty": 0.1087,
+   "error_pct": -0.28,
+   "re_75": 57187
+  },
+  {
+   "quantity": "apcsp_10x6 at 4404 rpm: CP",
+   "published": 0.0525,
+   "scotty": 0.0487,
+   "error_pct": -7.24
+  },
+  {
+   "quantity": "apcsp_10x6 at 6489 rpm: CT",
+   "published": 0.1161,
+   "scotty": 0.1134,
+   "error_pct": -2.33,
+   "re_75": 84323
+  },
+  {
+   "quantity": "apcsp_10x6 at 6489 rpm: CP",
+   "published": 0.0494,
+   "scotty": 0.0474,
+   "error_pct": -4.05
+  },
+  {
+   "quantity": "apcsp_14x13 at 1502 rpm: CT",
+   "published": 0.1068,
+   "scotty": 0.0997,
+   "error_pct": -6.65,
+   "re_75": 35114
+  },
+  {
+   "quantity": "apcsp_14x13 at 1502 rpm: CP",
+   "published": 0.0875,
+   "scotty": 0.0743,
+   "error_pct": -15.09
+  },
+  {
+   "quantity": "apcsp_14x13 at 2572 rpm: CT",
+   "published": 0.1129,
+   "scotty": 0.1148,
+   "error_pct": 1.68,
+   "re_75": 60746
+  },
+  {
+   "quantity": "apcsp_14x13 at 2572 rpm: CP",
+   "published": 0.086,
+   "scotty": 0.0675,
+   "error_pct": -21.51
+  },
+  {
+   "quantity": "apcsp_14x13 at 3501 rpm: CT",
+   "published": 0.1168,
+   "scotty": 0.1188,
+   "error_pct": 1.71,
+   "re_75": 82779
+  },
+  {
+   "quantity": "apcsp_14x13 at 3501 rpm: CP",
+   "published": 0.082,
+   "scotty": 0.066,
+   "error_pct": -19.51
+  },
+  {
+   "quantity": "apc29ff_9x5 at 2726 rpm: CT",
+   "published": 0.0894,
+   "scotty": 0.0833,
+   "error_pct": -6.82,
+   "re_75": 27095
+  },
+  {
+   "quantity": "apc29ff_9x5 at 2726 rpm: CP",
+   "published": 0.0472,
+   "scotty": 0.0464,
+   "error_pct": -1.69
+  },
+  {
+   "quantity": "apc29ff_9x5 at 4930 rpm: CT",
+   "published": 0.0963,
+   "scotty": 0.0977,
+   "error_pct": 1.45,
+   "re_75": 49205
+  },
+  {
+   "quantity": "apc29ff_9x5 at 4930 rpm: CP",
+   "published": 0.0447,
+   "scotty": 0.043,
+   "error_pct": -3.8
+  },
+  {
+   "quantity": "apc29ff_9x5 at 6918 rpm: CT",
+   "published": 0.1012,
+   "scotty": 0.1027,
+   "error_pct": 1.48,
+   "re_75": 69117
+  },
+  {
+   "quantity": "apc29ff_9x5 at 6918 rpm: CP",
+   "published": 0.042,
+   "scotty": 0.0417,
+   "error_pct": -0.71
+  },
+  {
+   "quantity": "grcp_10x6 at 1987 rpm: CT",
+   "published": 0.0828,
+   "scotty": 0.0801,
+   "error_pct": -3.26,
+   "re_75": 21676
+  },
+  {
+   "quantity": "grcp_10x6 at 1987 rpm: CP",
+   "published": 0.045,
+   "scotty": 0.0501,
+   "error_pct": 11.33
+  },
+  {
+   "quantity": "grcp_10x6 at 4475 rpm: CT",
+   "published": 0.1,
+   "scotty": 0.1014,
+   "error_pct": 1.4,
+   "re_75": 49177
+  },
+  {
+   "quantity": "grcp_10x6 at 4475 rpm: CP",
+   "published": 0.0417,
+   "scotty": 0.045,
+   "error_pct": 7.91
+  },
+  {
+   "quantity": "grcp_10x6 at 6592 rpm: CT",
+   "published": 0.1026,
+   "scotty": 0.1066,
+   "error_pct": 3.9,
+   "re_75": 72519
+  },
+  {
+   "quantity": "grcp_10x6 at 6592 rpm: CP",
+   "published": 0.0404,
+   "scotty": 0.0435,
+   "error_pct": 7.67
+  },
+  {
+   "quantity": "grcsp_9x5 at 2892 rpm: CT",
+   "published": 0.0856,
+   "scotty": 0.0954,
+   "error_pct": 11.45,
+   "re_75": 31786
+  },
+  {
+   "quantity": "grcsp_9x5 at 2892 rpm: CP",
+   "published": 0.0366,
+   "scotty": 0.0461,
+   "error_pct": 25.96
+  },
+  {
+   "quantity": "grcsp_9x5 at 5059 rpm: CT",
+   "published": 0.0888,
+   "scotty": 0.1057,
+   "error_pct": 19.03,
+   "re_75": 55771
+  },
+  {
+   "quantity": "grcsp_9x5 at 5059 rpm: CP",
+   "published": 0.0355,
+   "scotty": 0.0432,
+   "error_pct": 21.69
+  },
+  {
+   "quantity": "grcsp_9x5 at 6933 rpm: CT",
+   "published": 0.0915,
+   "scotty": 0.1092,
+   "error_pct": 19.34,
+   "re_75": 76484
+  },
+  {
+   "quantity": "grcsp_9x5 at 6933 rpm: CP",
+   "published": 0.0357,
+   "scotty": 0.0423,
+   "error_pct": 18.49
+  },
+  {
+   "quantity": "grsn_10x6 at 2322 rpm: CT",
+   "published": 0.1094,
+   "scotty": 0.1074,
+   "error_pct": -1.83,
+   "re_75": 33027
+  },
+  {
+   "quantity": "grsn_10x6 at 2322 rpm: CP",
+   "published": 0.0493,
+   "scotty": 0.0544,
+   "error_pct": 10.34
+  },
+  {
+   "quantity": "grsn_10x6 at 4598 rpm: CT",
+   "published": 0.114,
+   "scotty": 0.1205,
+   "error_pct": 5.7,
+   "re_75": 65605
+  },
+  {
+   "quantity": "grsn_10x6 at 4598 rpm: CP",
+   "published": 0.0475,
+   "scotty": 0.0509,
+   "error_pct": 7.16
+  },
+  {
+   "quantity": "grsn_10x6 at 6648 rpm: CT",
+   "published": 0.1155,
+   "scotty": 0.1242,
+   "error_pct": 7.53,
+   "re_75": 94925
+  },
+  {
+   "quantity": "grsn_10x6 at 6648 rpm: CP",
+   "published": 0.0472,
+   "scotty": 0.0501,
+   "error_pct": 6.14
+  },
+  {
+   "quantity": "gwsdd_10x6 at 2454 rpm: CT",
+   "published": 0.0932,
+   "scotty": 0.0871,
+   "error_pct": -6.55,
+   "re_75": 28749
+  },
+  {
+   "quantity": "gwsdd_10x6 at 2454 rpm: CP",
+   "published": 0.0379,
+   "scotty": 0.0433,
+   "error_pct": 14.25
+  },
+  {
+   "quantity": "gwsdd_10x6 at 4743 rpm: CT",
+   "published": 0.095,
+   "scotty": 0.1001,
+   "error_pct": 5.37,
+   "re_75": 55776
+  },
+  {
+   "quantity": "gwsdd_10x6 at 4743 rpm: CP",
+   "published": 0.0359,
+   "scotty": 0.0396,
+   "error_pct": 10.31
+  },
+  {
+   "quantity": "gwsdd_10x6 at 6690 rpm: CT",
+   "published": 0.0955,
+   "scotty": 0.1036,
+   "error_pct": 8.48,
+   "re_75": 78725
+  },
+  {
+   "quantity": "gwsdd_10x6 at 6690 rpm: CP",
+   "published": 0.0362,
+   "scotty": 0.0388,
+   "error_pct": 7.18
+  },
+  {
+   "quantity": "gwssf_10x4.7 at 2209 rpm: CT",
+   "published": 0.1197,
+   "scotty": 0.099,
+   "error_pct": -17.29,
+   "re_75": 38298
+  },
+  {
+   "quantity": "gwssf_10x4.7 at 2209 rpm: CP",
+   "published": 0.0521,
+   "scotty": 0.0481,
+   "error_pct": -7.68
+  },
+  {
+   "quantity": "gwssf_10x4.7 at 4395 rpm: CT",
+   "published": 0.1327,
+   "scotty": 0.1106,
+   "error_pct": -16.65,
+   "re_75": 76449
+  },
+  {
+   "quantity": "gwssf_10x4.7 at 4395 rpm: CP",
+   "published": 0.0556,
+   "scotty": 0.0449,
+   "error_pct": -19.24
+  },
+  {
+   "quantity": "gwssf_10x4.7 at 6298 rpm: CT",
+   "published": 0.1374,
+   "scotty": 0.1141,
+   "error_pct": -16.96,
+   "re_75": 109646
+  },
+  {
+   "quantity": "gwssf_10x4.7 at 6298 rpm: CP",
+   "published": 0.0577,
+   "scotty": 0.044,
+   "error_pct": -23.74
+  },
+  {
+   "quantity": "kyosho_10x6 at 2297 rpm: CT",
+   "published": 0.0967,
+   "scotty": 0.0945,
+   "error_pct": -2.28,
+   "re_75": 26049
+  },
+  {
+   "quantity": "kyosho_10x6 at 2297 rpm: CP",
+   "published": 0.0561,
+   "scotty": 0.0542,
+   "error_pct": -3.39
+  },
+  {
+   "quantity": "kyosho_10x6 at 4544 rpm: CT",
+   "published": 0.102,
+   "scotty": 0.1117,
+   "error_pct": 9.51,
+   "re_75": 51810
+  },
+  {
+   "quantity": "kyosho_10x6 at 4544 rpm: CP",
+   "published": 0.0513,
+   "scotty": 0.049,
+   "error_pct": -4.48
+  },
+  {
+   "quantity": "kyosho_10x6 at 6528 rpm: CT",
+   "published": 0.1035,
+   "scotty": 0.1166,
+   "error_pct": 12.66,
+   "re_75": 74499
+  },
+  {
+   "quantity": "kyosho_10x6 at 6528 rpm: CP",
+   "published": 0.0504,
+   "scotty": 0.0476,
+   "error_pct": -5.56
+  },
+  {
+   "quantity": "ma_11x6 at 2085 rpm: CT",
+   "published": 0.0826,
+   "scotty": 0.0844,
+   "error_pct": 2.18,
+   "re_75": 30230
+  },
+  {
+   "quantity": "ma_11x6 at 2085 rpm: CP",
+   "published": 0.0387,
+   "scotty": 0.0415,
+   "error_pct": 7.24
+  },
+  {
+   "quantity": "ma_11x6 at 4401 rpm: CT",
+   "published": 0.0946,
+   "scotty": 0.0977,
+   "error_pct": 3.28,
+   "re_75": 64040
+  },
+  {
+   "quantity": "ma_11x6 at 4401 rpm: CP",
+   "published": 0.0368,
+   "scotty": 0.038,
+   "error_pct": 3.26
+  },
+  {
+   "quantity": "ma_11x6 at 6418 rpm: CT",
+   "published": 0.095,
+   "scotty": 0.101,
+   "error_pct": 6.32,
+   "re_75": 93460
+  },
+  {
+   "quantity": "ma_11x6 at 6418 rpm: CP",
+   "published": 0.0361,
+   "scotty": 0.0372,
+   "error_pct": 3.05
+  },
+  {
+   "quantity": "mae_10x7 at 2182 rpm: CT",
+   "published": 0.1075,
+   "scotty": 0.1011,
+   "error_pct": -5.95,
+   "re_75": 26413
+  },
+  {
+   "quantity": "mae_10x7 at 2182 rpm: CP",
+   "published": 0.0649,
+   "scotty": 0.0578,
+   "error_pct": -10.94
+  },
+  {
+   "quantity": "mae_10x7 at 4387 rpm: CT",
+   "published": 0.1264,
+   "scotty": 0.1188,
+   "error_pct": -6.01,
+   "re_75": 53377
+  },
+  {
+   "quantity": "mae_10x7 at 4387 rpm: CP",
+   "published": 0.063,
+   "scotty": 0.0533,
+   "error_pct": -15.4
+  },
+  {
+   "quantity": "mae_10x7 at 6305 rpm: CT",
+   "published": 0.1337,
+   "scotty": 0.1233,
+   "error_pct": -7.78,
+   "re_75": 76777
+  },
+  {
+   "quantity": "mae_10x7 at 6305 rpm: CP",
+   "published": 0.0618,
+   "scotty": 0.0522,
+   "error_pct": -15.53
+  },
+  {
+   "quantity": "mas_10x5 at 2389 rpm: CT",
+   "published": 0.0789,
+   "scotty": 0.0873,
+   "error_pct": 10.65,
+   "re_75": 27121
+  },
+  {
+   "quantity": "mas_10x5 at 2389 rpm: CP",
+   "published": 0.0464,
+   "scotty": 0.0476,
+   "error_pct": 2.59
+  },
+  {
+   "quantity": "mas_10x5 at 4671 rpm: CT",
+   "published": 0.091,
+   "scotty": 0.1024,
+   "error_pct": 12.53,
+   "re_75": 53275
+  },
+  {
+   "quantity": "mas_10x5 at 4671 rpm: CP",
+   "published": 0.0465,
+   "scotty": 0.0433,
+   "error_pct": -6.88
+  },
+  {
+   "quantity": "mas_10x5 at 6617 rpm: CT",
+   "published": 0.1021,
+   "scotty": 0.1069,
+   "error_pct": 4.7,
+   "re_75": 75529
+  },
+  {
+   "quantity": "mas_10x5 at 6617 rpm: CP",
+   "published": 0.0468,
+   "scotty": 0.0421,
+   "error_pct": -10.04
+  },
+  {
+   "quantity": "section known, 2 blades, P/D under 0.6 (DA4002): CT error over 7 points, 4 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 5.5,
+   "error_pct": null,
+   "mean_pct": 5.5,
+   "worst_pct": 12.72
+  },
+  {
+   "quantity": "section known, 2 blades, P/D under 0.6 (DA4002): CP error over 7 points, 4 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 10.7,
+   "error_pct": null,
+   "mean_pct": 8.5,
+   "worst_pct": 24.78
+  },
+  {
+   "quantity": "section known, 2 blades, P/D 0.75 (DA4002): CT error over 3 points, 2 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 1.0,
+   "error_pct": null,
+   "mean_pct": 1.0,
+   "worst_pct": 1.41
+  },
+  {
+   "quantity": "section known, 2 blades, P/D 0.75 (DA4002): CP error over 3 points, 2 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 9.2,
+   "error_pct": null,
+   "mean_pct": -9.2,
+   "worst_pct": -9.59
+  },
+  {
+   "quantity": "section known, 2 blades, P/D 0.98 (DA4002): CT error over 3 points, 2 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 4.4,
+   "error_pct": null,
+   "mean_pct": -4.4,
+   "worst_pct": -8.43
+  },
+  {
+   "quantity": "section known, 2 blades, P/D 0.98 (DA4002): CP error over 3 points, 2 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 12.6,
+   "error_pct": null,
+   "mean_pct": -12.6,
+   "worst_pct": -14.32
+  },
+  {
+   "quantity": "section known, wide blade c/R 0.23, 2 to 4 blades (DA4022): CT error over 14 points, 6 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 8.0,
+   "error_pct": null,
+   "mean_pct": 6.3,
+   "worst_pct": 13.3
+  },
+  {
+   "quantity": "section known, wide blade c/R 0.23, 2 to 4 blades (DA4022): CP error over 14 points, 6 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 17.8,
+   "error_pct": null,
+   "mean_pct": 17.8,
+   "worst_pct": 29.95
+  },
+  {
+   "quantity": "section known, all but the flagged wide-root blades: CT error over 27 points, 14 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 6.2,
+   "error_pct": null,
+   "mean_pct": 4.3,
+   "worst_pct": 13.3
+  },
+  {
+   "quantity": "section known, all but the flagged wide-root blades: CP error over 27 points, 14 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 14.4,
+   "error_pct": null,
+   "mean_pct": 9.0,
+   "worst_pct": 29.95
+  },
+  {
+   "quantity": "section assumed Clark-Y (volume 1), all but the flagged: CT error over 45 points, 15 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 7.3,
+   "error_pct": null,
+   "mean_pct": -1.3,
+   "worst_pct": -23.4
+  },
+  {
+   "quantity": "section assumed Clark-Y (volume 1), all but the flagged: CP error over 45 points, 15 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 10.5,
+   "error_pct": null,
+   "mean_pct": -4.5,
+   "worst_pct": -31.07
+  },
+  {
+   "quantity": "flagged: chord over 0.85 of the local radius inboard: CT error over 10 points, 6 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 26.5,
+   "error_pct": null,
+   "mean_pct": 26.5,
+   "worst_pct": 48.95
+  },
+  {
+   "quantity": "flagged: chord over 0.85 of the local radius inboard: CP error over 10 points, 6 props: mean |error| (%)",
+   "published": 0,
+   "scotty": 35.9,
+   "error_pct": null,
+   "mean_pct": 35.9,
+   "worst_pct": 52.3
+  },
+  {
+   "quantity": "under Re 20,000 at 75 % radius: CT error over 15 points: mean |error| (%)",
+   "published": 0,
+   "scotty": 13.3,
+   "error_pct": null,
+   "mean_pct": -13.3,
+   "worst_pct": -23.7
+  },
+  {
+   "quantity": "props the tool flags as too wide inboard",
+   "published": null,
+   "scotty": "da4052_5x3.75, da4052_5x3.75_3b, da4052_5x3.75_4b, da4052_9x6.75, da4052_9x6.75_3b, grcsp_9x5",
+   "error_pct": null
+  }
+ ],
+ "runtime_s": 46.8,
+ "commit": "5777655",
+ "machine": "Darwin arm64",
+ "date": "2026-12-13"
+}

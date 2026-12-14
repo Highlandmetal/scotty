@@ -123,7 +123,10 @@ A hover propeller as one solid: a hub with a bore and 2 to 4 blades.
    of attack: the best lift / drag on the polars at 75 % radius. Pitch is capped at 35° near the hub.
 3. **Chord.** Blade-element thrust set equal to momentum thrust at each station, with Prandtl's tip loss, gives the
    ideal chord. It is held between a floor (the section stays 1.2 mm thick) and a cap (0.25 x radius, narrower at the
-   hub so the root fits in it).
+   hub so the root fits in it). From 25 % radius out the cap is also 0.85 x the local radius, the widest blade
+   `rotor_hover` is validated for: measured blades wider there read 26 % high on thrust and 36 % on power
+   ([validation.md](validation.md#13-dec-2026-every-uiuc-prop-with-a-measured-geometry-96-and-the-one-limit-it-shows)).
+   It binds on the default blade at 24 % radius and costs nothing in thrust (the scale makes it up).
 4. **Thrust.** One scale on the ideal chord is iterated until `rotor.bemt()`, the function `rotor_hover` runs, gives
    the thrust at that rpm on the same NeuralFoil polars. Where three or more tests logged with `log_test` in
    `out_dir/records` have calibrated `rotor_hover`'s thrust in this regime (thrust at an rpm, or the rpm that hovers a
@@ -149,7 +152,7 @@ section's flap-wise second moment of area. The worst station is reported. A safe
 the hover thrust, since both stresses double with it.
 
 The default spec comes out as a 254 mm two-blade propeller at 5,660 rpm (tip 75 m/s, Mach 0.22): chord 11.9 mm at the
-hub, 31.75 mm at its widest, 13.3 mm at the tip; pitch 35° at the hub to 10.8° at the tip; 16.9 g in PA12. `rotor_hover`
+hub, 31.75 mm at its widest, 13.3 mm at the tip; pitch 35° at the hub to 10.8° at the tip; 16.3 g in PA12. `rotor_hover`
 gives 4.99 N for 46 W at the shaft, figure of merit 0.69. Blade stress 9.9 MPa at the hub (2.9 centrifugal + 7.0
 bending) against 48 MPa: safety factor 4.9.
 
@@ -159,7 +162,12 @@ Read these before trusting a propeller from it. No propeller from this model has
 
 - **Hover only.** An isolated rotor in still sea-level air: no climb, forward flight, arm, duct or second rotor.
   `rotor_hover`'s own error applies to the thrust and power ([validation.md](validation.md#rotor_hover-blade-element-momentum-on-neuralfoil-polars-bpm-broadband-noise)):
-  against measured props, thrust -5 to +12 % and power -10 to +20 %, worse under a Reynolds number of 20,000.
+  against 90 measured UIUC props at Reynolds numbers over 20,000, thrust -0.2 % mean and 8 % mean error (68 % of
+  points within 9 %), power -1.6 % mean and 10 % mean error (68 % within 12 %). With the section known (the printed
+  DA4002 and DA4022), thrust +4 % and power +9 % mean, power up to +30 % on the wide DA4022 (c/R 0.23); power reads
+  8 % low at P/D over 0.8. Under a Reynolds number of 20,000 thrust reads 13 % low on average (up to 24 %). This
+  model's blade is SD7037 with a known section and is capped at 0.85 x the local radius inboard, so expect the
+  section-known band: thrust within about +/-6 %, power +/-15 %, until a printed one is spun on a stand.
 - **A good hover blade, not a proven optimum.** One airfoil, one design angle of attack for the whole blade, the ideal
   rotor's twist, and only the chord's scale iterated. The thick shank by the hub is stalled; it is in `rotor_hover`'s
   sum, where polars for a section that thick are rough, and it makes almost none of the thrust.

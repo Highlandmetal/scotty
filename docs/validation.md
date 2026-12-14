@@ -47,6 +47,8 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | -2.6 to +7.3 % (was -4.8 to +4.6 %; the drag factor fitted here) | calibration |
 | rotor_hover | DA4002 5x3.75 (its own SDA1075, was Clark-Y), CT / CP (3 rpm) | | | **CT -21.1 to -1.6 %** (was -23.4 to -9.0 %; the -21 % at Re 11,000, which the tool flags), CP -4.8 to -0.3 % | validation |
 | rotor_hover | DA4002 9x6.75, DA4022 5x3.75 and 9x6.75 (new, 9 points) | | | CT -13.7 to +12.2 %, CP **-9.6 to +19.9 %** (the wide-bladed DA4022 high on both) | validation |
+| rotor_hover | 96 UIUC props measured static (19 with their section published, 77 bought with Clark-Y assumed), 3 rpm each, Re over 20,000, wide-root blades apart (13 Dec) | CT, CP | | section known: CT +4.3 % mean, 6.2 % mean \|error\|; CP +9.0 %, 14.4 %. Section assumed: CT -0.2 %, 8.0 %; CP -1.6 %, 9.9 % | validation |
+| rotor_hover | the 6 props wider than 0.85 x the local radius at 25-60 % radius (UIUC DA4052, Graupner CAM Slim 9x5) | CT, CP | | **CT +26.5 %, CP +35.9 % mean** (now flagged by the tool) | validation |
 | rotor_hover (noise) | BPM airfoil self-noise, 3 figures | measured spectra | | within 0.95 dB | validation |
 | ducted_rotor | Blades' share of thrust | 0.468 | 0.470 | +0.4 % | verification (ideal theory) |
 | rotor_dynamics | Jeffcott critical speed | 2374 rpm | 2370 rpm | -0.2 % | verification |
@@ -399,8 +401,87 @@ earlier on 10 Dec, so its CP row is a calibration) are as before. Re is at 75 % 
   (0.12-0.26).
 - The noise model matches the measured airfoil spectra within 1 dB. It is an isolated rotor's noise: tones from an arm,
   a duct or another rotor, often louder on a small drone, are not modelled.
-- Next: Du & Selig's drag correction (left out here), a drag factor from more than one prop (UIUC has dozens of
-  measured APC and printed props, free with a citation), and polars below Re 20,000 from measured low-Re airfoil data.
+- Next: polars below Re 20,000 from measured low-Re airfoil data, and a measured case for the wide-root limit's
+  edge (no measured prop sits between 0.82 and 0.97 of the local radius).
+
+### 13 Dec 2026: every UIUC prop with a measured geometry (96), and the one limit it shows
+
+Data: J.B. Brandt, R.W. Deters, G.K. Ananda, O.D. Dantsker and M.S. Selig, UIUC Propeller Database, Vols 1-4,
+University of Illinois at Urbana-Champaign, Department of Aerospace Engineering, retrieved 13 Dec 2026 from
+https://m-selig.ae.illinois.edu/props/propDB.html. Volume 1 (Brandt & Selig, AIAA 2011-1255): all 77 props with a
+`<name>_geom.txt` and a static run (APC Thin Electric, Slow Flyer, Sport and 29FF; Graupner CAM, CAM Slim, Super Nylon;
+GWS Direct Drive and Slow Flyer; Kyosho; Master Airscrew, Electric, G/F and Scimitar); sections not published, Clark-Y
+assumed. Volume 2 (Deters, Ananda & Selig, AIAA 2014-2151): the 19 printed DA4002 (8 pitches, P/D 0.32-0.99, 5 and
+9 in), DA4022 (c/R 0.23, 2-4 blades) and DA4052 (tapered, 2-4 blades) configurations, all SDA1075. Each prop runs from
+its measured chord and twist at the lowest, middle and highest rpm of its `<name>_static_<run>.txt`. Volumes 3 and 4
+have no geometry files; NR640 is left out (its thickness distribution is not in the files). 35 of the 96 are embedded
+in `evals/validation/uiuc_props.json` (all 19 volume-2 configurations, 16 volume-1 props, file names in each entry),
+so the case runs offline; `--all` fetches the rest.
+
+Mean / mean |error| / worst, percent, at Re over 20,000 at 75 % radius (255 points; the method as shipped, stall
+delay Du & Selig, profile drag x 1.6 fitted to the APC 10x5 on 10 Dec):
+
+| Group | Points (props) | CT | CP |
+|---|---|---|---|
+| DA4002, P/D 0.32-0.53 | 7 (4) | +5.5 / 5.5 / +12.7 | +8.5 / 10.7 / +24.8 |
+| DA4002, P/D 0.75 | 3 (2) | +1.0 / 1.0 / +1.4 | -9.2 / 9.2 / -9.6 |
+| DA4002, P/D 0.98-0.99 | 3 (2) | -4.4 / 4.4 / -8.4 | -12.6 / 12.6 / -14.3 |
+| DA4022 (c/R 0.23), 2-4 blades | 14 (6) | +6.3 / 8.0 / +13.3 | **+17.8 / 17.8 / +29.9** |
+| Section known, all but the flagged | 27 (14) | +4.3 / 6.2 / +13.3 | +9.0 / 14.4 / +29.9 |
+| Section assumed (volume 1), all but the flagged | 228 (76) | -0.2 / 8.0 / +37.2 | -1.6 / 9.9 / -33.3 |
+| **Flagged: chord over 0.85 x local radius at 25-60 % R** | 10 (6) | **+26.5 / 26.5 / +49.0** | **+35.9 / 35.9 / +52.3** |
+| Under Re 20,000 (all but the flagged) | 15 | **-13.3 / 13.3 / -23.7** | |
+
+Over the 255 unflagged points, 68 % are within 9.3 % on thrust and 12.3 % on power, 90 % within 15.2 % and 20.7 %.
+By Re (unflagged): 20-35k CT -2.2 % CP +6.7 % (72 points); 35-60k +2.5 / +0.3 % (74); over 60k +0.4 / -5.7 % (109).
+By P/D: under 0.55 CT -2.2 % CP -0.5 % (70); 0.55-0.8 +1.5 / +1.3 % (152); over 0.8 -0.3 / **-8.5 %** (33). By
+volume-1 family the means run from CT -16 % / CP -16 % (APC Slow Flyer, whose unpublished section is evidently far
+from Clark-Y) to +11 / +12 % (Master Airscrew): the assumed section is most of the bought props' scatter.
+
+**The limit found: blades wide inboard.** Error against the widest chord / local radius between 25 and 60 % radius,
+props' mean at Re over 20,000: 0.4-0.5 (1 prop) CT -4 % CP -10 %; 0.5-0.6 (23) +2 / -3 %; 0.6-0.7 (47) -1 / -2 %;
+0.7-0.85 (19) +3 / +9 %; over 0.85 (6) +26 / +36 %. The six are the DA4052 5 and 9 in with 2, 3 and 4 blades (c/r 1.15,
+chord 1.0-1.1 of the radius from 24 to 33 % R) and Graupner's CAM Slim 9x5 (0.97), a different maker and process, so it
+is the planform, not the DA4052's print. On the 9 in DA4052 the error grows with blade count (2 blades +29 % thrust,
+3 blades +44 %), while the DA4022 at 0.74 shows none (+6 / +5 / +6 % with 2 / 3 / 4). Strip theory treats each
+element as a 2D section in its own inflow; at c/r near 1 the section's chord spans as much radius as it sits at, the
+spanwise flow and the rotational augmentation are three-dimensional, and the stall delay's (c/r)-driven boost runs
+past anything it was fitted on. No published correction for this was found that would not be a fit to these six.
+The tool now says so: `rotor_hover` notes when the chord passes 0.85 of the local radius between 25 and 60 % R
+(`WIDE` in rotor.py; the measured props fall at 0.82 and under, or 0.97 and over, so the edge is not pinned closer),
+with the measured bias, and the propeller model caps its chord there (models.md).
+
+**Tried and dropped (nothing improved the held-out props; the method is unchanged):**
+
+| Change | Why it was a candidate | Result |
+|---|---|---|
+| Viterna-Corrigan post-stall past the polar table's 20° (CD_max 1.25) | inner elements of high-pitch props pass 20° | volume 1 CT mean \|error\| 8.1 to 8.1 %, CP 10.1 to 10.0 %; P/D over 0.8 power -8.1 to -7.7 %: the inner blade carries too little to matter |
+| No stall delay | the DA props read high | DA4002 P/D 0.98 thrust -23 % and P/D 0.75 -10 %: stall delay is needed there |
+| Corrigan-Schillings stall delay (a shift in α) | another published model | DA set thrust +14.1 % mean (Du & Selig +10.2 %), power +18.7 % (+16.0 %) |
+| Chaviaropoulos-Hansen (lift and drag) | another published model | DA thrust +12.9 %, power +28.1 % |
+| Du & Selig anchored at the section's own stall point | the reference line choice | DA (unflagged) thrust -0.3 % mean, 6.4 % \|error\| (shipped +4.9 %, 6.2 %); volume 1 8.7 % (8.1 %) |
+| An induced-power factor with, or instead of, the drag factor (fitted on APC E + Sport, held out: other volume-1 families, 165 points, and DA4002 + DA4022, 27) | power's split between induced and profile parts | held-out power \|error\| 10.2 and 13.2 % (k = 1.15, drag x 1.52), against 7.1 and 8.8 % shipped; the two-factor fit is not identifiable (DA4002 wants drag x 1.81, DA4022 x 0.66 with k 1.17) |
+| An additive drag increment instead of the multiplier, same fit and hold-out | a roughness-like offset | held-out 10.8 and 14.6 % (cd + 0.040), 8.6 and 11.5 % (x 1.51 + 0.013): worse |
+
+A drag-only least-squares fit over all 231 volume-1 points gives 1.64, against the 1.6 fitted to one prop: the
+factor holds across 77 props in the mean. These figures are from a scratch harness calling rotor.py's `bemt()` with
+the same polars; the table above is from the tool itself.
+
+**Still off, and why:** power reads high under Re 35,000 (+7 %) and low over 60,000 (-6 %), and low at high pitch
+(P/D over 0.8: -8.5 %): one drag factor across Reynolds numbers, and polars (XFOIL-trained) whose laminar-bubble drag
+at low Re is weak. The printed DA4022's power is 18 % high with the same section and pitch as the DA4002, which is
+within 9 % on power: the chord is the only difference (Deters, Ananda & Selig), so it is the wide-chord limit
+starting below the flag, not the drag. With an unpublished section (any bought prop) the section moves the answer as
+much as the method: give `rotor_hover` the section's coordinates when you have them. For context, published RANS on
+two of these props (APC 14x12E and 19x12E, Fluent k-ω, "Analyzing UAV Propeller Performance at Various Advance
+Ratios Using Wind Tunnel Testing and CFD", 2026, from Scotty's learning store) differed from UIUC's static CT by
+10.1-10.8 % and CP by 1-17 %: the method's 8 % on thrust is in the band 3D CFD reaches on the same data.
+
+Tests: `evals/test_rotor.py` runs three of these (DA4002 9x8.95, DA4022 9x6.75 4-blade, DA4052 9x6.75) at their two
+rpm over Re 20,000 with each band the error seen widened by 3 points, and checks the flag fires only on the DA4052;
+`evals/validation/rotor_hover_uiuc.py` (47 s, nightly golden) reruns all 35 embedded props. Reproduce:
+`uv run python evals/validation/rotor_hover_uiuc.py` (the 35, writes results/rotor_hover_uiuc.json), or with
+`--all --cache <dir>` for all 96 (about 15 minutes, prints the table, saves nothing).
 
 ## ducted_rotor (DuctAPE)
 

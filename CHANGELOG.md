@@ -5,6 +5,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- rotor_hover validated on all 96 UIUC props with a measured geometry (evals/validation/rotor_hover_uiuc.py): thrust -0.2 % mean, 8 % mean error; power -1.6 %, 10 %. It now warns when the chord passes 0.85 of the local radius inboard (measured blades that wide read 26 % high), and the propeller model's chord is capped there (docs/validation.md)
 - Models: list_models and run_model turn a spec into a part and its checks with fixed code, no language model in the
   loop (docs/models.md). The first is a hover propeller sized on rotor_hover's method, with blade-stress and
   printability checks; out-of-range spec values are refused with the range

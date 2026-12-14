@@ -8,7 +8,8 @@ Method (each step's simplification is listed in __init__.py's docstring and docs
    minimum induced loss), so each station's inflow angle is atan(v / (omega r)).
 3. Pitch = inflow angle + one design angle of attack, the best lift / drag on rotor.py's own polars at 75 % radius.
 4. Chord from blade-element = momentum at each station with Prandtl's tip loss, held between a printable floor and a
-   planform cap.
+   planform cap; from 25 % radius out the cap is also rotor.WIDE x the radius, the widest blade rotor_hover is validated
+   for (docs/validation.md).
 5. One scale on the ideal chord, iterated until rotor.py's own bemt() (the function rotor_hover runs) gives the thrust
    at that rpm.
 """
@@ -71,6 +72,8 @@ def design(s):
         cl, cd = aero(tc, alpha, ideal, W)
         ideal = 8 * np.pi * r * F * v * v / (B * W * W * np.maximum(cl * np.cos(phi) - cd * np.sin(phi), 0.05))
     hi = np.minimum(C_MAX * R, ROOT_CHORD * rh + ROOT_FLARE * (r - rh))
+    inner = r >= 0.25 * R - (R - rh) / (STATIONS - 1)   # from the station inside 25 % radius out: rotor_hover's check reads
+    hi = np.where(inner, np.minimum(hi, rotor.WIDE * r), hi)   # 0.25-0.6 R, and measured blades wider there read 26 % high
     lo = np.minimum(PRINT_T / 1000 / tc, hi)             # a blade too small to print keeps its planform: the check says so
     pitch = np.minimum(np.degrees(phi) + alpha, PITCH_MAX)
 
