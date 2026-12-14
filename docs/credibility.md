@@ -329,7 +329,12 @@ Other agents are setting all four models against more measured data tonight; thi
 9. **No quality system.** Highland has no ISO 9001 or AS9100 certificate and no written procedure for how a tool is
    changed, reviewed and released beyond the git history, the test suite and the release build. A firm's own
    quality system would have to wrap Scotty; the NAFEMS quality standard is the usual template.
-10. **Solution verification is missing on six tools**: ducted_rotor, battery_cells, crush_check, fixed_wing and the
+10. **Nothing proven on Highland's rented machines yet.** The rented path is meant to run the same tool on the same
+    files and give the same numbers (`evals/test_remote.py` checks stress, drop and heat that way), but no validation
+    case has yet been run there: a runner for it is written (branch `rented-validation`, 40adb66) and waits on a
+    signed-in account with sim credit. Closing it: run that runner once and record each case's numbers beside the
+    laptop's.
+11. **Solution verification is missing on six tools**: ducted_rotor, battery_cells, crush_check, fixed_wing and the
     flight tools run at one resolution. Closing it: a panel or step study each, recorded like the others.
 
 ## What changed with this page
