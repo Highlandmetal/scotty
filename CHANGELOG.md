@@ -6,6 +6,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 ## Unreleased
 
 - The exact-repeat cache no longer answers with a run that failed: a rented run that ended in an error (a machine fault since fixed) runs again
+- Highland quotes are gone: highland_price and highland_send_quote are removed, locally and hosted (Highland is a CAD and simulation platform, not a machine shop); add_shop_quote still records other shops' quotes, and check_machining and find_shops stay
 
 ## 0.42.0 (2026-12-14)
 

@@ -209,12 +209,9 @@ def test_only_highland(url, dev, ok, monkeypatch):
 
 def test_another_site_is_refused(tmp_path, monkeypatch):
     monkeypatch.delenv("SCOTTY_DEV", raising=False)
-    monkeypatch.delenv("SCOTTY_SITE_DIR", raising=False)
     monkeypatch.setattr(highland, "SITE", "https://evil.example")
     with pytest.raises(highland.SiteError, match="not Highland"):
         highland.Site(config=tmp_path)
-    with pytest.raises(RuntimeError, match="not Highland"):
-        highland.engine()
     assert "not Highland" in server.highland_sign_in("maker@x.com")["error"]
 
 

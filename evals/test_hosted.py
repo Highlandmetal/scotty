@@ -62,7 +62,7 @@ def as_user(*scopes):
 
 def test_only_the_tools_that_need_nothing_here():
     tools = asyncio.run(hosted.mcp.list_tools())
-    assert sorted(t.name for t in tools) == ["find_open_pdf", "find_shops", "highland_account", "highland_price", "highland_upload",
+    assert sorted(t.name for t in tools) == ["find_open_pdf", "find_shops", "highland_account", "highland_upload",
                                              "read_paper", "rented_sim_start", "rented_sim_status", "rented_sim_stop", "search_papers", "send_feedback", "show_model"]
     for t in tools:
         a = t.annotations                              # ChatGPT's app review wants all three set
@@ -191,34 +191,6 @@ def test_no_paths_on_the_server(tmp_path):
         assert "error" in hosted.read_paper(p)
 
 
-def test_price_from_an_upload(site, monkeypatch):
-    Fake.answers["/api/oauth/host-upload"] = (200, lambda b: {"upload_id": b["upload_id"], "status": "stored", "name": "../../My Bracket (v2).STEP",
-                                                              "size": 13, "url": site + "/blob"})
-    seen = {}
-
-    def price(parts, tol, lead):
-        f = parts[0]["path"]
-        seen.update(path=f, data=open(f, "rb").read(), parts=parts)
-        return dict(currency="CAD", live_prices=True, estimate=dict(total=100), parts=[dict(name="x")], item={}, state={})
-    monkeypatch.setattr(highland, "price", price)
-    t = as_user("quotes:price")
-    try:
-        r = hosted.highland_price([dict(upload_id="u1", material="Aluminum 6061 T6", qty=2)])
-        assert r["estimate"]["total"] == 100 and "send_token" not in r and "item" not in r
-        assert seen["data"] == b"ISO-10303-21;" and seen["path"].endswith("My_Bracket__v2_.STEP") and "scotty-price-" in seen["path"]
-        assert seen["parts"][0]["qty"] == 2
-        from pathlib import Path
-        assert not Path(seen["path"]).exists()                            # gone after pricing
-        Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "mesh.stl", "url": site + "/blob"})
-        assert "STEP or IGES" in hosted.highland_price([dict(upload_id="u1")])["error"]
-        Fake.answers["/api/oauth/host-upload"] = (200, {"status": "waiting", "note": "not up yet"})
-        assert "not up yet" in hosted.highland_price([dict(upload_id="u1")])["error"]
-        Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "a.step", "url": "http://169.254.169.254/latest"})
-        assert "store" in hosted.highland_price([dict(upload_id="u1")])["error"]   # only Highland's store
-    finally:
-        auth_context_var.reset(t)
-
-
 def test_show_model_from_an_upload(site):
     import numpy as np
     from scotty import view
@@ -248,7 +220,7 @@ def test_show_model_from_an_upload(site):
         assert hosted.BUSY_S <= 5                                         # a waiter holds a shared tool thread: not for long
         hosted.HEAVY, hosted.BUSY_S = threading.BoundedSemaphore(1), 0.1
         hosted.HEAVY.acquire()                                            # every slot taken: busy, not one more in memory
-        assert "busy" in hosted.show_model("u1")["error"] and "busy" in hosted.highland_price([dict(upload_id="u1")])["error"]
+        assert "busy" in hosted.show_model("u1")["error"]
     finally:
         hosted.HEAVY, hosted.BUSY_S = threading.BoundedSemaphore(2), busy_s
         auth_context_var.reset(tok)

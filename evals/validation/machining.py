@@ -1,4 +1,4 @@
-"""check_machining (Highland's quote checks, run here) against the sizes the parts are drawn to. The parts are built
+"""check_machining (Highland's design checks, run here) against the sizes the parts are drawn to. The parts are built
 here with gmsh's OpenCascade kernel, so every answer is known exactly:
   a 40 x 30 x 20 mm cup, 3 mm floor, walls 0.5, 1 and 2 mm: the thinnest wall, and the stock removed,
   1 - V_part / V_stock with the 46 x 36 x 26 mm stock the check picks (3 mm round the part);

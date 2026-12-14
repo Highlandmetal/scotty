@@ -119,9 +119,9 @@ def test_every_tool_on_the_server_is_a_counted_one(site):
     names = [t.name for t in asyncio.run(server.mcp.list_tools())]
     assert len(names) > 50 and "send_feedback" in names and "request_feature" not in names
     server.find_shops("Kelowna")                          # one with no record wrapper of its own
-    server.highland_price([])                             # each fails or finds nothing here: it was still asked for
+    server.check_machining("/nonexistent.step")           # each fails or finds nothing here: it was still asked for
     got = sent(site)
-    assert {t for b in got for t in b["counts"]} == {"find_shops", "highland_price"}
+    assert {t for b in got for t in b["counts"]} == {"find_shops", "check_machining"}
 
 
 def test_feedback_goes_only_on_the_users_yes_with_its_kind(site):

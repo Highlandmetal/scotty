@@ -213,10 +213,6 @@ It runs on your own machine. Your design files never leave it.
   thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock.
   These are Highland's own design checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.
-- **Made at Highland** (`highland_price`, `highland_sign_in`, `highland_account`, `highland_send_quote`): the instant price Highland
-  would give your machined parts, worked out here with the site's own pricing, and, when you say so, the
-  parts sent to Highland for a machinist's firm price. Once it's priced, you accept it and pay by card on its page
-  on highlandmetal.ca.
 - **Tool paths** (`toolpaths`): G-code for a 3-axis mill from a part's STEP: facing, adaptive pocket clearing, wall
   and floor finishing, drilling with peck cycles, and 3D finishing (raster and waterline), with feeds from chip load,
   surface speed and the machine's power. Posts for Grbl, LinuxCNC and Fanuc/Haas. The G-code is then cut on a
@@ -278,7 +274,7 @@ The exact settings for each tool are in [docs/install.md](docs/install.md). The 
 under `skills/`; copy them to wherever your tool reads skills from. [AGENTS.md](AGENTS.md) is the short version for
 tools that read one.
 
-**Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
+**Signing in to Highland** (only to use your simulation settings and credit):
 
 1. Ask your AI for something that needs your account: Scotty opens Highland's Approve page in your browser. Or run
    the full command in a terminal: `uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.42.0/scotty-0.42.0-py3-none-any.whl scotty login`.
@@ -320,10 +316,8 @@ uv run python -m scotty.checks design.json
 - When you say yes to
   sharing a shop's quote, `add_shop_quote` sends Highland the quote's numbers (shop, city, date, material, quantity,
   price, lead time) and the part's size (box, volume, area). Never the quote, the model or a file path. Highland uses
-  them to improve its quoting; nobody outside Highland sees them.
-- `highland_price` downloads Highland's pricing (its quote-engine.js and price list) and works the price out here;
-  nothing about your parts is sent. `highland_send_quote` uploads the files you send, and only when you say so.
-  Signing in keeps the site's session in `~/.config/scotty/highland-cookies.txt`, readable only by you.
+  them for real-world cost data; nobody outside Highland sees them.
+- Signing in keeps the site's session in `~/.config/scotty/highland-cookies.txt`, readable only by you.
 - `find_shops` asks nobody for shops: your AI runs the web search itself. Signed in, it tells Highland the kind of
   shop you looked for, never the place, by the same rule as the tool counts above (`SCOTTY_USAGE=off` stops it).
   Highland counts it by its process, one of a fixed list (CNC machining, sheet metal, laser cutting, 3D printing and

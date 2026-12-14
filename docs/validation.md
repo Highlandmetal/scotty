@@ -807,7 +807,7 @@ New 11 Dec 2026.
   friction, no gearbox efficiency or reflected rotor inertia, rigid links, and the masses and inertias as the MJCF or
   URDF states them (a maker's URDF often has them rough). Allow a margin, or measure the current on a move.
 
-## check_machining (Highland's quote checks, run here)
+## check_machining (Highland's design checks, run here)
 
 New 11 Dec 2026. Parts built with gmsh's OpenCascade kernel to known sizes: 40 x 30 x 20 mm cups (3 mm floor, walls
 0.5, 1 and 2 mm; pocket corners sharp and R3) and a block with blind Ø6 x 15 and Ø3 x 18 holes and a Ø4 hole through
@@ -1114,8 +1114,6 @@ what it does by its cases in evals/. A status tool's accuracy is its tool's.
 | screen_makers | Screens every bought part's maker against the US, Canadian, EU and UK sanctions and export lists | A name match against the governments' lists: a hit needs reading, a miss is not a clearance |
 | report, report_look_from_highland, save_report_to_highland | A run record laid out as a report (one HTML file), in the firm's look; the look fetched from the dashboard; one report sent to the user's Documents | No calculation: every number is the run record's own, copied (`evals/test_reports.py` checks the copy, and that no file path or CAD leaves) |
 | log_test | Keeps a measurement against the run that predicted it; with three or more, later results carry measured / predicted and its band | Arithmetic on the user's own measurements: it is how a tool's error gets measured on real parts |
-| highland_price | The price highlandmetal.ca's quote page would show for machined parts, worked out here | A price, not a physical prediction; its design checks are check_machining's |
-| highland_send_quote | Sends priced parts to Highland for a machinist's firm price, after the user says yes | Moves files; nothing calculated |
 | add_shop_quote | Puts another shop's quote for a part on the parts list | Records the user's numbers |
 | find_shops | The web search for machine shops near a place, run by the agent's own web search | Nothing calculated |
 | highland_sign_in, highland_sign_out, highland_account | Signing in and out of highlandmetal.ca; the account's simulation credit and settings | Account tools |

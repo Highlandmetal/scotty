@@ -21,9 +21,6 @@ Highland's hosted service (highlandmetal.ca) has its own report address on the s
   say yes when Scotty asks; `SCOTTY_OFFLINE=1` refuses the network ([docs/offline.md](docs/offline.md)).
 - Highland's computers run a pinned Scotty commit with its locked, hashed packages, uv and Ubuntu pinned by hash. What comes back is cleaned and marked untrusted before the agent sees it.
 - Downloads are checked against the sha256 Scotty was tested with; git sources against a commit.
-- Highland's quote engine, fetched from the site to price parts, runs under Node's permission model: it can read
-  only the pricer and the parts, and can't write files or start programs.
-- A quote is sent only for the exact files, quantities and options that were priced (a token bound to their bytes).
 - Every engineering result has a run record (private to your user, sha256 of its inputs and of Scotty's own code),
   chained to the one before it: `scotty check-records <folder>` shows any record changed, removed or added later.
 - Every push runs CodeQL and an audit of every locked package; OpenSSF Scorecard scores the repository weekly.

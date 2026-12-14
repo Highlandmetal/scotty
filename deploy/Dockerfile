@@ -1,5 +1,5 @@
-# Hosted Scotty (docs/hosted.md): `scotty host` on Fly.io. Node runs Highland's pricing (the site's engine, locked
-# down by Node's permission model); Python comes from uv. Build from the repo root:
+# Hosted Scotty (docs/hosted.md): `scotty host` on Fly.io. Node reads uploaded STEP and IGES files for the 3D
+# viewer (show_model); Python comes from uv. Build from the repo root:
 #   fly deploy . --config deploy/fly.toml --dockerfile deploy/Dockerfile
 # Base images by digest (the tag beside it for people); Dependabot (docker, /deploy) moves both.
 FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070
@@ -12,7 +12,7 @@ COPY pyproject.toml uv.lock LICENSE ./
 COPY scotty ./scotty
 RUN uv sync --frozen --no-dev
 USER scotty
-# The OpenCascade reader for pricing, fetched once here (pinned version) rather than on a customer's first price.
+# The OpenCascade reader for the viewer, fetched once here (pinned version) rather than on a customer's first view.
 RUN /app/.venv/bin/scotty prefetch occt
 EXPOSE 8080
 CMD ["/app/.venv/bin/scotty", "host"]

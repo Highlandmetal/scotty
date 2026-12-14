@@ -1,26 +1,18 @@
-"""Machined parts priced and sent to Highland (highlandmetal.ca) from here, through the site's own steps.
+"""Scotty's link to Highland (highlandmetal.ca): signing in, the user's account and simulation settings, and runs on
+Highland's computers.
 
-price(): each STEP or IGES is read on this computer and priced with the site's own pricing (its quote-engine.js and
-price list, fetched from the site each time; no customer data goes out). Nothing is sent.
 Signing in: `scotty login` approves Scotty in the browser (login.py); its token goes with every call to the site.
 sign_in(), for machines without a browser: the site emails a 6-digit code; the user gives it back. The session is kept
 in Scotty's config folder, readable only by this user, for the site's 30 days.
-send(): a draft, each model uploaded to it, then the request. A machinist confirms the price within a business day;
-the customer accepts and pays by card on the quote's page (highlandmetal.ca/jobs/{ref}), never here.
 """
 from __future__ import annotations
 
 import contextlib
 import contextvars
-import functools
-import hashlib
-import hmac
 import http.cookiejar
 import json
 import os
 import re
-import secrets
-import subprocess
 import sys
 import urllib.error
 import urllib.parse
@@ -28,7 +20,6 @@ import urllib.request
 from importlib import metadata
 from pathlib import Path
 
-from . import machining
 
 SITE = os.environ.get("SCOTTY_HIGHLAND", "https://highlandmetal.ca").rstrip("/")
 
@@ -52,7 +43,6 @@ def config_folder():
 
 
 CONFIG = config_folder()
-PRICER = Path(__file__).with_name("dfm") / "price.mjs"
 try:
     VERSION = metadata.version("scotty")
 except metadata.PackageNotFoundError:
@@ -141,67 +131,6 @@ def fetch(url, limit=None):
     with urllib.request.urlopen(req, timeout=60) as r:
         data = r.read() if limit is None else r.read(limit + 1)
     return None if limit is not None and len(data) > limit else data
-
-
-def engine():
-    """The site's quote-engine.js (SCOTTY_SITE_DIR: a local copy of the site, for tests)."""
-    local = os.environ.get("SCOTTY_SITE_DIR")
-    if local:
-        return Path(local) / "quote-engine.js"
-    if not allowed(SITE):
-        raise RuntimeError(f"SCOTTY_HIGHLAND={SITE} is not Highland: the price is fetched only from https://highlandmetal.ca")
-    f = Path.home() / ".cache" / "scotty" / "site" / "quote-engine.js"    # the user's own folder, not a shared temp one
-    f.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    tmp = f.with_name(f"quote-engine.{os.getpid()}.{secrets.token_hex(4)}.tmp")
-    tmp.write_bytes(fetch(SITE + "/quote-engine.js"))
-    os.replace(tmp, f)                                     # whole, never half-written while another price reads it (hosted)
-    return f
-
-
-@functools.cache
-def permission_flag():
-    """Node's permission model: --permission from Node 23.5, --experimental-permission before; None before Node 20."""
-    for flag in ("--permission", "--experimental-permission"):
-        if subprocess.run(["node", flag, "-e", "0"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0:
-            return flag
-    return None
-
-
-def sandbox(reads):
-    """The quote engine is the site's code, run here: it may read only the pricer, the reader and the parts, and may not
-    write files, start programs or load addons (Node's vm alone is no sandbox)."""
-    flag = permission_flag()
-    if not flag:
-        raise RuntimeError("Node.js 20 or newer is needed to price parts (it runs the site's pricing locked down): nodejs.org")
-    return [flag, *(f"--allow-fs-read={p}" for p in sorted(map(str, reads)))]
-
-
-def live_prices():
-    if os.environ.get("SCOTTY_SITE_DIR"):
-        return None
-    try:
-        return json.loads(fetch(SITE + "/api/pricing"))
-    except (OSError, ValueError):
-        return None                                       # the engine's own prices; the answer says so
-
-
-def price(parts, tolerance="standard", lead="standard"):
-    """parts: [{path, material, qty, finish?}]. The site's instant price (CAD), each part's checks, and the request."""
-    js, wasm = machining.reader()
-    for p in parts:
-        if Path(p["path"]).suffix.lower() not in machining.READS:
-            raise ValueError(f'{p["path"]}: send a STEP or IGES (a mesh has no faces or holes to price)')
-    job = dict(js=str(js), wasm=str(wasm), engine=str(engine()), pricing=live_prices(), options=dict(tol=tolerance, lead=lead),
-               parts=[dict(path=str(p["path"]), name=Path(p["path"]).name, material=p.get("material", ""), qty=int(p.get("qty") or 1),
-                           finish=p.get("finish") or "") for p in parts])
-    reads = {PRICER.parent, Path(js).parent, Path(wasm).parent, Path(job["engine"])} | {Path(p["path"]).resolve() for p in parts}
-    r = subprocess.run(["node", *sandbox(reads), str(PRICER)], input=json.dumps(job), capture_output=True, text=True, timeout=900)
-    if r.returncode:
-        raise RuntimeError(f"not priced: {r.stderr.strip()[-500:]}")
-    out = json.loads(r.stdout)
-    if "error" in out:
-        raise ValueError(out["error"])
-    return out
 
 
 def shops(near, what="CNC machine shop"):
@@ -393,52 +322,3 @@ def sign_out(site=None):
     if not reached:
         return dict(signed_out=True, note="Couldn't reach Highland: disconnect Scotty in Settings on highlandmetal.ca to end it there too.")
     return dict(signed_out=True)
-
-
-def send_token(parts, tolerance="standard", lead="standard"):
-    """What highland_price priced, bound to the files' bytes with a key only this computer has: highland_send_quote
-    sends nothing else, so a changed file, quantity or option has to be priced (and shown) again."""
-    key_f = CONFIG / "send.key"
-    if not key_f.exists():
-        CONFIG.mkdir(parents=True, exist_ok=True, mode=0o700)
-        fd = os.open(key_f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(fd, "wb") as f:
-            f.write(secrets.token_bytes(32))
-    what = [[hashlib.sha256(Path(p["path"]).read_bytes()).hexdigest(), p.get("material", ""), int(p.get("qty") or 1),
-             p.get("finish") or ""] for p in parts]
-    return hmac.new(key_f.read_bytes(), json.dumps([what, tolerance, lead]).encode(), hashlib.sha256).hexdigest()[:32]
-
-
-def send(parts, tolerance="standard", lead="standard", site=None):
-    """Sends the parts to Highland for a firm price. Only after the user has seen the price and said to send it. Never
-    touches a half-sent draft already on the user's dashboard."""
-    site = site or Site()
-    try:
-        me = site.call("GET", "/api/portal/data")
-    except SiteError as e:
-        ok, note = signed_in_now() if e.status == 401 else (False, None)
-        if not ok:
-            raise SiteError(note or "Not signed in to highlandmetal.ca: sign in first.") from None
-        me = site.call("GET", "/api/portal/data")
-    if me.get("draft"):
-        raise SiteError(f"A half-sent quote is on your dashboard ({SITE}/dashboard). Discard it there, then send again, so "
-                        "it isn't overwritten.")
-    priced = price(parts, tolerance, lead)
-    ref = site.call("POST", "/api/portal/draft", dict(state=priced["state"], item=priced["item"]))["ref"]
-    files = []
-    try:
-        for i, p in enumerate(parts):
-            f = Path(p["path"])
-            t = site.call("POST", "/api/files/start", dict(ref=ref, name=f.name, size=f.stat().st_size, type="", kind="cad", line=i))
-            if not t.get("stored"):
-                site.put(t["uploadUrl"], t.get("headers") or {}, f.read_bytes())
-                site.call("POST", "/api/files/done", dict(id=t["id"], url=None))
-            files.append(dict(id=t["id"], kind="cad", line=i, here=True))
-            priced["state"]["lines"][i]["fileId"] = t["id"]
-        site.call("POST", "/api/portal/draft", dict(ref=ref, state=priced["state"], item=priced["item"]))
-        sent = site.call("POST", "/api/portal/quote", dict(item=priced["item"], draft=ref, files=files))
-    except (OSError, SiteError) as e:
-        raise SiteError(f"Not sent: {e}. What got up is a draft on your dashboard ({SITE}/dashboard). Discard it there, "
-                        "then send again.") from None
-    return dict(ref=sent["ref"], link=f'{SITE}/jobs/{sent["ref"]}', estimate=priced["estimate"],
-                next="A machinist confirms the price within a business day. Then accept and pay by card on the link.")

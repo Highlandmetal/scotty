@@ -22,7 +22,6 @@ Highland (highlandmetal.ca):
 - A run on Highland's computers costs the user money, from their credit. It runs only when their dashboard setting
   for that kind is Highland's computers, or when Scotty asks them and they say yes. Your `where: rented` alone never
   sends it. Pass it only after the user has said they want the run on Highland's computers.
-- Send parts with `highland_send_quote` only after the user has seen `highland_price`'s answer and said to send them.
 - Look in Highland's learning store first (`search_knowledge`), then `search_papers`. Share the user's own data with
   `contribute_knowledge` only when they want to; Scotty asks them itself. Never files or paths (docs/learning.md).
 - When the user wants something no tool here does (sheet metal, 3D printing, laser cutting, another solver or file

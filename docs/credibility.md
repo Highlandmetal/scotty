@@ -272,7 +272,7 @@ Its nightly case cannot run on GitHub's machines yet (openEMS is not installed t
 | [run_spice](validation.md#run_spice-ngspice-47-batch-mode) | Seven values (RC, RLC, Sallen-Key, diode, RMS) within 0.04 % of closed forms. The circuit's part models are the user's | 3 |
 | [robot_check](validation.md#robot_check-mujoco-inverse-dynamics) | Nine values on a two-link arm within 0.03 % of Spong's closed form | 3 |
 | [check_board](validation.md#check_board-courtyard-fill-from-the-kicad_pcb) | Board fill +0.7 % on a Raspberry Pi HAT outline | 2 |
-| [check_machining](validation.md#check_machining-highlands-quote-checks-run-here) | Eleven sizes exact; inside corners exact since 11 Dec | 2 |
+| [check_machining](validation.md#check_machining-highlands-design-checks-run-here) | Eleven sizes exact; inside corners exact since 11 Dec | 2 |
 | [build_cad, part_faces, import_step, make_drawing](validation.md#build_cad-part_faces-import_step-make_drawing-the-geometry-tools) | Twelve values on a flanged tube exact | 2 |
 | [toolpaths](validation.md#toolpaths-3-axis-cam-and-a-z-map-cut-of-its-own-g-code) | Its own G-code cut back in a z-map within 0.007 mm. No part has been cut and measured; speeds and feeds are starting values | 2 |
 
