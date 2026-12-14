@@ -3,7 +3,7 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
-## Unreleased
+## 0.42.0 (2026-12-14)
 
 - Install without git: every documented `uvx` command now runs the release's wheel (`uvx --from https://github.com/Highlandmetal/scotty/releases/download/vX.Y.Z/scotty-X.Y.Z-py3-none-any.whl scotty`); the docs warn that `scotty` on PyPI is someone else's project, say how to update each install, and add a PowerShell line for VS Code
 - Claude Desktop: each release attaches scotty.mcpb, and the docs link to the latest (the old download link was gone)
@@ -27,6 +27,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - sweep_model: a model over a grid of specs (200 at most) in worker processes under the CPU limit; every variant sized and checked, the best few built, ranked by a number you name, with the Pareto set for two; the table as CSV
 - A rented run's long error keeps its end (the first 100 and last 196 characters), so a traceback says what went wrong
 - airflow on Highland's computers (where: rented) no longer fails before sending: the run took its local core count, which a rented run has none of (int(None))
+- Rented runs: an error longer than 300 characters keeps its start and its end (100 + 196), so a traceback's last line is no longer cut off
 - build_cad: the script runs at most 4 threads (OCCT pool, OMP, OpenBLAS, MKL; 2 malloc arenas) under its memory cap, and a script stopped at timeout_s says where it was (file:line); an 8 s propeller ran past 120 s on a 128-core rented host
 - Model: heatsink, a plate-fin heat sink sized as the lightest that holds the base's temperature in still or ducted air (Bar-Cohen & Rohsenow, Teertstra, fin efficiency, pressure drop), 1.3 % off a measured sink; materials gain printed AlSi10Mg and C110 copper; a model's spec field can be one of a few words (docs/models.md)
 - run_model and sweep_model on Highland's computers (where: rented, kind models): the spec and grid checked here first, no file sent, every core of the machine on the sweep, the table and built variants back in the run folder; a rented result's small files come back first and any that don't fit are named (left_on_machine); an out_dir is never read or sent. Needs the site's models kind, not live yet
