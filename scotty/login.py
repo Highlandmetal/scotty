@@ -31,7 +31,7 @@ from . import highland
 
 CLIENT_ID = "scotty-cli"
 SCOPE = "quotes:price quotes:send sims:read sims:run"
-WAIT_S = 300
+WAIT_S = 900                                  # 15 minutes: as long as the site keeps the sign-in, time to fetch the emailed code
 
 
 def path():
@@ -210,6 +210,7 @@ class Flow:
             h.send_header(k, v)
         h.end_headers()
         h.wfile.write(body)
+        h.wfile.flush()
 
     def callback(self, h):
         u = urllib.parse.urlsplit(h.path)
@@ -226,9 +227,9 @@ class Flow:
         if q.get("error") or www(q.get("iss", self.base)) != www(self.base) or not q.get("code"):
             why = FAILED.get(q.get("error"), "Highland didn't connect Scotty"
                              + (f" ({q['error_description'][:200]})" if q.get("error_description") else "")
-                             + ". Admin accounts can't connect: sign in with a customer account. Then start the sign-in again from Scotty.")
-            self.finish(dict(signed_in=False, error=why))
-            return self.answer(h, 400, page(False, "Scotty isn't connected", why))
+                             + ". Start the sign-in again from Scotty.")
+            self.answer(h, 400, page(False, "Scotty isn't connected", why))
+            return self.finish(dict(signed_in=False, error=why))
         try:
             save(record(self.base, post(self.base, "/api/oauth/token", dict(
                 grant_type="authorization_code", code=q["code"], code_verifier=self.verifier, redirect_uri=self.redirect, client_id=CLIENT_ID))))
@@ -238,14 +239,16 @@ class Flow:
                 email = None
         except (OSError, ValueError, highland.SiteError) as e:
             why = f"Highland didn't finish connecting Scotty ({e}). Start the sign-in again from Scotty."
-            self.finish(dict(signed_in=False, error=why))
-            return self.answer(h, 502, page(False, "Scotty isn't connected", why))
-        self.finish(dict(signed_in=email or True))
+            self.answer(h, 502, page(False, "Scotty isn't connected", why))
+            return self.finish(dict(signed_in=False, error=why))
         # Connected: the browser goes on to the customer's dashboard on Highland, where they're already signed in.
         h.send_response(303)
         for k, v in (("Location", self.base + "/dashboard"), ("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer")):
             h.send_header(k, v)
         h.end_headers()
+        h.wfile.flush()
+        # Only now: `scotty login` exits once finished, and an exit mid-reply left the browser a blank page.
+        self.finish(dict(signed_in=email or True))
 
     def finish(self, result):
         self.result = result
@@ -253,18 +256,18 @@ class Flow:
 
     def wait(self, seconds=None):
         """The result once the user answers in the browser, or None when seconds pass first; the server closes at the
-        deadline (5 minutes) or once done."""
+        deadline (15 minutes) or once done."""
         left = self.deadline - time.time()
         self.done.wait(max(0, left if seconds is None else min(seconds, left)))
         if not self.done.is_set() and time.time() >= self.deadline:
-            self.finish(dict(signed_in=False, error="Nobody approved Scotty within 5 minutes. Start the sign-in again."))
+            self.finish(dict(signed_in=False, error="Nobody approved Scotty within 15 minutes. Start the sign-in again."))
         if self.done.is_set():
             threading.Thread(target=lambda: (self.server.shutdown(), self.server.server_close()), daemon=True).start()
         return self.result
 
 
 def login(say=print):
-    """scotty login: the browser opens Highland's Approve page and this returns once the user has answered (5 minutes)."""
+    """scotty login: the browser opens Highland's Approve page and this returns once the user has answered (15 minutes)."""
     f = Flow()
     if open_browser(f.url):
         say("Opening your browser to connect Scotty to highlandmetal.ca. Click Approve there.")
@@ -289,7 +292,7 @@ def from_tool(wait=40):
             PENDING = Flow()
             open_browser(PENDING.url)
         f = PENDING
-    # shortcut: a tool call waits up to `wait` s for the Approve click (hosts time calls out near 60 s); the rest of the 5 minutes runs on in the background
+    # shortcut: a tool call waits up to `wait` s for the Approve click (hosts time calls out near 60 s); the rest of the 15 minutes runs on in the background
     r = f.wait(wait)
     if r and r.get("signed_in"):
         return True, None

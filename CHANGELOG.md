@@ -11,7 +11,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - Signed in, Scotty also tells Highland which tools failed, by the error's type only (airflow: TimeoutError 1, or
   `error` for an answer that says it failed), never the message, a file or an argument; same rules as the tool counts
   (`SCOTTY_USAGE=off`, offline or signed out: nothing is sent)
-- Signing in from your computer: once you click Approve, the browser goes on to your Highland dashboard instead of a page that says to close the tab
+- Signing in from your computer: once you click Approve, the browser goes on to your Highland dashboard instead of a page that says to close the tab. `scotty login` no longer exits before the browser has its answer (it could leave a blank page), the Approve page waits 15 minutes (was 5), and a failed sign-in no longer says admin accounts can't connect
 - docs/credibility.md: every tool and model against seven credibility questions (code and solution verification, validation, input pedigree, uncertainty, traceability, use history), a level for each, the gaps ranked; no claim of compliance with any standard. New verification case: heat_check's time stepping within 0.4 % of an independent integration (evals/validation/heat_transient.py)
 - rotor_hover validated on all 96 UIUC props with a measured geometry (evals/validation/rotor_hover_uiuc.py): thrust -0.2 % mean, 8 % mean error; power -1.6 %, 10 %. It now warns when the chord passes 0.85 of the local radius inboard (measured blades that wide read 26 % high), and the propeller model's chord is capped there (docs/validation.md)
 - Models: list_models and run_model turn a spec into a part and its checks with fixed code, no language model in the
