@@ -83,7 +83,8 @@ def main(argv=None):
     ap.add_argument("--cap", type=float, default=50.0, help="the most the whole run may cost, CAD (default 50)")
     a = ap.parse_args(argv)
     state = dict(local=a.local, cap=round(a.cap * 100), spent=0, runs=[], since=time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()))
-    yes = server.Answer(action="accept", data=server.RentYes(rent=True)) if a.yes else None
+    from mcp.server.elicitation import AcceptedElicitation   # Answer is a union alias: its accepted case is built directly
+    yes = AcceptedElicitation(data=server.RentYes(rent=True)) if a.yes else None
     for name in (*remote.TOOLS, *OWN):
         setattr(server, name, rented(name, getattr(server, name), state, yes))
     common.RESULTS = HERE / "results" / ("rented-dryrun" if a.local else "rented")

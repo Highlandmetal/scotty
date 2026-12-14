@@ -39,15 +39,24 @@ def files(answer):
             if p.suffix.lower() in (".step", ".stl") and "highland-runs" not in p.relative_to(base).parts}
 
 
+def whole_stl(p):
+    """A binary STL is all there when its size is the header's 84 bytes and 50 a triangle. Its size is no test against
+    this computer's: OCCT meshes a curved blade into more triangles on Linux (the propeller's STL is 7.5 % bigger there)."""
+    with open(p, "rb") as f:
+        f.seek(80)
+        return p.stat().st_size == 84 + 50 * int.from_bytes(f.read(4), "little")
+
+
 def compare(name, here, there):
     assert "error" not in there, there
     a, b = dict(numbers(here)), dict(numbers(there))
     off = sorted(k for k in a if k not in b or not math.isclose(a[k], b[k], rel_tol=1e-6, abs_tol=1e-9))
     fa, fb = files(here), files(there)
-    whole = sorted(k for k in fa if fb.get(k, 0) and abs(fb[k] - fa[k]) <= 0.02 * fa[k])
+    whole = sorted(k for k in fa if fb.get(k, 0) and (whole_stl(Path(str(there.get("out_dir") or "")) / k) if k.endswith(".stl")
+                                                       else abs(fb[k] - fa[k]) <= 0.02 * fa[k]))
     return [dict(quantity=f"{name}: numbers that differ from this computer's run, of {len(a)}", published=0, scotty=len(off),
                  error_pct=None, differ=off[:20]),
-            dict(quantity=f"{name}: part files back whole (within 2 % of this computer's size), of {len(fa)}", published=len(fa),
+            dict(quantity=f"{name}: part files back whole (STEP within 2 % of this computer's size, STL complete), of {len(fa)}", published=len(fa),
                  scotty=len(whole), error_pct=None, files={k: [fa[k], fb.get(k, 0)] for k in fa})]
 
 
