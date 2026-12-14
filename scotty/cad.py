@@ -90,6 +90,9 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
     tmp = Path(tempfile.mkdtemp(prefix=".scotty-tmp-", dir=out))   # its own, never a .tmp the user already keeps there
     env = {"PATH": os.environ.get("PATH", ""), "TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp),
            "MPLCONFIGDIR": str(tmp), "HOME": str(tmp)}         # the user's keys and tokens stay out of it
+    # one part needs few threads: OpenBLAS starting one per core of a 128-core rented host (and a buffer each,
+    # against RLIMIT_AS) ran an 8 s propeller past 120 s there
+    env.update(dict.fromkeys(("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), str(min(4, os.cpu_count() or 1))))
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
         env["USERPROFILE"] = str(tmp)                          # Path.home() there reads this, not HOME
