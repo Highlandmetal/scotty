@@ -76,6 +76,15 @@ def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
     return cmd, "audit hook only (no OS sandbox here): sockets, programs and writes outside out_dir refused in Python"
 
 
+THREADS = min(4, os.cpu_count() or 1)
+
+
+def stuck(err: str) -> str:
+    """faulthandler's timeout dump as ': at file:line < file:line ...', deepest first; '' when none."""
+    at = re.findall(r'File "([^"]+)", line (\d+)', err.split("Timeout (")[-1]) if "Timeout (" in err else []
+    return ": at " + " < ".join(f"{Path(f).name}:{n}" for f, n in at[:8]) if at else ""
+
+
 PART_ID = r"\w[\w.-]{0,99}"                     # it names files: cad/<id>.step
 PRINT_MAX = 50 << 20                              # what a script may print before it is stopped
 
@@ -90,9 +99,9 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
     tmp = Path(tempfile.mkdtemp(prefix=".scotty-tmp-", dir=out))   # its own, never a .tmp the user already keeps there
     env = {"PATH": os.environ.get("PATH", ""), "TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp),
            "MPLCONFIGDIR": str(tmp), "HOME": str(tmp)}         # the user's keys and tokens stay out of it
-    # one part needs few threads: OpenBLAS starting one per core of a 128-core rented host (and a buffer each,
-    # against RLIMIT_AS) ran an 8 s propeller past 120 s there
-    env.update(dict.fromkeys(("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), str(min(4, os.cpu_count() or 1))))
+    # one part needs few threads; one per core of a 128-core rented host, each with its own malloc arena, meets RLIMIT_AS
+    env.update(dict.fromkeys(("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), str(THREADS)), MALLOC_ARENA_MAX="2")
+    job = dict(job, dump_s=max(1.0, timeout_s - 2))           # the child prints where it is just before it is stopped
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
         env["USERPROFILE"] = str(tmp)                          # Path.home() there reads this, not HOME
@@ -112,8 +121,8 @@ def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
                 if late or os.fstat(fo.fileno()).st_size + os.fstat(fe.fileno()).st_size > PRINT_MAX:
                     stop(p)                                # the whole group, anything it started too
                     p.wait()
-                    return {"error": f"the script ran past {timeout_s:g} s and was stopped (timeout_s)" if late else
-                            f"the script printed over {PRINT_MAX >> 20} MB and was stopped", "sandbox": how}
+                    return {"error": f"the script ran past {timeout_s:g} s and was stopped (timeout_s){stuck(_tail(fe))}"
+                            if late else f"the script printed over {PRINT_MAX >> 20} MB and was stopped", "sandbox": how}
                 time.sleep(0.05)
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
@@ -258,6 +267,8 @@ def where(e: BaseException, script: str) -> dict:
 
 def run_build(job):
     import build123d as bd
+    from OCP.OSD import OSD_ThreadPool
+    OSD_ThreadPool.DefaultPool_s(THREADS)                # OCCT's own pool is one thread per core unless made first
     out, script = Path(job["out"]), job["script"]
     if sys.platform.startswith("linux"):
         import resource
@@ -705,6 +716,9 @@ def run_draw(job):
 
 def main():
     job = json.load(sys.stdin)
+    if job.get("dump_s"):
+        import faulthandler
+        faulthandler.dump_traceback_later(job["dump_s"])     # to stderr, which child() reads on a timeout
     try:
         (run_build if job["do"] == "build" else run_draw)(job)
     except BaseException as e:

@@ -126,6 +126,7 @@ def test_a_script_past_its_time_is_stopped(tmp_path):
     t0 = time.time()
     r = server.build_cad(script(tmp_path, "import time\ntime.sleep(600)\n"), timeout_s=20)
     assert "ran past 20 s" in r["error"] and time.time() - t0 < 60
+    assert ": at " in r["error"] and ".py:2" in r["error"], r["error"]     # where it was stuck: line 2, the sleep
 
 
 def test_a_script_that_prints_a_lot_still_builds(tmp_path):
