@@ -16,7 +16,7 @@ with your email code and choose Allow.
 
 The consent screen lists only what the app asked for:
 
-- **quotes:price**: price parts, find machine shops.
+- **quotes:price**: upload and view parts, find machine shops (the scope's name is older than the tools).
 - **sims:run**: start sims on Highland's computers, each up to your job cap, paid from your simulation credit.
 - **sims:read**: read your sims, credit and settings.
 
@@ -28,7 +28,6 @@ accounts can't connect.
 | Tool | Needs | What it does |
 |---|---|---|
 | `highland_upload` | quotes:price or sims:run | Gives you a link on highlandmetal.ca. You drop one CAD file there; it lasts a day, for this app only. |
-| `highland_price` | quotes:price | Gives the instant price and design checks for uploaded STEP or IGES files. |
 | `find_shops` | quotes:price | The web search for machine shops near a place, for the app's own web search to run. |
 | `highland_account` | sims:read | Shows your credit, where each sim runs, your job cap, and your recent runs. |
 | `rented_sim_start` | sims:run | Runs an airflow (OpenFOAM) or assembly (Blender) case on Highland's computers, from an uploaded file. |
@@ -97,7 +96,7 @@ small grey picture after their text answer, as a standard MCP image: `show_model
 - Design checks, wiring and routes (`check_design`), KiCad, SPICE.
 - Blender on your machine, drop, crush, FEA, flutter, heat, flight and plane sims, rotors, turbojet, antennas,
   compressible airflow. They need your files or local solvers.
-- Sending a quote for a firm price, or anything that pays. Send quotes from Scotty on your computer.
+- Design checks on machined parts (`check_machining`).
 - Run records and `log_test`. Nothing is kept on the server.
 
 Install the local Scotty from [docs/install.md](install.md).

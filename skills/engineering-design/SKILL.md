@@ -63,11 +63,7 @@ To make a part, write a build123d script and run it with `build_cad` (it sets `c
 design.json); change sizes by calling it again with `params`, not by rewriting the script. Then `make_drawing` and look
 at the PNG. See [docs/cad.md](../../docs/cad.md).
 
-To have machined parts made, price them with `highland_price` and show the user everything it returns, failed
-checks first. Send them with `highland_send_quote` only when the user says to, after `highland_sign_in` with the code
-the site emails them.
-
-To ask other shops, find them with `find_shops` (it gives the search to run with your own web search) and draft one
+To have machined parts made, find them with `find_shops` (it gives the search to run with your own web search) and draft one
 request for quote per shop for the user to send from their own email: each part's file name, material, quantity, finish and tolerance, the date it's needed, the files to
 attach (the STEP and a drawing), and any check that failed, so the shop isn't surprised. Find the shop's email on its
 website. Never send it yourself. When their quotes come back, put them on the parts list with `add_shop_quote`.

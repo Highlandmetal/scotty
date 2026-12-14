@@ -108,7 +108,7 @@
     method: function (doc) {
       var n = doc.data.notes || [];
       return (n.length ? '<ul>' + n.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') +
-        '<p>Run with Scotty, Highland’s open-source engineering agent. How each of its tools is checked against published cases is written up at highlandmetal.ca/wiki.</p>';
+        '<p>Run with Scotty, Highland’s open-source engineering plug-in. How each of its tools is checked against published cases is written up at highlandmetal.ca/wiki.</p>';
     },
     conclusions: function (doc, c) { return paras(c.text.conclusions); },
     notes: function (doc, c) { return paras(c.text.notes); },

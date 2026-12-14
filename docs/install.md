@@ -231,7 +231,7 @@ Neither can start a program on your computer: they use hosted Scotty at `https:/
 
 ## Signing in to Highland
 
-You only need this to send parts for a quote, or to use your simulation settings and credit:
+You only need this to use your simulation settings and credit:
 
 1. Ask your AI for something that needs your account: Scotty opens Highland's "Connect Scotty on this computer?"
    page in your browser. Or run the full command in a terminal: `uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.43.0/scotty-0.43.0-py3-none-any.whl scotty login`.

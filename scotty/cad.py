@@ -64,7 +64,7 @@ def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
     """The command fenced at the OS level where this computer allows it, and what fences it."""
     if sys.platform == "darwin" and shutil.which("sandbox-exec"):
         # out goes in as a parameter, never into the profile's text: a quote in a folder name would rewrite the rules
-        # and Scotty's own folder (the Highland sign-in, the send key) can't be read: the script's output goes to the model
+        # and Scotty's own folder (the Highland sign-in) can't be read: the script's output goes to the model
         from .highland import CONFIG
         prof = ('(version 1)(allow default)(deny network*)(deny file-write*)'
                 '(allow file-write* (subpath (param "OUT")) (literal "/dev/null") (literal "/dev/dtracehelper"))'

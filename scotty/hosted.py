@@ -1,12 +1,12 @@
 """Scotty hosted (docs/hosted.md): a remote MCP server for ChatGPT and claude.ai, over streamable HTTP with OAuth.
 
-`scotty host` serves only the tools that need no file or solver on this server: Highland's price (the file comes
+`scotty host` serves only the tools that need no file or solver on this server: the 3D viewer (the file comes
 through an upload link on highlandmetal.ca), the shop finder, papers, the user's Highland account, and sims on
 Highland's computers through the site. highlandmetal.ca is the authorization server (email-code sign in, consent,
 PKCE). Each request's bearer token is checked by introspection at the site (cached CACHE_S seconds) and must be for
 this server (its audience, RFC 8707). Tools act for that user with their token and this server's secret, at the site's
 host-* actions, which check the token and its scope again. No tool takes a path; the only files written are the
-uploaded parts, in a temp folder of this server's own naming, deleted after pricing.
+uploaded parts, in a temp folder of this server's own naming, deleted once read.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
-from . import cfd, highland, machining, papers, usage, view
+from . import cfd, highland, papers, usage, view
 
 RESOURCE = os.environ.get("SCOTTY_HOST_URL", "https://scotty.highlandmetal.ca/mcp").rstrip("/")
 SECRET = os.environ.get("SCOTTY_HOST_SECRET", "")
@@ -127,7 +127,7 @@ def denied(*scopes):
                       "settings and connect it again, allowing it.")
 
 
-# Hints by OpenAI's app review rules: spending credit is destructive; the customer's own Highland account (prices, files,
+# Hints by OpenAI's app review rules: spending credit is destructive; the customer's own Highland account (files,
 # sims) is a bounded private account, not the open world. Shops and papers are.
 def ro(title, open_world=True):
     return ToolAnnotations(title=title, read_only_hint=True, destructive_hint=False, open_world_hint=open_world)
@@ -135,10 +135,10 @@ def ro(title, open_world=True):
 
 mcp = MCPServer(
     "scotty", title="Scotty, the engineering agent (hosted)", version=highland.VERSION,
-    instructions="Hosted Scotty: it reads no files and runs no solvers here. For a part's price or a sim on Highland's computers, call "
+    instructions="Hosted Scotty: it reads no files and runs no solvers here. To show a part or run a sim on Highland's computers, call "
                  "highland_upload and give the user its link to drop the file on highlandmetal.ca; show_model shows that file in 3D "
                  "where the app can. The design checks, "
-                 "Blender, local sims and quotes need Scotty on the user's computer: highlandmetal.ca/scotty.",
+                 "Blender and local sims need Scotty on the user's computer: highlandmetal.ca/scotty.",
     token_verifier=Introspect(),
     extensions=[view.extension({})],
     auth=AuthSettings(issuer_url=highland.SITE, resource_server_url=RESOURCE, validate_token_resource=True),
@@ -175,9 +175,9 @@ usage.counting(mcp, count, fail)
 
 @mcp.tool(annotations=ToolAnnotations(title="Upload a file for Scotty", read_only_hint=False, destructive_hint=False, open_world_hint=False))
 def highland_upload() -> dict:
-    """A link on highlandmetal.ca where the user drops one CAD file for Scotty (STEP or IGES to price; STEP, IGES, STL,
-    Rhino, ACIS or Inventor for a sim on Highland's computers), up to 60 MB. It works for a day, for this user and this
-    app only. Give the user the link, wait until they say it's up, then pass upload_id to highland_price or
+    """A link on highlandmetal.ca where the user drops one CAD file for Scotty (STEP, IGES or STL to show; STEP,
+    IGES, STL, Rhino, ACIS or Inventor for a sim on Highland's computers), up to 60 MB. It works for a day, for this
+    user and this app only. Give the user the link, wait until they say it's up, then pass upload_id to show_model or
     rented_sim_start."""
     if e := denied("quotes:price", "sims:run"):
         return e
@@ -198,37 +198,6 @@ def fetch_part(url):
     if data is None:
         raise ValueError("the file is over 60 MB")
     return data
-
-
-@mcp.tool(annotations=ro("Price machined parts at Highland", open_world=False))
-def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "standard") -> dict:
-    """The instant price Highland (highlandmetal.ca) gives machined parts. parts: [{upload_id (from
-    highland_upload, once the user has dropped a STEP or IGES there), material ("Aluminum 6061 T6"), qty, finish
-    ("None", "Anodize Type II"...)}]; tolerance standard, precision or tight; lead standard, expedite or rush. Returns
-    the price in CAD with its range, lead days, the breakdown and each part's design checks: show the user all of it,
-    failures first. To order, the user sends the quote from Scotty on their computer (highland_send_quote)."""
-    if e := denied("quotes:price"):
-        return e
-    if not parts or len(parts) > 20:
-        return dict(error="parts: 1 to 20 parts, each with the upload_id highland_upload gave")
-    try:
-        with heavy(), tempfile.TemporaryDirectory(prefix="scotty-price-") as tmp:
-            local = []
-            for i, p in enumerate(parts):
-                u = site("upload", upload_id=str(p.get("upload_id", "")))
-                if u.get("status") != "stored":
-                    return dict(error=f"part {i + 1}: {u.get('note') or 'not uploaded yet'}", upload_id=p.get("upload_id"))
-                name = Path(str(u["name"])).name
-                if Path(name).suffix.lower() not in machining.READS:
-                    return dict(error=f"{name}: pricing reads a STEP or IGES (a mesh has no faces or holes to price)")
-                f = Path(tmp) / str(i) / (re.sub(r"[^\w.-]", "_", name)[-100:].lstrip(".") or "part.step")
-                f.parent.mkdir()
-                f.write_bytes(fetch_part(u["url"]))
-                local.append(dict(path=str(f), material=p.get("material", ""), qty=p.get("qty") or 1, finish=p.get("finish") or ""))
-            r = highland.price(local, tolerance, lead)
-    except (OSError, ValueError, RuntimeError, highland.SiteError) as x:
-        return dict(error=str(x))
-    return dict(currency=r["currency"], live_prices=r["live_prices"], estimate=r["estimate"], parts=r["parts"])
 
 
 @mcp.tool(annotations=ro("Find machine shops"))

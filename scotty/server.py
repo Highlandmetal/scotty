@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import functools
-import hmac
 import inspect
 import json
 import subprocess
@@ -900,7 +899,7 @@ def check_machining(path: str, material: str = "") -> dict:
     """Check machined parts as a machinist does before cutting: thin walls, hole depth, faces a cutter can't reach and
     how many setups, sharp inside corners, tapped holes, the stock it's cut from. path: a design.json (every made part
     with a `cad` STEP or IGES file) or one STEP or IGES file, with its material ("Aluminum 6061 T6"). Highland's own
-    quote checks, run here; nothing is uploaded. Needs Node."""
+    design checks, run here; nothing is uploaded. Needs Node."""
     try:
         if path.lower().endswith(".json"):
             return machining.check_design(path)
@@ -931,21 +930,6 @@ def add_shop_quote(design_path: str, part_id: str, quote: dict, share: bool = Fa
         except OSError as e:
             out["shared"] = dict(error=f"not sent: {e}", would_send=body)
     return out
-
-
-@mcp.tool(annotations=ToolAnnotations(title="Price machined parts at Highland", read_only_hint=True, open_world_hint=True))
-def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "standard") -> dict:
-    """The instant price Highland (highlandmetal.ca) gives machined parts. parts: [{path (a STEP
-    or IGES), material ("Aluminum 6061 T6"), qty, finish ("None", "Anodize Type II"...)}]; tolerance standard, precision
-    or tight; lead standard, expedite or rush. Read and priced on this computer with the site's own pricing, fetched
-    from the site; nothing about the parts is sent. Returns the price in CAD with its range, lead days, the breakdown and
-    each part's design checks: show the user all of it, failures first."""
-    try:
-        r = highland.price(parts, tolerance, lead)
-    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as e:
-        return dict(error=str(e))
-    return dict(currency=r["currency"], live_prices=r["live_prices"], estimate=r["estimate"], parts=r["parts"],
-                send_token=highland.send_token(parts, tolerance, lead))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Find machine shops", read_only_hint=True, open_world_hint=True))
@@ -1006,7 +990,7 @@ def sign_in_code(email: str, code: str, ctx: Context):
 @mcp.tool(annotations=ToolAnnotations(title="Sign in to Highland", read_only_hint=False, open_world_hint=True))
 def highland_sign_in(email: str, code: str = "",
                      typed: Annotated[ElicitationResult[SignInCode], Resolve(sign_in_code)] = None) -> dict:
-    """Sign in to highlandmetal.ca, to send quotes and use the user's simulation settings and credit. Call it with the
+    """Sign in to highlandmetal.ca, to use the user's simulation settings and credit. Call it with the
     user's email: the site emails them a 6-digit code, and where the host can ask the user, Scotty asks them for it
     itself (it never passes through you). Otherwise call again with the code the user gives you. Never guess a code.
     Tools that need the account open the browser sign-in themselves (Approve on highlandmetal.ca); this emailed code
@@ -1041,41 +1025,6 @@ def highland_account() -> dict:
     try:
         return highland.account()
     except (OSError, highland.SiteError) as e:
-        return dict(error=str(e))
-
-
-class SendYes(BaseModel):
-    send: bool = Field(description="Send these parts and their files to Highland for a machinist's firm price")
-
-
-def send_question(parts: list[dict], ctx: Context):
-    """The send_token proves the parts were priced, not that the user saw the price: where the host can ask the user
-    itself, Scotty asks before anything is uploaded."""
-    if not can_ask(ctx):
-        return None
-    names = ", ".join(Path(str(p.get("path", ""))).name for p in parts[:5]) + (" ..." if len(parts) > 5 else "")
-    return Elicit(f"Send {len(parts)} part(s) to Highland for a firm price ({names})? Their files go to highlandmetal.ca.", SendYes)
-
-
-@mcp.tool(annotations=ToolAnnotations(title="Send parts to Highland for a firm price", read_only_hint=False,
-                                      destructive_hint=False, open_world_hint=True))
-def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: str = "standard", send_token: str = "",
-                        said: Annotated[ElicitationResult[SendYes], Resolve(send_question)] = None) -> dict:
-    """Send machined parts to Highland for a machinist's firm price, uploading their files. This is the only way to
-    ask Highland for a quote. Only after the user has seen highland_price's answer for these same parts and said to send
-    it: pass the send_token that answer gave (a changed file, quantity or option needs a new price). Not signed in:
-    Scotty opens the browser sign-in itself. Returns the quote's ref and its page. No payment is taken here: the
-    machinist confirms the price within a business day, then the customer accepts and pays by card on that page.
-    Refuses if a half-sent draft is on the user's dashboard, so it is never overwritten: they discard it there, then
-    send again."""
-    try:
-        if not hmac.compare_digest(str(send_token), highland.send_token(parts, tolerance, lead)):
-            return dict(error="These parts and options aren't the ones last priced: price them with highland_price, show "
-                              "the user, and send with the send_token it gives once they say yes")
-        if said is not None and not (said.action == "accept" and (said.data is None or said.data.send)):
-            return dict(error="The user said no: nothing was sent to Highland.")
-        return highland.send(parts, tolerance, lead)
-    except (OSError, ValueError, RuntimeError, highland.SiteError, subprocess.SubprocessError) as e:
         return dict(error=str(e))
 
 

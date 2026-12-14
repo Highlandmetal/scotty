@@ -3,15 +3,20 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## 0.44.0 (2026-12-14)
+
+- Highland quotes are gone: highland_price and highland_send_quote are removed, locally and hosted (Highland is a CAD and simulation platform, not a machine shop); add_shop_quote still records other shops' quotes, and check_machining and find_shops stay
+- airflow where: rented no longer needs OpenFOAM on your computer (it stopped with the install hint; the machine has its own)
+
 ## 0.43.0 (2026-12-14)
 
 - airflow: a steady run stopped at its iteration cap without settling now goes on in time and is averaged, as one swinging over 5 % did (a sphere with transition: true drifted 0.078-0.089 for 1000 iterations and was read wherever it stopped)
+- build_cad: each part's STEP file names the part by its id and states its material and density (the standard material property), and a script that makes several parts also writes them all in one file, `out_dir/<script name>.step`; the studio on highlandmetal.ca and CAD programs open it named, in its materials
 
 ## 0.42.1 (2026-12-14)
 
 - Validation on Highland's computers: every rented kind with a published case has run there and gives the same answer as on your own computer (docs/validation.md, `evals/validation/rented.py`)
 - The exact-repeat cache no longer answers with a run that failed: a rented run that ended in an error (a machine fault since fixed) runs again
-- build_cad: each part's STEP file names the part by its id and states its material and density (the standard material property), and a script that makes several parts also writes them all in one file, `out_dir/<script name>.step`; the studio on highlandmetal.ca and CAD programs open it named, in its materials
 
 ## 0.42.0 (2026-12-14)
 
