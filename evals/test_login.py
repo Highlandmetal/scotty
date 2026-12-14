@@ -81,12 +81,18 @@ def site(tmp_path, monkeypatch):
     s.shutdown()
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a):
+        return None
+
+
 def get(url):
+    """(status, body), or (status, Location) for a redirect, which is not followed."""
     try:
-        with urllib.request.urlopen(url, timeout=10) as r:
+        with urllib.request.build_opener(NoRedirect).open(url, timeout=10) as r:
             return r.status, r.read().decode()
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode()
+        return e.code, e.headers.get("Location") or e.read().decode()
 
 
 THREADS = []
@@ -128,7 +134,7 @@ def test_approve_in_the_browser_and_scotty_finishes(site, monkeypatch):
     assert any("If your browser didn't open, go to: " + site + "/api/oauth/authorize?" in s for s in said)
     other, stray, done = pages
     assert stray[0] == 400 and "isn't Scotty's sign-in" in stray[1]
-    assert done[0] == 200 and "Scotty is connected" in done[1] and "You can close this tab" in done[1] and "maker@x.com" in done[1]
+    assert done == (303, site + "/dashboard")                                  # on to the dashboard, signed in
     assert other[0] == 404 and "only finishes Scotty's sign-in" in other[1]
     f = login.path()
     assert stat.S_IMODE(os.stat(f).st_mode) == 0o600 and json.loads(f.read_text())["site"] == site

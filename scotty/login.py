@@ -241,8 +241,11 @@ class Flow:
             self.finish(dict(signed_in=False, error=why))
             return self.answer(h, 502, page(False, "Scotty isn't connected", why))
         self.finish(dict(signed_in=email or True))
-        self.answer(h, 200, page(True, "Scotty is connected", "You can close this tab and go back to Scotty."
-                                 + (f" Signed in as {email}." if email else "")))
+        # Connected: the browser goes on to the customer's dashboard on Highland, where they're already signed in.
+        h.send_response(303)
+        for k, v in (("Location", self.base + "/dashboard"), ("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer")):
+            h.send_header(k, v)
+        h.end_headers()
 
     def finish(self, result):
         self.result = result
