@@ -23,8 +23,10 @@ from pathlib import Path
 
 NEURALFOIL = "neuralfoil==0.3.3"
 RHO, MU, C0, G = 1.225, 1.81e-5, 340.3, 9.81
-CD_FACTOR = 1.6        # NeuralFoil's profile drag x this: fitted to UIUC's APC 10x5 power (3 rpm, mean -0.2 %); DA4002 held out
+CD_FACTOR = 1.6        # NeuralFoil's profile drag x this: fitted to UIUC's APC 10x5 power (3 rpm, mean -0.2 %); across UIUC's 77
+                       # volume-1 props (that one among them) power reads -1.6 % mean (a drag-only fit to all of them gives 1.64): docs/validation.md
 LOW_RE = 20000         # at 75 % radius: under it the polars (XFOIL's teacher) are unreliable
+WIDE = 0.85            # chord / local radius between 25 and 60 % radius: over it strip theory on 2D polars reads far high
 TRANSITION = dict(clean=dict(n_crit=9.0), rotor=dict(n_crit=5.0), tripped=dict(n_crit=9.0, xtr_upper=0.25))
 
 
@@ -233,15 +235,23 @@ def main():
                      "laminar vortex shedding on elements under Re 160,000") + "; flat tip")
         if te[0] is None:
             notes.append("trailing-edge bluntness left out: give te_thickness_mm and te_angle_deg to add it")
+    inner = np.linspace(0.25, 0.6, 15) * R
+    wide = round(float((np.interp(inner, geo[:, 0], geo[:, 1]) / inner).max()), 2)    # as the note shows it
+    if wide > WIDE:
+        notes.append(f"the blade's chord is {wide:.2f} of the local radius inboard (over {WIDE}): too wide there for blade "
+                     "elements on 2D polars, which read high. On the six measured props like it (UIUC's tapered DA4052 with "
+                     "2 to 4 blades, Graupner's CAM Slim 9x5) thrust read +26 % mean (up to +49 %) and power +36 % mean (up to +52 %). "
+                     "Narrow the root, or read both as upper bounds")
     if low_re:
         notes.append(f"Reynolds number at 75 % radius down to {int(min(low_re)):,}: under {LOW_RE:,} the airfoil polars are "
-                     "past what XFOIL (NeuralFoil's teacher) predicts well; on UIUC's 5 in props at 11,000-19,000 thrust read "
-                     "9-21 % low. Read thrust there as a lower bound")
+                     "past what XFOIL (NeuralFoil's teacher) predicts well; on 15 UIUC points at 5,000-19,000 thrust read "
+                     "1-24 % low, 13 % on average. Read thrust there as a lower bound")
     notes.append(f"est: hover blade-element momentum with swirl and stall delay on NeuralFoil polars (profile drag x {CD_FACTOR}, "
-                 "fitted to one prop), isolated rotor. Against five UIUC props measured static, at 75 % radius Reynolds numbers "
-                 "over 20,000: thrust -5 to +12 %, power -10 to +20 % (the narrow-bladed APC 10x5 and DA4002 within 5 % on "
-                 "thrust, the wide-bladed DA4022, c/R 0.23, 6-12 % high on thrust and 12-20 % on power). The airfoil you name "
-                 "moves it as much. Noise leaves out arm, duct and rotor-rotor tones, which a bench microphone measures")
+                 "fitted to one prop), isolated rotor. Against 90 UIUC props measured static (255 points at 75 % radius "
+                 "Reynolds numbers over 20,000, wide-root blades apart): thrust -0.2 % mean, 8 % mean error, 9 % at 68 % of points "
+                 "and 15 % at 90 %; power -1.6 % mean, 10 % mean error, 12 % and 21 %. With the section known (DA4002, DA4022) "
+                 "thrust +4 % mean, power +9 %; power reads low on high pitch (P/D over 0.8: -8 %) and high under Re 35,000 "
+                 "(+7 %). The airfoil you name moves it as much. Noise leaves out arm, duct and rotor-rotor tones, which a bench microphone measures")
     out["notes"] = notes
     print(json.dumps(out))
 

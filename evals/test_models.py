@@ -101,6 +101,19 @@ def test_an_overloaded_blade_is_flagged(tmp_path):
 
 
 @needs_uv
+def test_the_blade_stays_as_narrow_inboard_as_rotor_hover_is_validated_for():
+    """20 N on a 400 mm three-blade: the ideal chord is 0.86 of the local radius at 29 % radius, past rotor_hover's limit
+    (docs/validation.md: measured blades that wide read 26 % high on thrust); the cap holds it to 0.85, so no warning."""
+    spec = dict(thrust_n=20.0, diameter_mm=400.0, blades=3, material="PA12", hub_diameter_mm=14.0, bore_mm=5.0)
+    s = propeller.size(spec, "")
+    st = np.array(s["sized"]["stations"])
+    x = np.linspace(0.25, 0.6, 15) * 200
+    assert (np.interp(x, st[:, 0], st[:, 1]) / x).max() <= rotor.WIDE + 1e-3, st[:6]
+    assert not any("of the local radius" in n for n in s["hover"]["notes"]), s["hover"]["notes"]
+    assert abs(propeller.check(spec, s)["checks"]["thrust_error_pct"]) < 3
+
+
+@needs_uv
 def test_logged_tests_move_the_thrust_the_blade_is_sized_for():
     """Three logged thrust tests reading 10 % under rotor_hover: the blade is sized for 1 / 0.9 of the thrust."""
     pts = [dict(predicted=p, measured=0.9 * p, uncertainty=1.0, unit="g", test="t.json") for p in (400, 500, 600)]
