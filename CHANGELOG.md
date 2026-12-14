@@ -11,6 +11,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
   loop (docs/models.md). The first is a hover propeller sized on rotor_hover's method, with blade-stress and
   printability checks; out-of-range spec values are refused with the range
 - sweep_model: a model over a grid of specs (200 at most) in worker processes under the CPU limit; every variant sized and checked, the best few built, ranked by a number you name, with the Pareto set for two; the table as CSV
+- A rented run's long error keeps its end (the first 100 and last 196 characters), so a traceback says what went wrong
 - airflow on Highland's computers (where: rented) no longer fails before sending: the run took its local core count, which a rented run has none of (int(None))
 - build_cad: the script runs at most 4 threads (OCCT pool, OMP, OpenBLAS, MKL; 2 malloc arenas) under its memory cap, and a script stopped at timeout_s says where it was (file:line); an 8 s propeller ran past 120 s on a 128-core rented host
 - Model: heatsink, a plate-fin heat sink sized as the lightest that holds the base's temperature in still or ducted air (Bar-Cohen & Rohsenow, Teertstra, fin efficiency, pressure drop), 1.3 % off a measured sink; materials gain printed AlSi10Mg and C110 copper; a model's spec field can be one of a few words (docs/models.md)
