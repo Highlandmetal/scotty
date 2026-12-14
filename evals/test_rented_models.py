@@ -140,3 +140,11 @@ def test_what_does_not_fit_stays_and_is_named_the_table_first(tmp_path, monkeypa
     assert res["csv"] == "@files/s0/sweep.csv" and (run / "out" / "files" / "s0" / "sweep.csv").is_file(), res
     assert res["left_on_machine"]["files"] == ["s0/propeller-001/stl/propeller.stl"] and res["left_on_machine"]["count"] == 1
     assert not (run / "out" / "files" / "s0" / "propeller-001").exists()
+
+
+def test_a_windows_path_comes_back_as_files_with_forward_slashes(monkeypatch):
+    # the machine half runs here in these tests, so on Windows its paths have backslashes; @files must not
+    monkeypatch.setattr(remote.os, "sep", "\\")
+    got = remote.swap({"csv": r"C:\r\files\s0\sweep.csv", "dir": r"C:\r\files", "other": r"C:\r\filesX\a"}, r"C:\r\files", "@files")
+    assert got == {"csv": "@files/s0/sweep.csv", "dir": "@files", "other": r"C:\r\filesX\a"}
+    assert remote.swap({"a": "@files/s0/x.json"}, "@files", "/m/files") == {"a": "/m/files/s0/x.json"}
