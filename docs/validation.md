@@ -71,6 +71,10 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | check_machining | Inside corners a round cutter cannot make | 4 / 0 | 4 / 0 | exact (read 8 / 4 **until 11 Dec**) | verification |
 | build_cad, part_faces, import_step, make_drawing | A flanged tube: volume, mass, faces, sizes, ISO 2768 tolerances (12 values) | closed forms, ISO 2768 | | exact (part_faces' cylinders were **wrong until 11 Dec**) | verification |
 | toolpaths | Test block: holes found, drill depth, fillet clearance, cut back in a z-map | the drawn part | | within 0.007 mm; worst stock left 0.018 mm | verification |
+| run_model's motor | 12 makers' outrunners on their own stators: resistance x Kv², 7 fit / 5 held out (new 13 Dec) | makers' figures | | median 0.92 / 0.99, spread 0.58 to 1.35 (was **0.74 / 0.75**) | validation |
+| run_model's motor | The same: idle current | makers' figures | | 1.01 fitted / **1.37** held out, spread 0.62 to 2.34 (was **0.58 / 0.81**) | calibration / validation |
+| run_model's motor | The same: loss at full throttle (10 points) | V x I - torque x speed | | **0.73 / 0.75** (was 0.49 / 0.49) | validation |
+| run_model's motor | The same: winding temperature | none published | | not validated | |
 
 Bold: an error an engineer must allow for. Each is explained in its section.
 
@@ -725,6 +729,102 @@ corners, five through holes and a blind Ø6 hole with a 140° drill point).
 
 ---
 
+## The motor against twelve real motors
+
+run_model's `motor` (docs/models.md) on twelve real outrunners' own stators, 13 Dec 2026. Each motor's published
+stator, slots and poles go in, with the whole number of turns nearest its Kv; the model's wire, resistance, idle
+current, mass and size come out, and at the maker's full-throttle test point its current and loss with the winding at
+the measured surface + 20 K. Resistance is compared as R x Kv², which turns and star or delta do not change. Seven
+motors set the two constants taken from data; five were picked before any result and held out. The data and every
+median and spread are in `evals/test_model_motor.py`.
+
+Sources, read 2026-12-13: T-Motor's store pages (store.tmotor.com/product/ at2308-long-shaft-fixed-wing-motor,
+at2312-long-shaft-fixed-wing-motor, mn2806-motor-antigravity-type, mn4112-motor-navigator-type,
+mn4116-motor-navigator-type, mn5008-kv170-motor-antigravity-type, mn8014-motor-antigravity-type,
+at4120-long-shaft-fixed-wing-motor, at5220-a-fixed-wing-motor, at8020-fixed-wing-motor; goods-354-MN3508.html) and
+KDE Direct's (kdedirect.com/products/kde7215xf-135). Each gives slots and poles, Kv, resistance, idle current at a
+voltage, mass and size; T-Motor's test tables give volts, amps, rpm and measured torque at each throttle and "the
+motor's surface temperature" after 10 minutes (MN) or 3 minutes (AT) at full throttle. Stator size is from the model
+name. No independent dyno data was found for these motors; the learning store has measured motor losses and winding
+temperatures (Nukki et al. 2017; IEEE Access 2025, doi 10.1109/access.2025.3586240) but not with a geometry the model
+can be run on.
+
+Model / real, before (main, 5777655) → after:
+
+| Motor | Set | R x Kv² | Idle current | Mass | Length | Current at full throttle | Loss at full throttle |
+|---|---|---|---|---|---|---|---|
+| AT2308 KV1450 | fit | 0.56 → 0.89 | 0.74 → 1.28 | 0.82 → 0.93 | | 1.10 → 1.12 | 0.43 → 0.70 |
+| MN2806 KV400 | fit | 0.74 → 0.92 | 0.77 → 1.27 | 0.99 → 1.11 | 0.58 → 0.88 | 1.07 → 1.08 | 0.58 → 0.76 |
+| MN3508 KV380 | fit | 0.74 → 0.92 | 0.58 → 1.02 | 1.09 → 1.14 | 0.70 → 0.96 | | |
+| MN4112 KV320 | fit | 0.74 → 0.92 | 0.34 → 0.62 | 0.98 → 0.99 | 0.62 → 0.78 | 1.05 → 1.07 | 0.54 → 0.75 |
+| AT4120 KV250 | fit | 0.80 → 0.80 | 0.46 → 0.87 | 0.85 → 0.88 | | 1.08 → 1.10 | 0.40 → 0.45 |
+| MN8014 KV100 | fit | 1.09 → 1.35 | 0.60 → 1.01 | 1.14 → 1.16 | 1.02 → 1.18 | 0.97 → 0.99 | 0.60 → 0.80 |
+| AT8020 KV180 | fit | 0.73 → 0.71 | 0.40 → 0.70 | 0.82 → 0.84 | | 1.17 → 1.19 | 0.44 → 0.57 |
+| **Fit, median** | | **0.74 → 0.92** | **0.58 → 1.01** | 0.98 → 0.99 | **0.66 → 0.92** | 1.08 → 1.09 | **0.49 → 0.73** |
+| AT2312 KV1150 | held | 0.62 → 0.99 | 0.81 → 1.37 | 0.88 → 0.96 | | 1.19 → 1.21 | 0.51 → 0.84 |
+| MN4116 KV340 | held | 0.75 → 0.74 | 0.42 → 0.76 | 1.01 → 1.04 | 0.65 → 0.80 | 0.95 → 0.96 | 0.41 → 0.47 |
+| MN5008 KV170 | held | 0.83 → 1.03 | 0.86 → 1.43 | 1.03 → 1.05 | 0.65 → 0.80 | 1.21 → 1.24 | 0.75 → 1.03 |
+| AT5220-A KV220 | held | 0.98 → 1.23 | 0.46 → 0.81 | 0.66 → 0.67 | | 0.99 → 1.01 | 0.46 → 0.66 |
+| KDE7215XF-135 | held | 0.59 → 0.58 | 1.19 → 2.34 | 0.86 → 0.88 | 0.65 → 0.77 | | |
+| **Held out, median** | | **0.75 → 0.99** | **0.81 → 1.37** | 0.88 → 0.96 | **0.65 → 0.80** | 1.09 → 1.11 | **0.49 → 0.75** |
+
+Outside diameter was and is within 5 % on all twelve. Mass is the makers' with cables but for the MN3508 and the
+KDE7215, and the model draws no cables. Length is for the body types; the AT types' long shafts are not compared.
+
+What changed and why, one fix a bias:
+
+- **Resistance** (0.74 of the makers' figures): the slot's copper is now counted inside the stator's epoxy coat
+  (0.2 mm, est from hobby stators), and a turn runs round the coated tooth with rounded corners (2 x (stack + tooth
+  + 4 x coat) + π x the coil's thickness, geometry) where it had square corners a coil's thickness out. Fill stays
+  40 %: the fit motors then read 0.92, 0.96 with the leads the pages name taken off. Nothing was fitted.
+- **Idle current** (0.58): friction (SKF's 0.5 μ F d) and windage (Saari's cylinder and disc) are now computed, and
+  come to 10 to 50 mW: they are not the gap. The lamination's loss is split into hysteresis and classical eddy loss
+  (Bertotti; the eddy part from the sheet's thickness and resistivity), which moves little. The rest, loss that the
+  model does not compute (eddy loss in the magnets and solid bell, punching damage, PWM ripple, the ESC's own draw in
+  an idle reading), is one factor, `K_NOLOAD` = 1.8: the median over the seven fit motors of measured idle loss /
+  model iron loss (1.42 to 2.90 among them). Held out it reads 1.26 to 2.37 on the T-Motors and 0.77 on the KDE,
+  which is why the held-out idle current is 37 % high. Across one stator's Kv versions the makers' idle loss goes with
+  speed^0.6 to speed^1.4 (MN4112, MN4116, MN5008, AT2308, AT4120): no single exponent holds.
+- **Length** (0.66): the prop mount and four mount bosses under the base are now drawn as deep as their tapped holes
+  (Machinery's Handbook: twice the bolt's diameter in aluminium; M3 under a 60 mm stator, M4 above, est).
+- **Mass** stays near the makers' figures; making the whole base 6 mm thick for the tapped holes (a first try) put it
+  14 % over on the MN3508, so the depth is in four bosses, as on real motors.
+- **Current density limit**: at their full-throttle points the real motors run 22 to 76 A/mm² on the model's wire
+  (the four fit MN motors' 10-minute points 26 to 57, median 43); the old 30 A/mm² limit flagged nine of eleven.
+  `J_MAX` is now 40, and the MN3508 sized freely inside its own envelope passes, as the real one does.
+- **Heat**: the coil sides along the open channel each slot keeps between its two coils (40 % copper in round wire
+  fills about 57 % of the slot) now lose heat to the air inside, as the end turns did; the gap's film follows
+  Becker & Kaye above the Taylor-vortex onset. Not fitted (see below).
+
+### The winding temperature is not validated
+
+No measured winding temperature with a geometry the model can run was found: not on the makers' pages, not in the
+learning store. Makers publish "the motor's surface temperature" at full throttle without saying where on the motor,
+and T-Motor gives the air's temperature for two motors only. A surface reading bounds the winding from below and
+says nothing above. At the eleven full-throttle points (the model's films at an assumed 8 m/s of propeller wash):
+
+| Motor | Measured surface | Winding, before → after | Bell, before → after | Model loss at its temperatures / measured, after |
+|---|---|---|---|---|
+| AT2308 (3 min) | 53 °C | 324 → 463 °C | 84 → 124 °C | 1.75 |
+| MN2806 | 45 °C | 176 → 173 °C | 52 → 52 °C | 1.02 |
+| MN3508 | 63 °C | 113 → 108 °C | 41 → 43 °C | 0.68 |
+| MN4112 (15 °C air) | 79 °C | 75 → 71 °C | 27 → 29 °C | 0.69 |
+| AT4120 (3 min) | 65 °C | 460 → 218 °C | 122 → 88 °C | 0.61 |
+| MN8014 | 66 °C | 341 → 297 °C | 81 → 95 °C | 1.29 |
+| AT8020 (3 min) | 63 °C | 182 → 144 °C | 52 → 62 °C | 0.62 |
+| AT2312 (3 min) | 74 °C | 529 → runs away | 135 → 181 °C | 2.54 |
+| MN4116 (23 °C air) | 72 °C | 157 → 111 °C | 54 → 48 °C | 0.48 |
+| MN5008 | 63 °C | 144 → 139 °C | 44 → 50 °C | 1.15 |
+| AT5220-A (3 min) | 81 °C | 375 → 282 °C | 101 → 113 °C | 0.93 |
+
+How to read it: the model's winding is over the surface at ten points and under it at one, the MN4112 (also so
+before), whose loss the model has 30 % low. On the small fast AT motors it is far over: a 47 g motor shedding 70 W at
+a 53 °C surface needs about 2.4 W/K to the air, where the model has 0.3. Air pumped through an open motor by its bell
+and the propeller's wash, and heat into the test stand, are not modelled; with no winding measured, neither can be
+set honestly. The winding temperature decides the motor's size, so the size is untested: on these points the model
+errs towards a larger motor for small fast ones. The next step is a thermocouple in a winding on a thrust stand,
+logged with log_test.
+
 ## Not yet validated
 
 | Tool or case | Why | Next step |
@@ -737,6 +837,7 @@ corners, five through holes and a blind Ø6 hole with a 140° drill point).
 | ducted_rotor against measurement | No public duct geometry with measured hover data found | A bench test of Highland's whoop duct |
 | turbojet_cycle against an engine | No public small-turbojet dataset with its maps | A hobby engine on a thrust stand |
 | heat_check, battery_cells against measurement | No measured case was run | A thermocouple on a hovering ESC; a discharge log at high C and in the cold |
+| run_model's motor: winding temperature, and so the size it picks | Makers publish only a surface temperature at full throttle; no measured winding with a known geometry was found ([above](#the-winding-temperature-is-not-validated)) | A thermocouple in the winding of a motor on a thrust stand, logged with log_test |
 | run_model's propeller (list_models lists it, sweep_model runs it over a grid of specs; [models.md](models.md)) | Its thrust and power are rotor_hover's on the stations it built, within 3 % of the spec by its own check, so rotor_hover's error above is the propeller's; its volume and mass are build_cad's. Its blade stress is a hand formula not yet set against a finite-element run or a broken blade, and no propeller from it has been printed and spun | stress_and_modes on the built STEP at the hover loads; a printed propeller on a thrust stand, logged with log_test |
 | check_design, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
 

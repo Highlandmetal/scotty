@@ -11,18 +11,28 @@ Method (each step's simplification is listed in __init__.py's docstring and docs
   [BK] Becker & Kaye, 1962: heat across a rotating annulus is conduction (Nusselt number 2 on the gap) below the
        Taylor-vortex onset; taken as the floor here
   heat.film (Scotty's heat tool): Churchill & Chu natural convection, a laminar flat plate's forced film, radiation
+  [S]  Saari, Thermal analysis of high-speed induction machines, 1998, as Pyrhonen's losses chapter quotes it: windage
+       of a cylinder in a sleeve and of a disc, with torque coefficients by Reynolds number
+  [SKF] SKF's rolling-bearing catalogue: the simplified friction moment 0.5 mu F d, mu = 0.0015 for a deep-groove ball
+  [MH] Machinery's Handbook: a tapped hole in aluminium wants about twice the bolt's diameter of thread
+  [B]  Bertotti's loss separation: hysteresis loss ~ f, classical eddy loss ~ f^2 (the excess loss is left with the
+       hysteresis term: one guaranteed point cannot separate it)
+  Twelve makers' motors (evals/test_model_motor.py, docs/validation.md): seven set K_NOLOAD and J_MAX, five held out
 
 1. Torque = power / speed. The shaft and its bearings come from the torque (SHAFTS).
 2. A stator diameter and stack are tried from small to large (0.5 mm steps): slots and poles from the diameter
    (FAMILIES), stepping down to fewer poles while the iron loss is over the copper loss (the two are equal where a
    machine is most efficient); gap, magnet, shoe, tooth and yoke from the flux the magnet drives [H] and the permitted
    flux densities [P], the slot from what is left.
-3. Turns: the most that reach the design point inside throttle x supply (back EMF + resistance drop) with the slot
-   filled to FILL copper; the wire is the thickest whole AWG gauge (in parallel strands of AWG 18 or thinner) that fits.
-4. Losses: copper at the winding's temperature; iron by the lamination's one guaranteed point [IEC] scaled with
-   frequency^1.4 and flux density^2, times the build factors [P].
-5. Temperatures: two nodes (winding + stator + base; bell + magnets) to the air through heat.film and across the gap
-   [BK], solved with the losses, which move with them.
+3. Turns: the most that reach the design point inside throttle x supply (back EMF + resistance drop) with the slot,
+   inside the stator's coat, filled to FILL copper; each turn goes round the coated tooth with rounded corners; the
+   wire is the thickest whole AWG gauge (in parallel strands of AWG 18 or thinner) that fits.
+4. Losses: copper at the winding's temperature; iron by the lamination's one guaranteed point [IEC] split into
+   hysteresis and eddy loss [B], with flux density^2, times the build factors [P] and K_NOLOAD (makers' idle currents);
+   bearing friction [SKF] and windage [S].
+5. Temperatures: two nodes (winding + stator + base; bell + magnets) to the air through heat.film (the end turns, and
+   the coil sides along the open channel each slot keeps between its two coils) and across the gap [BK], solved with
+   the losses, which move with them.
 6. The first size whose winding stays at or under T_TARGET (and whose current density is under J_MAX) is the motor.
 """
 from __future__ import annotations
@@ -38,7 +48,10 @@ K_LEAK = 0.9              # share of the magnet's flux that crosses the gap [H: 
 K_CARTER = 1.05           # the slot openings' longer effective gap [H]; est for shoes this closed
 K_STACK = 0.95            # iron in the stack's height (0.2 mm laminations and their coating)
 B_TOOTH, B_YOKE, B_BELL = 1.7, 1.4, 1.6   # T, peak, with cold magnets [P table 6.1]; the bell is solid low-carbon steel
-FILL = 0.40               # copper area / slot area (est: a neat machine-wound hobby stator; hand-wound 0.3-0.35)
+FILL = 0.40               # copper area / the slot's area inside the coat
+COAT = 0.2                # mm, the epoxy powder coat on the stator that insulates the wire from the iron (est: hobby
+                          # stators 0.1-0.3 mm); the slot loses it on every edge and the coil turns round a tooth that
+                          # much bigger on every side
 TOOTH_ASPECT = 2.0        # tooth length / width (est from hobby stators)
 ASPECT = 0.3              # stack / stator diameter when no envelope is given (hobby motors: 0.2 to 0.6)
 STACK_MIN, STACK_MAX = 2.0, 2.0           # mm; and x the stator diameter
@@ -60,17 +73,27 @@ RHO_CU, CU_TC = 1.724e-8, 0.00393         # ohm m at 20 C; /K
 D_CU, D_FE, D_MAG, D_STEEL, D_BEARING = 8960, 7650, 7500, 7850, 5100    # kg/m3; a ball bearing weighs ~65 % of a solid ring
 AL_BELL, AL_BASE = "7075-T6", "6061-T6"   # rows of Scotty's materials table
 FE_400 = 12.0             # W/kg at 1.0 T, 400 Hz: NO20-1200 [IEC]
-FE_F, FE_B = 1.4, 2.0     # loss ~ frequency^1.4 x flux density^2 (est: thin non-oriented steel, 0.4-2 kHz)
+FE_EDDY = 2.6             # W/kg of FE_400 that is classical eddy loss: pi^2 sigma d^2 B^2 f^2 / (6 rho), 0.2 mm, 52 uohm cm
+FE_B = 2.0                # loss ~ flux density^2
+K_NOLOAD = 1.8            # measured no-load loss / this lamination loss, the median of seven makers' motors (1.4 to
+                          # 2.9 among them); it holds what is not computed here: eddy loss in the magnets and the solid bell
+                          # from the slot openings, punching damage, PWM ripple and the ESC's own draw in an idle
+                          # reading (docs/validation.md, the motor against real motors)
 K_FE_TOOTH, K_FE_YOKE = 2.0, 1.6          # built-stator loss / Epstein-strip loss [P table 3.2]
 STRAND_MM2 = 0.83         # the thickest single strand, AWG 18: more copper than that goes in parallel strands
 AWG_THIN = 38             # 0.10 mm: thinner does not wind
 AMBIENT_C = 25.0
 REF_WINDING_C, REF_MAGNET_C = 100.0, 60.0  # the temperatures the turns are chosen at
 T_TARGET = 120.0          # C, the winding the size is chosen for: 10 K under the check's 130 C
-J_MAX = 30.0              # A/mm2 RMS (est: where hobby motors sit at full throttle in prop wash)
+J_MAX = 40.0              # A/mm2 RMS: makers' 10-minute full-throttle points run 26-57 on this model's wire for their
+                          # stators (four fit motors, median 43; docs/validation.md)
 K_INSIDE = 0.5            # the air inside turns at half the rotor's speed (a rotor-stator cavity's core), and half
                           # the outside airflow gets through the bell's openings (est)
-NU_GAP, K_AIR = 2.0, 0.028                # [BK]; W/m K
+NU_GAP, K_AIR = 2.0, 0.028                # [BK] under the Taylor-vortex onset; W/m K
+NU_AIR = 1.6e-5           # m2/s, air at 30 C
+BOLT_SMALL, BOLT_LARGE, BOLT_DS = 3.0, 4.0, 60.0   # mm: M3 prop and mount bolts under a 60 mm stator, M4 above (est
+                                                  # from makers' mounts)
+THREAD = 2.0              # tapped depth / bolt diameter in aluminium [MH: Machinery's Handbook, length of engagement]
 EPS_IN = 0.0              # no radiation counted from the winding to the inside of the bell (safe side)
 BELL_YIELD = 250e6        # Pa, low-carbon steel (est: 1010-1018, between hot-rolled and cold-drawn)
 
@@ -111,20 +134,27 @@ def geometry(torque: float, ds: float, stack: float, grade: float, family=None) 
     if ht < 1.2:
         return f"a {ds:g} mm stator has no room for {slots} slots round a {d_sh:g} mm shaft's bearing"
     slot = math.pi * (ra * ra - rb * rb) / slots - wt * ht                          # mm2
-    coil = slot / 2 / ht                                                            # a coil side's mean thickness
-    cap, boss, base = max(1.0, 0.03 * ds), max(2.0, 0.08 * ds), max(1.5, 0.05 * ds)
+    edge = 2 * ht + (2 * math.pi * rb / slots - wt) + max(0.0, 2 * math.pi * ra / slots - wt - open_)   # coated sides
+    room = slot - COAT * edge                                                       # inside the stator's coat
+    coil = room / 2 / ht                                                            # a coil side's mean thickness
+    bolt = BOLT_SMALL if ds < BOLT_DS else BOLT_LARGE
+    # the prop mount (boss) and the base's four mount bosses hold tapped holes: 2 x the bolt's diameter of thread
+    cap, boss, base = max(1.0, 0.03 * ds), max(2.0, 0.08 * ds, THREAD * bolt), max(1.5, 0.05 * ds)
     base = max(base, 2 * bear_w + 0.5 - (1 + coil + stack))                         # the tube holds both bearings
+    mount = max(0.0, THREAD * bolt - base)                                          # the bosses under the base plate
+    mount_r = min(ro - 1.25 * bolt, max(bear_od / 2 + 1.25 * bolt + 0.5, 0.35 * ds))
     wall = max(1.5, 0.04 * ds)
     rbo = rm + ring
     zb, zc = -stack / 2 - coil - 1, stack / 2 + coil + 1                            # base top, bell underside
-    r_boss = d_sh / 2 + max(1.5, 0.06 * ds)
+    r_boss = d_sh / 2 + max(1.5, 0.06 * ds, 2.5 * bolt)                           # a tapped hole beside the shaft
     vent = 0.5 * (rm - r_boss)
     g = dict(slots=slots, poles=poles, kw=kw, ds=ds, stack=stack, ro=ro, ra=ra, rb=rb, ri=ri, wt=wt, ht=ht, yoke=yoke,
              shoe=shoe, open=open_, slot=slot, coil=coil, gap=gap, lm=lm, rg=rg, rm=rm, ring=ring, rbo=rbo, tau_p=tau_p,
              bg20=bg, d_sh=d_sh, bear_od=bear_od, bear_w=bear_w, cap=cap, boss=boss, base=base, wall=wall, zb=zb, zc=zc,
              r_boss=r_boss, vent=vent, vent_r=(r_boss + rm) / 2, gap_w=(1 - ALPHA) * 2 * math.pi * (rg + lm / 2) / poles,
-             mlt=2 * (stack + wt) + 4 * coil, ring_h=stack / 2 + 1 + zc,
-             outer_diameter=2 * rbo, length=base + 1 + coil + stack + coil + 1 + cap + boss)
+             bolt=bolt, mount=mount, mount_r=mount_r,
+             room=room, mlt=2 * (stack + wt + 4 * COAT) + math.pi * coil, ring_h=stack / 2 + 1 + zc,
+             outer_diameter=2 * rbo, length=mount + base + 1 + coil + stack + coil + 1 + cap + boss)
     return g
 
 
@@ -144,19 +174,20 @@ def volumes(g: dict) -> dict:
         flux_ring=pi * (g["rbo"] ** 2 - g["rm"] ** 2) * g["ring_h"],
         bell=pi * (g["rbo"] ** 2 - (g["d_sh"] / 2) ** 2) * g["cap"] - 6 * pi / 4 * g["vent"] ** 2 * g["cap"]
              + pi * (g["r_boss"] ** 2 - (g["d_sh"] / 2) ** 2) * g["boss"],
-        base=pi * (g["ro"] ** 2 - (g["bear_od"] / 2) ** 2) * g["base"] + tube,
+        base=pi * (g["ro"] ** 2 - (g["bear_od"] / 2) ** 2) * g["base"] + tube + 4 * pi / 4 * (2.5 * g["bolt"]) ** 2 * g["mount"],
         shaft=pi / 4 * g["d_sh"] ** 2 * (g["length"]),
         bearings=2 * pi / 4 * (g["bear_od"] ** 2 - g["d_sh"] ** 2) * g["bear_w"])
 
 
-def wind(g: dict, spec: dict, torque: float) -> dict:
-    """Turns a coil and the wire: the most turns that reach the design point inside throttle x supply."""
+def wind(g: dict, spec: dict, torque: float, turns: int | None = None) -> dict:
+    """Turns a coil and the wire: the most turns that reach the design point inside throttle x supply, or the turns
+    given (a real motor's, to compare its wire and resistance)."""
     w = spec["rpm"] * math.pi / 30
     ke1 = flux_turn(g, spec["magnet_grade"], REF_MAGNET_C)
     hot = RHO_CU * (1 + CU_TC * (REF_WINDING_C - 20))
-    r1 = 2 * hot * g["slots"] / 3 * g["mlt"] * 1e-3 / (FILL * g["slot"] / 2 * 1e-6)   # ohm line to line, x turns^2
-    n = max(1, int(spec["throttle"] * spec["volts"] / (ke1 * w + torque * r1 / ke1)))
-    room = FILL * g["slot"] / 2 / n                                                 # mm2 of copper a turn
+    r1 = 2 * hot * g["slots"] / 3 * g["mlt"] * 1e-3 / (FILL * g["room"] / 2 * 1e-6)   # ohm line to line, x turns^2
+    n = turns or max(1, int(spec["throttle"] * spec["volts"] / (ke1 * w + torque * r1 / ke1)))
+    room = FILL * g["room"] / 2 / n                                                 # mm2 of copper a turn
     strands = max(1, math.ceil(room / STRAND_MM2))
     gauge = next((a for a in range(18, 41) if awg_mm2(a) <= room / strands), 40)
     return dict(turns=n, strands=strands, awg=gauge, wire_mm=round(0.127 * 92 ** ((36 - gauge) / 39), 3),
@@ -191,11 +222,37 @@ def operate(g: dict, wd: dict, spec: dict, torque: float, rpm: float, winding_c:
     b = remanence(spec["magnet_grade"], magnet_c) / remanence(spec["magnet_grade"], 20)
     teeth, yoke = iron_mass(g)
     f = g["poles"] / 2 * rpm / 60
-    iron = FE_400 * (f / 400) ** FE_F * (K_FE_TOOTH * (B_TOOTH * b) ** FE_B * teeth + K_FE_YOKE * (B_YOKE * b) ** FE_B * yoke)
-    amps = torque / ke + iron / (ke * w)                 # the iron loss as the no-load current, I0 = loss / back EMF
+    x = f / 400
+    iron = K_NOLOAD * ((FE_400 - FE_EDDY) * x + FE_EDDY * x * x) \
+        * (K_FE_TOOTH * (B_TOOTH * b) ** FE_B * teeth + K_FE_YOKE * (B_YOKE * b) ** FE_B * yoke)
+    drag = friction(g, rpm)
+    i0 = (iron + drag) / (ke * w) if w else 0.0          # the no-load loss as a current, I0 = loss / back EMF
+    amps = torque / ke + i0
     copper = amps * amps * r
-    return dict(ke=ke, back_emf=ke * w, amps=amps, i0=iron / (ke * w), r=r, copper=copper, iron=iron, hz=f,
+    return dict(ke=ke, back_emf=ke * w, amps=amps, i0=i0, r=r, copper=copper, iron=iron, friction=drag, hz=f,
                 share=(ke * w + amps * r) / spec["volts"], j=amps * math.sqrt(2 / 3) / wd["copper_mm2"])
+
+
+def friction(g: dict, rpm: float) -> float:
+    """Bearing friction and windage, W: the bearings carrying the rotor's weight [SKF] (the propeller's thrust is not
+    known here), the rotor in the gap as a cylinder in a sleeve and the bell's cap as a disc [S]."""
+    w, m = rpm * math.pi / 30, 1e-3
+    if w <= 0:
+        return 0.0
+    from ...fea import MATERIALS
+    rho, mu = 1.18, 1.85e-5                              # air at 25 C; the bearings' mean diameter is half bore + outside
+    v = volumes(g)
+    rotor = (v["magnets"] * D_MAG + (v["flux_ring"] + v["shaft"]) * D_STEEL + v["bell"] * MATERIALS[AL_BELL][2]) * 1e-9
+    bearing = 0.5 * w * 0.0015 * rotor * 9.81 * (g["d_sh"] + g["bear_od"]) / 2 * m
+    d, gap = 2 * g["rg"] * m, g["gap"] * m
+    re = rho * w * d * gap / (2 * mu)
+    cm = (2 * gap / d) ** 0.3 * (10 / re if re < 64 else 2 / re ** 0.6 if re < 500 else 1.03 / re ** 0.5 if re < 1e4
+                                 else 0.065 / re ** 0.2)
+    sleeve = cm * math.pi * rho * w ** 3 * d ** 4 * g["stack"] * m / 32
+    do = 2 * g["rbo"] * m
+    rer = rho * w * do * do / (4 * mu)
+    discs = (3.87 / rer ** 0.5 if rer < 3e5 else 0.146 / rer ** 0.2) * rho * w ** 3 * do ** 5 / 64
+    return bearing + sleeve + discs
 
 
 def links(g: dict, rpm: float, airflow: float, ts: float, tr: float) -> tuple[float, float, float]:
@@ -208,12 +265,18 @@ def links(g: dict, rpm: float, airflow: float, ts: float, tr: float) -> tuple[fl
     face = pi * (g["ra"] ** 2 - g["ri"] ** 2)
     g_in = film(ends * m * m, g["ht"] * m, inside, face * m * m, (g["stack"] + 2 * g["coil"]) * m, g["ht"] / 2 * m,
                 EPS_IN, ts, AMBIENT_C)
+    # 40 % copper is ~57 % of the slot in round wire (packing ~0.7): the two coils in a slot leave an open channel
+    # between them, which the inside air reaches through the slot opening
+    sides = g["slots"] * 2 * g["ht"] * g["stack"]
+    g_in += film(sides * m * m, g["stack"] * m, inside, 0.0, g["ht"] * m, g["ht"] / 2 * m, EPS_IN, ts, AMBIENT_C)
     disc = pi * g["ro"] ** 2 * m * m
     g_base = film(2 * disc, g["ds"] * m, airflow, disc, g["base"] * m, g["ds"] / 4 * m, EPS, ts, AMBIENT_C)
     top = pi * g["rbo"] ** 2 * m * m
     g_bell = film(2 * pi * g["rbo"] * g["ring_h"] * m * m + top, 2 * g["rbo"] * m, math.hypot(airflow, w * g["rbo"] * m),
                   top / 2, g["ring_h"] * m, g["rbo"] / 2 * m, EPS, tr, AMBIENT_C)
-    g_gap = NU_GAP * K_AIR / (2 * g["gap"] * m) * 2 * pi * g["ro"] * g["stack"] * m * m
+    ta = w * w * (g["ro"] + g["gap"] / 2) * m * (g["gap"] * m) ** 3 / NU_AIR ** 2         # Taylor number [BK]
+    nu = NU_GAP if ta < 1700 else 0.128 * ta ** 0.367 if ta < 1e4 else 0.409 * ta ** 0.241
+    g_gap = max(nu, NU_GAP) * K_AIR / (2 * g["gap"] * m) * 2 * pi * g["ro"] * g["stack"] * m * m
     return g_in + g_base, g_bell, g_gap
 
 
@@ -223,7 +286,7 @@ def settle(g: dict, wd: dict, spec: dict, torque: float) -> dict:
     for _ in range(40):
         op = operate(g, wd, spec, torque, spec["rpm"], ts, tr)
         gs, gr, gg = links(g, spec["rpm"], spec["airflow_m_s"], ts, tr)
-        q = op["copper"] + op["iron"]
+        q = op["copper"] + op["iron"] + op["friction"]
         # stator: q = gs (ts - ta) + gg (ts - tr); bell: gg (ts - tr) = gr (tr - ta)
         rise = q / (gs + gg * gr / (gg + gr))
         ts = min(0.5 * ts + 0.5 * (AMBIENT_C + rise), 600.0)                        # 600 C: a runaway is reported, not followed

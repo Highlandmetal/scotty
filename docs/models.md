@@ -422,7 +422,7 @@ aluminium bell and base, the shaft and two bearings. It is sized by formula for 
 | `volts` | V | 14.8 | 3 to 50.4 | Supply: 3.7 V a cell nominal, up to 12S full |
 | `throttle` | | 0.85 | 0.3 to 0.95 | Share of the supply the design point uses. 0.85 leaves battery sag, the ESC and the leads; a multirotor's hover point sits at 0.5 to 0.6 |
 | `max_diameter_mm` | mm | none | 12 to 250 | Limit over the bell |
-| `max_length_mm` | mm | none | 8 to 250 | Limit from the base to the bell's boss |
+| `max_length_mm` | mm | none | 8 to 250 | Limit from the base's mount bosses to the top of the prop mount |
 | `magnet_grade` | | 42 | 35 to 52 | NdFeB grade number (N42 is 42) |
 | `magnet_max_c` | °C | 150 | 80 to 200 | The grade's working limit: 80 plain, 120 H, 150 SH, 180 UH |
 | `airflow_m_s` | m/s | 5 | 0 to 40 | Air speed over the motor: 0 is still air, a propeller's wash is 5 to 12 |
@@ -435,8 +435,10 @@ by any of them without building.
 
 `scotty/models/motor/size.py` is plain Python: about 0.05 s a motor. Sources: Hanselman, *Brushless Permanent Magnet
 Motor Design* (2006); Hendershot & Miller, *Design of Brushless Permanent-Magnet Machines* (2010); Pyrhönen, Jokinen &
-Hrabovcová, *Design of Rotating Electrical Machines* (2014); IEC 60404-8-4 for the lamination's loss; Becker & Kaye
-(1962) for heat across the gap; Scotty's own `heat.film` for the air films.
+Hrabovcová, *Design of Rotating Electrical Machines* (2014); IEC 60404-8-4 for the lamination's loss; Bertotti's loss
+separation; Saari (1998, as Pyrhönen quotes it) for windage; SKF's catalogue for bearing friction; Machinery's
+Handbook for tapped depth; Becker & Kaye (1962) for heat across the gap; Scotty's own `heat.film` for the air films.
+Two constants come from twelve makers' motors (seven fit, five held out; see [Against real motors](#against-real-motors)).
 
 1. **Torque** = power / speed. The shaft is the smallest standard size that keeps torsion under 40 MPa, with a
    thin-section bearing for its bore.
@@ -452,17 +454,27 @@ Hrabovcová, *Design of Rotating Electrical Machines* (2014); IEC 60404-8-4 for 
 5. **Winding.** Concentrated, one coil a tooth, a phase's coils in series, in star. The line-to-line back-EMF constant
    of one turn is √3 x pole pairs x winding factor x coils a phase x the fundamental flux a pole. Kt = Ke and
    Kv = 60 / (2π Ke), the hobby convention `vibration_check`'s motor already uses. Turns are the most that reach the
-   design point inside throttle x supply (back EMF + resistance drop) with 40 % of the slot copper. The wire is the
-   thickest whole AWG gauge that fits, in parallel strands of AWG 18 or thinner.
+   design point inside throttle x supply (back EMF + resistance drop) with 40 % copper in the slot inside the
+   stator's 0.2 mm epoxy coat. A turn runs round the coated tooth with rounded corners: 2 x (stack + tooth + 4 x coat)
+   + π x the coil's thickness. The wire is the thickest whole AWG gauge that fits, in parallel strands of AWG 18 or
+   thinner.
 6. **Losses.** Copper: current² x resistance at the winding's temperature. Iron: 12 W/kg at 1 T and 400 Hz (0.2 mm
-   lamination, NO20-1200) x (frequency / 400)^1.4 x flux density², times 2.0 in the teeth and 1.6 in the yoke for a
-   built stator (Pyrhönen). The iron loss over the back EMF is the no-load current.
+   lamination, NO20-1200), of which 2.6 W/kg is classical eddy loss (π² σ d² B² f² / 6ρ) and goes with frequency²,
+   the rest with frequency; x flux density², times 2.0 in the teeth and 1.6 in the yoke for a built stator
+   (Pyrhönen), times 1.8 for the no-load loss nothing here computes (eddy loss in the magnets and the solid bell,
+   punching damage, PWM ripple): 1.8 is the median of seven makers' idle currents over this iron loss. Bearing
+   friction (0.5 μ F d, the rotor's weight) and windage (the rotor as a cylinder in a sleeve, the cap as a disc) come
+   to milliwatts. The no-load loss over the back EMF is the no-load current.
 7. **Heat.** Two nodes at steady state in 25 °C air. The winding, stator and base lose heat through `heat.film` (a
-   laminar flat plate's forced film, natural convection, radiation); the air inside moves at half the rotor's rim
-   speed and half the outside airflow. The gap carries heat to the bell and magnets by conduction, and the bell loses
-   it to the air at its rim speed. Losses and temperatures are solved together.
-8. **The motor** is the first size whose winding is at or under 120 °C with at most 30 A/mm² in the wire. When none
+   laminar flat plate's forced film, natural convection, radiation) from the end turns and from the coil sides along
+   the channel each slot keeps open between its two coils (40 % copper in round wire fills about 57 % of the slot);
+   the air inside moves at half the rotor's rim speed and half the outside airflow. The gap carries heat to the bell
+   and magnets by conduction, or by Taylor vortices above their onset (Becker & Kaye: Nu = 0.128 Ta^0.367, then
+   0.409 Ta^0.241), and the bell loses it to the air at its rim speed. Losses and temperatures are solved together.
+8. **The motor** is the first size whose winding is at or under 120 °C with at most 40 A/mm² in the wire. When none
    is, the largest that fits comes back and the checks fail it.
+9. **Mounts.** The bell's boss is the prop mount and four bosses under the base take the frame's bolts: each as deep
+   as twice its bolt's diameter (M3 under a 60 mm stator, M4 above), the thread a tapped hole in aluminium wants.
 
 ### Checks
 
@@ -471,50 +483,68 @@ Hrabovcová, *Design of Rotating Electrical Machines* (2014); IEC 60404-8-4 for 
 | Voltage | Back EMF + resistance drop at the design point is at most 95 % of the supply | function |
 | Winding temperature | At most 130 °C: 25 K under class F's 155 °C, for the hot spot one node misses | function; over 155 °C, safety |
 | Magnet temperature | At least 20 K under `magnet_max_c` | function |
-| Current density | At most 30 A/mm² RMS in the wire | function |
-| Slot fill | The turns fit at 40 % copper with wire no thinner than AWG 38 (0.1 mm) | function |
+| Current density | At most 40 A/mm² RMS in the wire, under the median of makers' 10-minute full-throttle points | function |
+| Slot fill | The turns fit at 40 % copper inside the stator's coat with wire no thinner than AWG 38 (0.1 mm) | function |
 | Bell | Hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa | function; under 1, safety |
 | | Efficiency over 75 %; more than 2 turns a coil | improve |
 
-The default spec (150 W at 6,000 rpm on 14.8 V, 5 m/s of air) comes out as a 32 x 9.5 mm stator, 12N14P, 8 turns of
-AWG 21 a tooth: Kv 532, 0.084 Ω, 14.1 A, 23.2 W copper + 4.1 W iron, 84.6 % efficient, winding 120 °C, magnets
-46 °C; 39.4 mm across, 19.3 mm long, 4 mm shaft, 84.9 g. The built parts weigh what the sizing says (84.93 g).
+The default spec (150 W at 6,000 rpm on 14.8 V, 5 m/s of air) comes out as a 31 x 9.5 mm stator, 12N14P, 8 turns of
+AWG 22 a tooth: Kv 550, 0.103 Ω, 14.8 A, 31.4 W copper + 6.4 W iron + 0.02 W friction and windage, 79.9 % efficient,
+winding 118 °C, magnets 47 °C, 37 A/mm²; 38.2 mm across, 26.5 mm long, 4 mm shaft, 85.2 g. The built parts weigh what
+the sizing says.
 
-### Against a real motor
+### Against real motors
 
-One motor, T-Motor's MN3508 KV380, from the maker's product page (read 2026-12-12): 12N14P, 35 x 8 mm stator,
-41.8 x 26.5 mm outside, 4 mm shaft, 82 g without cables, 205 mΩ, 0.4 A idle at 10 V. Its test table at 22.2 V with a
-14 x 4.8 propeller at full throttle: 11.5 A, 6,500 rpm, 1,730 g of thrust, 63 °C on the motor's surface after ten
-minutes. The model was given that point: 190 W at the shaft (back EMF x current less idle), 6,500 rpm, 22.2 V, and
-8.35 m/s of air (the propeller disc's mean induced speed). No constant was changed after seeing the result;
-`evals/test_model_motor.py` pins each gap.
+Twelve outrunners from 46 g to 865 g, from their makers' pages: T-Motor's AT2308, AT2312, MN2806, MN3508, MN4112,
+MN4116, MN5008, AT4120, AT5220-A, MN8014 and AT8020, and KDE Direct's KDE7215XF-135. Seven (AT2308, MN2806, MN3508,
+MN4112, AT4120, MN8014, AT8020) set the two constants taken from data, `K_NOLOAD` and `J_MAX`; five (AT2312, MN4116,
+MN5008, AT5220-A, KDE7215) were chosen before any result and held out. Each motor's own stator is given to the model
+with the whole number of turns nearest its Kv, so resistance is compared as R x Kv² (which turns and star or delta do
+not change). [docs/validation.md](validation.md#the-motor-against-twelve-real-motors) has the table, the sources and
+the error before and after; `evals/test_model_motor.py` holds the data and pins every median and the spread.
+
+| Model / real, median | Fit (7) | Held out (5) | Spread, all twelve |
+|---|---|---|---|
+| Resistance x Kv² (makers' figure, leads in) | 0.92 | 0.99 | 0.58 to 1.35 |
+| Idle current | 1.01 | 1.37 | 0.62 to 2.34 |
+| Mass (makers' with cables) | 0.99 | 0.96 | 0.67 to 1.16 |
+| Outside diameter | 1.01 | 1.03 | 0.99 to 1.05 |
+| Length (body types) | 0.92 | 0.80 | 0.77 to 1.18 |
+| Current at a full-throttle point | 1.09 | 1.11 | 0.96 to 1.24 |
+| Loss at a full-throttle point (measured has the ESC in it) | 0.73 | 0.75 | 0.45 to 1.03 |
+
+The MN3508 alone, at its 22.2 V test point (190 W at the shaft, 6,500 rpm, 8.35 m/s of air):
 
 | | Real | Model on the real 35 x 8 stator | Model sized freely inside 41.8 x 26.5 mm |
 |---|---|---|---|
-| Stator | 35 x 8 mm | (given) | 33.5 x 10 mm |
-| Slots and poles | 12N14P | 12N14P | 12N14P |
-| Kv | 380 | 384 (+1 %) | 386 (+2 %) |
-| Resistance | 0.205 Ω | 0.149 Ω (-27 %) | 0.139 Ω (-32 %) |
-| Mass | 82 g | 89.5 g (+9 %) | 95.7 g (+17 %) |
-| Outside diameter | 41.8 mm | 42.9 mm (+3 %) | 41.1 mm |
-| Length | 26.5 mm | 18.5 mm (-30 %) | 20.1 mm |
-| Current at the test point | 11.5 A | 11.8 A (+3 %) | 11.9 A |
-| Idle current at 10 V | 0.4 A | 0.23 A (-42 %) | |
-| Temperature | 63 °C on the surface | winding 112 °C, bell 41 °C | winding 116 °C, bell 44 °C |
+| Stator | 35 x 8 mm | (given) | 33 x 9 mm |
+| Kv | 380 | 384 (+1 %) | 396 (+4 %) |
+| Resistance | 0.205 Ω (25 mΩ of it leads) | 0.186 Ω (-9 %) | 0.178 Ω (-13 %) |
+| Mass | 82 g without cables | 93.7 g (+14 %) | 91.4 g (+11 %) |
+| Outside diameter | 41.8 mm | 42.9 mm (+3 %) | 40.6 mm |
+| Length | 26.5 mm | 25.4 mm (-4 %) | 26.2 mm |
+| Current at the test point | 11.5 A | 12.0 A (+4 %) | 12.4 A |
+| Idle current at 10 V | 0.4 A | 0.41 A (+2 %) | |
+| Temperature | 63 °C on the surface | winding 107 °C, bell 42 °C | winding 115 °C, bell 45 °C |
 
 How to read it:
 
-- **Kv is close mostly by definition**: the model picks turns so the test point sits at 85 % of the supply, and the
-  real motor's sat near 88 % (back EMF + resistance drop over 22.2 V). The flux formula is only tested as far as the
-  whole number of turns it led to, 12, being a plausible winding.
-- **Resistance is a quarter to a third low.** The model fills 40 % of the slot with copper and counts no leads; the
-  real motor carries 600 mm of AWG 18 lead a phase (about 25 mΩ a pair if the maker measured through them), and its
-  fill is not published. Copper loss, and so the efficiency, is optimistic by the same share.
-- **Idle current is 42 % low**: the model counts iron loss only; the real figure includes friction and windage.
-- **Mass is 9 to 17 % high**, and the length is short because no prop mount or shaft stub is drawn.
-- **Temperature cannot be compared**: the maker gives one surface reading with no ambient and does not say which
-  surface. If it is the bell, the model's bell and magnets read about 20 K cool. No measured winding temperature was
-  found, so the size the model picks (which the winding's temperature decides) is untested.
+- **Kv on a real stator is close by construction**: the turns are chosen for it. Only the whole number of turns it
+  leads to tests the flux formula; resistance as R x Kv² is the real test of flux, fill and turn length together, and
+  cannot tell them apart.
+- **Resistance**: the 0.2 mm coat and the rounded turn moved it from 0.74 to 0.92 of the makers' figures (fit) and
+  0.75 to 0.99 (held out) with the fill left at 40 %. Few-turn motors scatter most: a whole AWG gauge a turn is a
+  coarse step there (MN8014 1.35, AT8020 0.71). The KDE7215 reads 0.58; its maker's conventions are not stated.
+- **Idle current** was 0.58 of the makers' (fit) with iron loss alone. Friction and windage, now computed, are tens
+  of milliwatts and change nothing; the gap is loss nothing here computes, carried by `K_NOLOAD` = 1.8. Held out it
+  reads high, median 1.37, the KDE7215 2.3: one factor for all motors leaves ±40 %. Across one stator's Kv versions
+  the makers' idle loss goes with speed^0.6 to speed^1.4, around the model's split.
+- **Loss at full throttle is a quarter low** at the measured temperature, and the measured loss includes the ESC's
+  (a few percent of the input). Stray loss that grows with load is not modelled: the efficiency reads high.
+- **Length** was 0.66 of the body types; the prop mount and the frame's mount bosses bring it to 0.92 (fit) and
+  0.80 (held out). Mass is a little under the makers' figures, which mostly include cables.
+- **Temperature is not validated.** See [docs/validation.md](validation.md#the-motor-against-twelve-real-motors): makers
+  publish a surface temperature at full throttle, never the winding's.
 
 ### Limits
 
@@ -526,7 +556,8 @@ How to read it:
 - **Star winding, series coils, whole turns.** Many hobby motors are wound delta: the same motor has 1.73 x fewer
   turns. Kv moves in steps when turns are few, and the result says what share of the supply the design point then
   uses. Resistance is direct-current: no skin or proximity loss.
-- **Losses left out**: bearing friction, windage, eddy loss in magnets and bell, the ESC.
+- **Losses**: eddy loss in magnets and bell appears only as the makers' idle currents show it (`K_NOLOAD`); the ESC
+  and stray loss that grows with load are left out.
 - **Heat is two lumped nodes** with estimated films, an open bell, 25 °C air, steady state, nothing into the mount.
   The winding's hot spot is above its node. Short bursts above the continuous point are not modelled.
 - **Structure**: only the flux ring's hoop stress. Not checked: the magnets' bond, the bell's cap, the shaft bending
