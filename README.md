@@ -223,7 +223,7 @@ It runs on your own machine. Your design files never leave it.
   heightmap of the stock to look for gouges, stock left, holder and shank hits and rapids through metal, and timed with
   acceleration; you get the findings and a preview picture. Always dry-run it on the machine first. See
   [docs/toolpaths.md](docs/toolpaths.md).
-- **Shop finder** (`find_shops`): machine shops near you from Google Maps (through Highland's server), with a
+- **Shop finder** (`find_shops`): machine shops near you, found by your AI's own web search, with a
   request-for-quote email drafted for each, for you to send from your own email.
 - **Shop quotes** (`add_shop_quote`): a machine shop's quote for a part, read from the PDF or email you have, goes
   on that part of the parts list. If you say yes for that quote, its numbers go to Highland's rates index (below).
@@ -315,9 +315,10 @@ uv run python -m scotty.checks design.json
 - `highland_price` downloads Highland's pricing (its quote-engine.js and price list) and works the price out here;
   nothing about your parts is sent. `highland_send_quote` uploads the files you send, and only when you say so.
   Signing in keeps the site's session in `~/.config/scotty/highland-cookies.txt`, readable only by you.
-- `find_shops` sends Highland the place and the kind of shop you search for, and Highland asks Google Maps. Neither
-  keeps it. Highland counts the search by its process, one of a fixed list (CNC machining, sheet metal, laser cutting,
-  3D printing and so on), as a day's total with no account and no place.
+- `find_shops` asks nobody for shops: your AI runs the web search itself. Signed in, it tells Highland the kind of
+  shop you looked for, never the place, by the same rule as the tool counts above (`SCOTTY_USAGE=off` stops it).
+  Highland counts it by its process, one of a fixed list (CNC machining, sheet metal, laser cutting, 3D printing and
+  so on), as a day's total with no account and no place.
 - The paper tools send your search words to OpenAlex or Semantic Scholar, a paper's DOI to Unpaywall, and fetch the
   paper from arXiv, Europe PMC or the site holding its free copy. `SCOTTY_CONTACT_EMAIL`, if you set it, goes only to
   OpenAlex and Unpaywall, as they ask. Signed in, a paper read from a free public copy also goes to Highland's

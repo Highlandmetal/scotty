@@ -34,7 +34,7 @@ With the switch on:
   localhost, which the flight sims use).
 - uv, npm and Julia run in their own offline modes.
 - A tool whose solver was not fetched answers with what is missing and how to fetch it.
-- Tools that need Highland or the internet (prices, quotes, shop finder, paper search) answer with an error.
+- Tools that need Highland or the internet (prices, quotes, paper search) answer with an error.
 - The tool counts a signed-in Scotty sends Highland (the README's Your data) stop: offline, nothing is counted or sent.
 
 What the switch does not do: the solvers Scotty starts as separate programs (gmsh, CalculiX, SU2, OpenFOAM, Blender,

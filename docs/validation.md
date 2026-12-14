@@ -1117,7 +1117,7 @@ what it does by its cases in evals/. A status tool's accuracy is its tool's.
 | highland_price | The price highlandmetal.ca's quote page would show for machined parts, worked out here | A price, not a physical prediction; its design checks are check_machining's |
 | highland_send_quote | Sends priced parts to Highland for a machinist's firm price, after the user says yes | Moves files; nothing calculated |
 | add_shop_quote | Puts another shop's quote for a part on the parts list | Records the user's numbers |
-| find_shops | Machine shops near a place, from Google Maps | A search |
+| find_shops | The web search for machine shops near a place, run by the agent's own web search | Nothing calculated |
 | highland_sign_in, highland_sign_out, highland_account | Signing in and out of highlandmetal.ca; the account's simulation credit and settings | Account tools |
 | search_papers, find_open_pdf, read_paper | Finding papers (OpenAlex, Semantic Scholar), their free legal copies (Unpaywall) and their text | Search and reading: a paper's numbers are its authors' |
 | search_knowledge, contribute_knowledge, my_contributions | Highland's learning store: searching what Highland and users have read and shared; sharing the user's own data with their yes; listing and withdrawing it ([docs/learning.md](learning.md)) | Search and bookkeeping: each result keeps its source, and a user's entry is their data, reviewed by Highland, not a standard |

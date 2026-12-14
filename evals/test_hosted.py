@@ -100,6 +100,22 @@ def test_introspection_audience_and_cache(site):
     assert asyncio.run(v2.verify_token(other)) is None and not v2.cache                  # the site down: refused, not cached
 
 
+def test_a_hosted_shop_search_is_the_apps_own_and_highland_hears_the_kind_only(site, monkeypatch):
+    monkeypatch.delenv("SCOTTY_USAGE", raising=False)
+    Fake.answers["/api/oauth/host-shops"] = Fake.answers["/api/oauth/host-usage"] = (200, {})
+    t = as_user("quotes:price")
+    try:
+        r = hosted.find_shops("Calgary", "sheet metal bending")
+    finally:
+        auth_context_var.reset(t)
+    assert r["search"] == "sheet metal bending near Calgary" and "web search" in r["how"]
+    for th in threading.enumerate():
+        if th.name == "scotty-usage":
+            th.join(5)
+    assert sorted((c[0], c[1]) for c in Fake.calls) == [                 # the kind of shop, and the tool's count: no place
+        ("/api/oauth/host-shops", {"what": "sheet metal bending"}), ("/api/oauth/host-usage", {"tool": "find_shops"})]
+
+
 def test_scopes_gate_the_tools(site):
     t = as_user("sims:read")
     try:

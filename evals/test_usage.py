@@ -16,10 +16,16 @@ class FakeSite(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def do_GET(self):
+        FakeSite.calls.append((self.path, {}))
+        self.answer(json.dumps(dict(shops=[])).encode())
+
     def do_POST(self):
         n = int(self.headers.get("Content-Length") or 0)
         FakeSite.calls.append((self.path, json.loads(self.rfile.read(n) or b"{}")))
-        data = json.dumps(dict(id=3, note="Sent to Highland.") if self.path.endswith("/feature") else dict(saved=1)).encode()
+        self.answer(json.dumps(dict(id=3, note="Sent to Highland.") if self.path.endswith("/feature") else dict(saved=1)).encode())
+
+    def answer(self, data):
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
         self.end_headers()
@@ -87,7 +93,16 @@ def test_nothing_is_sent_when_off_offline_or_signed_out(site, monkeypatch, how):
     else:
         monkeypatch.setattr(highland, "saved_sign_in", lambda: False)
     usage.count("airflow")
+    assert server.find_shops("Kelowna", "laser cutting")["search"] == "laser cutting near Kelowna"   # still answers
     assert sent(site) == [] and site == []                # the site never hears that a tool ran
+
+
+def test_a_shop_search_tells_highland_the_kind_of_shop_never_the_place(site):
+    r = server.find_shops("Kelowna, BC", "laser cutting")
+    assert r["search"] == "laser cutting near Kelowna, BC" and "web search" in r["how"]
+    sent(site)
+    assert [p for p, _ in site if "shops" in p] == ["/api/site/shops?what=laser+cutting"]
+    assert "Kelowna" not in json.dumps(site)
 
 
 def test_a_site_that_is_down_never_breaks_a_tool(site, monkeypatch):

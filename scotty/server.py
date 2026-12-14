@@ -949,13 +949,12 @@ def highland_price(parts: list[dict], tolerance: str = "standard", lead: str = "
 
 @mcp.tool(annotations=ToolAnnotations(title="Find machine shops", read_only_hint=True, open_world_hint=True))
 def find_shops(near: str, what: str = "CNC machine shop") -> dict:
-    """Machine shops near a place (a city, or an address), from Google Maps through Highland: name, address, website,
-    phone, rating. Say the results are from Google Maps. To ask them for quotes, draft each a request-for-quote email
-    for the user to send from their own email; never send it yourself. Sends Highland only the place and kind of shop."""
-    try:
-        return highland.shops(near, what)
-    except (OSError, highland.SiteError) as e:
-        return dict(error=str(e))
+    """Finding machine shops near a place (a city, or an address): the web search to run with your own web search, and
+    how to show the shops. Scotty keeps no list of shops. To ask them for quotes, draft each a request-for-quote email
+    for the user to send from their own email; never send it yourself. Signed in, tells Highland only the kind of shop,
+    never the place (SCOTTY_USAGE=off stops it)."""
+    usage.shop(what)
+    return highland.shops(near, what)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Tool paths for a 3-axis mill", read_only_hint=False, destructive_hint=False,

@@ -29,7 +29,7 @@ accounts can't connect.
 |---|---|---|
 | `highland_upload` | quotes:price or sims:run | Gives you a link on highlandmetal.ca. You drop one CAD file there; it lasts a day, for this app only. |
 | `highland_price` | quotes:price | Gives the instant price and design checks for uploaded STEP or IGES files. |
-| `find_shops` | quotes:price | Finds machine shops near a place, from Google Maps. |
+| `find_shops` | quotes:price | The web search for machine shops near a place, for the app's own web search to run. |
 | `highland_account` | sims:read | Shows your credit, where each sim runs, your job cap, and your recent runs. |
 | `rented_sim_start` | sims:run | Runs an airflow (OpenFOAM) or assembly (Blender) case on Highland's computers, from an uploaded file. |
 | `rented_sim_status` | sims:read | Shows how far a run has got, then its numbers and a 15-minute link to the result. |

@@ -21,6 +21,8 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - build_cad and the models on Windows: the script's process is given a home folder (without one every build failed there)
 - Model `motor` against twelve makers' outrunners (7 fit, 5 held out): resistance now 0.92 / 0.99 of theirs (was 0.74) with the stator's coat and a rounded turn; idle current 1.01 / 1.37 (was 0.58) with friction, windage and a no-load factor from the fit motors; length 0.92 / 0.80 (was 0.66) with the prop mount and mount bosses drawn; current density limit 40 A/mm² from the makers' points; the winding temperature is still unvalidated (docs/validation.md)
 - Models checked against measured data (docs/validation.md): `pack` loses heat from its own surface to still air (was a fixed 0.5 W/K: a lone cell read 76-95 % cool), its strip is a link welded to the cans on Nickel 200's data, and its capacity matches Molicel's curves within 3.1 %; AlSi10Mg and C110 copper rows from EOS's and Aurubis's data sheets
+- find_shops no longer asks Google Maps through Highland: it gives the agent the web search to run with its own web
+  search, works with no sign-in and offline, and (signed in) tells Highland only the kind of shop, never the place
 
 ## 0.41.0 (2026-12-11)
 
