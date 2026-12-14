@@ -406,7 +406,8 @@ def wind_fn(mean, level, from_deg, seed=1):
 class Pack:
     """The battery as one RC equivalent circuit a cell (Highland's Scout S11): open-circuit volts against charge, R0 and
     an RC pair (62 / 38 %, 15 s, est), resistance x4 at -20 C (Arrhenius) and up at low charge, less charge reachable when
-    cold (75 % at -20 C), and its own heat warming it (est: 0.95 J/g K, 0.5 W/K to the air)."""
+    cold (75 % at -20 C), and its own heat warming it (est: 0.95 J/g K, 0.5 W/K to the air, or air_w_k when the
+    caller knows the pack's surface: the pack model gives it)."""
     def __init__(self, p):
         self.p, self.soc, self.v1, self.temp = p, p.get("charge", 1.0), 0.0, p["temp_c"]
         self.ea = math.log(4.0) / (1 / 253.15 - 1 / 298.15)
@@ -428,7 +429,7 @@ class Pack:
         self.v1 += dt * (0.38 * r * i - self.v1) / 15.0
         self.soc = max(0.0, self.soc - amps * dt / 3600.0 / (p["parallel"] * p["ah"]))
         cells = p["series"] * p["parallel"]
-        self.temp += dt * (cells * (0.62 * r * i * i + self.v1 ** 2 / (0.38 * r)) - 0.5 * (self.temp - p["temp_c"])) / (cells * p["cell_g"] * 0.95)
+        self.temp += dt * (cells * (0.62 * r * i * i + self.v1 ** 2 / (0.38 * r)) - p.get("air_w_k", 0.5) * (self.temp - p["temp_c"])) / (cells * p["cell_g"] * 0.95)
         return max(v, 0.0)
 
 
