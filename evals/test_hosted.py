@@ -263,6 +263,10 @@ def test_http_needs_a_token_for_this_server(site):
     with TestClient(hosted.app(), base_url="https://scotty.highlandmetal.ca") as c:
         r = c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers={"accept": "application/json, text/event-stream"})
         assert r.status_code == 401 and 'resource_metadata="https://scotty.highlandmetal.ca/.well-known/oauth-protected-resource/mcp"' in r.headers["www-authenticate"]
+        assert "error=" not in r.headers["www-authenticate"]                    # no token sent: no error (RFC 6750 3.1)
+        bad = c.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "ping"},
+                     headers={"accept": "application/json, text/event-stream", "authorization": "Bearer hlat_bad"})
+        assert bad.status_code == 401 and 'error="invalid_token"' in bad.headers["www-authenticate"] and "resource_metadata" in bad.headers["www-authenticate"]
         for p in ("/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"):
             m = c.get(p).json()
             assert m["resource"] == hosted.RESOURCE and m["authorization_servers"] == [site] and "sims:run" in m["scopes_supported"]

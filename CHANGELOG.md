@@ -5,6 +5,11 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- `scotty --help` and `scotty --version` print and exit (they started the server and seemed to hang); the server tells the app its version
+- Signing in: the dashboard Approve leads to says Scotty is connected; a second tool asking while the Approve tab is open says to use that tab; the browser's callback no longer stalls on an idle connection; a slow token refresh keeps its lock (no two refreshes racing)
+- A missing permission (403) says so and how to reconnect, instead of opening the Approve tab for someone already signed in; signing out offline says to disconnect Scotty in Settings on highlandmetal.ca, as the site still has it
+- Windows: the sign-in and keys are kept in %APPDATA%\scotty (moved from %USERPROFILE%\.config\scotty, so nobody is signed out)
+- Hosted: a request with no token gets a plain sign-in challenge (no `error`, RFC 6750); a bad token still gets `invalid_token`
 - send_feedback replaces request_feature: a bug report, a question, an idea or praise, in the user's words, on their
   yes; Scotty offers it when a tool fails or its answer looks wrong, when the user is stuck, or when they want
   something no tool does. A person at Highland reads every one and answers bugs and questions by email

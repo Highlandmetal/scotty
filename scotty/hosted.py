@@ -27,6 +27,7 @@ from typing import Annotated, Literal
 
 import anyio.to_thread
 from mcp.server.auth.middleware.auth_context import get_access_token
+from mcp.server.auth.middleware.bearer_auth import RequireAuthMiddleware
 from mcp.server.auth.provider import AccessToken, TokenVerifier
 from mcp.server.auth.settings import AuthSettings
 from mcp.server.elicitation import ElicitationResult
@@ -133,7 +134,7 @@ def ro(title, open_world=True):
 
 
 mcp = MCPServer(
-    "scotty", title="Scotty, the engineering agent (hosted)",
+    "scotty", title="Scotty, the engineering agent (hosted)", version=highland.VERSION,
     instructions="Hosted Scotty: it reads no files and runs no solvers here. For a part's price or a sim on Highland's computers, call "
                  "highland_upload and give the user its link to drop the file on highlandmetal.ca; show_model shows that file in 3D "
                  "where the app can. The design checks, "
@@ -425,10 +426,24 @@ def metadata(request: Request):
                          "bearer_methods_supported": ["header"], "resource_name": "Scotty"})
 
 
+class Challenge(RequireAuthMiddleware):
+    """The SDK's 401, but a request with no token at all gets no error attribute (RFC 6750 3.1): only resource_metadata."""
+
+    async def __call__(self, scope, receive, send):
+        if any(k.lower() == b"authorization" for k, _ in scope.get("headers", [])) or not self.resource_metadata_url:
+            return await super().__call__(scope, receive, send)
+        await send({"type": "http.response.start", "status": 401, "headers": [
+            (b"content-length", b"0"), (b"www-authenticate", f'Bearer resource_metadata="{self.resource_metadata_url}"'.encode())]})
+        await send({"type": "http.response.body", "body": b""})
+
+
 def app():
     host = urllib.parse.urlparse(RESOURCE).netloc
     a = mcp.streamable_http_app(streamable_http_path=urllib.parse.urlparse(RESOURCE).path or "/mcp", host=host,
                                 transport_security=TransportSecuritySettings(allowed_hosts=[host], allowed_origins=["https://chatgpt.com", "https://claude.ai"]))
+    for r in a.router.routes:
+        if isinstance(getattr(r, "app", None), RequireAuthMiddleware):
+            r.app.__class__ = Challenge
     path = urllib.parse.urlparse(RESOURCE).path
     a.router.routes[:0] = [Route("/.well-known/oauth-protected-resource" + p, metadata, methods=["GET"]) for p in dict.fromkeys(["", path])]
     a.router.routes.append(Route("/health", lambda r: JSONResponse({"ok": True}), methods=["GET"]))

@@ -189,3 +189,35 @@ def test_the_engine_is_replaced_whole(tmp_path, monkeypatch):
         assert highland.engine() == f
         assert reading.read() == b"// engine v1"
     assert f.read_bytes() == b"// engine v2" and [p.name for p in f.parent.iterdir()] == ["quote-engine.js"]
+
+
+def test_a_missing_permission_is_not_signed_out(tmp_path, monkeypatch):
+    """A 403 means signed in without the permission: say so, rather than open the Approve tab for a signed-in user."""
+    monkeypatch.setattr(highland, "CONFIG", tmp_path)
+    monkeypatch.setattr(highland, "saved_sign_in", lambda: True)
+
+    def refuse(self, *a):
+        raise highland.SiteError("insufficient_scope", 403)
+    monkeypatch.setattr(highland.Site, "call", refuse)
+    monkeypatch.setattr(highland, "signed_in_now", lambda: pytest.fail("the Approve tab opened for a signed-in user"))
+    with highland.tool_call() as c:
+        why, cap = highland.may_rent("airflow")
+    assert cap is None and "missing a permission" in why and "scotty login" in why and c["signed_in"] is None
+
+
+def test_windows_keeps_the_config_in_appdata_and_moves_the_old_one(tmp_path, monkeypatch):
+    import sys
+    monkeypatch.delenv("SCOTTY_CONFIG", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))                     # Path.home() on Windows
+    monkeypatch.setenv("APPDATA", str(tmp_path / "AppData" / "Roaming"))
+    old = tmp_path / "home" / ".config" / "scotty"
+    old.mkdir(parents=True)
+    (old / "highland-token.json").write_text("{}")
+    monkeypatch.setattr(sys, "platform", "linux")
+    assert highland.config_folder() == old                                         # other systems: as before
+    monkeypatch.setattr(sys, "platform", "win32")
+    new = highland.config_folder()
+    assert new == tmp_path / "AppData" / "Roaming" / "scotty" and (new / "highland-token.json").exists() and not old.exists()
+    old.mkdir()                                                                    # both there: the new one is kept
+    assert highland.config_folder() == new and old.exists()

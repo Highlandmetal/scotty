@@ -22,7 +22,7 @@ from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea,
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
-mcp = MCPServer("scotty", title="Scotty, the engineering agent", extensions=[view.extension(view.BUILDERS)])
+mcp = MCPServer("scotty", title="Scotty, the engineering agent", version=highland.VERSION, extensions=[view.extension(view.BUILDERS)])
 usage.counting(mcp)                                     # signed in, each tool's name and count go to Highland (usage.py)
 
 
@@ -1295,8 +1295,26 @@ def save_report_to_highland(record: str, pictures: list[str] | None = None, mode
     return reports.send(record, pictures, model)
 
 
+USAGE = """Scotty, the open-source engineering agent: an MCP server your AI app starts (docs/install.md).
+
+  scotty                                  the MCP server, over stdio (your AI app runs this)
+  scotty login [--code] [email]           connect to highlandmetal.ca (Approve in the browser; --code: an emailed code)
+  scotty logout | scotty whoami           sign out, or say who is signed in
+  scotty prefetch [name ...] | --list     fetch the solvers ahead of time
+  scotty report <record.json> [--issue]   a sim report from a run record
+  scotty check-records [folder]           check that run records are untouched
+  scotty host                             the hosted server (docs/hosted.md)
+  scotty --version | --help"""
+
+
 def main():
     import sys
+    if sys.argv[1:2] in (["--help"], ["-h"], ["help"]):
+        print(USAGE)
+        sys.exit(0)
+    if sys.argv[1:2] in (["--version"], ["-V"]):
+        print(f"scotty {highland.VERSION}")
+        sys.exit(0)
     if sys.argv[1:2] == ["report"]:                    # scotty report <record.json> [--issue] | scotty report --look [--replace]
         from . import reports
         r = (reports.look_from_highland("--replace" in sys.argv[3:]) if sys.argv[2:3] == ["--look"]

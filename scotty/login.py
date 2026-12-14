@@ -2,7 +2,7 @@
 the user clicks Approve, and Scotty finishes by itself. A native app in OAuth's terms (RFC 8252): one fixed public
 client id, PKCE S256, and a callback server on 127.0.0.1 at a free port for this one sign-in.
 
-The tokens are kept in Scotty's config folder, readable only by this user (on Windows, the user's own profile). The
+The tokens are kept in Scotty's config folder, readable only by this user (on Windows, the user's own AppData). The
 access token lasts an hour and is refreshed by itself; the refresh token rotates each time (a rotated one shown again
 ends the connection, so only one Scotty refreshes at a time). Headless machines (no browser, or SSH) sign in with the
 emailed code instead (highland.sign_in).
@@ -81,7 +81,8 @@ def record(base, r):
 
 @contextlib.contextmanager
 def locked():
-    """One refresh at a time over every Scotty on this computer: a lock file; one a crash left goes after 30 s."""
+    """One refresh at a time over every Scotty on this computer: a lock file; one a crash left goes after 60 s (well
+    past the refresh's own 30 s timeout, so a slow refresh keeps its lock)."""
     f = path().with_suffix(".lock")
     f.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     for _ in range(300):
@@ -90,7 +91,7 @@ def locked():
             break
         except FileExistsError:
             with contextlib.suppress(OSError):
-                if time.time() - f.stat().st_mtime > 30:
+                if time.time() - f.stat().st_mtime > 60:
                     f.unlink()
             time.sleep(0.1)
     else:
@@ -129,12 +130,17 @@ def access(base=None, force=False):
 
 def logout():
     """Ends the connection at the site when it can (revoking the refresh token ends the whole grant), and deletes this
-    computer's copy either way."""
-    t = load()
+    computer's copy either way. False when there was one and the site couldn't be reached."""
+    t, reached = load(), True
     if t:
-        with contextlib.suppress(OSError, highland.SiteError):
+        try:
             post(t["site"], "/api/oauth/revoke", dict(token=t["refresh_token"], client_id=CLIENT_ID))
+        except OSError:
+            reached = False
+        except highland.SiteError:
+            pass
     path().unlink(missing_ok=True)
+    return reached
 
 
 # ------------------------------------------------------------------------------------------- the browser sign-in
@@ -187,16 +193,19 @@ class Flow:
         self.verifier, self.state = base64.urlsafe_b64encode(os.urandom(48)).rstrip(b"=").decode(), base64.urlsafe_b64encode(os.urandom(32)).rstrip(b"=").decode()
         challenge = base64.urlsafe_b64encode(hashlib.sha256(self.verifier.encode()).digest()).rstrip(b"=").decode()
         self.done, self.result, self.deadline = threading.Event(), None, time.time() + WAIT_S
+        self.lock = threading.Lock()
         flow = self
 
         class Callback(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                flow.callback(self)
+                with flow.lock:                        # one answer at a time, as before the threads
+                    flow.callback(self)
 
             def log_message(self, *a):                 # never logged: the request holds the code
                 pass
 
-        self.server = http.server.HTTPServer(("127.0.0.1", 0), Callback)
+        # Threads: a browser's idle preconnect would otherwise hold the one connection and stall the real callback.
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Callback)
         self.redirect = f"http://127.0.0.1:{self.server.server_port}/callback"
         self.url = self.base + "/api/oauth/authorize?" + urllib.parse.urlencode(dict(
             client_id=CLIENT_ID, redirect_uri=self.redirect, response_type="code", scope=SCOPE, state=self.state,
@@ -243,7 +252,7 @@ class Flow:
             return self.finish(dict(signed_in=False, error=why))
         # Connected: the browser goes on to the customer's dashboard on Highland, where they're already signed in.
         h.send_response(303)
-        for k, v in (("Location", self.base + "/dashboard"), ("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer")):
+        for k, v in (("Location", self.base + "/dashboard?connected=1"), ("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer")):
             h.send_header(k, v)
         h.end_headers()
         h.wfile.flush()
@@ -288,7 +297,8 @@ def from_tool(wait=40):
         return False, ("Not signed in to highlandmetal.ca, and this computer has no browser Scotty can open. Sign in with "
                        "highland_sign_in (Highland emails a code), or run `scotty login` in a terminal.")
     with PENDING_LOCK:
-        if PENDING is None or PENDING.done.is_set():
+        fresh = PENDING is None or PENDING.done.is_set()
+        if fresh:
             PENDING = Flow()
             open_browser(PENDING.url)
         f = PENDING
@@ -299,7 +309,10 @@ def from_tool(wait=40):
     if r:
         return False, r["error"]
     threading.Thread(target=f.wait, daemon=True).start()
-    return False, (f"Approve Scotty in your browser: a tab opened on highlandmetal.ca. If it didn't, go to {f.url} . "
+    if fresh:
+        return False, (f"Approve Scotty in your browser: a tab opened on highlandmetal.ca. If it didn't, go to {f.url} . "
+                       "Once you've clicked Approve, ask again.")
+    return False, (f"Approve Scotty in the browser tab Highland opened earlier; if it's gone, go to {f.url} . "
                    "Once you've clicked Approve, ask again.")
 
 
@@ -307,8 +320,8 @@ def cli(cmd, args):
     """scotty login [--code] [email] | scotty logout | scotty whoami: plain lines for people; exit status 0 on success."""
     try:
         if cmd == "logout":
-            highland.sign_out()
-            print("Scotty is signed out of highlandmetal.ca on this computer.")
+            r = highland.sign_out()
+            print("Scotty is signed out of highlandmetal.ca on this computer." + (f" {r['note']}" if r.get("note") else ""))
             return 0
         if cmd == "whoami":
             a = highland.account(ask=False)
