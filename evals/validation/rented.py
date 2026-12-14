@@ -67,6 +67,11 @@ def rented(name, orig, state, yes):
             return orig(*a, **{**k, "where": "local"})
         budget(state)
         r = orig(*a, **{**k, "where": "rented", "rented": yes})
+        for _ in range(16):                              # the site's 4 at once and 20 an hour: wait, not a finding
+            if "At most 4 runs at once" not in str(r.get("error", "")):
+                break
+            time.sleep(300)
+            r = orig(*a, **{**k, "where": "rented", "rented": yes})
         state["runs"].append(dict(tool=name, run_dir=r.get("run_dir"), error=r.get("error")))
         while name not in OWN and "error" not in r and (r.get("status") == "started" or "stage" in r):
             time.sleep(15)
