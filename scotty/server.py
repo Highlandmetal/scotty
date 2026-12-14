@@ -626,7 +626,7 @@ def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, m
                                       open_world_hint=False))
 @recorded
 def make_drawing(step: str, design_path: str = "", part: str = "", out_dir: str = "") -> dict:
-    """A dimensioned 2D drawing of one part's STEP for the machinist: A3, third angle, front, top and right views
+    """A dimensioned 2D drawing of one part's STEP: A3, third angle, front, top and right views
     (hidden lines dashed) and an iso view; baseline sizes from the datums to each flat face, hole callouts (count, Ø,
     THRU or depth), datum features A, B, C on the largest flat faces square to each other, flatness on A, position at
     MMC on each hole pattern with basic sizes locating it, and a title block (part, material, mass, mm, scale,
@@ -896,7 +896,7 @@ def highland_run_status(run_dir: str) -> dict:
 @mcp.tool(annotations=ToolAnnotations(title="Check machined parts", read_only_hint=True))
 @recorded
 def check_machining(path: str, material: str = "") -> dict:
-    """Check machined parts as a machinist does before cutting: thin walls, hole depth, faces a cutter can't reach and
+    """Check machined parts before cutting: thin walls, hole depth, faces a cutter can't reach and
     how many setups, sharp inside corners, tapped holes, the stock it's cut from. path: a design.json (every made part
     with a `cad` STEP or IGES file) or one STEP or IGES file, with its material ("Aluminum 6061 T6"). Highland's own
     design checks, run here; nothing is uploaded. Needs Node."""

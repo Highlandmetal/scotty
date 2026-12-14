@@ -193,7 +193,7 @@ It runs on your own machine. Your design files never leave it.
   rpm: the spinning props' gyroscopic moments split them (checked against the exact spinning disc on a beam, within
   1.5 %). Full-throttle rpm comes from the motor's KV, resistance and no-load current against the prop's torque.
 - **Materials**: one table, `scotty/materials.json`, that every tool reads: E, Poisson's ratio, density, yield, UTS,
-  endurance, conductivity, expansion, service temperature and a machinist's note for 6061-T6, 7075-T6, Ti-6Al-4V, 304,
+  endurance, conductivity, expansion, service temperature and a machining note for 6061-T6, 7075-T6, Ti-6Al-4V, 304,
   17-4 PH, quasi-isotropic carbon, PLA, PETG, ASA, TPU, PA12 and PC, with the source of every value.
 - **Fatigue** (`fatigue_check`): each part's endurance limit with Shigley's Marin factors (surface, size, load,
   reliability), its modified Goodman and (for ductile metals) Gerber safety factors, first-cycle yield and its life on
@@ -209,7 +209,7 @@ It runs on your own machine. Your design files never leave it.
   names; parts whose pin numbers are not the datasheet's; how full each side of the board is.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export
   lists. It downloads the public lists; nothing about your design is sent.
-- **Machined parts** (`check_machining`): each made part's STEP or IGES checked as a machinist does before cutting:
+- **Machined parts** (`check_machining`): each made part's STEP or IGES checked before cutting:
   thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock.
   These are Highland's own design checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.

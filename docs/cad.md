@@ -1,7 +1,7 @@
 # Making parts and drawings
 
 Two tools: `build_cad` makes or changes parts from a build123d script; `make_drawing` turns one part's STEP into a
-drawing a machinist can quote and cut from. Both run on your computer, in a Python of their own
+dimensioned drawing to cut it from. Both run on your computer, in a Python of their own
 (`~/.cache/scotty/cad`, made once with uv: build123d 0.14.0 and matplotlib 3.11.2; `SCOTTY_CAD_ENV` moves it).
 
 ## How the agent uses them

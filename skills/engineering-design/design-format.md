@@ -139,7 +139,7 @@ that no circuit carries is reported with what its leads reach instead.
   `cg_mm` and `hot_clear_mm` (assemble_in_blender), `drop` (drop_study or drop_estimate), `compass_limit_ut`
   (compass_field). Any other key is listed as unproven until a test proves it.
 - A made part's `material` that names a row of `scotty/materials.json` (or one of its aliases: "Aluminum 6061 T6") gets
-  that row's machinist's note from `check_machining`.
+  that row's machining note from `check_machining`.
 
 ## Drops and boards
 
