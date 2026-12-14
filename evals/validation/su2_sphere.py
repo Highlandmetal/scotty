@@ -48,9 +48,9 @@ def main():
         levels[-1].update(minutes=round((time.time() - t) / 60, 1), findings=[f["code"] for f in s["findings"]])
         print(levels[-2:], flush=True)
     f = levels[-1]
-    rows = [dict(quantity="stagnation pressure coefficient", published=round(CP0, 4), scotty=f["cp0"], error_pct=err_pct(f["cp0"], CP0))
-            ] * (f["cp0"] is not None) + [
-            dict(quantity="pressure drag coefficient (exact: 0)", published=0, scotty=f["pressure_cd"], error_pct=None)]
+    rows = [dict(quantity="pressure drag coefficient (exact: 0)", published=0, scotty=f["pressure_cd"], error_pct=None)]
+    if f["cp0"] is not None:                             # a rented run brings back no surface.csv
+        rows.insert(0, dict(quantity="stagnation pressure coefficient", published=round(CP0, 4), scotty=f["cp0"], error_pct=err_pct(f["cp0"], CP0)))
     save("su2_sphere", rows, t0, levels=levels)
 
 
