@@ -261,12 +261,18 @@ claude plugin marketplace add Highlandmetal/scotty
 claude plugin install scotty@highland
 ```
 
+To update: `claude plugin marketplace update highland`, then `claude plugin update scotty@highland`.
+
 **Any other tool that takes an MCP server** (Claude Desktop, Codex, VS Code with Copilot, Cursor, Gemini CLI, the
 OpenAI Agents SDK, Google ADK): start it with
 
 ```sh
-uvx --from git+https://github.com/Highlandmetal/scotty@v0.41.0 scotty
+uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.41.0/scotty-0.41.0-py3-none-any.whl scotty
 ```
+
+That is the release's wheel, so you need no git. Always use the full `--from` command: `scotty` on PyPI is an
+unrelated project, so `uvx scotty` runs someone else's code. To update, change the version in the command or config
+(both `v0.41.0` and `scotty-0.41.0`); for the Gemini CLI extension, `gemini extensions update scotty`.
 
 The exact settings for each tool are in [docs/install.md](docs/install.md). The skills are plain `SKILL.md` folders
 under `skills/`; copy them to wherever your tool reads skills from. [AGENTS.md](AGENTS.md) is the short version for
@@ -274,10 +280,11 @@ tools that read one.
 
 **Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
 
-1. Run `scotty login` in a terminal (`uvx --from git+https://github.com/Highlandmetal/scotty@v0.41.0 scotty login`),
-   or just ask your AI for something that needs your account: your browser opens Highland's page.
-2. Click **Approve** (sign in with the emailed code first if you aren't). The page says you can close the tab, and
-   Scotty carries on. On a computer without a browser (SSH), `scotty login` asks for the emailed code instead.
+1. Ask your AI for something that needs your account: Scotty opens Highland's Approve page in your browser. Or run
+   the full command in a terminal: `uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.41.0/scotty-0.41.0-py3-none-any.whl scotty login`.
+2. Click **Approve** (sign in with the emailed code first if you aren't). Your browser goes on to your Highland
+   dashboard, which says Scotty is connected, and Scotty carries on. On a computer without a browser (SSH), sign in
+   with the emailed code instead: `scotty login` asks for it, or the AI calls `highland_sign_in`.
 3. `scotty whoami` says who Scotty is signed in as; `scotty logout` signs it out. Or ask for `highland_account` to check who you are signed in as, your credit, and where each sim runs.
 
 Nothing runs on Highland's computers just because the AI asks for it. Your setting for that kind of sim must be

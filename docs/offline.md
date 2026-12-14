@@ -68,7 +68,7 @@ An airflow report shows the same numbers, by the same names, as one run on Highl
   agent's, for you to check); they are kept in `reports/reports.json` with each report's number and revision.
 - `issue` writes the next revision (`…-rev-A.html`, B, …): a file that is never written again. The draft beside it
   is redrawn each time.
-- The look is `~/.config/scotty/report-brand.json` (`SCOTTY_CONFIG` moves the folder), the same fields as Document
+- The look is `~/.config/scotty/report-brand.json` (`%APPDATA%\scotty` on Windows; `SCOTTY_CONFIG` moves the folder), the same fields as Document
   settings in the dashboard:
 
   ```json

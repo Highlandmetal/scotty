@@ -5,6 +5,8 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- Install without git: every documented `uvx` command now runs the release's wheel (`uvx --from https://github.com/Highlandmetal/scotty/releases/download/vX.Y.Z/scotty-X.Y.Z-py3-none-any.whl scotty`); the docs warn that `scotty` on PyPI is someone else's project, say how to update each install, and add a PowerShell line for VS Code
+- Claude Desktop: each release attaches scotty.mcpb, and the docs link to the latest (the old download link was gone)
 - `scotty --help` and `scotty --version` print and exit (they started the server and seemed to hang); the server tells the app its version
 - Signing in: the dashboard Approve leads to says Scotty is connected; a second tool asking while the Approve tab is open says to use that tab; the browser's callback no longer stalls on an idle connection; a slow token refresh keeps its lock (no two refreshes racing)
 - A missing permission (403) says so and how to reconnect, instead of opening the Approve tab for someone already signed in; signing out offline says to disconnect Scotty in Settings on highlandmetal.ca, as the site still has it
