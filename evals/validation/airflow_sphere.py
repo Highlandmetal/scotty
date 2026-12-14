@@ -36,11 +36,11 @@ def main():
         assert "error" not in r, r
         s = wait(server.airflow_status, r["run_dir"])
         run = Path(r["run_dir"])
-        if not (run / "asked").is_dir():                 # a rented run: its result came back, not the solver's folders
+        if "rented" in s:                                # a rented run: its result and logs came back, not the solver's data
             levels.append(dict(level=f"{mesh}/asked", cells=s["cells"], cd=round(s["drag_N"] / (0.5 * 1.225 * V ** 2 * area), 4),
                                iterations=s["settled"]["iterations"], drag_spread_pct=s["settled"]["drag_spread_pct"],
                                coarse_cells=s["mesh_check"]["coarse_cells"], drag_change_pct=s["mesh_check"]["change_pct"]["drag"]))
-        for tag in ("check", "asked") if (run / "asked").is_dir() else ():
+        for tag in ("check", "asked") if "rented" not in s else ():
             got = cfd.read(json.loads((run / "job.json").read_text()) | {"run": str(run)}, run / tag)
             levels.append(dict(level=f"{mesh}/{tag}", cells=got["cells"], cd=round(float(got["force"][0]) / (0.5 * 1.225 * V ** 2 * area), 4),
                                iterations=got["iterations"], drag_spread_pct=round(got["spread_pct"], 2)))

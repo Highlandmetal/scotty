@@ -35,7 +35,10 @@ def main():
         assert "error" not in r, r
         s = wait(server.airflow_compressible_status, r["run_dir"])
         p, q = s["air"]["p_Pa"], s["air"]["q_Pa"]
-        for tag in ("check", "asked"):
+        if "rented" in s:                                # its result and logs came back, not surface.csv: no stagnation pressure
+            levels.append(dict(level=f"{mesh}/asked", cells=s["cells"], cp0=None, pressure_cd=round(s["pressure_drag_N"] / q / area, 5),
+                               top_surface_mach=s["top_surface_mach"], iterations=s["settled"]["iterations"]))
+        for tag in ("check", "asked") if "rented" not in s else ():
             case = Path(r["run_dir"]) / tag
             got = su2.read(case)
             S = su2.csv_rows(case / "surface.csv")
@@ -45,7 +48,8 @@ def main():
         levels[-1].update(minutes=round((time.time() - t) / 60, 1), findings=[f["code"] for f in s["findings"]])
         print(levels[-2:], flush=True)
     f = levels[-1]
-    rows = [dict(quantity="stagnation pressure coefficient", published=round(CP0, 4), scotty=f["cp0"], error_pct=err_pct(f["cp0"], CP0)),
+    rows = [dict(quantity="stagnation pressure coefficient", published=round(CP0, 4), scotty=f["cp0"], error_pct=err_pct(f["cp0"], CP0))
+            ] * (f["cp0"] is not None) + [
             dict(quantity="pressure drag coefficient (exact: 0)", published=0, scotty=f["pressure_cd"], error_pct=None)]
     save("su2_sphere", rows, t0, levels=levels)
 
