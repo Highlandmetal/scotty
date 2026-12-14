@@ -238,8 +238,9 @@ It runs on your own machine. Your design files never leave it.
   you read from a free public copy go in (`SCOTTY_SHARE_PAPERS=off` stops it), and measurements or lessons you choose to
   share go in after Highland reviews them. Nothing of yours is sent without your yes, never files. Signed in only. See
   [docs/learning.md](docs/learning.md).
-- **Feature requests** (`request_feature`): when you want something Scotty can't do yet, it offers to send Highland
-  the request in your words. What ships is in the changelog.
+- **Feedback** (`send_feedback`): when a tool fails, you're stuck, or you want something Scotty can't do yet, it
+  offers to send Highland a bug report, a question, an idea or praise in your words. A person reads every one and
+  answers bugs and questions by email. What ships is in the changelog.
 - **Skills**: how to design for real parts and real materials, how to audit a design, how to assemble and look at it,
   and how to run and report a simulation honestly.
 - **A reviewer agent** that audits a design from its files alone, so the builder does not mark their own work.
@@ -303,11 +304,12 @@ uv run python -m scotty.checks design.json
 
 - Nothing of your work is uploaded unless you say so. Not signed in to highlandmetal.ca, Scotty tells Highland
   nothing at all. Signed in, it sends Highland one thing by itself: the names of the tools that ran and how many
-  times (for example airflow 3, toolpaths 1), so Highland can see what Scotty is used for and what to build next.
-  Never a file or its name, what you asked, a tool's settings or its results. `SCOTTY_USAGE=off` stops it, and so
+  times (for example airflow 3, toolpaths 1), and which of them failed by the error's type only (airflow:
+  TimeoutError 1), so Highland can see what Scotty is used for, what breaks and what to build next. Never a file or
+  its name, what you asked, a tool's settings, its results or an error's message. `SCOTTY_USAGE=off` stops it, and so
   does `SCOTTY_OFFLINE=1`. Scotty in ChatGPT or Claude runs on Highland's server, which counts its own tool calls.
-- `request_feature` sends Highland what you'd like Scotty to do, in your words, with your account, and only when
-  you say yes.
+- `send_feedback` sends Highland a bug report, a question, an idea or praise, in your words, with your account,
+  and only when you say yes.
 - When you say yes to
   sharing a shop's quote, `add_shop_quote` sends Highland the quote's numbers (shop, city, date, material, quantity,
   price, lead time) and the part's size (box, volume, area). Never the quote, the model or a file path. Highland uses

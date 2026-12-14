@@ -8,7 +8,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from mcp.server.elicitation import ElicitationResult
 from mcp.server.mcpserver import Context, MCPServer
@@ -1079,28 +1079,35 @@ def highland_send_quote(parts: list[dict], tolerance: str = "standard", lead: st
 
 
 class AskYes(BaseModel):
-    send: bool = Field(description="Send this feature request to Highland, with my account")
+    send: bool = Field(description="Send this to Highland, with my account")
 
 
-def feature_question(what: str, ctx: Context):
+FEEDBACK = dict(bug="a bug report", idea="a feature request", question="a question", praise="feedback")
+
+
+def feature_question(what: str, ctx: Context, kind: str = "idea"):
     """The user's own yes, where their app lets Scotty ask, showing exactly what would go."""
     if not can_ask(ctx) or len(str(what or "").strip()) < 3:
         return None
-    return Elicit(f"Send this to Highland as a feature request for Scotty, from your account?\n\n{str(what).strip()[:2000]}", AskYes)
+    return Elicit(f"Send this to Highland as {FEEDBACK.get(kind, FEEDBACK['idea'])} for Scotty, from your account?\n\n{str(what).strip()[:2000]}", AskYes)
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Ask Highland for a feature", read_only_hint=False, destructive_hint=False,
+@mcp.tool(annotations=ToolAnnotations(title="Send Highland feedback", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
-def request_feature(what: str, said: Annotated[ElicitationResult[AskYes], Resolve(feature_question)] = None) -> dict:
-    """Send Highland a feature request for Scotty. Offer it whenever the user wants something no tool here does: a way
-    of making parts Scotty doesn't cover (sheet metal and bending, laser or waterjet cutting, 3D printing, casting,
-    welding), a solver, a file format, a machine or a post. Send only once the user says yes. what: one to a few
-    sentences in the user's words, what they want to do and what they are making; never a file, a path or anyone's
-    name. It goes with their Highland account (Scotty opens the sign-in). The people who build Scotty read every one,
-    and what ships is listed in the release notes."""
+def send_feedback(what: str, kind: Literal["bug", "idea", "question", "praise"] = "idea",
+                  said: Annotated[ElicitationResult[AskYes], Resolve(feature_question)] = None) -> dict:
+    """Send the people who build Scotty feedback, in the user's words. kind: bug (a tool failed, crashed, or gave an
+    answer that looks wrong), idea (something no tool here does: sheet metal and bending, laser or waterjet cutting,
+    3D printing, casting, welding, a solver, a file format, a machine or a post), question (for Highland), or praise
+    (what worked). Offer it when a tool fails or its answer looks wrong, when the user is stuck or frustrated, when
+    they want something no tool does, and when they say something worked well. Send only once the user says yes.
+    what: one to a few sentences in the user's words: what they were doing, what happened and what they expected,
+    and for a bug the tool's name and its error; never a file, a path or anyone's name. It goes with their Highland
+    account (Scotty opens the sign-in). A person reads every one; bugs and questions are answered by email, and what
+    ships is listed in the release notes."""
     if said is not None and not (said.action == "accept" and (said.data is None or said.data.send)):
         return dict(sent=False, note="The user said no: nothing was sent.")
-    return usage.feature(what)
+    return usage.feature(what, kind)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Search Highland's learning store", read_only_hint=True, open_world_hint=True))

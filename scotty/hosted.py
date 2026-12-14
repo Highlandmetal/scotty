@@ -163,7 +163,13 @@ def count(tool):
         tell("usage", tool=tool)
 
 
-usage.counting(mcp, count)
+def fail(tool, kind):
+    """One failed hosted call: its name and the error's type only, never the message."""
+    if usage.counts_as(tool):
+        tell("usage", tool=tool, failed=kind)
+
+
+usage.counting(mcp, count, fail)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Upload a file for Scotty", read_only_hint=False, destructive_hint=False, open_world_hint=False))
@@ -235,18 +241,21 @@ def find_shops(near: str, what: str = "CNC machine shop") -> dict:
     return highland.shops(near, what)
 
 
-@mcp.tool(annotations=ToolAnnotations(title="Ask Highland for a feature", read_only_hint=False, destructive_hint=False, open_world_hint=False))
-def request_feature(what: str) -> dict:
-    """Send Highland a feature request for Scotty. Offer it whenever the user wants something no tool here does: a way
-    of making parts Scotty doesn't cover (sheet metal and bending, laser or waterjet cutting, 3D printing, casting,
-    welding), a solver, a file format, a machine. Send only once the user says yes, never on your own say-so. what: one
-    to a few sentences in the user's words, what they want to do and what they are making; never anyone's name. It
-    goes with their Highland account. The people who build Scotty read every one."""
+@mcp.tool(annotations=ToolAnnotations(title="Send Highland feedback", read_only_hint=False, destructive_hint=False, open_world_hint=False))
+def send_feedback(what: str, kind: Literal["bug", "idea", "question", "praise"] = "idea") -> dict:
+    """Send the people who build Scotty feedback, in the user's words. kind: bug (a tool failed, crashed, or gave an
+    answer that looks wrong), idea (something no tool here does: sheet metal and bending, laser or waterjet cutting,
+    3D printing, casting, welding, a solver, a file format, a machine), question (for Highland), or praise (what
+    worked). Offer it when a tool fails or its answer looks wrong, when the user is stuck or frustrated, when they
+    want something no tool does, and when they say something worked well. Send only once the user says yes, never on
+    your own say-so. what: one to a few sentences in the user's words: what they were doing, what happened and what
+    they expected, and for a bug the tool's name and its error; never anyone's name. It goes with their Highland
+    account. A person reads every one; bugs and questions are answered by email."""
     what = str(what or "").strip()[:2000]
     if len(what) < 3:
-        return dict(error="Say what the user wants Scotty to do, in a sentence or two.")
+        return dict(error="Say what happened or what the user wants, in a sentence or two.")
     try:
-        return dict(site("feature", what=what), sent=what)
+        return dict(site("feature", what=what, kind=kind if kind in usage.KINDS else "idea"), sent=what)
     except (OSError, highland.SiteError) as x:
         return dict(error=str(x))
 

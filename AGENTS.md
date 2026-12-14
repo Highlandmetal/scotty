@@ -26,4 +26,6 @@ Highland (highlandmetal.ca):
 - Look in Highland's learning store first (`search_knowledge`), then `search_papers`. Share the user's own data with
   `contribute_knowledge` only when they want to; Scotty asks them itself. Never files or paths (docs/learning.md).
 - When the user wants something no tool here does (sheet metal, 3D printing, laser cutting, another solver or file
-  format), say so plainly, then offer to send it to Highland with `request_feature`. Send only on their yes.
+  format), say so plainly, then offer to send it to Highland with `send_feedback` (kind `idea`). When a tool fails or
+  its answer looks wrong, or the user is stuck, offer a `bug` report in their words with the tool's name and its
+  error; a `question` or `praise` the same way. Send only on their yes.
