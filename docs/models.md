@@ -244,16 +244,23 @@ built; `cells_mass_g` is there for every variant.
    `continuous_a`: one RC equivalent circuit a cell (a Thevenin model: 62 % of the resistance at once, 38 % through an
    RC pair of 15 s), open-circuit volts against charge from `flight_sim`'s curves, resistance rising in the cold
    (Arrhenius, x4 at -20 °C) and under 20 % charge, and the heat, I²R in every cell, going into a lumped mass of
-   0.95 J/g K that loses 0.5 W/K to the air. The peak is judged at the end of the run with the RC pair settled: the
-   whole resistance times the peak current.
-4. **Strip (li-ion).** One link strip carries one cell's current. Its Joule heat a metre, I²ρ / A, is set against still
-   air on its outer face and edges, h (w + 2t) ΔT, with h = 10 W/m² K (the still-air value `battery_cells` uses):
-   ΔT = I²ρ / (A h (w + 2t)). ρ is nickel's 6.99e-8 Ω m at 20 °C, raised 0.6 % a kelvin to the limit (CRC Handbook).
+   0.95 J/g K that loses heat to still air from the pack's outer box at 10 W/m² K (the still-air value
+   `battery_cells` uses, convection and radiation together). Until 13 Dec 2026 it lost a fixed 0.5 W/K whatever the
+   pack's size: ten times a lone cell's real loss, and too little for a big pack. The peak is judged at the end of the
+   run with the RC pair settled: the whole resistance times the peak current.
+4. **Strip (li-ion).** One link strip carries one cell's current between welds a cell pitch apart on two cans at the
+   cells' peak temperature. It is a fin with its own Joule heat, q = I²ρ / A² a cubic metre, losing heat to still air
+   on its outer face and edges (h = 10 W/m² K) and conducting the rest into the cans. Its middle runs
+   ΔT = I²ρ / (A h (w + 2t)) · (1 - 1 / cosh(mL / 2)) over the cans, m = √(h (w + 2t) / (k w t)), L the pitch
+   (Incropera's fin with uniform heat generation; for a short link it is q L² / 8k less a few percent). Nickel 200
+   from Special Metals' bulletin: ρ 0.096 µΩ m at 20 °C rising 0.44 % a kelvin (0.130 at 100 °C), k 70.3 W/m K, ρ taken
+   at the cells' limit. Until 13 Dec 2026 it was a long strip's balance with no conduction, on pure nickel's 6.99e-8 Ω m
+   (CRC): 40 times the rise of a 22 mm link.
 5. **Geometry.** li-ion: 21700 cells at the P45B data sheet's largest size (21.55 x 70.15 mm) standing in a square
    grid, one series group a row; a holder slab at each end; nickel strips as a ladder (one along each row, and a link
    a cell between rows on alternate ends). lipo and lihv: the pouches as slabs in one stack. Three parts at most:
    `cells`, `holders`, `strips`, each with its own material, so the mass is the cells' + the holders' + the strips'
-   (nickel, 8,908 kg/m³).
+   (Nickel 200, 8,890 kg/m³).
 
 ### Checks
 
@@ -269,17 +276,29 @@ built; `cells_mass_g` is there for every variant.
 The default spec comes out 6S2P: twelve 4.5 Ah cells, 21.6 V, 9 Ah, 194 Wh, in 47 x 138 x 71 mm. 899 g: 840 g of
 cells, 40 g of PETG holders, 19 g of nickel. 10 A a cell (15 A at the peak) against 45 A rated. The fresh pack sags
 1.03 V at 20 A and 1.54 V at 30 A. The run uses 56 % of the charge and ends at 3.53 V a cell (3.47 V at the peak)
-against the 3.3 V cut-off. 17 W of heat on average; the cells reach 39 °C from 25. A 10 x 0.3 mm strip at 10 A settles
-at 52 °C and carries 11.3 A.
+against the 3.3 V cut-off. 17 W of heat on average; the cells reach 40 °C from 25. A 10 x 0.3 mm link at 10 A runs
+1.1 K over the cans at its middle (41 °C) and would carry 42.7 A before reaching 60 °C.
 
 ### Checked against
 
-One cell against the Molicel INR-21700-P45B data sheet (its numbers as resellers' listings give them; Molicel's own
-PDF was not read): at least 4,200, 4,150 and 4,100 mAh at 4.5, 10 and 20 A to 2.5 V at 23 °C. The model, on its
-estimated resistance, gives 4,500, 4,500 and 4,467 mAh: 7 to 9 % over the data sheet's minimum. It starts from the
-typical capacity and loses less with current than the cell's minimum does, so it is on the optimistic side; the 20 %
-left at the end of a run is the margin. The label energy (16.2 Wh) and the mass (70 g) agree because they are the same
-numbers. The test is in `evals/test_model_pack.py`.
+Measured 13 Dec 2026; the tests are in `evals/test_model_pack.py`, the tables in
+[validation.md](validation.md#run_models-pack-flight_sims-pack).
+
+- **Capacity against rate.** Molicel's own data sheets (INR-21700-P45B v1.2 from molicel.com, INR-18650-P28A), typical
+  discharge to 2.5 V at 23 °C read off their rate graphs: the model, given each cell's typical capacity, DC resistance
+  and mass, delivers -1.8 to +3.1 % of the typical curve at every rate up to the 45 A and 30 A ratings. The earlier
+  "7 to 9 % over" compared the typical capacity in with the guaranteed minimums out (P45B: 4,200, 4,150, 4,100 mAh at
+  4.5, 10, 20 A; Molicel's own specification INR21700P45B-01 confirms the resellers' figures): a power cell's charge
+  hardly falls with current at room temperature because it warms, and the model has that. No change was needed.
+- **Temperature rise**, against six measured cases (four round cells, a pouch, a 4S module of 20 Ah pouches): the
+  fixed 0.5 W/K read a lone cell 76 to 95 % low and the module 37 to 125 % high (rms 84 %). From the pack's surface
+  it reads -65 to +6 % (rms 36 %); at 2C and over -49 to +6 %. A P45B alone at 45 A from 23 °C now reaches 87 °C, past
+  Molicel's 80 °C cut-off (it read 57 °C).
+- **Sag at half charge** against the same curves: within 60 mV up to 10 A, then too high, the more the higher the
+  current: +150 mV at 45 A on the P45B, +244 mV at 30 A on the P28A. Before, the cell was modelled too cool and the
+  errors were smaller (+48, +123 mV) by cancelling. The cause is the resistance law, below.
+- **Strip.** Not checked against a measurement: the one found (Putra et al., *Mekanika* 24(1) 2025, 0.1 x 5 mm
+  nickel at 10 to 50 A) cannot be used, see validation.md.
 
 ### Limits
 
@@ -288,15 +307,24 @@ Read these before trusting a pack from it. No pack from this model has been buil
 - **The battery model is `flight_sim`'s estimate**, not the cell's own curves: generic open-circuit curves a
   chemistry, one RC pair, resistance from the chemistry and capacity unless `cell_r_mohm` is given. `battery_cells`
   runs the same pack through PyBaMM as a second opinion.
-- **Heat is one lumped mass losing 0.5 W/K to the air whatever the pack's size.** A single bare cell cools far too
-  well on it (at 45 A it gives 60 °C where Molicel's rating assumes an 80 °C cut-off), and the middle of a large pack
-  runs hotter than the average. Put a thermocouple on the middle cell in the first long run.
+- **Heat is one lumped mass losing heat from the pack's box to still air.** Against measured cells it still reads
+  low: 5 to 50 % at 2C and over, 43 to 65 % at 1C. Left out: reversible (entropic) heat, I T dU/dT, of the same order
+  as I²R at 1C (a measured NMC/graphite coefficient is within ±0.3 mV/K, Geng, Groot & Thiringer 2021, arXiv
+  2111.01776) and small beside it at 3C; and the resistance is Scotty's estimate unless `cell_r_mohm` is given (the
+  NCA cell, the worst, is a high-energy cell whose resistance is likely above it). The middle of a large pack runs
+  hotter than the average (about 5 K in the 4S module). Put a thermocouple on the middle cell in the first long run.
+- **The resistance falls too fast as the cell warms.** `flight_sim`'s Arrhenius law, x4 at -20 °C, is carried above
+  25 °C, where it takes a P45B at 58 °C to 0.46 of its 23 °C resistance; Molicel's curves imply about 0.7. So past
+  10 A a cell's sag reads low (+150 mV at 45 A at half charge) and its run to a high cut-off long. A temperature-free
+  share of the resistance (current collectors, contacts: Ludwig et al., Batteries 8, 60, 2022) is the likely cause;
+  no measured resistance-against-temperature curve for these cells was found, so it is not changed.
 - **Constant current**, not constant power: a motor load draws more current as the volts fall.
-- **The strip balance is a long strip in still air at steady state**, on its outer face only. A real link is 20 mm
-  long and welded to two steel cans that take heat, and a short run never reaches steady state, so it is on the safe
-  side. It gives 6.3 A for 0.15 x 8 mm nickel at 25 °C, where makers' guides give 8 to 15 A with no test behind them.
-  It has not been checked against a measured strip. Copper and nickel-plated steel are not modelled. The strip
-  along each row and the pack's end terminals are not checked.
+- **The strip is a link welded to two cans at the cells' temperature**, at steady state. The welds' own resistance
+  and their heat are left out, and so is a can that is cooler or hotter than the pack's mean. For 0.15 x 8 mm Nickel
+  200 between cells at 31 °C it gives 20.6 A, above the 8 to 15 A makers' guides give with no test behind them:
+  the guides allow for welds and hot cells, and when the cells run near 60 °C the link carries far less here too. Not
+  checked against a credible measured strip. Copper and nickel-plated steel are not modelled. The strip along each
+  row and the pack's end terminals are not checked.
 - **The pouch size is an estimate**: Ecker 2015's Kokam pouch (7.5 Ah, 7.5 x 106 x 100 mm) scaled to the cell's Ah at
   the same proportions. An RC LiPo of that capacity is a different shape: use the bought pack's own size.
 - **One round cell size**, the 21700, and a square grid: no 18650, no offset (honeycomb) rows.
@@ -390,6 +418,11 @@ hand, 0.46 W of the 10 radiated. With air ducted through at 3 m/s, 60 W in a 60 
   side (6.0 against 5.4 W/m² K at a 25 °C rise, 100 mm tall), and a plate in a 3 m/s stream 3 % over its flat-plate
   film (22.1 against 21.5).
 - **Energy.** Many long fins in slow air shed no more than the air can carry away at the fins' temperature.
+- **Ducted air and pressure drop: not checked against a measured sink.** No measured plate-fin sink with its full
+  geometry and its own numbers could be read on 13 Dec 2026 (see validation.md). One open paper reports that a
+  measured, fully ducted copper plate-fin sink agrees with the Teertstra correlation used here at 12.7 % mean
+  deviation, and its pressure drop with Copeland's model at 15.3 %, at Reynolds numbers 3,100 to 6,000 (Heliyon 2024,
+  PMC11226816); that is the authors' comparison, not a Scotty run.
 
 ### Limits
 
@@ -406,7 +439,8 @@ Read these before trusting a sink from it. No sink from this model has been made
 - **Correlations are good to about ±20 %**, which is the margin the sizing keeps. Short fins in still air draw some
   air in over their tips, which helps a little and is left out.
 - **Process limits are estimates**, not a shop's. `check_machining` on the built STEP is the real test for a cutter.
-- **Material values are the table's**: printed AlSi10Mg is as built (103 W/m K; stress relief raises it to about 170).
+- **Material values are the table's**: printed AlSi10Mg is as built, the weaker build direction (100 W/m K; EOS T6 or
+  stress relief raise it to 155 to 165, EOS's M 290 process data sheet); C110 copper is half-hard (391 W/m K, Aurubis).
 - **Geometry.** Square corners, no root fillets, no mounting holes, fins flush with the base's edges.
 
 ## The motor

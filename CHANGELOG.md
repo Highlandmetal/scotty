@@ -15,6 +15,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - Model `pack`: a battery pack from a voltage, a current and a run time: the series x parallel count (the fewest cells that pass), 21700 cells in holders with nickel strips or a pouch stack as geometry, mass, sag, heat and a strip check, on flight_sim's battery model (docs/models.md). A model's spec can name a choice from a list, and a model can give each part its own material
 - Models: an outrunner brushless motor (`motor`): shaft power, rpm, voltage and an envelope in; stator, winding, Kv, resistance, losses, temperatures, mass and eight parts out, by formula (no field solution); compared with one real motor's published figures in docs/models.md, not built
 - build_cad and the models on Windows: the script's process is given a home folder (without one every build failed there)
+- Models checked against measured data (docs/validation.md): `pack` loses heat from its own surface to still air (was a fixed 0.5 W/K: a lone cell read 76-95 % cool), its strip is a link welded to the cans on Nickel 200's data, and its capacity matches Molicel's curves within 3.1 %; AlSi10Mg and C110 copper rows from EOS's and Aurubis's data sheets
 
 ## 0.41.0 (2026-12-11)
 

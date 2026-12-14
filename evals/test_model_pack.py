@@ -99,25 +99,59 @@ def test_left_to_choose_the_model_adds_cells_until_the_peak_holds_and_more_in_th
     assert warm["checks"]["cell_v_end"]["peak"] >= 3.3 and cold["checks"]["cell_v_end"]["peak"] >= 3.3
 
 
-def test_the_strip_balance_is_the_hand_formula(tmp_path):
+def test_the_strip_is_a_fin_with_its_own_heat_welded_to_the_cans(tmp_path):
     s, _ = sized(tmp_path, parallel=4, continuous_a=24, strip_width_mm=8, strip_thickness_mm=0.15)
-    st = s["checks"]["strip"]
-    w, t, i = 8e-3, 0.15e-3, 24 / 4
-    rise = i * i * 6.99e-8 * (1 + 0.006 * 40) / (w * t * 10 * (w + 2 * t))       # I2 rho / (A h (w + 2t)), rho at 60 C
-    assert st["link_a"] == 6 and st["rise_c"] == pytest.approx(rise, abs=0.06) and st["temp_c"] == pytest.approx(25 + rise, abs=0.06)
-    assert st["carries_a"] == pytest.approx(i * math.sqrt(35 / rise), abs=0.06)
+    st, cans = s["checks"]["strip"], s["checks"]["temp"]["peak_c"]
+    w, t, i, L = 8e-3, 0.15e-3, 24 / 4, (pack.CELL_D + 1) / 1000
+    rho = 9.6e-8 * (1 + 0.0044 * 40)                     # Nickel 200 at the cells' 60 C limit
+    q = i * i * rho / (w * t) ** 2                       # W/m3
+    assert st["link_a"] == 6 and st["cans_c"] == cans
+    assert st["rise_c"] == pytest.approx(q * L * L / (8 * 70.3), rel=0.1)           # pure conduction, q L2 / 8k: the air takes ~6 %
+    assert st["rise_c"] < q * L * L / (8 * 70.3) and st["temp_c"] == pytest.approx(cans + st["rise_c"], abs=0.06)
+    assert st["carries_a"] == pytest.approx(i * math.sqrt((60 - cans) / st["rise_c"]), rel=0.02)
+    long_strip = i * i * rho / (w * t * 10 * (w + 2 * t))                           # the old balance, no conduction
+    assert long_strip > 10 * st["rise_c"]                                          # 98 K against 2.4 K
 
 
-def test_one_cell_delivers_what_the_p45b_data_sheet_says_within_ten_percent(tmp_path):
-    """Molicel INR-21700-P45B: at least 4200, 4150 and 4100 mAh at 4.5, 10 and 20 A to 2.5 V at 23 C, 16.2 Wh, 70 g
-    (the data sheet's numbers as resellers' listings give them). The model, on its estimated resistance, gives the
-    typical 4500 mAh at low current and falls less with current than the cell's minimum does: 7 to 9 % over."""
-    for amps, book in ((4.5, 4200), (10, 4150), (20, 4100)):
-        s, _ = sized(tmp_path, series=1, parallel=1, continuous_a=amps, peak_a=amps, run_min=4.5 / amps * 72,
-                     cutoff_v=2.5, ambient_c=23)
+# Molicel's own data sheets, typical discharge to 2.5 V at 23 C read off their rate graphs (+-30 mAh): mAh delivered and
+# the volts at half the rated charge. P45B: Product Data Sheet INR-21700-P45B v1.2 (molicel.com), 15 mOhm DC, 70 g.
+# P28A: Product Data Sheet INR-18650-P28A, 20 mOhm DC (10 A, 1 s), 46 g.
+MAKER = {"P45B": (4500, 15, 70, [(4.5, 4580, 3.66), (10, 4560, 3.60), (20, 4540, 3.50), (30, 4520, 3.41), (45, 4440, 3.27)]),
+         "P28A": (2800, 20, 46, [(2.8, 2730, 3.60), (10, 2726, 3.46), (20, 2775, 3.31), (30, 2726, 3.18)])}
+
+
+@pytest.mark.parametrize("cell", MAKER)
+def test_one_cell_delivers_the_makers_typical_capacity_within_four_percent(tmp_path, cell):
+    """The rated capacity in is the data sheet's typical, and the model's delivered charge is within 4 % of the typical
+    curve at every rate to the rating (it reads -1.8 to +3.1 %; the maker's own curves scatter about 2 %, the P28A's 20 A
+    one delivering 1.7 % more than its 2.8 A one, and the reading is +-30 mAh). The maker's guaranteed minimums (P45B:
+    4200, 4150, 4100 mAh at 4.5, 10, 20 A) are under it, as minimums are."""
+    mah_in, r, g, rates = MAKER[cell]
+    for amps, typ, _ in rates:
+        s, _ = sized(tmp_path, series=1, parallel=1, continuous_a=amps, peak_a=amps, run_min=mah_in / 1000 / amps * 72,
+                     cutoff_v=2.5, ambient_c=23, cell_capacity_mah=mah_in, cell_r_mohm=r, cell_g=g, cell_max_a=45)
         mah = amps * s["checks"]["run"]["cutoff_at_min"] / 60 * 1000
-        assert book <= mah <= 1.10 * book, (amps, mah)
-    assert (s["checks"]["energy_wh"], s["checks"]["cells_mass_g"]) == (16.2, 70.0)
+        assert abs(mah / typ - 1) < 0.04, (amps, mah, typ)
+        assert cell != "P45B" or mah > {4.5: 4200, 10: 4150, 20: 4100}.get(amps, 0)
+
+
+@pytest.mark.parametrize("cell", MAKER)
+def test_the_sag_at_half_charge_against_the_makers_curves(cell):
+    """Volts at half the rated charge: within 60 mV of the curve up to 10 A, and too high past it, more the higher the
+    current (+150 mV at 45 A on the P45B, +244 mV at 30 A on the P28A): the Arrhenius law takes the resistance down
+    faster as the cell warms than the makers' curves show. Recorded, not hidden; docs/validation.md."""
+    from scotty.flight_sim import Pack
+    mah_in, r, g, rates = MAKER[cell]
+    area = {"P45B": 5439, "P28A": 4257}[cell] * 1e-6     # the bare can's side, m2
+    errs = []
+    for amps, _, v_half in rates:
+        b = Pack(dict(cell="li-ion", series=1, parallel=1, ah=mah_in / 1000, r_cell=r / 1000, cell_g=g, temp_c=23.0, air_w_k=10 * area))
+        for _ in range(round(mah_in / 2000 / amps * 3600)):
+            v = b.voltage(amps, 1.0)
+        errs.append(v - v_half)
+        if amps <= 10:
+            assert abs(v - v_half) < 0.08, (amps, v, v_half)
+    assert errs == sorted(errs) and 0.1 < errs[-1] < 0.3
 
 
 @pytest.fixture(scope="module")
@@ -142,7 +176,7 @@ def test_the_default_pack_is_built_as_cells_holders_and_strips_with_their_masses
     assert p["holders"]["mass_g"] == pytest.approx(holders * 1270e-6, rel=1e-3)          # PETG
     strips = 2 * 6 * (pitch + w) * w * t + 5 * 2 * w * (pitch + w) * t                   # a strip a row at each end; 2 links a pair of rows
     assert p["strips"]["volume_mm3"] == pytest.approx(strips, rel=1e-4)
-    assert p["strips"]["mass_g"] == pytest.approx(strips * 8908e-6, rel=1e-3)            # nickel
+    assert p["strips"]["mass_g"] == pytest.approx(strips * 8890e-6, rel=1e-3)            # Nickel 200
     assert r["mass_g"] == pytest.approx(sum(x["mass_g"] for x in p.values()), abs=0.01)
     box = [max(x["box_mm"][1][k] for x in p.values()) - min(x["box_mm"][0][k] for x in p.values()) for k in range(3)]
     assert r["sizing"]["envelope_mm"] == pytest.approx(box, abs=0.06)                    # the envelope it reports is the parts'
@@ -174,3 +208,36 @@ def test_a_sweep_ranks_packs_by_mass_and_takes_a_named_cell(tmp_path):
     assert best["cells_mass_g"] == min(x["cells_mass_g"] for x in r["rows"])
     assert best["built"] and best["cells_mass_g"] < best["mass_g"] < 1.1 * best["cells_mass_g"]     # + holders and strips
     assert [x["mass_g"] for x in r["rows"][1:]] == [None] * 3                             # not built: no mass from a solid
+
+
+# Measured surface temperature rise of single cells and one pouch module in still air, discharged at constant current
+# to the cut-off from the ambient: (cell, chemistry, series, Ah, g, mOhm or None for Scotty's estimate, ambient C,
+# cut-off V, the outer area in mm2, [(A, measured K)]). The areas are the bare can's side and ends or the pouch's faces.
+MEASURED = [
+    ("Samsung INR18650-25R: Powar & Patil, JJMIE 19(3) 2025, doi 10.59038/jjmie/190303", "li-ion", 1, 2.5, 45, None, 25.7, 2.5, 4257,
+     [(5, 16.8), (7.5, 20.2)]),
+    ("Samsung NMC 21700 4 Ah: Buidin & Mariasiu, Batteries 8, 291 (2022), Table 2 at the cut-off", "li-ion", 1, 4.0, 70, None, 23, 2.5, 5439,
+     [(8, 20.3), (12, 29.6)]),
+    ("Panasonic NCA 18650 3.1 Ah: same paper", "li-ion", 1, 3.1, 46, None, 23, 2.5, 4257, [(6.2, 32.4), (9.3, 49.7)]),
+    ("KeepPower 18650 2.6 Ah: same paper", "li-ion", 1, 2.6, 46, None, 23, 2.5, 4257, [(5.2, 19.1), (7.8, 30.7)]),
+    ("Power-Xtra PX105080 5.2 Ah pouch: Ozdemir et al., MHMT'24, doi 10.11159/enfht24.346", "lipo", 1, 5.2, 69.5, 41, 25, 2.75, 10000,
+     [(5.2, 14.0)]),
+    ("EiG ePLB-C020 20 Ah pouches, 4S, 7 mm gaps: Vehicles 1, 8 (2019), mean of 8 thermocouples", "lipo", 4, 20.0, 364, 3, 25, 2.5, 217224,
+     [(40, 10.8), (60, 17.0), (80, 21.9)]),
+]
+
+
+@pytest.mark.parametrize("case", MEASURED, ids=[m[0].split(":")[0] for m in MEASURED])
+def test_the_temperature_rise_against_measured_cells(case):
+    """At 2C and over, the rise from the pack's surface to still air (h 10 W/m2 K) is 0.5 to 1.1 x the measured one
+    (-49 to +6 %); with the old fixed 0.5 W/K a lone cell read 76 to 91 % low and the 4S module 37 to 46 % high. At 1C it
+    still reads 43 to 65 % low (reversible, entropic heat is left out: docs/validation.md)."""
+    from scotty.flight_sim import Pack, R_AH
+    _, chem, S, ah, g, r, amb, cut, area, points = case
+    for amps, measured in points:
+        b = Pack(dict(cell=chem, series=S, parallel=1, ah=ah, r_cell=r / 1000 if r else R_AH[chem] / ah, cell_g=g,
+                      temp_c=amb, air_w_k=10 * area * 1e-6))
+        hot = amb
+        while b.voltage(amps, 1.0) / S >= cut and b.soc > 0:
+            hot = max(hot, b.temp)
+        assert 0.5 <= (hot - amb) / measured <= 1.1, (amps, hot - amb, measured)

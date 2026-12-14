@@ -55,6 +55,9 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | heat_check | Network against hand sums (2) | | | within 0.05 % | verification |
 | heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 % / +0.1 % (was +25 % / -19 %) | correlation |
 | battery_cells | LG M50T at 0.2C, capacity | 5.0 Ah (unverified) | 4.86 Ah | -2.8 % | maker's rating |
+| run_model's pack | Molicel P45B and P28A, charge to 2.5 V at 4.5-45 A (9 rates) | the makers' typical curves | | -1.8 to +3.1 % | validation (maker's data) |
+| run_model's pack | Same, volts at half charge | the makers' curves | | -44 to +60 mV to 10 A; **+150 mV at 45 A, +244 mV at 30 A** | validation (maker's data) |
+| run_model's pack | Surface temperature rise, 6 cells and packs, 19 points | measured | | **-65 to +6 %** (rms 36 %; was -95 to +125 %, rms 84 %); 2C and over -49 to +6 % | validation |
 | compass_field | Disc magnet on its axis | 8130.5 µT | 8130.5 µT | 0.0 % | verification |
 | drop_study | Flat, edge and turf hits | closed forms | | within 0.6 % | verification |
 | fixed_wing | Trainer's neutral point | 0.589 c (hand formula) | 0.571 c | -1.8 % of chord | verification (approximate) |
@@ -725,6 +728,107 @@ corners, five through holes and a blind Ø6 hole with a 140° drill point).
 
 ---
 
+## run_model's pack (flight_sim's Pack)
+
+13 Dec 2026. One cell or pack through `flight_sim.Pack` at constant current to the cut-off, as the pack model steps
+it; the cases are in `evals/test_model_pack.py`. The makers' data sheets and the papers are in the sources column;
+the curves were read off the makers' graphs at 600 dpi (±30 mAh, ±10 mV). Before: the model of 5777655 (heat to the
+air a fixed 0.5 W/K). After: heat to still air from the pack's outer surface at 10 W/m² K. Nothing else in the
+model changed; nothing was fitted to these cases.
+
+**Charge delivered to 2.5 V at 23 °C**, against the typical curve (cell inputs: the data sheet's typical capacity,
+DC resistance and mass)
+
+| Cell | Source | A | Published mAh | Before | After |
+|---|---|---|---|---|---|
+| Molicel INR-21700-P45B (4.5 Ah, 15 mΩ, 70 g) | Molicel Product Data Sheet v1.2, molicel.com | 4.5 | 4,580 | -1.8 % | -1.8 % |
+| | | 10 | 4,560 | -1.4 % | -1.4 % |
+| | | 20 | 4,540 | -1.5 % | -0.9 % |
+| | | 30 | 4,520 | -1.5 % | -0.6 % |
+| | | 45 | 4,440 | -0.1 % | +1.4 % |
+| Molicel INR-18650-P28A (2.8 Ah, 20 mΩ, 46 g) | Molicel Product Data Sheet INR-18650-P28A | 2.8 | 2,730 | +2.5 % | +2.5 % |
+| | | 10 | 2,726 | +2.6 % | +2.7 % |
+| | | 20 | 2,775 | -0.3 % | +0.9 % |
+| | | 30 | 2,726 | +0.9 % | +2.7 % (+3.1 % in the pack model's 21700 box) |
+
+Against the P45B's guaranteed minimums (4,200, 4,150, 4,100 mAh at 4.5, 10, 20 A; Molicel's specification
+INR21700P45B-01 v0.2) the model is 7 to 9 % over, as a typical cell is: the old "7 to 9 % over" was that comparison.
+
+**Volts at half the rated charge** (model - curve). At the lowest rate the P45B's curve sits 55 mV over `flight_sim`'s
+generic li-ion open-circuit curve and the P28A's 3 mV.
+
+| Cell | A | Published V | Before | After |
+|---|---|---|---|---|
+| P45B | 4.5 / 10 / 20 / 30 / 45 | 3.66 / 3.60 / 3.50 / 3.41 / 3.27 | -51 / -66 / -67 / -39 / +48 mV | -44 / -38 / +1 / +51 / **+150** mV |
+| P28A | 2.8 / 10 / 20 / 30 | 3.60 / 3.46 / 3.31 / 3.18 | +20 / +29 / +60 / +123 mV | +25 / +76 / **+157 / +244** mV |
+
+**Surface temperature rise, discharge to the cut-off in still air** (cell resistance Scotty's estimate where none is
+published: 77 mΩ Ah / the Ah)
+
+| Case | Source | A (C-rate) | Published K | Before | After |
+|---|---|---|---|---|---|
+| Samsung INR18650-25R, 25.7 °C | Powar & Patil, JJMIE 19(3) 2025, doi 10.59038/jjmie/190303 | 2.5 (1C) / 5 / 7.5 | 11.8 / 16.8 / 20.2 | -95 / -86 / -77 % | -59 / -22 / +6 % |
+| Samsung NMC 21700 4 Ah, 23 °C | Buidin & Mariasiu, Batteries 8, 291 (2022), doi 10.3390/batteries8120291, Table 2 at the end of discharge | 4 / 8 / 12 | 11.7 / 20.3 / 29.6 | -91 / -82 / -76 % | -49 / -23 / -17 % |
+| Panasonic NCA 18650 3.1 Ah | same | 3.1 / 6.2 / 9.3 | 17.5 / 32.4 / 49.7 | -95 / -91 / -88 % | **-65 / -49 / -48 %** |
+| KeepPower 18650 2.6 Ah | same | 2.6 / 5.2 / 7.8 | 9.2 / 19.1 / 30.7 | -92 / -87 / -84 % | -43 / -25 / -25 % |
+| Power-Xtra PX105080 pouch 5.2 Ah (41 mΩ read off its Fig. 3, 69.5 g from its density and size), 25 °C | Ozdemir et al., MHMT'24, doi 10.11159/enfht24.346 | 1.3 / 2.6 / 5.2 | 2.55 / 5.45 / 14.0 | -90 / -83 / -76 % | -57 / -31 / -19 % |
+| 4S module of EiG ePLB-C020 20 Ah pouches, 7 mm gaps, 25 °C (3 mΩ from W2807277986's EIS, 364 g from the paper's density and size), mean of 8 thermocouples | Vehicles 1, 8 (2019), doi 10.3390/vehicles1010008 | 20 / 40 / 60 / 80 | 3.1 / 10.8 / 17.0 / 21.9 | +125 / +46 / +38 / +37 % | -12 / -23 / -14 / -5 % |
+
+All 19 points: before mean -55 %, rms 84 %, worst -95 / +125 %; after mean -31 %, rms 36 %, worst -65 / +6 %. The
+tests hold 12 points (2C and over, and the pouch at 1C) within 0.5 to 1.1 of the measured rise.
+
+Buidin & Mariasiu give fits, ΔT = a t³ - b t² + c t, not the end values; the minus on b is lost in the HTML and
+restored here because only with it do the fits match what the paper says of them (the NCA cell past 70 °C at 3C, the
+LCO 1C rise about 3 °C under the NMC's). Each is evaluated at the nominal end, 3600 / C s. Their measurement scatter:
+three cells a chemistry, a fourth run when one differed by over 5 %; thermocouples ±0.5 °C, up to 3 °C apart on one
+cell. Powar & Patil: 1.5 to 3.7 °C across the surface.
+
+### Where it is off and why
+
+- **The heat path was the cause of the optimistic temperature** (shown above: a lone cell lost ten times too much,
+  a big module too little). Fixed.
+- **Still low at 1C (43 to 65 %).** Reversible heat, I T dU/dT, is left out; for NMC/graphite the measured coefficient
+  is within ±0.3 mV/K across the charge (0.2 mV/K at half), which at 25 °C is up to 0.09 W an ampere: the size of I²R
+  at 1C, a fifth of it or less at 3C and over. It matters where the cell stays cool, not for the 60 °C check, so it
+  is not added.
+- **Low on the Panasonic NCA (-48 % at 3C).** Its resistance is Scotty's estimate (25 mΩ); a high-energy NCA cell is
+  likely higher. With measured resistances the round cells would read closer; none were published with these tests.
+- **Sag too high past 10 A, up to +244 mV.** With the cell now as hot as it gets, the Arrhenius law (x4 at -20 °C,
+  carried above 25 °C) takes the resistance to 0.46 of its cold value at 58 °C where the P45B's curves imply about 0.7.
+  The likely cause is a share of the resistance that does not fall with temperature (current collectors, contacts;
+  Ludwig et al., Batteries 8, 60, 2022, fit R = R0 + R1 exp(Ea / kT)). Splitting the law that way with Ludwig's
+  electrolyte activation energy (0.1 eV) on the 62 % instant share only brought +150 mV to +103 mV and needs a
+  measured R(T) for the cell, so `flight_sim`'s law is unchanged: it drives every flight simulation too.
+- **The strip.** The one published measurement found, Putra et al., *Mekanika* 24(1) 73-79 (2025), 0.1 x 5 mm nickel
+  links on an 18650 holder at 25 °C with 10 to 50 A, read 13.5, 18, 33.5, 38.5 and 53.5 K over the room after 60 s by
+  thermal camera. It cannot check a model: the rise grows about linearly with current where Joule heat grows with its
+  square, the camera's emissivity on bright nickel is not given (it reads low unless set), and the link's span is not
+  stated. Against it the old long-strip balance gave 299 to 9,080 K and the new link (20 mm span assumed) 28 to 809 K.
+  The change rests on physics and Special Metals' Nickel 200 data, not on a measurement.
+
+## run_model's heat sink: materials and ducted air
+
+13 Dec 2026. The two material rows are now from makers' sheets (`scotty/materials.json`, each source named):
+
+| Row | Field | Was | Now | Source |
+|---|---|---|---|---|
+| AlSi10Mg (printed, as built) | yield / UTS | 240 / 460 MPa | 233 / 461 MPa | EOS process data sheet, EOS M 290 30 µm (eos.info), weaker build direction |
+| | conductivity | 103 W/m K | 100 W/m K | same, EN ISO 22007-2, vertical |
+| | fatigue | 97 MPa at 5e7 | 110 MPa at 2e7, turned, R = -1 | same, ASTM E466-15 |
+| | modulus | 70 GPa | 70 GPa (est: the sheet leaves it blank) | |
+| C110 copper (H02) | E, density | 115 GPa, 8,890 | 117 GPa, 8,900 kg/m³ | Aurubis C11000 (Cu-ETP) technical data sheet |
+| | conductivity, expansion | 388, 17.0 | 391 W/m K, 17.6 µm/m K | same |
+| | yield / UTS | 250 / 290 MPa | 255 / 286 MPa (the middle of 255-317) | same |
+
+The Copper Development Association's page refused an automated reader; its fatigue figure (90 MPa at 1e8) is still
+unverified.
+
+**Ducted air and pressure drop are still not validated.** No measured plate-fin sink with its geometry and its own
+thermal resistance and pressure drop in a duct could be read: the papers found were paywalled, behind a bot check
+(not worked around), or plotted only finned variants (Heliyon 2024, PMC11226816, reports its plain copper sink
+agreeing with Teertstra's correlation at 12.7 % mean deviation and Copeland's pressure drop at 15.3 %, without the
+numbers). The one still-air case (1.3 %) stands.
+
 ## Not yet validated
 
 | Tool or case | Why | Next step |
@@ -737,6 +841,8 @@ corners, five through holes and a blind Ø6 hole with a 140° drill point).
 | ducted_rotor against measurement | No public duct geometry with measured hover data found | A bench test of Highland's whoop duct |
 | turbojet_cycle against an engine | No public small-turbojet dataset with its maps | A hobby engine on a thrust stand |
 | heat_check, battery_cells against measurement | No measured case was run | A thermocouple on a hovering ESC; a discharge log at high C and in the cold |
+| run_model's heat sink in ducted air, and its pressure drop | No measured plate-fin sink with its full geometry and numbers could be read (13 Dec 2026) | Teertstra 1999 or Jonsson & Moshfegh 2001's data from a library copy; or a bought extrusion in a duct with a fan and a manometer |
+| run_model's pack: the nickel strip; resistance against temperature | No credible measured strip; no measured R(T) for the P45B | A thermocouple on a welded link at 10-40 A; the P45B's DC resistance at 25, 45 and 60 °C |
 | run_model's propeller (list_models lists it, sweep_model runs it over a grid of specs; [models.md](models.md)) | Its thrust and power are rotor_hover's on the stations it built, within 3 % of the spec by its own check, so rotor_hover's error above is the propeller's; its volume and mass are build_cad's. Its blade stress is a hand formula not yet set against a finite-element run or a broken blade, and no propeller from it has been printed and spun | stress_and_modes on the built STEP at the hover loads; a printed propeller on a thrust stand, logged with log_test |
 | check_design, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
 
