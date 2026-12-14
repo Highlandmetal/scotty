@@ -4,7 +4,8 @@ holds for any design. Spalding's wall function (right from y+ 1 up through the l
 for Langtry-Menter's kOmegaSSTLM on the wall resolved to y+ about 1 (laminar separation and skin friction; on a bluff
 round body the steady wake behind the laminar separation closes and the drag reads lower than fully turbulent: see
 docs/validation.md). The finer run starts from the coarser one's answer (mapFields) and each steady run stops once its
-drag settles; a drag still swinging over 5 % goes on in time (pimpleFoam) and is averaged.
+drag settles; a drag still swinging over 5 %, or still moving at the iteration cap, goes on in time (pimpleFoam) and is
+averaged.
 
 The parts (their meshes, or boxes for stand-ins, at pos) are turned so the air comes along +x, then meshed in a box
 5 lengths ahead, 8 behind and 7 to each side (slip walls), coarse far out; parts sealed inside others drop out of the mesh by
@@ -727,6 +728,13 @@ def watch(job, case, cmd, log, done):
         raise RuntimeError(f"{cmd} failed ({case / log}):\n{tail}")
 
 
+def unsteady(steady, cap):
+    """Whether a steady run's drag is no answer and the run goes on in time: swinging over SWING % in its last fifth, or
+    stopped at the iteration cap without settling (a sphere's steady drag with transition: true drifted 0.078-0.089
+    over 1000 iterations, never inside SWING, never settled)."""
+    return steady["spread_pct"] > SWING or steady["iterations"] >= cap
+
+
 def transient(job, case, say, lv):
     """The steady answer still swings: go on in time (pimpleFoam, from it, its clock restarted at 0): 10 body lengths
     of air to wash out the steady start, then CYCLES shedding periods (St 0.2 on the length) to average over. Returns
@@ -903,7 +911,7 @@ def report(job, fine, rough, rougher=None):
         else:
             out["mesh_check"]["drag_gci"] = g
     if fine.get("transient"):
-        out["notes"].append(f"the steady drag swung over {SWING} %, so the run went on in time (pimpleFoam): forces are the mean "
+        out["notes"].append(f"the steady drag swung over {SWING} % or never settled, so the run went on in time (pimpleFoam): forces are the mean "
                             f"over {CYCLES} shedding cycles (St {ST}) after 10 lengths of air; drag_spread_pct (peak to peak) and "
                             "drag_std_pct are the flow's own unsteadiness, halves_differ_pct how far the mean has settled")
         if abs(fine.get("drift_pct") or 0) > 2:
@@ -980,7 +988,7 @@ def work(run):
             write_case(case, job, lv)
             mesh_and_solve(job, case, lambda s: say(run, f"{'coarser mesh, ' if tag != 'asked' else ''}{s}", case=str(case)), prev)
             got[tag], prev = read(job, case), case
-        if got["asked"]["spread_pct"] > SWING:
+        if unsteady(got["asked"], job["iterations"]):
             got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(run, s, case=str(run / "asked")), asked))
         from .flight_sim import put
         put(run / "result.json", json.dumps(report(job, got["asked"], got["check"], got.get("check2")), indent=1))

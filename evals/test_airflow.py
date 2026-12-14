@@ -175,6 +175,12 @@ def test_a_settled_drag_stops_the_run_and_a_swinging_one_does_not():
     assert not cfd.settled(np.full(150, 10.0))                                  # too few iterations to say
 
 
+def test_a_swinging_or_never_settled_steady_drag_goes_on_in_time():
+    assert cfd.unsteady(dict(spread_pct=6.4, iterations=2000), 1000)           # swinging
+    assert cfd.unsteady(dict(spread_pct=4.9, iterations=1000), 1000)           # at the cap, still wandering
+    assert not cfd.unsteady(dict(spread_pct=0.4, iterations=522), 1000)        # settled before the cap
+
+
 def test_a_smooth_round_body_under_re_3e5_is_flagged():
     """No edge over 30 degrees (the mesher's feature test) and Re under 3e5: RANS misses the laminar separation."""
     import sys

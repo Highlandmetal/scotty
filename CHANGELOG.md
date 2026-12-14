@@ -3,6 +3,10 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## Unreleased
+
+- airflow: a steady run stopped at its iteration cap without settling now goes on in time and is averaged, as one swinging over 5 % did (a sphere with transition: true drifted 0.078-0.089 for 1000 iterations and was read wherever it stopped)
+
 ## 0.42.1 (2026-12-14)
 
 - Validation on Highland's computers: every rented kind with a published case has run there and gives the same answer as on your own computer (docs/validation.md, `evals/validation/rented.py`)
