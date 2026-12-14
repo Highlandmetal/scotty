@@ -5,6 +5,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- docs/credibility.md: every tool and model against seven credibility questions (code and solution verification, validation, input pedigree, uncertainty, traceability, use history), a level for each, the gaps ranked; no claim of compliance with any standard. New verification case: heat_check's time stepping within 0.4 % of an independent integration (evals/validation/heat_transient.py)
 - Models: list_models and run_model turn a spec into a part and its checks with fixed code, no language model in the
   loop (docs/models.md). The first is a hover propeller sized on rotor_hover's method, with blade-stress and
   printability checks; out-of-range spec values are refused with the range

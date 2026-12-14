@@ -75,6 +75,7 @@ why:
 | rotor_dynamics | Friswell Ex. 5.9.5, first two modes | 834.3 / 2890.7 rpm (unverified) | 834.6 / 2890.8 rpm | +0.03 / 0.00 % | benchmark |
 | turbojet_cycle | pyCycle's turbojet benchmark, 9 quantities | pyCycle regression values | | within 0.005 % | code-to-code |
 | heat_check | Network against hand sums (2) | | | within 0.05 % | verification |
+| heat_check | One part warming up: its rise at 2, 4, 8, 16 and 32 min (new 13 Dec) | the same balance by Runge-Kutta at 0.05 s | | within 0.4 % (the tool reports to 0.1 °C) | verification |
 | heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 % / +0.1 % (was +25 % / -19 %) | correlation |
 | battery_cells | LG M50T at 0.2C, capacity | 5.0 Ah (unverified) | 4.86 Ah | -2.8 % | maker's rating |
 | compass_field | Disc magnet on its axis | 8130.5 µT | 8130.5 µT | 0.0 % | verification |
@@ -96,7 +97,8 @@ why:
 
 Bold: an error an engineer must allow for. Each is explained in its section.
 
-Not yet validated, with the reason, is [at the end](#not-yet-validated). Tools that do not calculate anything physical
+Not yet validated, with the reason, is [at the end](#not-yet-validated). The same evidence sorted by the questions the simulation
+standards ask, with a level for each and the gaps ranked, is in [credibility.md](credibility.md). Tools that do not calculate anything physical
 are listed [after it](#tools-that-do-not-calculate), each with what it does.
 
 ---
@@ -497,6 +499,7 @@ radiation + 4 convection, for every part.
 | 3 W board in a sealed 100 mm box | Two 10 W/m²K inside films in series with the skin's outside films (the hand sum, `surface()` in evals/test_heat.py, written out from Incropera apart from the tool) | 109.45 °C | 109.4 °C | -0.05 % | one node a part | under 1 s (all) | `uv run python evals/validation/heat.py` |
 | 10 W motor in an 8 m/s prop wash | Forced 3.9√(V/L) and natural mixed by cubes, radiation at ε 0.9 | 54.09 °C | 54.1 °C | +0.04 % | | | |
 | 5 W in a 50 mm cube in still air: its rise over the air | Churchill & Chu (Int. J. Heat Mass Transfer 18, 1975) on the sides, the upper/lower-surface plate correlations on top and bottom (Incropera, Fundamentals of Heat and Mass Transfer, ch. 9), radiation at ε 0.9 and 0.1 | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 %, +0.1 % (was +25 %, -19 %) | | | |
+| 5 W in a 50 mm cube of 100 g in still air, warming from 20 °C: its rise at 2, 4, 8, 16 and 32 min (new 13 Dec 2026) | The same heat balance, C dT/dt = Q - G(T)(T - T_air), with the film written out from Incropera apart from the tool, by classical Runge-Kutta at 0.05 s (20 times finer than the tool's 1 s implicit Euler). Bound: the exponential with the film frozen at its settled value (16.8 K at 8 min) must lie below | 6.08, 10.95, 17.68, 23.84, 26.38 K | 6.1, 10.9, 17.7, 23.8, 26.4 K | +0.4, -0.4, +0.1, -0.2, +0.1 % | time step 1 s against a time constant of 479 s; the tool rounds to 0.1 °C, which is the 0.4 % | 2 s | `uv run python evals/validation/heat_transient.py` |
 
 ### Where it is off and why
 
