@@ -3,6 +3,10 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## Unreleased
+
+- The exact-repeat cache no longer answers with a run that failed: a rented run that ended in an error (a machine fault since fixed) runs again
+
 ## 0.42.0 (2026-12-14)
 
 - Install without git: every documented `uvx` command now runs the release's wheel (`uvx --from https://github.com/Highlandmetal/scotty/releases/download/vX.Y.Z/scotty-X.Y.Z-py3-none-any.whl scotty`); the docs warn that `scotty` on PyPI is someone else's project, say how to update each install, and add a PowerShell line for VS Code
