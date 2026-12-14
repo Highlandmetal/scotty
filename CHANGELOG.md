@@ -3,8 +3,9 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
-## Unreleased
+## 0.42.1 (2026-12-14)
 
+- Validation on Highland's computers: every rented kind with a published case has run there and gives the same answer as on your own computer (docs/validation.md, `evals/validation/rented.py`)
 - The exact-repeat cache no longer answers with a run that failed: a rented run that ended in an error (a machine fault since fixed) runs again
 
 ## 0.42.0 (2026-12-14)

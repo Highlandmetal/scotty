@@ -267,12 +267,12 @@ To update: `claude plugin marketplace update highland`, then `claude plugin upda
 OpenAI Agents SDK, Google ADK): start it with
 
 ```sh
-uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.42.0/scotty-0.42.0-py3-none-any.whl scotty
+uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.42.1/scotty-0.42.1-py3-none-any.whl scotty
 ```
 
 That is the release's wheel, so you need no git. Always use the full `--from` command: `scotty` on PyPI is an
 unrelated project, so `uvx scotty` runs someone else's code. To update, change the version in the command or config
-(both `v0.42.0` and `scotty-0.42.0`); for the Gemini CLI extension, `gemini extensions update scotty`.
+(both `v0.42.1` and `scotty-0.42.1`); for the Gemini CLI extension, `gemini extensions update scotty`.
 
 The exact settings for each tool are in [docs/install.md](docs/install.md). The skills are plain `SKILL.md` folders
 under `skills/`; copy them to wherever your tool reads skills from. [AGENTS.md](AGENTS.md) is the short version for
@@ -281,7 +281,7 @@ tools that read one.
 **Signing in to Highland** (only to send parts for a quote, or to use your simulation settings and credit):
 
 1. Ask your AI for something that needs your account: Scotty opens Highland's Approve page in your browser. Or run
-   the full command in a terminal: `uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.42.0/scotty-0.42.0-py3-none-any.whl scotty login`.
+   the full command in a terminal: `uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.42.1/scotty-0.42.1-py3-none-any.whl scotty login`.
 2. Click **Approve** (sign in with the emailed code first if you aren't). Your browser goes on to your Highland
    dashboard, which says Scotty is connected, and Scotty carries on. On a computer without a browser (SSH), sign in
    with the emailed code instead: `scotty login` asks for it, or the AI calls `highland_sign_in`.
