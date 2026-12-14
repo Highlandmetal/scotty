@@ -23,6 +23,28 @@ How to read the tables:
 Machine: Apple M1 Max laptop (10 cores), macOS. Runtimes are wall-clock for the whole script; the airflow runs
 overlapped with each other and with some FEA runs, so their times are on a busy machine.
 
+### The same case on two machines (13 Dec 2026)
+
+Every case is also a golden (`evals/test_goldens.py`): re-run, it must land within 2 % of its record, the quick ones
+in every CI run and the meshed ones nightly on Linux. The first nightly runs showed which answers do not repeat, and
+why:
+
+- **A mesher on several threads gives another mesh each run.** gmsh's HXT on 8 threads made the SU2 sphere's air
+  81,154 cells, then 81,096, from the same input; on one thread it gave the same mesh, byte for byte, twice (at
+  81,541 and at 254,562 cells), and on a busy laptop it was faster at the fine level (160 s against 445 s).
+  airflow_compressible now meshes on one thread, so the same design and settings give the same answer twice. SU2
+  sphere, re-run 13 Dec on the Mac on one thread: the same four meshes as on 9 Dec (52,044 / 81,284 / 139,101 /
+  259,846 cells), stagnation coefficient 1.0509 and pressure drag -0.00467, unchanged. Linux's own rows wait for its
+  first nightly run on one thread.
+- **Two kinds of machine give two meshes** where the answer is sensitive to the mesh. The NACA 0012's subsonic lift on
+  the finest mesh reads 0.2756 on the Mac and 0.2928 on Linux (x86-64), each the same every run; the cell counts
+  differ (290,929 against 290,943), so the triangles do. This is the scatter the section on airflow_compressible
+  states (±4-8 % mesh to mesh), now seen across machines. A record now keeps each kind of machine's own rows
+  ("machines" in the results file), and the golden compares a run with its own machine's. The Linux rows came from
+  the two nightly runs (identical to five figures at every level); every other case agrees across the two machines
+  within 2 %, so it keeps one record (the fully turbulent sphere: 0.2305 Mac, 0.2300 and 0.2308 Linux).
+- Nothing was tuned or widened to make a golden hold: where a record changed, the section says what moved it.
+
 ## Summary
 
 | Tool | Case | Published | Scotty | Error | Kind |
@@ -39,16 +61,16 @@ overlapped with each other and with some FEA runs, so their times are on a busy 
 | flutter_check | AGARD 445.6, four more points (Mach 0.45-0.68, solid and weakened, 2.5 and 3.75 ft), new | 155-231 m/s | | **-14.3 to -1.4 %**, none above the measured speed now (was -13.0 to +0.5 %; 2D strips: -14.9 to -22.9 %); frequency **16-25 % low** | validation |
 | flutter_check's beam under a doublet lattice (an experiment, not in the tool) | AGARD 445.6, the same six points | | | speed **+1.9 to +10.6 %** (high: why it is not the default), frequency -0.8 to -13.8 % | validation |
 | airflow | Cube face on, Cd (existing test, coarse mesh) | 1.05 (unverified) | 1.043 | -0.6 % | validation |
-| airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.250; 0.083 with transition | **-47 %**, not mesh-settled; **-82 %** with transition | validation |
+| airflow | Sphere, Re 1.3e5, Cd | 0.47 (unverified) | 0.231 (13 Dec; was 0.250, unsettled); 0.083 with transition | **-51 %**, mesh band ±16 %; **-82 %** with transition | validation |
 | airflow_compressible | Sphere, Mach 0.5, stagnation Cp | 1.0641 | 1.0509 | -1.2 % | verification |
-| airflow_compressible (SU2 settings) | NACA 0012, Mach 0.5, 2°, CL | 0.2864 | 0.2756 | -3.8 % (-3.9 to +3.4 % across meshes) | benchmark |
+| airflow_compressible (SU2 settings) | NACA 0012, Mach 0.5, 2°, CL | 0.2864 | 0.2756 (Mac); 0.2928 (Linux) | -3.8 % / +2.2 % (-3.9 to +3.4 % across meshes and machines) | benchmark |
 | airflow_compressible (SU2 settings) | NACA 0012, Mach 0.8, 1.25°, CL / CD | 0.3529 / 0.02275 | 0.3823 / 0.02422 | **+8.3 %** / +6.5 % | benchmark |
 | rotor_hover | APC 10x5, CT (3 rpm) | 0.094-0.099 | | -5.1 to +0.3 % (was -9.3 to -3.0 %) | validation |
 | rotor_hover | APC 10x5, CP (3 rpm) | 0.037-0.038 | | -2.6 to +7.3 % (was -4.8 to +4.6 %; the drag factor fitted here) | calibration |
 | rotor_hover | DA4002 5x3.75 (its own SDA1075, was Clark-Y), CT / CP (3 rpm) | | | **CT -21.1 to -1.6 %** (was -23.4 to -9.0 %; the -21 % at Re 11,000, which the tool flags), CP -4.8 to -0.3 % | validation |
 | rotor_hover | DA4002 9x6.75, DA4022 5x3.75 and 9x6.75 (new, 9 points) | | | CT -13.7 to +12.2 %, CP **-9.6 to +19.9 %** (the wide-bladed DA4022 high on both) | validation |
 | rotor_hover (noise) | BPM airfoil self-noise, 3 figures | measured spectra | | within 0.95 dB | validation |
-| ducted_rotor | Blades' share of thrust | 0.468 | 0.470 | +0.4 % | verification (ideal theory) |
+| ducted_rotor | Blades' share of thrust | 0.468 | 0.469 | +0.3 % | verification (ideal theory) |
 | rotor_dynamics | Jeffcott critical speed | 2374 rpm | 2370 rpm | -0.2 % | verification |
 | rotor_dynamics | Friswell Ex. 5.9.5, first two modes | 834.3 / 2890.7 rpm (unverified) | 834.6 / 2890.8 rpm | +0.03 / 0.00 % | benchmark |
 | turbojet_cycle | pyCycle's turbojet benchmark, 9 quantities | pyCycle regression values | | within 0.005 % | code-to-code |
@@ -239,9 +261,16 @@ c_lα,n put into Theodorsen's strips.
 
 | Benchmark | Source | Published | Scotty (finest) | Error | Mesh and convergence | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| Smooth sphere, 100 mm at 20 m/s (Re 1.3e5, subcritical): Cd, fully turbulent (the default) | The standard sphere drag curve, Cd about 0.47 for 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner, Fluid-Dynamic Drag, 1965) | 0.47 (unverified) | 0.250 (0.34) | **-47 %** | 0.34: 45k, 92k, 382k, 2.1M cells: 0.180, 0.200, 0.233, 0.250, still rising, the drag swinging 5-20 %; y+ 6 on the finest. After 0.35 (coarse only): 40k, 87k cells: 0.223, 0.223 (the second the mean over 8 shedding cycles, std 1.8 %, its halves within 0.5 %); y+ 26 | 0.34: 73 min; after 0.35, coarse: 17 min on 3 cores | `uv run python evals/validation/airflow_sphere.py` |
+| Smooth sphere, 100 mm at 20 m/s (Re 1.3e5, subcritical): Cd, fully turbulent (the default) | The standard sphere drag curve, Cd about 0.47 for 1e4 < Re < 2e5 (Achenbach, J. Fluid Mech. 54, 1972; Hoerner, Fluid-Dynamic Drag, 1965) | 0.47 (unverified) | 0.231 (13 Dec) | **-51 %** | 13 Dec, all four levels at 5777655: 40k, 87k, 377k, 2.1M cells: 0.226, 0.225 (the mean over 8 shedding cycles, std 1.7 %), 0.257, 0.231 (steady, spread 0.4 %); y+ 26 coarse, 6 finest. Linux (the nightly, twice): 0.230, 0.231. Before (0.34): 0.180, 0.200, 0.233, 0.250, the finest stopped at its 600-iteration cap with the drag still swinging 5.4 % | 13 Dec: 42 min (8 cores, a busy machine) | `uv run python evals/validation/airflow_sphere.py` |
 | same, `transition: true` (k-ω SST-LM, the wall resolved) | same | 0.47 (unverified) | 0.083 | **-82 %** | 62k, 150k, 552k, 2.5M cells: 0.154, 0.083, 0.053, 0.083: **no trend toward 0.47**, each level settled steady (spread 0.1-3 %); y+ 0.5 mean, 0.8 max (12-16 prism layers, all of the surface); laminar separation at 95-105° | fine 45 min (5 cores, a busy machine), coarse 2.4 min | `uv run python evals/validation/airflow_sphere.py transition` |
 | 100 mm cube face on at 20 m/s: Cd (from `evals/test_airflow.py`) | Hoerner, Fluid-Dynamic Drag, 1965 | 1.05 (unverified) | 1.043 (coarse mesh) | -0.6 % (was -0.5 %) | one level (coarse) in that test, settled steady; with `meshes: 3`, GCI ±3.4 % (below) | 3.4 min | `uv run pytest -q evals/test_airflow.py -k cube` |
+
+**13 Dec: the golden re-recorded.** The fully turbulent sphere's record (0.250) was 0.34's, whose finest level stopped
+at its 600-iteration cap with the drag still swinging 5.4 %; 0.35 changed the wall treatment and the stopping rule
+and only the coarse mesh was re-run then. The current code on all four meshes gives 0.231 (steady, spread 0.4 %), and
+the nightly on Linux gave 0.230 and 0.231. So the record is now that converged answer. It is further from the
+measured 0.47 than the old one (-51 % against -47 %): the old number was closer by not being converged, and the
+reason the answer is wrong (below) is the same.
 
 ### Grid convergence index (10 Dec 2026, round 2)
 
@@ -263,10 +292,10 @@ snappyHexMesh refines the surface and the boxes, not the whole domain evenly.
 | Case | Meshes (cells) | Drag | GCI |
 |---|---|---|---|
 | Cube, coarse, `meshes: 3` (new run, 1.8 min) | 31,859 / 75,460 / 169,275 | 2.647 / 2.577 / 2.556 N | observed order 4.15, outside 0.5-4, so two meshes: **±3.4 %**, 2.47-2.64 N (Cd 1.043, handbook 1.05) |
-| Sphere, fully turbulent (0.34's recorded study) | 92k / 382k / 2.1M | Cd 0.200 / 0.233 / 0.250 | observed order 1.64: **±5.5 %** (two finest alone: ±9.6 %) |
+| Sphere, fully turbulent (13 Dec, current code) | 87k / 377k / 2.1M | Cd 0.225 / 0.257 / 0.231 | oscillates, so two finest: **±16 %** (0.34's unsettled study read order 1.64, ±5.5 %) |
 | Sphere, `transition: true` (recorded) | 150k / 552k / 2.5M | Cd 0.083 / 0.053 / 0.083 | oscillates, so two finest: **±62 %** |
 
-The sphere shows what a GCI is not. Its band is ±5.5 %, but the drag is 47 % below the measured value. The GCI is
+The sphere shows what a GCI is not. Its band is ±16 %, but the drag is 51 % below the measured value. The GCI is
 the mesh's share of the error only; the turbulence model's share is separate. The tool's note says so.
 
 ### Where it is off and why
@@ -309,7 +338,7 @@ the mesh's share of the error only; the turbulence model's share is separate. Th
 |---|---|---|---|---|---|---|---|
 | Sphere, 100 mm, Mach 0.5, sea level, through the tool's entry point: stagnation pressure coefficient at the nose | Isentropic, 2/(γM²)((1 + (γ-1)/2 M²)^(γ/(γ-1)) - 1) | 1.0641 | 1.0509 | -1.2 % | 52k, 81k, 139k, 260k cells: 1.024, 1.030, 1.037, 1.051, closing on the exact value | 40 min (two runs, on a shared machine) | `uv run python evals/validation/su2_sphere.py` |
 | same: pressure drag coefficient | Zero: inviscid and shock-free (d'Alembert; Mach 0.5 is under the sphere's critical Mach of about 0.57, Kaplan, NACA TN 762, 1940) | 0 | -0.005 | (difference) | 0.013, 0.004, -0.002, -0.005: within ±0.005 of zero from the second level | | |
-| NACA 0012, Mach 0.5, 2°, inviscid: CL | 1st International Workshop on High-Order CFD Methods, case C1.2, adaptive hp reference (Balan, May & Woopen, RWTH Aachen; confirmed from the workshop's PDF) | 0.2864 | 0.2756 | -3.8 % | 10k, 37k, 144k, 291k cells: 0.2753, 0.2758, 0.2896, 0.2756: **no trend**; at 144k cells with the reference's 1000-chord far field instead of 100, 0.2960 | 49 min (all NACA runs; the finest subsonic level alone 26 min) | `uv run python evals/validation/su2_naca0012.py` |
+| NACA 0012, Mach 0.5, 2°, inviscid: CL | 1st International Workshop on High-Order CFD Methods, case C1.2, adaptive hp reference (Balan, May & Woopen, RWTH Aachen; confirmed from the workshop's PDF) | 0.2864 | 0.2756 (Linux 0.2928) | -3.8 % (Linux +2.2 %) | 10k, 37k, 144k, 291k cells: 0.2753, 0.2758, 0.2896, 0.2756: **no trend**; at 144k cells with the reference's 1000-chord far field instead of 100, 0.2960 | 49 min (all NACA runs; the finest subsonic level alone 26 min) | `uv run python evals/validation/su2_naca0012.py` |
 | same: CD | same (4.7e-6, nothing) | 0.0000 | 0.00007 | (difference) | -0.0001 to +0.0001 at every level | | |
 | NACA 0012, Mach 0.8, 1.25°, inviscid: CL | same | 0.3529 | 0.3823 | **+8.3 %** | 10k, 37k, 144k cells: 0.3865, 0.3617, 0.3823: **no trend**; at 144k cells and 1000 chords, 0.3636 | | |
 | same: CD (wave drag) | same | 0.02275 | 0.02422 | +6.5 % | 0.02315, 0.02276, 0.02422; at 1000 chords, 0.02312 | | |
@@ -406,8 +435,8 @@ earlier on 10 Dec, so its CP row is a calibration) are as before. Re is at 75 % 
 
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
-| DuctAPE's example duct and hub with made-up 3-blade rotor at 1500 g: the blades' share of the thrust | Ideal momentum theory for a ducted rotor, 1/(2σ), σ = exit area / disc area = 1.069 (e.g. Pereira, PhD thesis, Univ. of Maryland, 2008: not re-checked) | 0.468 | 0.470 | +0.4 % | DuctAPE's default panels | 2.7 min | `uv run python evals/validation/ducted_rotor.py` |
-| same: power against the same blades open | ideal 1/√(2σ) | 0.684 | 0.605 | (not scored) | | | |
+| DuctAPE's example duct and hub with made-up 3-blade rotor at 1500 g: the blades' share of the thrust | Ideal momentum theory for a ducted rotor, 1/(2σ), σ = exit area / disc area = 1.069 (e.g. Pereira, PhD thesis, Univ. of Maryland, 2008: not re-checked) | 0.468 | 0.469 | +0.3 % | DuctAPE's default panels | 1 min | `uv run python evals/validation/ducted_rotor.py` |
+| same: power against the same blades open | ideal 1/√(2σ) | 0.684 | 0.582 (was 0.605, then 0.555) | (not scored) | | | |
 
 ### Where it is off and why
 
@@ -415,6 +444,14 @@ earlier on 10 Dec, so its CP row is a calibration) are as before. Re is at 75 % 
   ratio reads below the ideal because a real open rotor loses more at its tips than the ideal one, so the duct saves
   more; it is not scored. The tip gap is taken as zero, which flatters a real duct. Validation against a measured
   ducted fan is still to do.
+- **Fixed 13 Dec: the two sides of the power ratio had different blades.** rotor_hover's changes of 10 Dec (profile
+  drag x 1.6, rotation's stall delay) went into the open rotor the duct is compared with, but not into the blade
+  tables DuctAPE gets, so from then on the open rotor carried 1.6 times the profile drag of the same blades in the
+  duct and the ratio read the duct's saving too large: 0.555 (open rotor 192.0 W against 106.5 W ducted). Found by
+  running the case at each of the 10 Dec commits (before them 0.605; with the drag factor 0.534; with the stall delay
+  0.555). DuctAPE now gets the same blades, each station's lift with the stall delay at its own c/r and r/R and its
+  drag x 1.6: the ducted rotor takes 111.8 W, the ratio is **0.582**, and the blades' share of the thrust moved
+  0.470 to 0.469. Prandtl-Glauert stays on the open side only (about 1 % at these tip speeds).
 
 ## rotor_dynamics (ROSS, about 40 Timoshenko beam elements)
 
