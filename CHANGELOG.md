@@ -18,6 +18,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - Model `pack`: a battery pack from a voltage, a current and a run time: the series x parallel count (the fewest cells that pass), 21700 cells in holders with nickel strips or a pouch stack as geometry, mass, sag, heat and a strip check, on flight_sim's battery model (docs/models.md). A model's spec can name a choice from a list, and a model can give each part its own material
 - Models: an outrunner brushless motor (`motor`): shaft power, rpm, voltage and an envelope in; stator, winding, Kv, resistance, losses, temperatures, mass and eight parts out, by formula (no field solution); compared with one real motor's published figures in docs/models.md, not built
 - build_cad and the models on Windows: the script's process is given a home folder (without one every build failed there)
+- Model `motor` against twelve makers' outrunners (7 fit, 5 held out): resistance now 0.92 / 0.99 of theirs (was 0.74) with the stator's coat and a rounded turn; idle current 1.01 / 1.37 (was 0.58) with friction, windage and a no-load factor from the fit motors; length 0.92 / 0.80 (was 0.66) with the prop mount and mount bosses drawn; current density limit 40 A/mm² from the makers' points; the winding temperature is still unvalidated (docs/validation.md)
 
 ## 0.41.0 (2026-12-11)
 

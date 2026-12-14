@@ -2,8 +2,9 @@
 scotty/models/motor/__init__.py sizes the motor and hands every dimension over as params (mm).
 
 Simplifications: the winding is one solid ring round the teeth (end turns included), not wire; the magnets are plain
-arc bars; the bell is a flat cap with six vents and a boss; the base is a disc with a stator carrier and a bearing
-tube. No mounting holes, prop mount, shaft stub, clip, leads or fillets. size.py's volumes() repeats these shapes.
+arc bars; the bell is a flat cap with six vents and a boss, the prop mount; the base is a disc with a stator carrier, a
+bearing tube and four bosses underneath for the frame's bolts. The two mounts are as deep as their tapped holes, which
+are not drawn. No shaft stub, clip, leads or fillets. size.py's volumes() repeats these shapes.
 """
 from build123d import *
 
@@ -48,7 +49,9 @@ if p["ri"] - p["wall"] > bear_r + p["wall"]:             # a carrier under the s
 else:
     base += ring(p["ri"], bear_r, tube_h, p["zb"])
 
-shaft = Pos(0, 0, p["zb"] - p["base"] + p["length"] / 2) * Cylinder(shaft_r, p["length"])
+for k in range(4 if p["mount"] > 0 else 0):              # the mount bosses under the plate, tapped for the frame's bolts
+    base += Rot(0, 0, 45 + 90 * k) * Pos(p["mount_r"], 0, p["zb"] - p["base"] - p["mount"] / 2) * Cylinder(1.25 * p["bolt"], p["mount"])
+shaft = Pos(0, 0, p["zb"] - p["base"] - p["mount"] + p["length"] / 2) * Cylinder(shaft_r, p["length"])
 bearings = ring(bear_r, shaft_r, p["bear_w"], p["zb"] - p["base"]) + ring(bear_r, shaft_r, p["bear_w"], L / 2 - p["bear_w"])
 
 parts = {"stator": stator, "winding": winding, "magnets": magnets, "flux_ring": flux_ring, "bell": bell, "base": base,

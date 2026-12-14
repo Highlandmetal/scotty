@@ -16,26 +16,35 @@ Electromagnetics (formulas, no field solution)
   the hobby convention's (line to line, Kt = 60 / (2 pi Kv), copper loss = current^2 x resistance), which is a six-step
   drive's; a sine drive differs by a few percent. A delta winding, which many hobby motors use, has 1.73 x the Kv for
   the same turns: the turns here are a star winding's.
-- Copper fills 40 % of the slot. Turns are whole, so Kv moves in steps: the share of the supply the design point
-  really uses comes back with the result. Wire is a whole AWG gauge, in parallel strands when one would pass AWG 18.
-- Resistance is direct-current: no skin or proximity loss, and no lead or connector resistance.
+- The stator wears a 0.2 mm epoxy coat; copper fills 40 % of the slot inside it, and each turn runs round the coated
+  tooth with rounded corners. Turns are whole, so Kv moves in steps: the share of the supply the design point really
+  uses comes back with the result. Wire is a whole AWG gauge, in parallel strands when one would pass AWG 18.
+- Resistance is direct-current: no skin or proximity loss, and no lead or connector resistance (makers' figures
+  often include their leads: 25 of the MN3508's 205 mohm).
 
 Losses
 - Copper at the winding's solved temperature. Iron from one guaranteed point of 0.2 mm lamination steel (12 W/kg at
-  1 T, 400 Hz) scaled with frequency^1.4 and flux density^2, times 2.0 in the teeth and 1.6 in the yoke for the built
-  stator. Not counted: bearing friction, windage, eddy loss in the magnets and the bell, and the ESC. On one real
-  motor the no-load current reads 0.23 A against a published 0.4 A (docs/models.md), so the efficiency is a point or
-  two high.
+  1 T, 400 Hz) split into hysteresis (~f) and classical eddy loss (~f^2), with flux density^2, times 2.0 in the teeth
+  and 1.6 in the yoke for the built stator, times 1.8 for the no-load loss nothing here computes (eddy loss in the
+  magnets and the bell, punching damage, PWM ripple): the median of seven makers' idle currents over this iron loss.
+  Five motors held out read 0.76 to 2.3 x their idle current, median 1.37 (docs/validation.md).
+- Bearing friction (the rotor's weight only) and windage are computed: milliwatts, a few percent of the idle loss.
+- Not counted: the ESC, and stray loss that grows with load. At makers' full-throttle points the model's loss is 0.45
+  to 1.03 x the measured (median 0.73 on the fit motors), which has the ESC's loss in it: the efficiency reads high.
 
 Heat (two nodes, steady state, 25 C air)
 - The winding, stator and base are one node; the bell and magnets another. The winding's hot spot is hotter than its
   node: the check keeps 25 K for it. The stator and base lose heat to the air through heat.film (Scotty's heat tool:
-  a laminar flat plate's forced film, natural convection and radiation); the air inside is taken to move at half the
-  rotor's rim speed and half the outside airflow, which assumes an open bell. The gap carries heat to the bell by
-  conduction only. No heat goes into the mount, and none comes from the ESC or the sun.
-- Every film coefficient is an estimate: a thermocouple on the first motor settles it. One maker's test reads 63 C
-  on the motor's surface where this model has the bell at 41 C and the winding at 112 C (docs/models.md): the bell and
-  magnets may run hotter than the model says, and nothing published says how hot that winding really was.
+  a laminar flat plate's forced film, natural convection and radiation) from the end turns and from the coil sides
+  along the channel each slot keeps open between its two coils; the air inside is taken to move at half the rotor's
+  rim speed and half the outside airflow, which assumes an open bell. The gap carries heat to the bell by conduction,
+  or by Taylor vortices above their onset (Becker & Kaye). No heat goes into the mount, and none comes from the ESC
+  or the sun.
+- Every film coefficient is an estimate and no winding temperature has been measured: makers publish only "the
+  motor's surface". At eleven makers' full-throttle points the model's winding is over the surface at ten (one, the
+  smallest at its 3-minute point, runs away) and under it at one (MN4112, whose loss the model has 30 % low); its bell
+  is under the surface at eight (docs/validation.md). The winding temperature, which sets the motor's size, is
+  unvalidated: read it as pessimistic for small fast motors and not proven either way elsewhere.
 
 Structure
 - The flux ring's hoop stress, carrying the magnets' mass, at the no-load speed on the full supply. Not checked: the
@@ -45,8 +54,10 @@ Structure
 
 Geometry (build.py)
 - The winding is one solid ring round the teeth at the copper's mean density, not wire. The magnets are one part of
-  separate bars. The bell is a flat cap with six vents and a boss; the base a disc, a stator carrier and a bearing
-  tube: no mounting holes, no prop mount, no shaft stub or clip, no leads, no fillets.
+  separate bars. The bell is a flat cap with six vents and a boss, the prop mount; the base a disc, a stator carrier,
+  a bearing tube and four bosses underneath for the frame's bolts. Both mounts are as deep as their tapped holes (twice
+  an M3's diameter under a 60 mm stator, an M4's above), which are not drawn; no shaft stub or clip, no leads, no
+  fillets. Leads and cable are not in the mass: most makers weigh their motors with them.
 """
 from __future__ import annotations
 
@@ -74,7 +85,7 @@ def size(spec: dict, out_dir: str) -> dict:
                    tooth_mm=round(g["wt"], 2), gap_flux_T=round(g["bg20"], 3), parts_g=m["parts"])
     keys = ("slots", "poles", "stack", "ro", "ra", "rb", "ri", "wt", "ht", "shoe", "open", "coil", "rg", "rm", "rbo", "lm",
             "gap_w", "ring_h", "d_sh", "bear_od", "bear_w", "cap", "boss", "base", "wall", "zb", "zc", "r_boss", "vent",
-            "vent_r", "length")
+            "vent_r", "bolt", "mount", "mount_r", "length")
     params = {k: round(g[k], 4) for k in keys} | {"materials": m["materials"]}
     return dict(params=params, summary=summary, design=d, kv20=kv20)
 
@@ -90,8 +101,8 @@ def check(spec: dict, sized: dict) -> dict:
     from .size import resistance
     d = sized["design"]
     g, wd, op, where = d["g"], d["wd"], d["op"], "motor"
-    loss = op["copper"] + op["iron"]
-    fill = wd["turns"] * wd["copper_mm2"] / (g["slot"] / 2)
+    loss = op["copper"] + op["iron"] + op["friction"]
+    fill = wd["turns"] * wd["copper_mm2"] / (g["room"] / 2)
     free_rpm = sized["kv20"] * spec["volts"]             # no load, full supply, cold magnets: the fastest it turns
     w0 = free_rpm * math.pi / 30
     rim = w0 * g["rbo"] / 1000
@@ -101,6 +112,7 @@ def check(spec: dict, sized: dict) -> dict:
                   resistance_ohm=round(resistance(g, wd, 20), 5), resistance_hot_ohm=round(op["r"], 5),
                   current_A=round(op["amps"], 2), no_load_A=round(op["i0"], 3), back_emf_V=round(op["back_emf"], 2),
                   supply_share=round(op["share"], 3), copper_W=round(op["copper"], 2), iron_W=round(op["iron"], 2),
+                  friction_W=round(op["friction"], 3),
                   loss_W=round(loss, 2), efficiency=round(spec["power_w"] / (spec["power_w"] + loss), 4),
                   electrical_hz=round(op["hz"], 1), winding_C=round(op["winding_c"], 1), magnet_C=round(op["magnet_c"], 1),
                   to_air_W_K=round(op["to_air_W_K"], 3), current_density_A_mm2=round(op["j"], 1), slot_fill=round(fill, 3),
@@ -148,11 +160,12 @@ def check(spec: dict, sized: dict) -> dict:
         f.append(finding("few_turns", "improve", where,
                          f"{wd['turns']} turn{'s' if wd['turns'] > 1 else ''} a coil: Kv moves in large steps here, and the "
                          f"design point uses {op['share'] * 100:.0f} % of the supply, not the {spec['throttle'] * 100:g} % asked"))
-    notes = ["est: no motor from this model has been built. Kv and the resistance come from formulas (no field solution); "
-             "the temperatures are two lumped nodes with estimated films, not checked against a measured winding "
-             "(docs/models.md)",
+    notes = ["est: no motor from this model has been built. Kv and the resistance come from formulas (no field solution), "
+             "checked against twelve makers' motors; the temperatures are two lumped nodes with estimated films, not "
+             "checked against a measured winding (docs/validation.md)",
              f"sized for a winding at or under {T_TARGET:g} C in 25 C air with {spec['airflow_m_s']:g} m/s over the motor",
-             "not counted: bearing friction, windage, magnet and bell eddy loss, the ESC, demagnetisation, cogging",
+             "not counted: the ESC, stray loss that grows with load, demagnetisation, cogging; magnet and bell eddy loss "
+             "only as makers' idle currents show it",
              "the turns are a star winding's, the phase's coils in series: " + f"{wd['turns']} turns of "
              + (f"{wd['strands']} x " if wd["strands"] > 1 else "") + f"AWG {wd['awg']} ({wd['wire_mm']:g} mm) on each of "
              f"{g['slots']} teeth"]
