@@ -150,8 +150,11 @@ def test_airflow_sent_to_a_rented_machine(tmp_path, monkeypatch):
     d.write_text(json.dumps(dict(parts=[dict(id="a", mesh="a.stl")])))
     sent = {}
     monkeypatch.setattr(cfd, "send_out", lambda run, job, **k: sent.update(job=job) or dict(job_id="j1", cap_cents=500))
+    monkeypatch.setattr(cfd, "openfoam", lambda: None)                 # none on this computer: the machine has its own
     r = server.airflow(str(d), 20.0, mesh="coarse", where="rented")    # place() gives no cores for it: int(None) raised
     assert r["where"] == "rented" and sent["job"]["cores"] is None, r  # the machine takes SCOTTY_CORES
+    assert not Path(sent["job"]["openfoam"]).exists()                  # so the machine looks for its own (cfd.main)
+    assert "OpenFOAM" in server.airflow(str(d), 20.0, mesh="coarse", where="local")["error"]   # a local run still needs it
 
 
 def test_mesh_outside_the_design_is_not_sent(tmp_path, monkeypatch):

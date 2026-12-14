@@ -136,8 +136,9 @@ def start(spec: dict) -> dict:
     fwd, up = spec.get("forward") or [1, 0, 0], spec.get("up") or [0, 0, 1]
     if not unit(fwd) or not unit(up) or abs(sum(a * b for a, b in zip(unit(fwd), unit(up)))) > 0.99:
         return {"error": "forward and up: two directions in the design's axes, not along each other"}
+    where, cores, why = place(spec)
     of = openfoam()
-    if not of:
+    if not of and where != "rented":                                     # a rented run uses the machine's own OpenFOAM
         return {"error": INSTALL}
     d = json.loads(design.read_bytes())
     air = in_air(spec, d, design.parent)
@@ -155,8 +156,7 @@ def start(spec: dict) -> dict:
         lo, hi = np.minimum(lo, t.reshape(-1, 3).min(0)), np.maximum(hi, t.reshape(-1, 3).max(0))
         write_stl(run / "geometry" / f"{name}.stl", t)
         case_tris[name] = t
-    where, cores, why = place(spec)
-    job = dict(spec, design=str(design.resolve()), mesh=level, openfoam=of, cores=cores, lo=lo.tolist(), hi=hi.tolist(),
+    job = dict(spec, design=str(design.resolve()), mesh=level, openfoam=of or "openfoam", cores=cores, lo=lo.tolist(), hi=hi.tolist(),
                parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(),
                boxes={pid: [t.reshape(-1, 3).min(0).tolist(), t.reshape(-1, 3).max(0).tolist()] for pid, t in shapes.values()}, forward=f.tolist(), up=u.tolist(),
                right=r.tolist(), cavities=cavities(case_tris), moment_about_mm=[round(float(x), 2) for x in about],
