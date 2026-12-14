@@ -155,7 +155,7 @@ def start(spec: dict) -> dict:
         write_stl(run / "geometry" / f"{name}.stl", t)
         case_tris[name] = t
     where, cores, why = place(spec)
-    job = dict(spec, design=str(design.resolve()), mesh=level, openfoam=of, cores=int(cores), lo=lo.tolist(), hi=hi.tolist(),
+    job = dict(spec, design=str(design.resolve()), mesh=level, openfoam=of, cores=cores, lo=lo.tolist(), hi=hi.tolist(),
                parts={n: pid for n, (pid, _) in shapes.items()}, axes=M.tolist(),
                boxes={pid: [t.reshape(-1, 3).min(0).tolist(), t.reshape(-1, 3).max(0).tolist()] for pid, t in shapes.values()}, forward=f.tolist(), up=u.tolist(),
                right=r.tolist(), cavities=cavities(case_tris), moment_about_mm=[round(float(x), 2) for x in about],
