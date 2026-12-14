@@ -4,33 +4,33 @@
   {
    "quantity": "blades' share of the thrust",
    "published": 0.4677,
-   "scotty": 0.4697,
-   "error_pct": 0.44
+   "scotty": 0.4693,
+   "error_pct": 0.34
   },
   {
    "quantity": "power against the same blades open (ideal 1/sqrt(2 sigma); real open rotors lose more)",
    "published": 0.684,
-   "scotty": 0.605,
+   "scotty": 0.582,
    "error_pct": null
   }
  ],
- "runtime_s": 159.1,
- "commit": "efadae6",
+ "runtime_s": 55.1,
+ "commit": "5777655",
  "machine": "Darwin arm64",
- "date": "2026-12-09",
+ "date": "2026-12-13",
  "hover": {
-  "rpm": 3860,
-  "thrust_g": 1500.1,
-  "shaft_W": 106.53,
-  "rotor_g": 704.6,
-  "duct_g": 758.7,
-  "hub_g": 36.7,
+  "rpm": 3867,
+  "thrust_g": 1500.2,
+  "shaft_W": 111.84,
+  "rotor_g": 704.0,
+  "duct_g": 759.6,
+  "hub_g": 36.6,
   "converged": true,
-  "fm": 1.227,
+  "fm": 1.168,
   "open_rotor": {
-   "rpm": 4334,
-   "shaft_W": 176.13
+   "rpm": 4465,
+   "shaft_W": 192.0
   },
-  "power_vs_open": 0.605
+  "power_vs_open": 0.582
  }
 }

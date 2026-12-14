@@ -85,7 +85,12 @@ def main():
     pol = rt.polars(s.get("airfoil", "sd7037"), tcs, s.get("transition", "rotor"))
     cl_f, cd_f, _, (_, AL, LRE) = pol
     A, L = np.meshgrid(AL, LRE, indexing="ij")
-    tab = lambda f: np.array([f(np.column_stack([np.full(A.size, t), A.ravel(), L.ravel()])).reshape(A.shape) for t in geo[:, 3]])
+    grid = lambda t: np.column_stack([np.full(A.size, t), A.ravel(), L.ravel()])
+    # The same blades as the open rotor it is compared with (rotor.section): each station's lift with rotation's stall
+    # delay at its own c/r and r/R, the profile drag x CD_FACTOR. Prandtl-Glauert is left to the open rotor (about 1 %
+    # at these tip speeds).
+    cl_tab = np.array([rt.stall_delay(cl_f, grid(t), c / r, r / R).reshape(A.shape) for r, c, _, t in geo])
+    cd_tab = np.array([rt.CD_FACTOR * cd_f(grid(t)).reshape(A.shape) for *_, t in geo])
     dz = duct[0, 0] - cb[-1, 0]                          # inner trailing edges: duct's minus the hub's
     dte = 0.0 if abs(dz) < 1e-9 else math.copysign(1.0, dz)
     npan = [30, max(1, round(abs(dz) / (abs(min(duct[0, 0], cb[-1, 0]) - zrot) / 30))), 30] if dte else [30, 30]
@@ -94,7 +99,7 @@ def main():
     # drone-sized duct never meets it at its own size.
     k = 1 / R
     ducted = jl.seval(BUILD)(duct * k, cb * k, B, zrot * k, geo[:, 0] / R, Rhub * k, 1.0, geo[:, 1] * k, geo[:, 2],
-                             np.radians(AL), np.exp(LRE), tab(cl_f), tab(cd_f), npan, dte)
+                             np.radians(AL), np.exp(LRE), cl_tab, cd_tab, npan, dte)
     solve = jl.seval("""(d, ws, rho, mu, c) -> begin
         ops = [DuctAPE.OperatingPoint(0.0, w, rho, mu, c) for w in ws]
         DuctAPE.analyze(d, ops, DuctAPE.ReferenceParameters([10.0], [1.0]), DuctAPE.set_options(ops))

@@ -84,14 +84,21 @@ def section(pol, tc, th, phi, u, c, ap, cr, rR):
     W = u * (1 - ap) / np.cos(phi)
     re = RHO * W * c / MU
     pts = np.column_stack([np.clip(tc, TC[0], TC[-1]), np.clip(np.degrees(th - phi), AL[0], AL[-1]), np.clip(np.log(re), LRE[0], LRE[-1])])
+    cl = stall_delay(cl_f, pts, cr, rR)
+    return cl / np.sqrt(1 - np.minimum(W / C0, 0.9) ** 2), CD_FACTOR * cd_f(pts), pts, W, re
+
+
+def stall_delay(cl_f, pts, cr, rR):
+    """CL at pts ([t/c, alpha deg, log Re] rows) with rotation's stall delay, as section() describes; ducted_rotor gives
+    DuctAPE the same blades through it."""
+    import numpy as np
     cl, p0, p4 = cl_f(pts), pts.copy(), pts.copy()
     p0[:, 1], p4[:, 1] = 0.0, 4.0
     c0 = cl_f(p0)
     lin = c0 + (cl_f(p4) - c0) / 4 * pts[:, 1]
     e = cr ** (1 / rR)
     f = np.clip((1.6 * cr / 0.1267 * (1 - e) / (1 + e) - 1) / (2 * math.pi), 0.0, 1.0)
-    cl = cl + f * np.maximum(lin - cl, 0)
-    return cl / np.sqrt(1 - np.minimum(W / C0, 0.9) ** 2), CD_FACTOR * cd_f(pts), pts, W, re
+    return cl + f * np.maximum(lin - cl, 0)
 
 
 def bemt(geo, R, B, rpm, pol, n=60):
