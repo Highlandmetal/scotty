@@ -23,7 +23,9 @@ drawing a machinist can quote and cut from. Both run on your computer, in a Pyth
 2. `build_cad(script_path, out_dir, material="6061-T6")`. It writes `out_dir/cad/<id>.step`, `out_dir/stl/<id>.stl`
    and `out_dir/design.json` (each part's `cad`, `mesh`, `volume_mm3`, `material`, `mass_g`, `script`, `params`; the
    rest of a part's entry, such as `held_by`, is left alone). It returns each part's volume, bounding box and mass, or
-   the error with the script's line and code.
+   the error with the script's line and code. Each STEP file names its part by its id and states its material and
+   density (the standard material property), so a CAD program opens it named and knows what it is made of; a script
+   that makes several parts also gets `out_dir/<script name>.step`, all of them in one file where they sit.
 3. Edit: `build_cad(script_path, out_dir, params={"width": 100})`. Iterate sizes this way, and rewrite the script only
    for a change of shape. Run `check_design` and `check_machining` on design.json after each change.
 4. `make_drawing(out_dir + "/cad/bracket.step", out_dir + "/design.json")`, then look at the PNG. The layout is

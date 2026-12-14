@@ -11,6 +11,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 - Validation on Highland's computers: every rented kind with a published case has run there and gives the same answer as on your own computer (docs/validation.md, `evals/validation/rented.py`)
 - The exact-repeat cache no longer answers with a run that failed: a rented run that ended in an error (a machine fault since fixed) runs again
+- build_cad: each part's STEP file names the part by its id and states its material and density (the standard material property), and a script that makes several parts also writes them all in one file, `out_dir/<script name>.step`; the studio on highlandmetal.ca and CAD programs open it named, in its materials
 
 ## 0.42.0 (2026-12-14)
 

@@ -2,6 +2,7 @@
 CAD. The first run makes ~/.cache/scotty/cad with uv (build123d, matplotlib)."""
 import json
 import math
+import re
 import shutil
 import sys
 import time
@@ -56,12 +57,42 @@ def test_build_writes_step_stl_and_design(built):
     assert p["mass_g"] == pytest.approx(volume(80) * 2700e-6, rel=1e-4)
     step = (out / "cad" / "bracket.step").read_text()
     assert step.startswith("ISO-10303-21") and "MANIFOLD_SOLID_BREP" in step
+    assert "PRODUCT('bracket'" in step and "DESCRIPTIVE_REPRESENTATION_ITEM('6061-T6','')" in step   # named, and of what
     t = read_stl(out / "stl" / "bracket.stl")
     import numpy as np
     assert np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6 == pytest.approx(volume(80), rel=0.01)
     d = json.loads((out / "design.json").read_text())
     assert {"id": "bracket", "cad": "cad/bracket.step", "mesh": "stl/bracket.stl", "material": "6061-T6",
             "mass_g": p["mass_g"]}.items() <= d["parts"][0].items()
+
+
+def materials_in(step):                                    # {product: material}, following the ids as a CAD program does
+    t, out = step.read_text(), {}
+    for pdef, pd in re.findall(r"#(\d+) = PROPERTY_DEFINITION\('material property','material name',#(\d+)\);", t):
+        rep = re.search(rf"PROPERTY_DEFINITION_REPRESENTATION\(#{pdef},#(\d+)\)", t)[1]
+        item = re.search(rf"#{rep} = REPRESENTATION\('material name',\(#(\d+)\)", t)[1]
+        form = re.search(rf"#{pd} = PRODUCT_DEFINITION\('[^']*','[^']*',#(\d+)", t)[1]
+        prod = re.search(rf"#{form} = PRODUCT_DEFINITION_FORMATION\('[^']*','[^']*',#(\d+)", t)[1]
+        out[re.search(rf"#{prod} = PRODUCT\('([^']*)'", t)[1]] = re.search(
+            rf"#{item} = DESCRIPTIVE_REPRESENTATION_ITEM\('([^']*)'", t)[1]
+    return out
+
+
+def test_each_part_is_named_and_made_of_its_material_in_the_files(tmp_path):
+    # two parts, one of them three separate solids off the origin: each part's file, and the one file that holds both
+    src = ("from build123d import *\nparts = {'plate': Box(40, 20, 2), "
+           "'posts': Compound([Pos(10 * k, 0, 8) * Cylinder(2, 12) for k in range(3)])}\n")
+    out = tmp_path / "rig"
+    r = server.build_cad(script(tmp_path, src, "rig.py"), str(out), material={"plate": "carbon/epoxy quasi-iso", "posts": "PETG"})
+    assert "error" not in r, r
+    assert r["whole"] == "rig.step" and json.loads((out / "design.json").read_text())["cad"] == "rig.step"
+    assert materials_in(out / "rig.step") == {"plate": "carbon/epoxy quasi-iso", "posts": "PETG"}
+    assert materials_in(out / "cad" / "plate.step") == {"plate": "carbon/epoxy quasi-iso"}
+    assert materials_in(out / "cad" / "posts.step") == {"posts": "PETG"}
+    assert "POSITIVE_RATIO_MEASURE(1.27)" in (out / "cad" / "posts.step").read_text()        # its density, g/cm3
+    r = server.build_cad(str(tmp_path / "rig.py"), str(out), material={"posts": 1100})      # a bare density names nothing
+    assert "error" not in r, r
+    assert materials_in(out / "rig.step") == {"plate": "carbon/epoxy quasi-iso"}
 
 
 def test_params_edit_the_part_in_place(built):

@@ -18,6 +18,7 @@ on stdin, JSON out on the last line of stdout.
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -141,6 +142,39 @@ def _tail(f, n=1 << 20) -> str:
     return f.read().decode("utf-8", "replace")
 
 
+def name_materials(step: Path, mats: dict) -> int:
+    """Write each part's material into a STEP file, as the 'material property' of its product (the AP214 form CAD
+    programs read): mats is {product name: (material name, density g/cm3)}. Returns how many products it marked."""
+    t = step.read_text(encoding="latin-1")
+    ctx = re.search(r"#(\d+)\s*=\s*\(\s*GEOMETRIC_REPRESENTATION_CONTEXT", t)
+    name = {m[1]: m[2].replace("''", "'") for m in re.finditer(r"#(\d+)\s*=\s*PRODUCT\s*\(\s*'((?:[^']|'')*)'", t)}
+    of = {m[1]: m[2] for m in re.finditer(r"#(\d+)\s*=\s*PRODUCT_DEFINITION_FORMATION\w*\s*\(\s*'[^']*'\s*,\s*'[^']*'\s*,\s*#(\d+)", t)}
+    n, add = max(map(int, re.findall(r"^#(\d+)", t, re.M)), default=0), []
+    for m in re.finditer(r"#(\d+)\s*=\s*PRODUCT_DEFINITION\s*\(\s*'[^']*'\s*,\s*'[^']*'\s*,\s*#(\d+)", t):
+        mat = mats.get(name.get(of.get(m[2])))
+        if not (mat and ctx):
+            continue
+        q = "'" + mat[0].replace("'", "''") + "'"
+        add += [f"#{n + 1} = PROPERTY_DEFINITION('material property','material name',#{m[1]});",
+                f"#{n + 2} = PROPERTY_DEFINITION_REPRESENTATION(#{n + 1},#{n + 3});",
+                f"#{n + 3} = REPRESENTATION('material name',(#{n + 4}),#{ctx[1]});",
+                f"#{n + 4} = DESCRIPTIVE_REPRESENTATION_ITEM({q},'');",
+                f"#{n + 5} = PROPERTY_DEFINITION('material property','density',#{m[1]});",
+                f"#{n + 6} = PROPERTY_DEFINITION_REPRESENTATION(#{n + 5},#{n + 7});",
+                f"#{n + 7} = REPRESENTATION('density',(#{n + 8}),#{ctx[1]});",
+                f"#{n + 8} = MEASURE_REPRESENTATION_ITEM('density',POSITIVE_RATIO_MEASURE({mat[1]:.6g}),#{n + 9});",
+                f"#{n + 9} = DERIVED_UNIT((#{n + 10},#{n + 12}));",                       # g/cm3
+                f"#{n + 10} = DERIVED_UNIT_ELEMENT(#{n + 11},1.);",
+                f"#{n + 11} = ( MASS_UNIT() NAMED_UNIT(*) SI_UNIT($,.GRAM.) );",
+                f"#{n + 12} = DERIVED_UNIT_ELEMENT(#{n + 13},-3.);",
+                f"#{n + 13} = ( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.CENTI.,.METRE.) );"]
+        n += 13
+    if add:
+        at = t.rindex("ENDSEC;")
+        step.write_text(t[:at] + "\n".join(add) + "\n" + t[at:], encoding="latin-1")
+    return len(add) // 13
+
+
 def build(script_path: str, out_dir: str = "", params: dict | None = None, material=None, timeout_s: float = 120,
           memory_mb: int = 4096) -> dict:
     from .step_import import density
@@ -154,8 +188,8 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
     if bad := next((d for d in map(density, mats.values()) if isinstance(d, str)), None):
         return {"error": bad}
     try:
-        res = child(dict(do="build", script=str(script), out=str(out), params=params or {}, memory_mb=memory_mb),
-                    out, timeout_s, fenced=True)
+        res = child(dict(do="build", script=str(script), out=str(out), params=params or {}, memory_mb=memory_mb,
+                         whole=f"{script.stem}.step"), out, timeout_s, fenced=True)
     except RuntimeError as e:                              # python() says what went wrong
         return {"error": f"the CAD Python could not be made: {e}"}
     if "error" in res:
@@ -168,7 +202,7 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
     dj = out / "design.json"
     design = json.loads(dj.read_bytes()) if dj.exists() else dict(name=script.stem, parts=[])
     have = {p["id"]: p for p in design.setdefault("parts", [])}
-    notes = []
+    notes, named = [], {}                                  # named: what each part's STEP file says it is made of
     for s in res["parts"]:
         p = have.get(s["id"])
         if p is None:
@@ -186,6 +220,12 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
             p["mass_g"] = s["mass_g"] = round(s["volume_mm3"] * d * 1e-6, 3)     # kg/m3 = 1e-6 g/mm3
             if m is not None and not isinstance(m, str):
                 p["density_kg_m3"] = d
+            if isinstance(m, str):
+                named[s["id"]] = (m, d * 1e-3)
+                name_materials(out / s["step"], {s["id"]: named[s["id"]]})
+    if res.pop("whole", None):                             # every part the script made, in one file, named the same way
+        name_materials(out / f"{script.stem}.step", named)
+        design["cad"] = res["whole"] = f"{script.stem}.step"
     dj.write_text(json.dumps(design, indent=1))
     notes.append("next: make_drawing for each made part; to change a size, run build_cad again with params")
     return dict(res, design=str(dj), out_dir=str(out), notes=res.get("notes", []) + notes)
@@ -288,7 +328,7 @@ def run_build(job):
         done(dict(error=f"{type(e).__name__}: {e}", **where(e, script)))
     (out / "cad").mkdir(exist_ok=True)
     (out / "stl").mkdir(exist_ok=True)
-    res = []
+    res, kids = [], []
     for pid, s in parts.items():
         if not (isinstance(pid, str) and re.fullmatch(PART_ID, pid)):
             done(dict(error=f"part id {pid!r}: letters, digits, _ . - only (it names the part's files)"))
@@ -299,14 +339,19 @@ def run_build(job):
             done(dict(error=f"part {pid!r} is not a valid solid (OpenCascade): check its booleans and fillets"))
         if len(s.solids()) > 1:
             res.append(dict(note=f"part {pid!r} holds {len(s.solids())} separate solids"))
-        bd.export_step(s, out / "cad" / f"{pid}.step")
+        k = copy.copy(s)                                 # the script's own shape keeps its label
+        k.label = pid                                    # the file names its product after the part
+        kids.append(k)
+        bd.export_step(k, out / "cad" / f"{pid}.step")
         bd.export_stl(s, out / "stl" / f"{pid}.stl", tolerance=0.01, angular_tolerance=0.1)
         b = s.bounding_box()
         res.append(dict(id=pid, step=f"cad/{pid}.step", stl=f"stl/{pid}.stl", volume_mm3=round(s.volume, 3),
                         box_mm=[[round(v, 3) for v in b.min], [round(v, 3) for v in b.max]],
                         size_mm=[round(v, 3) for v in b.size]))
+    if len(kids) > 1:                                    # and the parts together, where they sit, each under its name
+        bd.export_step(bd.Compound(label=Path(job["whole"]).stem, children=kids), out / job["whole"])
     done(dict(parts=[r for r in res if "id" in r], notes=[r["note"] for r in res if "note" in r],
-              params=job["params"]))
+              params=job["params"], whole=len(kids) > 1))
 
 
 # ISO 2768-1 linear (±) and ISO 2768-2 straightness and flatness, by the size's range

@@ -611,6 +611,7 @@ def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, m
     parts = {id: shape} (a build123d Part, Solid or BuildPart each) and reads every size it may change from params
     (w = params.get("width", 80)). Each part goes to out_dir/cad/<id>.step and stl/<id>.stl, and into out_dir/design.json
     (id, cad, mesh, volume, material and mass_g from the volume; fields already there, like held_by, are kept).
+    Each STEP names its part and states its material; several parts also go in one file, out_dir/<script name>.step.
     Edit: call again with params={"width": 100}: only those values change, the script stays as written.
     out_dir: the folder written (beside the script, named for it, if left out). material: 6061-T6, 7075-T6, Ti-6Al-4V,
     304 stainless, PLA, PETG, or a density in kg/m3, for every part; or {part id: one, "*": the rest}; else a part keeps
