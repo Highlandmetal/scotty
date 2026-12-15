@@ -3,6 +3,15 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## 0.45.0 (2026-12-14)
+
+- rocket_combustion: a rocket's flame, exhaust, c* and specific impulse from its propellants (Cantera on NASA's data), solid carbon counted; within 0.2 % of NASA's CEA on nine propellant pairs. It runs on your computer
+- plug_nozzle: an annular or linear plug (aerospike) nozzle's contour and its thrust with altitude beside a bell; within 4 % of two NASA plugs' printed coordinates
+- rocket_cooling: the heat in a rocket's wall, and the wall's and coolant's temperatures with channels behind it. Against three fired chambers the throat's flux is within 11 %, hydrogen-cooled walls -21 to +15 %, methane-cooled walls 4 to 49 % too hot; kerosene and alcohols not compared
+- Security: run_spice cannot run a shell command from a netlist or a model file; build_cad's out_dir is never the home folder or a settings folder; vibration_check and rotor_dynamics no longer overwrite any file named as the plot; a call that carries your sign-in refuses a redirect
+- propeller model: three-blade propellers are closed solids (their tips had open edges); motor model: small stators take M2 mount bolts where M3 would reach the bearing
+- assemble: a mesh it refuses no longer blocks the next run in the same folder
+
 ## 0.44.0 (2026-12-14)
 
 - Highland quotes are gone: highland_price and highland_send_quote are removed, locally and hosted (Highland is a CAD and simulation platform, not a machine shop); add_shop_quote still records other shops' quotes, and check_machining and find_shops stay
