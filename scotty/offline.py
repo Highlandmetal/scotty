@@ -81,11 +81,11 @@ def guard():
 # ---------------------------------------------------------------------------------------------------- prefetch
 def uv_sets():
     """Every package set a tool runs under uv: (python or None, packages)."""
-    from . import cells, crush, drop_sim, duct, fea, fixed_wing, flight_sim, magnets, plane_sim, rotor, rotordyn, su2, turbojet
+    from . import cells, crush, drop_sim, duct, fea, fixed_wing, flight_sim, harness, magnets, plane_sim, rotor, rotordyn, su2, turbojet
     return [(None, fea.PKGS), ("3.12", crush.PKGS), ("3.12", cells.PKGS), (None, fixed_wing.PKGS), (None, drop_sim.PKGS),
             (None, magnets.PKGS), (None, [rotor.NEURALFOIL]), (None, [duct.JULIACALL, rotor.NEURALFOIL]),
             (None, flight_sim.PKGS), (None, flight_sim.BUILD_PKGS), (None, plane_sim.PKGS), ("3.12", turbojet.PKGS),
-            (rotordyn.PY, rotordyn.PKGS), ("3.12", su2.GMSH)]
+            (rotordyn.PY, rotordyn.PKGS), ("3.12", su2.GMSH), (harness.PY, harness.PKGS)]
 
 
 def steps():

@@ -4,11 +4,17 @@ sizes; the ties on their feet. Plain numpy: imported by harness.py (under uv) an
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
 LAY = 12.0               # a bundle's lay, in its own diameters (NASA-STD-8739.4: 8 to 16)
-SLEEVED = 4              # a lead of this many conductors or more wears a braided sleeve unless it says
+SLEEVED = 4              # a lead of this many conductors or more wears a braided sleeve (see sleeved)
 SLEEVE = 0.35            # mm: an expandable braid's wall (est)
 COLOURS = ("red", "black", "yellow", "white", "blue", "green", "orange", "grey", "brown", "violet")
+
+
+def sleeved(l, cs):
+    """Whether it wears a braid: as it says, else a lead of four conductors and up that no conduit or slot holds."""
+    return bool(l["sleeve"]) if "sleeve" in l else len(cs) >= SLEEVED and not l.get("held_along")
 
 
 def unit(v):
@@ -35,26 +41,39 @@ def cores(l, wires):
 
 def pack(ods):
     """Where round wires sit in a bundle pulled tight: their centres (mm) and the circle round them all."""
+    p, d = _pack(tuple(round(float(v), 3) for v in ods))
+    return p.copy(), d
+
+
+@lru_cache(maxsize=None)
+def _pack(ods):
+    """The smallest circle found from 24 starts: wires held in a ring that closes 1 % at a time, pushed off one another."""
     import numpy as np
-    r = np.array(ods, float) / 2
+    r = np.array(ods) / 2
     n = len(r)
     if n == 1:
         return np.zeros((1, 2)), 2 * r[0]
-    order = np.argsort(-r)
-    a = np.arange(n) * 2.399963                                  # a sunflower's start, the fat ones inside
-    p = np.zeros((n, 2))
-    p[order] = (np.sqrt(np.arange(n)) * r.mean() * 2.2)[:, None] * np.stack([np.cos(a), np.sin(a)], 1)
-    for k in range(600):                                         # drawn in, pushed apart
-        p *= 1 - 0.03 * (1 - k / 600)
-        for _ in range(4):
-            v = p[:, None] - p[None]
-            d = np.linalg.norm(v, axis=2) + np.eye(n)
-            over = np.maximum(r[:, None] + r[None] - d, 0) * (1 - np.eye(n))
-            p += (v / d[..., None] * over[..., None] * 0.5).sum(1)
-    for _ in range(50):
-        c = p[(np.linalg.norm(p, axis=1) + r).argmax()]
-        p = p - 0.02 * c
-    return p, 2 * float((np.linalg.norm(p, axis=1) + r).max())
+    rng, best = np.random.default_rng(1), (None, math.inf)
+    still = 1 - np.eye(n)
+    for k in range(24 if n < 12 else 6):
+        p = rng.normal(size=(n, 2)) * r.sum() / n ** 0.5
+        R = min(1.35 * float((r ** 2).sum()) ** 0.5 + r.max() * 0.5, best[1])
+        while True:
+            q = p
+            for _ in range(400):
+                v = q[:, None] - q[None]
+                d = np.linalg.norm(v, axis=2) + np.eye(n)
+                over = np.maximum(r[:, None] + r[None] - d, 0) * still
+                far = np.linalg.norm(q, axis=1)
+                out = np.maximum(far + r - R, 0)
+                if over.max() < 2e-3 * r.min() and out.max() < 2e-3 * r.min():
+                    break
+                q = q + (v / d[..., None] * over[..., None] * 0.5).sum(1) - q / np.maximum(far, 1e-9)[:, None] * out[:, None]
+            else:
+                break
+            p, best = q, min(best, (q, R), key=lambda t: t[1])
+            R *= 0.99
+    return best[0], 2 * float((np.linalg.norm(best[0], axis=1) + r).max())
 
 
 def frames(p):
@@ -118,7 +137,7 @@ def describe(d, wires):
             out["leads"].append(dict(id=i, r=r, pts=p.round(3).tolist(), conductors=[], sleeve=None, unknown=True))
             continue
         xy, od = pack([c["od"] for c in cs])
-        sleeve = l.get("sleeve") or ("braid" if len(cs) >= SLEEVED else None)
+        sleeve = l.get("sleeve") if isinstance(l.get("sleeve"), str) else "braid" if sleeved(l, cs) else None
         room = r - (SLEEVE if sleeve == "braid" else 0)
         xy = xy * min(1.0, 2 * room / od)                        # (a lead drawn thinner than its wires is a fault: harness.py says so)
         _, u, v = frames(p)

@@ -3,6 +3,10 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## Unreleased
+
+- route_wires: a design's wires, plugs and ties worked out by computation instead of by the AI: least-cost paths round the real parts, laid as elastic rods within each wire's bend radius, gathered into looms, tied to real surfaces, graded the same way before and after; pictures of the real conductors in Blender and one STEP of the harness. `scotty/wires.json`: 33 wires and 24 connectors with their makers' sizes
+
 ## 0.44.0 (2026-12-14)
 
 - Highland quotes are gone: highland_price and highland_send_quote are removed, locally and hosted (Highland is a CAD and simulation platform, not a machine shop); add_shop_quote still records other shops' quotes, and check_machining and find_shops stay

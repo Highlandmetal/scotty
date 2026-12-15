@@ -91,6 +91,24 @@ several bodies), or a stand-in box size; optional offset. A sealed hollow inside
 - A lead may end on another lead, a branch spliced onto it or leaving its bundle: `"to": "lead:<id>"`.
 - A device that is a separate part from its pins' board names it: `"part": "fc_board"` (default: the same id).
 
+## Wires, for `route_wires`
+
+`route_wires` works out every lead's `pts` and `ties` from the parts: do not type them. Tell it what the wires are.
+
+- A lead's `cores` are what is in it: `[{"wire": "silicone_16", "n": 2, "colour": ["red", "black"]}]`. The wires are in
+  `scotty/wires.json` with their makers' diameters, bends and ratings; one that is not there is given as `{"od_mm",
+  "bend_mm", "insulation", "colour"}` from its own data sheet. `"sleeve": true` puts a braid on it (four conductors and
+  up get one).
+- `plugs` say what is on each end: `{"from": "jst_gh", "to": "xt30u"}` (connectors in `wires.json`, drawn at their
+  makers' size), `"solder"`, or `"own"` (the part's own plug, drawn already).
+- Every pin has `at` and `dir`, the way a lead leaves it: `{"kind": "gnd", "at": [20, 5, 12], "dir": [1, 0, 0]}`.
+  Without them the lead keeps the ends it was drawn with.
+- Optional on a lead: `keep` (leave it as drawn), `flexes` (it moves in use: not tied), `held_along` (a conduit or slot
+  holds it all its length), `tie_to` (the only parts it may be tied to), `through` (a slot it runs in: only there),
+  `dirs` (`{"from": [x, y, z]}`, instead of the pin's `dir`). On a part: `moves` and `no_ties` (nothing is tied to it).
+- It writes a copy, `<design>-routed.json`: each lead's route, its `tied` mounts (the part each stands on, and where),
+  and the plugs. A lead whose note says `blocked_by` has no way round those parts: move one, or open a hole in it.
+
 ## Plugs, junctions and links
 
 - A connector names its `mate`: pin "1" carries through to the mate's pin "1". Give both halves their contacts as pins

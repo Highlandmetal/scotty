@@ -32,6 +32,7 @@ STRAIGHT = 3.0            # mm: a lead leaves its plug straight this far before 
 SQUARE = 15.0             # degrees: and within this of the plug's own direction
 END = 3.0                 # mm: at its pad a lead meets its own device
 REACH = 30.0              # mm: the longest stand-off a tie mount is made on (the speed jet's clip rule)
+LEAN = 0.5                 # a tie mount stands to the wire's side: at most 30 degrees off square to it
 NEAR = 8.0                # mm: a lead this close to a part can be tied straight to it
 FOOT = 2.5                # mm: a tie mount's foot is a 5 mm square, flat on its part
 CHECKS = dict(
@@ -51,6 +52,18 @@ def run(spec: dict) -> dict:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches scikit-image)"}
     from .cfd import uv_python
     return uv_python(uv, __file__, PKGS, dict(spec, design=str(design.resolve())), 7200, python=PY)
+
+
+def step(model, out, **more):
+    """The harness as one STEP: {"step", "solids", "mm3"} or {"error": ...}."""
+    import subprocess
+    from . import cad
+    try:
+        r = subprocess.run([str(cad.python()), "-I", str(Path(__file__).with_name("harness_cad.py"))], capture_output=True, text=True, timeout=1800,
+                           input=json.dumps(dict(model=str(model), out=str(out), **more)))
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        return {"error": str(e)[-500:]}
+    return json.loads(r.stdout.strip().splitlines()[-1]) if not r.returncode else {"error": r.stderr[-1500:]}
 
 
 def draw(design, out, views=("1,-1.4,0.9",), options=()):
@@ -91,8 +104,7 @@ def wires(design: str, out: str = "", measure_only: bool = False, only=None, pic
                leads=a["leads"], faults=bad(a), notes={i: n for i, n in r["notes"].items() if n.get("how") != "clear" or n.get("no_tie") or n.get("spread")},
                seconds=r["seconds"])
     if cad:
-        from . import cad as C
-        ans["cad"] = C.build(str(Path(__file__).with_name("harness_cad.py")), str(to.with_name(to.stem + "-cad")), dict(model=ans["harness"]), None, 900)
+        ans["cad"] = step(ans["harness"], to.with_name(to.stem + "-harness.step"))
     if picture:
         ans.update(draw(to, to.with_name(to.stem + "-pictures")))
     return ans
@@ -253,6 +265,22 @@ class Scene:
                 c = np.argwhere(lab != lab[0, 0, 0]).astype(np.int32) + lo.astype(np.int32)
             q["cells"] = c
         return q["cells"]
+
+    def fine(self, i, h):
+        """The same at a finer grid: its surface taken again, and the inside of the coarse one."""
+        import numpy as np
+        q = self.parts[i]
+        if q.get("fine") is None:
+            top = np.unique(np.floor(q["pts"] / self.h).astype(np.int32), axis=0)
+            c = self.cells(i)
+            k = int(round(self.h / h))
+            lo = c.min(0)
+            key = lambda v: np.ravel_multi_index((v - lo).T, c.max(0) - lo + 1)
+            core = c[~np.isin(key(c), key(top))]
+            sub = np.stack(np.meshgrid(*[np.arange(k)] * 3, indexing="ij"), -1).reshape(-1, 3)
+            q["fine"] = np.concatenate([np.unique(np.floor(surface(q["tris"], h * 0.6) / h).astype(np.int32), axis=0),
+                                        (core[:, None] * k + sub[None]).reshape(-1, 3).astype(np.int32)])
+        return q["fine"]
 
     def touching(self, lo, hi):
         return [i for i, q in self.parts.items() if (q["lo"] <= hi).all() and (q["hi"] >= lo).all()]
@@ -421,11 +449,11 @@ def grade(scene, wires, limits):
 class Space:
     """A box of the grid round one lead: how far each cell is from the nearest part or other lead."""
 
-    def __init__(self, scene, l, others, lo, hi, ends, R, rated, limits):
+    def __init__(self, scene, l, others, lo, hi, ends, R, rated, limits, fine=False):
         import numpy as np
         from scipy import ndimage
-        h = scene.h
-        while np.prod((hi - lo) / h) > 1.6e7:                     # a long lead in a big box: coarser, then checked finely
+        h = scene.h / 2 if fine else scene.h
+        while not fine and np.prod((hi - lo) / h) > 1.6e7:                     # a long lead in a big box: coarser, then checked finely
             h *= 1.25
         self.h, r = h, float(l.get("r", 0.4))
         self.o = np.floor(lo / h).astype(int)
@@ -434,7 +462,8 @@ class Space:
         occ, hot, pts = np.zeros(n, bool), None, []
         own = {scene.part_of(e) for e in (l["from"], l["to"])}
         through = free(l)
-        old = resample(l["pts"], h / 2) if len(l.get("pts") or []) > 1 else None
+        old = l.get("_", {}).get("old")
+        old = resample(old if old is not None else l["pts"], h / 2) if old is not None or len(l.get("pts") or []) > 1 else None
         was = None
         if old is not None and through:                           # through its own slot or grommet: only where it passes now
             was = np.zeros(n, bool)
@@ -443,8 +472,8 @@ class Space:
         for e in ends:
             self.paint(near, e[None], max(END, 2 * r) + 1.5)
         for i in scene.touching(lo, hi):
-            c = scene.cells(i)
-            c = np.floor((c + 0.5) * scene.h / h).astype(int) if h != scene.h else c
+            c = scene.fine(i, h) if fine else scene.cells(i)
+            c = np.floor((c + 0.5) * scene.h / h).astype(int) if not fine and h != scene.h else c
             c = c - self.o
             c = c[((c >= 0) & (c < n)).all(1)]
             if not len(c):
@@ -604,13 +633,14 @@ def lay(space, path, a, b, da, db, r, R, tie=None):
     ds = min(max(R / 5, 0.6), 2.0)
     s = min(STRAIGHT + ds, 0.3 * max(1e-6, float(np.linalg.norm(np.asarray(b) - a))))
     # the ends' straights: fixed
-    head = [a] + ([a + da * s * k / 3 for k in (1, 2, 3)] if da is not None else [])
-    tail = ([b + db * s * k / 3 for k in (3, 2, 1)] if db is not None else []) + [b]
+    m = max(1, round(s / ds))                                                    # (spaced as the rest: a bend is read off even steps)
+    head = [a + da * s * k / m for k in range(m + 1)] if da is not None else [a]
+    tail = [b + db * s * k / m for k in range(m, -1, -1)] if db is not None else [b]
     core = path[(np.linalg.norm(path - a, axis=1) > s + 1) & (np.linalg.norm(path - b, axis=1) > s + 1)]
     x = resample(np.concatenate([[head[-1]], core, [tail[0]]]), ds)
     for k in range(6):                                                           # the grid's stairs off first
         x[1:-1] = (x[:-2] + 2 * x[1:-1] + x[2:]) / 4
-    full = lambda m: np.concatenate([head[:-1], m, tail[1:]])
+    full = lambda m: np.concatenate([np.reshape(head[:-1], (-1, 3)), m, np.reshape(tail[1:], (-1, 3))])
     need = r + GAP
     best = None
     for hard, aim in ((1.0, 0.92), (6.0, 0.90), (40.0, 0.86), (200.0, 0.80)):
@@ -634,11 +664,19 @@ def lay(space, path, a, b, da, db, r, R, tie=None):
             c = p[:-2] - 2 * p[1:-1] + p[2:]                                     # bending
             E += 0.5 * wb * float((c ** 2).sum()) / step ** 2
             gc = wb * c / step ** 2
-            k = np.linalg.norm(c, axis=1) * R / step ** 2 - aim                 # tighter than the wire takes
-            on = k > 0
-            if on.any():
-                E += 0.5 * 40 * hard * float((k[on] ** 2).sum())
-                gc[on] += (40 * hard * k[on] * R / step ** 2 / np.maximum(np.linalg.norm(c[on], axis=1), 1e-9))[:, None] * c[on]
+            q = np.maximum(np.linalg.norm(e, axis=1), 1e-9)                      # tighter than the wire takes: the turn over the
+            t = e / q[:, None]                                                   # length it is made in, or the solver hides a
+            u, h = np.diff(t, axis=0), (q[:-1] + q[1:]) / 2                      # hairpin by bunching its points
+            turn = np.maximum(np.linalg.norm(u, axis=1), 1e-9)
+            k = np.maximum(turn * R / h - aim, 0)
+            E += 0.5 * 40 * hard * float((k ** 2).sum())
+            k *= 40 * hard * R / h
+            a0, a1 = k[:, None] * u / turn[:, None], (k * turn / h / 2)[:, None]
+            g0 = -(a0 - t[:-1] * (a0 * t[:-1]).sum(1)[:, None]) / q[:-1, None] - a1 * t[:-1]
+            g1 = (a0 - t[1:] * (a0 * t[1:]).sum(1)[:, None]) / q[1:, None] - a1 * t[1:]
+            g[:-2] -= g0
+            g[1:-1] += g0 - g1
+            g[2:] += g1
             g[:-2] += gc
             g[1:-1] -= 2 * gc
             g[2:] += gc
@@ -707,18 +745,30 @@ def ties(scene, l, pts, others, limits, moving):
         hosts.append(i)
     k = np.arange(4, len(p) - 4, 3)
     reach, host, foot = np.full(len(k), np.inf), [None] * len(k), np.zeros((len(k), 3))
+    tan = np.array([unit(p[a + 2] - p[a - 2]) for a in k]).reshape(-1, 3)
     for i in hosts:
         dist, at = scene.tree(i).query(p[k], distance_upper_bound=REACH + r)
+        q = scene.parts[i]["pts"]
         for j in np.flatnonzero(dist < np.minimum(reach, REACH + r)):
-            f = scene.parts[i]["pts"][at[j]]
-            patch = scene.tree(i).query_ball_point(f, FOOT)                      # room for the foot: a flat as wide as it is
-            if len(patch) < 4:
-                continue
-            w = scene.parts[i]["pts"][patch] - f
-            n = unit(p[k[j]] - f)
-            if np.ptp(w, axis=0).max() < 2 * FOOT * 0.75 or np.abs(w @ n).max() > 1.2:
-                continue
-            reach[j], host[j], foot[j] = dist[j], i, f
+            near = [int(at[j])]
+            if abs((q[near[0]] - p[k[j]]) @ tan[j]) > LEAN * dist[j]:            # ahead of the wire, not beside it: no mount
+                b = np.array(scene.tree(i).query_ball_point(p[k[j]], min(reach[j], REACH + r)), int)
+                v = q[b] - p[k[j]]
+                away = np.linalg.norm(v, axis=1)
+                b, away = b[(m := np.abs(v @ tan[j]) < LEAN * away)], away[m]
+                near = b[np.argsort(away)][::40][:4].tolist()
+            for m in near:
+                f = q[m]
+                patch = scene.tree(i).query_ball_point(f, FOOT)                  # room for the foot: a flat as wide as it is
+                if len(patch) < 4:
+                    continue
+                w, n = q[patch] - f, unit(p[k[j]] - f)
+                up = w @ n
+                flat = w[np.abs(up) < 1.2]                                       # (a thin plate's other face lies further down)
+                if up.max() > 1.2 or np.ptp(flat, axis=0).max() < 2 * FOOT * 0.75:
+                    continue
+                reach[j], host[j], foot[j] = float(np.linalg.norm(f - p[k[j]])), i, f
+                break
     rad = radii(p, 4.0)[k]
     R = 3.0 * r
     shared = {}
@@ -786,8 +836,9 @@ def spots(scene, l, pts, wires, limits, leads):
     return out
 
 
-def once(scene, l, leads, best, wires, limits, worn, first, todo):
-    """One try at one lead against where the others are now: its points, how it got through, and its space."""
+def once(scene, l, leads, best, wires, limits, worn, first, todo, score):
+    """One lead against where the others are now: its points and how it got through. The straight way first; while that has
+    faults, leaving its plugs further before it turns, then the way it was drawn. The best of them by score."""
     import numpy as np
     i, u, r, R = lead_id(l), l["_"], float(l["r"]), bend_of(l, wires)
     others = [m for j, m in leads.items() if j != i and len(m.get("pts") or []) > 1 and (not first or j in best or j not in todo)]
@@ -801,21 +852,42 @@ def once(scene, l, leads, best, wires, limits, worn, first, todo):
         ot = t.get("_", {}).get("old")
         ot = resample(ot, 1.0) if ot is not None else tp
         if min(np.linalg.norm(was - ot[0]), np.linalg.norm(was - ot[-1])) < 2 * (r + t["r"]) + 2:
-            continue                                                             # end to end: the joint stays where the trunk ends
+            head = np.linalg.norm(was - ot[0]) < np.linalg.norm(was - ot[-1])
+            e = tp[0] if head else tp[-1]                                        # end to end: where the
+            a, b = (e, b) if key == "from" else (a, e)                           # trunk ends now (at its plug's back)
+            if any(np.linalg.norm(np.array(q) - e) < 1 for c in scene.d["harness"]["plugs"] for q in [c["back"], *c["ends"].values()]):
+                out = unit(tp[min(3, len(tp) - 1)] - tp[0] if head else tp[max(0, len(tp) - 4)] - tp[-1])
+                da, db = (out, db) if key == "from" else (da, out)               # both are in that plug: both leave it square
+            continue
         if key == "from":
             a, b, da, db, flip = b, a, db, da, True
-        goal, db = tp[int(0.05 * len(tp)):max(1, int(0.95 * len(tp)))], None
+        k = min(int((10.0 + r + t["r"]) / scene.h), len(tp) // 2 - 1) if len(tp) > 3 else 0
+        goal, db = tp[k:len(tp) - k], None                                       # clear of the trunk's own plugs
     to = goal[np.linalg.norm(goal - a, axis=1).argmin()] if goal is not None else b
     box = np.array([a, to] + ([] if u["old"] is None else [u["old"].min(0), u["old"].max(0)]))
     far = float(np.linalg.norm(a - to))
     pad = max(25.0, 2 * R, 0.2 * far)
-    sp = Space(scene, l, others, box.min(0) - pad, box.max(0) + pad, [a, to], R, rating(l, wires), limits)
-    out = min(STRAIGHT, 0.25 * far)
-    path, how = sp.path(a + (da * out if da is not None else 0), goal if goal is not None else b + (db * out if db is not None else 0), r, worn)
-    if path is None:
-        return None
-    x = lay(sp, path, a, path[-1] if goal is not None else b, da, db, r, R)
-    return [[round(float(v), 3) for v in q] for q in (x[::-1] if flip else x)], how, sp
+    lo, hi = box.min(0) - pad, box.max(0) + pad
+    tries = []
+    for fine in (False, True):
+        if fine and (min((t[0][0] for t in tries), default=1) == 0 or all(t[2] == "clear" for t in tries) and tries
+                     or np.prod((hi - lo) / scene.h * 2) > 1.6e7):
+            break                                                                # (a gap under two cells wide is shut on the first grid)
+        sp = Space(scene, l, others, lo, hi, [a, to], R, rating(l, wires), limits, fine)
+        for out in (STRAIGHT, 0.6 * R, 1.2 * R):
+            out = min(out, 0.4 * far)
+            path, how = sp.path(a + (da * out if da is not None else 0), goal if goal is not None else b + (db * out if db is not None else 0), r, worn)
+            if path is None:
+                break
+            x = lay(sp, path, a, path[-1] if goal is not None else b, da, db, r, R)
+            tries.append((score(x[::-1] if flip else x), [[round(float(v), 3) for v in q] for q in (x[::-1] if flip else x)], how))
+            if tries[-1][0][0] == 0:
+                break
+    if u["old"] is not None and goal is None and min((t[0][0] for t in tries), default=1) > 0:
+        old = resample(u["old"], sp.h)
+        x = lay(sp, old[::-1] if flip else old, a, b, da, db, r, R)
+        tries.append((score(x[::-1] if flip else x), [[round(float(v), 3) for v in q] for q in (x[::-1] if flip else x)], "clear"))
+    return min(tries, key=lambda t: sum(t[0]))[1:] if tries else None
 
 
 def plugs(scene, conns, wires):
@@ -860,13 +932,17 @@ def plugs(scene, conns, wires):
         best = None
         for w in wide:
             q = dict(type=row[0]["type"], dir=z.round(5).tolist(), wide=w.round(5).tolist(), face=at.round(3).tolist(), size=[round(v, 2) for v in size])
-            p = surface(H3.plug_tris(q), 0.8)
-            p = p[(p - at) @ z > 0.6]
+            p = surface(H3.plug_tris(dict(q, size=[max(0.6, size[0] - 0.5)] + [max(0.6, v - 1.0) for v in size[1:]])), 1.0)
+            p = p[(p - at) @ z > 0.6]                                            # half a mm in on every side: resting on a part is not a hit
             hits = {}
             for j in scene.touching(p.min(0), p.max(0)):
                 if j == scene.part_of(row[0]["l"][row[0]["key"]]) or j in {k for e in row for k in free(e["l"])}:
                     continue
-                k = float((scene.tree(j).query(p, distance_upper_bound=0.5)[0] < 0.5).mean())
+                hit = scene.tree(j).query(p, distance_upper_bound=0.5)[0] < 0.5
+                far = ~hit & ((p >= scene.parts[j]["lo"]) & (p <= scene.parts[j]["hi"])).all(1)
+                if far.any():
+                    hit[far] = inside(scene.parts[j]["tris"], p[far])
+                k = float(hit.mean())
                 if k > 0.02:
                     hits[j] = round(k, 2)
             if best is None or sum(hits.values()) < sum(best["hits"].values()):
@@ -932,10 +1008,11 @@ def route(scene, wires, conns, limits, only=None, rounds=6, log=lambda *a: None)
     leads = {lead_id(l): l for l in d.get("leads", [])}
     moving = {p["id"] for p in d.get("parts", []) if p.get("moves")}
     notes, todo, best = {}, [], {}
+    thin = {i: l.get("r", 0.4) for i, l in leads.items()}
     for i, l in leads.items():
         cs = H3.cores(l, wires)
-        if cs and not l.get("keep"):                              # as thick as what is in it
-            l["r"] = round(H3.pack([c["od"] for c in cs])[1] / 2 + (H3.SLEEVE if (l.get("sleeve") or len(cs) >= H3.SLEEVED) else 0), 2)
+        if cs:                                                    # as thick as what is in it, its path kept or not
+            l["r"] = round(H3.pack([c["od"] for c in cs])[1] / 2 + (H3.SLEEVE if H3.sleeved(l, cs) else 0), 2)
         l.setdefault("r", 0.4)
         fixed = l.get("keep") or (only and i not in only)
         pa, pb = pin_dir(d, l["from"]), pin_dir(d, l["to"])
@@ -952,7 +1029,16 @@ def route(scene, wires, conns, limits, only=None, rounds=6, log=lambda *a: None)
             continue
         l["_"] = dict(a=a, b=b, da=da, db=db, old=old)
         todo.append(i)
-    plugs(scene, conns, wires)
+    plugs(scene, conns, wires)                                   # the old routes are graded with the plugs in, as the new ones are
+    real = {i: l["r"] for i, l in leads.items()}
+    for i, l in leads.items():
+        l["r"] = thin[i]
+    before = grade(scene, wires, limits)
+    log(f"graded: {before['by_check']}")
+    for i, l in leads.items():
+        l["r"] = real[i]
+    if not rounds:
+        return before, notes
     for i in spread(d, leads.values()):
         notes.setdefault(i, {})["spread"] = True
     # the stiffest and longest first: the thin ones find their way round them
@@ -961,6 +1047,7 @@ def route(scene, wires, conns, limits, only=None, rounds=6, log=lambda *a: None)
     todo.sort(key=lambda i: not trunk(i))
     worn, stuck = {i: [] for i in todo}, dict.fromkeys(todo, 0)
     cost = lambda f: sum(WEIGH[c] * f[c] for c in WEIGH if c in f)
+    wire = lambda p: 0.05 * length(np.array(p))                                   # 20 mm of wire is worth 1 mm of a fault
     for rnd in range(rounds):
         all_, moved = list(leads.values()), 0
         for i in todo:
@@ -969,28 +1056,38 @@ def route(scene, wires, conns, limits, only=None, rounds=6, log=lambda *a: None)
             was = cost(one(scene, l, fine, all_, wires, limits)) if i in best else math.inf
             if rnd > 1 and (was == 0 or stuck[i] > 1):                           # two rounds for all, then only what may still get better
                 continue
-            got = once(scene, l, leads, best, wires, limits, worn[i], first=not rnd, todo=todo)
+
+            def score(pts):
+                was_, l["pts"] = l.get("pts"), [list(map(float, q)) for q in pts]
+                fine[i] = resample(pts, 0.5)
+                try:
+                    return cost(one(scene, l, fine, all_, wires, limits)), wire(pts)
+                finally:
+                    l["pts"] = was_
+
+            got = once(scene, l, leads, best, wires, limits, worn[i], first=not rnd, todo=todo, score=score)
             if got is None:
                 notes[i] = dict(how="none", why="no way through, even through the parts")
                 continue
-            pts, how, sp = got
+            pts, how = got
             old, l["pts"] = l.get("pts"), pts
             fine[i] = resample(pts, 0.5)
             f = one(scene, l, fine, all_, wires, limits)
             f.pop("hangs", None)                                                 # ties come last
+            how = "through" if f.get("in_part") else how
             now = cost(f)
-            if i in best and now >= was and not (now == was == 0 and length(np.array(pts)) < length(np.array(old)) - 0.5):
+            if i in best and now + wire(pts) > was + wire(old) - 0.05:
                 l["pts"], stuck[i] = old, stuck[i] + 1
             else:
                 stuck[i] = 0
                 best[i], moved = how, moved + 1
                 u = l["_"]["old"]
-                notes[i] = dict({k: v for k, v in notes.get(i, {}).items() if k == "spread"}, how=how, mm=round(length(np.array(pts)), 1), was_mm=None if u is None else round(length(u), 1), grid=round(sp.h, 2))
+                notes[i] = dict({k: v for k, v in notes.get(i, {}).items() if k == "spread"}, how=how, mm=round(length(np.array(pts)), 1), was_mm=None if u is None else round(length(u), 1))
                 if how == "through":
                     notes[i]["blocked_by"] = sorted(f.get("in_parts", {}))
             if now:                                                              # this way costs more from now on, where it failed
                 worn[i] += spots(scene, l, pts, wires, limits, all_)
-            log(f"round {rnd + 1} {i}: {how}, {length(np.array(pts)):.0f} mm, {now:.0f}" + (f" (kept {was:.0f})" if l["pts"] is old else ""))
+            log(f"round {rnd + 1} {i}: {how}, {length(np.array(pts)):.0f} mm, {now:.0f} {({k: v for k, v in f.items() if k in WEIGH or k == 'in_parts'}) or ''}" + (f" (kept {was:.0f})" if l["pts"] is old else ""))
         if not moved:
             break
     order = sorted((l for l in leads.values() if len(l.get("pts") or []) > 1 and (not only or lead_id(l) in only)), key=lambda l: -l["r"])
@@ -1008,7 +1105,7 @@ def route(scene, wires, conns, limits, only=None, rounds=6, log=lambda *a: None)
     d["parts"] = [p for p in d["parts"] if p["id"] not in gone]
     for l in leads.values():
         l.pop("_", None)
-    return notes
+    return before, notes
 
 
 def main():
@@ -1025,12 +1122,10 @@ def main():
     log = lambda *a: print(f"{time.time() - t0:6.0f} s", *a, file=sys.stderr, flush=True)
     sc = Scene(d, f.parent, job.get("cell_mm") or 0)
     log(f"{len(sc.parts)} parts on a {sc.h:g} mm grid")
-    before = grade(sc, wires, limits)
-    log(f"graded: {before['by_check']}")
     if job.get("mode") == "grade":
-        print(json.dumps(dict(before, cell_mm=sc.h, checks=CHECKS)))
+        print(json.dumps(dict(route(sc, wires, conns, limits, rounds=0, log=log)[0], cell_mm=sc.h, checks=CHECKS)))
         return
-    notes = route(sc, wires, conns, limits, job.get("only"), job.get("rounds", 6), log)
+    before, notes = route(sc, wires, conns, limits, job.get("only"), job.get("rounds", 6), log)
     for i in set(sc.parts) - {p["id"] for p in d["parts"]} - {q["id"] for q in d["harness"]["plugs"]}:
         sc.parts.pop(i, None)                                    # the ties it had, taken off
     after = grade(sc, wires, limits)

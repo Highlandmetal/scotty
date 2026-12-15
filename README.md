@@ -21,6 +21,13 @@ It runs on your own machine. Your design files never leave it.
   depth, 0.4 mm, off its hole); the centre of mass. It writes grey pictures (outside, inside, exploded) with faults in red.
   Blender runs headless: yours, its portable Linux build (`scotty prefetch blender`), or Highland's computers if you'd
   rather not install it (your dashboard settings; paid from your credit; `assemble_status`).
+- **Wires routed by computation** (`route_wires`): the agent says what each wire is and where its pins are; the routes
+  are worked out, not guessed. Each lead finds the cheapest way round the real parts, gathers with its neighbours into
+  looms, is laid as an elastic rod that never bends tighter than its data sheet allows, leaves its plug straight, keeps
+  off hot parts, and gets the fewest tie mounts that hold it, each on a real surface. Plugs come at their makers' sizes
+  from `scotty/wires.json` (33 wires, 24 connectors, each with its source). Out come the routed design, pictures of the
+  real conductors, braid, plugs and ties in Blender, and one STEP of the harness. It counts the faults before and after
+  the same way, and names the part in the way when a lead has no way through.
 - **Run records**: every engineering tool writes a record beside its result: the request, the sha256 of every input
   file and of Scotty's own code, every solver version, the machine, and the result. For a firm's quality records.
 - **Offline**: `scotty prefetch` fetches every solver once; `SCOTTY_OFFLINE=1` then refuses every network call. For

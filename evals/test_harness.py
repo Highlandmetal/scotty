@@ -53,6 +53,10 @@ def test_ties_stand_on_a_part_and_hold_every_span(routed):
     parts = {p["id"] for p in d["parts"]}
     for l in d["leads"]:
         assert l["tied"] and all(t.get("shared_with") or t["host"] in parts for t in l["tied"])
+        for t in l["tied"]:                                      # a mount stands beside its wire, never ahead of it
+            if t.get("foot"):
+                v = [a - b for a, b in zip(t["foot"], t["at"])]
+                assert abs(sum(a * b for a, b in zip(v, t["dir"]))) < 0.55 * math.hypot(*v), t
 
 
 def test_the_harness_is_its_real_conductors(routed):
