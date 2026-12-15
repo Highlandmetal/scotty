@@ -1,0 +1,916 @@
+{
+ "about": "Scotty's table of real wire, connectors and wiring rules: harness routing and the drawings read it. Lengths mm, rated_c is the highest continuous temperature in C, volts as the sheet rates them, ohm_per_km at 20 C (most allowed where the source says so), g_per_m the whole cable. strands is count/diameter in mm; copper_mm2 is one core. od_mm is the outside; a flat lead also has flat_mm [wide, thick] and cores, and its od_mm is the wide side. bend_fixed_mm and bend_flex_mm are bend radii for a wire that stays put and one that moves. awg on a connector is [thinnest, thickest] it takes. A connector's L_mm is along the wire, and its width is base + per_pin x pins; pitch and size are the housing's, not the crimped wire's. plug is the half on the wire, header the half on the board, mate the other half of a wire-to-wire pair. amps_per_pin is the maker's, on the thickest wire, with no derating for many loaded pins. Each value's source is in sources; 'est' marks an estimate, '(unverified)' a value from a secondary page or a search result that was not opened. null means no source was found: do not fill it from memory.",
+ "wires": {
+  "silicone_10": {
+   "name": "Soft silicone hook-up wire, 10 AWG, 200 C",
+   "kind": "power", "awg": 10, "od_mm": 5.4, "strands": "1050/0.08", "copper_mm2": 5.28,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 66.4, "ohm_per_km": 3.55,
+   "bend_fixed_mm": 27.0, "bend_flex_mm": 67.5,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "strands": "est: the sheet prints 1650/0.08, which does not fit its own 5.3 mm2; 1050 does, and is what a seller lists (powerwerx.com/silicone-wire-10-25-red, seen only in a search result) (unverified)",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "most allowed for the gauge at 20 C, not typical: EASSAN UL3239 sheet, https://atta.szlcsc.com/upload/public/pdf/source/20231008/B9E0930CC0C3F9BF59B4373637ECE412.pdf. The Handsontec column is shifted one size from 22 AWG up and is not used",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_12": {
+   "name": "Soft silicone hook-up wire, 12 AWG, 200 C",
+   "kind": "power", "awg": 12, "od_mm": 4.5, "strands": "680/0.08", "copper_mm2": 3.42,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 44.3, "ohm_per_km": 5.64,
+   "bend_fixed_mm": 22.5, "bend_flex_mm": 56.2,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf; OD and strands also https://protosupplies.com/product/silicone-wire-12-gauge-ultra-flexible/ and its 14 and 16 AWG pages",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "most allowed for the gauge at 20 C, not typical: UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf. The Handsontec column is shifted one size from 22 AWG up and is not used",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_14": {
+   "name": "Soft silicone hook-up wire, 14 AWG, 200 C",
+   "kind": "power", "awg": 14, "od_mm": 3.5, "strands": "400/0.08", "copper_mm2": 2.01,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 26.4, "ohm_per_km": 8.96,
+   "bend_fixed_mm": 17.5, "bend_flex_mm": 43.8,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf; OD and strands also https://protosupplies.com/product/silicone-wire-12-gauge-ultra-flexible/ and its 14 and 16 AWG pages",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "most allowed for the gauge at 20 C, not typical: UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf. The Handsontec column is shifted one size from 22 AWG up and is not used",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_16": {
+   "name": "Soft silicone hook-up wire, 16 AWG, 200 C",
+   "kind": "power", "awg": 16, "od_mm": 3.0, "strands": "252/0.08", "copper_mm2": 1.27,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 17.8, "ohm_per_km": 14.6,
+   "bend_fixed_mm": 15.0, "bend_flex_mm": 37.5,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf; OD and strands also https://protosupplies.com/product/silicone-wire-12-gauge-ultra-flexible/ and its 14 and 16 AWG pages",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "most allowed for the gauge at 20 C, not typical: UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf. The Handsontec column is shifted one size from 22 AWG up and is not used",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_18": {
+   "name": "Soft silicone hook-up wire, 18 AWG, 200 C",
+   "kind": "power", "awg": 18, "od_mm": 2.3, "strands": "150/0.08", "copper_mm2": 0.754,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 10.5, "ohm_per_km": 23.2,
+   "bend_fixed_mm": 11.5, "bend_flex_mm": 28.7,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "most allowed for the gauge at 20 C, not typical: UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf. The Handsontec column is shifted one size from 22 AWG up and is not used",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_20": {
+   "name": "Soft silicone hook-up wire, 20 AWG, 200 C",
+   "kind": "power", "awg": 20, "od_mm": 1.8, "strands": "100/0.08", "copper_mm2": 0.503,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 6.76, "ohm_per_km": 36.7,
+   "bend_fixed_mm": 9.0, "bend_flex_mm": 22.5,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "most allowed for the gauge at 20 C, not typical: UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf. The Handsontec column is shifted one size from 22 AWG up and is not used",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_22": {
+   "name": "Soft silicone hook-up wire, 22 AWG, 200 C",
+   "kind": "signal", "awg": 22, "od_mm": 1.7, "strands": "60/0.08", "copper_mm2": 0.302,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 4.95, "ohm_per_km": 59.4,
+   "bend_fixed_mm": 8.5, "bend_flex_mm": 21.2,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "most allowed for the gauge at 20 C, not typical: UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf. The Handsontec column is shifted one size from 22 AWG up and is not used",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_24": {
+   "name": "Soft silicone hook-up wire, 24 AWG, 200 C",
+   "kind": "signal", "awg": 24, "od_mm": 1.6, "strands": "40/0.08", "copper_mm2": 0.201,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 3.9, "ohm_per_km": 97.6,
+   "bend_fixed_mm": 8.0, "bend_flex_mm": 20.0,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_26": {
+   "name": "Soft silicone hook-up wire, 26 AWG, 200 C",
+   "kind": "signal", "awg": 26, "od_mm": 1.5, "strands": "30/0.08", "copper_mm2": 0.151,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 3.23, "ohm_per_km": 123,
+   "bend_fixed_mm": 7.5, "bend_flex_mm": 18.8,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf; Adafruit's 26 AWG (product/1970) is 1.4 mm, 123 ohm/km, 600 V",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_28": {
+   "name": "Soft silicone hook-up wire, 28 AWG, 200 C",
+   "kind": "signal", "awg": 28, "od_mm": 1.3, "strands": "16/0.08", "copper_mm2": 0.0804,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 2.19, "ohm_per_km": 227.2,
+   "bend_fixed_mm": 6.5, "bend_flex_mm": 16.2,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "silicone_30": {
+   "name": "Soft silicone hook-up wire, 30 AWG, 200 C",
+   "kind": "signal", "awg": 30, "od_mm": 1.2, "strands": "11/0.08", "copper_mm2": 0.0553,
+   "insulation": "silicone", "rated_c": 200, "volts": 600, "g_per_m": 1.76, "ohm_per_km": 331,
+   "bend_fixed_mm": 6.0, "bend_flex_mm": 15.0,
+   "colours": ["red", "black", "white", "blue", "green", "yellow", "brown", "orange"],
+   "sources": {
+    "od_mm, strands, rated_c, volts": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf; thinner-walled 30 AWG is sold too (Adafruit product/2003, 0.8 mm)",
+    "copper_mm2": "computed from the strand count and diameter",
+    "ohm_per_km": "Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "g_per_m": "est: copper + 2 % lay, 1.2 g/cm3 silicone to od_mm; the same sum reads 0 to 18 % light, most on thin wires, against the weights on the Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf",
+    "bend_fixed_mm, bend_flex_mm": "est: 5 x and 12.5 x od_mm, by likeness to Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; no hobby-wire sheet found gives a bend radius. Helukabel's UL3135 wire asks 7.5 x and 15 x, https://assets-cdn.helukabel.com/suppliers/Helukabel/documents/db/HELUKABEL_M47021_EN_GB.pdf",
+    "colours": "same sheet, printed as initials R/B/W/B G/Y/B/O; est: the three Bs read as black, blue, brown"
+   }
+  },
+  "m22759_32_28": {
+   "name": "M22759/32 tinned copper, cross-linked ETFE, 28 AWG",
+   "kind": "signal", "awg": 28, "od_mm": 0.69, "strands": "7/0.127", "copper_mm2": 0.0887,
+   "insulation": "etfe", "rated_c": 150, "volts": 600, "g_per_m": 1.35, "ohm_per_km": 225.0,
+   "bend_fixed_mm": 2.06, "bend_flex_mm": null,
+   "colours": ["black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "grey", "white"],
+   "sources": {
+    "od_mm, rated_c, volts, colours": "TE M22759/32 sheets, https://static.chipdip.ru/lib/780/DOC044780218.pdf and https://docs.rs-online.com/6cee/0900766b814ddd69.pdf (OD 0.027 in +/-0.002, colours are the MIL-STD-681 set); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_32.htm",
+    "g_per_m, ohm_per_km": "same TE sheets, both are the most allowed (0.91 lb and 68.6 ohm per 1000 ft)",
+    "strands": "same sheets, 7 x 36 AWG strands",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm": "null: the sheet gives none"
+   }
+  },
+  "m22759_32_26": {
+   "name": "M22759/32 tinned copper, cross-linked ETFE, 26 AWG",
+   "kind": "signal", "awg": 26, "od_mm": 0.81, "strands": "19/0.101", "copper_mm2": 0.152,
+   "insulation": "etfe", "rated_c": 150, "volts": 600, "g_per_m": 2.08, "ohm_per_km": 135.0,
+   "bend_fixed_mm": 2.44, "bend_flex_mm": null,
+   "colours": ["black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "grey", "white"],
+   "sources": {
+    "od_mm, rated_c, volts, colours": "TE M22759/32 sheets, https://static.chipdip.ru/lib/780/DOC044780218.pdf and https://docs.rs-online.com/6cee/0900766b814ddd69.pdf (OD 0.032 in +/-0.002, colours are the MIL-STD-681 set); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_32.htm",
+    "g_per_m, ohm_per_km": "same TE sheets, both are the most allowed (1.4 lb and 41.3 ohm per 1000 ft)",
+    "strands": "same sheets, 19 x 38 AWG strands",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm": "null: the sheet gives none"
+   }
+  },
+  "m22759_32_24": {
+   "name": "M22759/32 tinned copper, cross-linked ETFE, 24 AWG",
+   "kind": "signal", "awg": 24, "od_mm": 0.94, "strands": "19/0.127", "copper_mm2": 0.241,
+   "insulation": "etfe", "rated_c": 150, "volts": 600, "g_per_m": 2.98, "ohm_per_km": 86.0,
+   "bend_fixed_mm": 2.82, "bend_flex_mm": null,
+   "colours": ["black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "grey", "white"],
+   "sources": {
+    "od_mm, rated_c, volts, colours": "TE M22759/32 sheets, https://static.chipdip.ru/lib/780/DOC044780218.pdf and https://docs.rs-online.com/6cee/0900766b814ddd69.pdf (OD 0.037 in +/-0.002, colours are the MIL-STD-681 set); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_32.htm",
+    "g_per_m, ohm_per_km": "same TE sheets, both are the most allowed (2.0 lb and 26.2 ohm per 1000 ft)",
+    "strands": "same sheets, 19 x 36 AWG strands",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm": "null: the sheet gives none"
+   }
+  },
+  "m22759_32_22": {
+   "name": "M22759/32 tinned copper, cross-linked ETFE, 22 AWG",
+   "kind": "signal", "awg": 22, "od_mm": 1.09, "strands": "19/0.16", "copper_mm2": 0.382,
+   "insulation": "etfe", "rated_c": 150, "volts": 600, "g_per_m": 4.17, "ohm_per_km": 53.1,
+   "bend_fixed_mm": 3.28, "bend_flex_mm": null,
+   "colours": ["black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "grey", "white"],
+   "sources": {
+    "od_mm, rated_c, volts, colours": "TE M22759/32 sheets, https://static.chipdip.ru/lib/780/DOC044780218.pdf and https://docs.rs-online.com/6cee/0900766b814ddd69.pdf (OD 0.043 in +/-0.002, colours are the MIL-STD-681 set); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_32.htm",
+    "g_per_m, ohm_per_km": "same TE sheets, both are the most allowed (2.8 lb and 16.2 ohm per 1000 ft)",
+    "strands": "same sheets, 19 x 34 AWG strands",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm": "null: the sheet gives none"
+   }
+  },
+  "m22759_32_20": {
+   "name": "M22759/32 tinned copper, cross-linked ETFE, 20 AWG",
+   "kind": "power", "awg": 20, "od_mm": 1.27, "strands": "19/0.203", "copper_mm2": 0.615,
+   "insulation": "etfe", "rated_c": 150, "volts": 600, "g_per_m": 6.4, "ohm_per_km": 32.4,
+   "bend_fixed_mm": 3.81, "bend_flex_mm": null,
+   "colours": ["black", "brown", "red", "orange", "yellow", "green", "blue", "violet", "grey", "white"],
+   "sources": {
+    "od_mm, rated_c, volts, colours": "TE M22759/32 sheets, https://static.chipdip.ru/lib/780/DOC044780218.pdf and https://docs.rs-online.com/6cee/0900766b814ddd69.pdf (OD 0.05 in +/-0.002, colours are the MIL-STD-681 set); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_32.htm",
+    "g_per_m, ohm_per_km": "same TE sheets, both are the most allowed (4.3 lb and 9.88 ohm per 1000 ft)",
+    "strands": "same sheets, 19 x 32 AWG strands",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm": "null: the sheet gives none"
+   }
+  },
+  "m22759_11_28": {
+   "name": "M22759/11 silver-plated copper, extruded PTFE, 28 AWG",
+   "kind": "signal", "awg": 28, "od_mm": 0.84, "strands": "7/0.127", "copper_mm2": 0.0887,
+   "insulation": "ptfe", "rated_c": 200, "volts": 600, "g_per_m": 1.82, "ohm_per_km": 209,
+   "bend_fixed_mm": 2.51, "bend_flex_mm": null,
+   "colours": null,
+   "sources": {
+    "od_mm, strands, rated_c, volts, g_per_m, ohm_per_km": "Thermax/Amphenol M22759 catalogue p 40, https://www.amphenol.co.jp/military/catalog/M22759.pdf (resistance is the most allowed); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_11.htm",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm, colours": "null: not on the sheet"
+   }
+  },
+  "m22759_11_26": {
+   "name": "M22759/11 silver-plated copper, extruded PTFE, 26 AWG",
+   "kind": "signal", "awg": 26, "od_mm": 0.97, "strands": "19/0.101", "copper_mm2": 0.152,
+   "insulation": "ptfe", "rated_c": 200, "volts": 600, "g_per_m": 2.59, "ohm_per_km": 126,
+   "bend_fixed_mm": 2.9, "bend_flex_mm": null,
+   "colours": null,
+   "sources": {
+    "od_mm, strands, rated_c, volts, g_per_m, ohm_per_km": "Thermax/Amphenol M22759 catalogue p 40, https://www.amphenol.co.jp/military/catalog/M22759.pdf (resistance is the most allowed); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_11.htm",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm, colours": "null: not on the sheet"
+   }
+  },
+  "m22759_11_24": {
+   "name": "M22759/11 silver-plated copper, extruded PTFE, 24 AWG",
+   "kind": "signal", "awg": 24, "od_mm": 1.09, "strands": "19/0.127", "copper_mm2": 0.241,
+   "insulation": "ptfe", "rated_c": 200, "volts": 600, "g_per_m": 3.59, "ohm_per_km": 79.7,
+   "bend_fixed_mm": 3.28, "bend_flex_mm": null,
+   "colours": null,
+   "sources": {
+    "od_mm, strands, rated_c, volts, g_per_m, ohm_per_km": "Thermax/Amphenol M22759 catalogue p 40, https://www.amphenol.co.jp/military/catalog/M22759.pdf (resistance is the most allowed); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_11.htm",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm, colours": "null: not on the sheet"
+   }
+  },
+  "m22759_11_22": {
+   "name": "M22759/11 silver-plated copper, extruded PTFE, 22 AWG",
+   "kind": "signal", "awg": 22, "od_mm": 1.24, "strands": "19/0.16", "copper_mm2": 0.382,
+   "insulation": "ptfe", "rated_c": 200, "volts": 600, "g_per_m": 5.12, "ohm_per_km": 49.5,
+   "bend_fixed_mm": 3.73, "bend_flex_mm": null,
+   "colours": null,
+   "sources": {
+    "od_mm, strands, rated_c, volts, g_per_m, ohm_per_km": "Thermax/Amphenol M22759 catalogue p 40, https://www.amphenol.co.jp/military/catalog/M22759.pdf (resistance is the most allowed); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_11.htm",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm, colours": "null: not on the sheet"
+   }
+  },
+  "m22759_11_20": {
+   "name": "M22759/11 silver-plated copper, extruded PTFE, 20 AWG",
+   "kind": "power", "awg": 20, "od_mm": 1.47, "strands": "19/0.203", "copper_mm2": 0.615,
+   "insulation": "ptfe", "rated_c": 200, "volts": 600, "g_per_m": 7.66, "ohm_per_km": 30.1,
+   "bend_fixed_mm": 4.42, "bend_flex_mm": null,
+   "colours": null,
+   "sources": {
+    "od_mm, strands, rated_c, volts, g_per_m, ohm_per_km": "Thermax/Amphenol M22759 catalogue p 40, https://www.amphenol.co.jp/military/catalog/M22759.pdf (resistance is the most allowed); OD also NASA NEPP https://nepp.nasa.gov/npsl/wire/22759/22759_11.htm",
+    "copper_mm2": "computed from the strand count and diameter",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm, colours": "null: not on the sheet"
+   }
+  },
+  "ul1007_22": {
+   "name": "UL1007 PVC hook-up wire, stranded, 22 AWG",
+   "kind": "signal", "awg": 22, "od_mm": 1.57, "strands": "7/0.254", "copper_mm2": 0.355,
+   "insulation": "pvc", "rated_c": 80, "volts": 300, "g_per_m": 5.5, "ohm_per_km": 59.4,
+   "bend_fixed_mm": 4.71, "bend_flex_mm": 23.6,
+   "colours": ["black", "blue", "brown", "grey", "green", "orange", "red", "violet", "white", "yellow"],
+   "sources": {
+    "od_mm, strands, volts, colours": "Remington UL1007 sheet, https://www.remingtonindustries.com/content/UL1007%20Hook%20Up%20Wire%20Data%20Sheet.pdf",
+    "rated_c": "AWM 1007 is 80 C: C&C Cables sheet, https://www.farnell.com/datasheets/2661371.pdf. Wire also passed as UL1569, such as Remington's, is 105 C",
+    "copper_mm2": "computed from the strand count and diameter",
+    "g_per_m": "C&C Cables UL1007/1569 sheet (OD 1.60 mm there), https://www.farnell.com/datasheets/2661371.pdf",
+    "ohm_per_km": "most allowed for the gauge, not typical: taken from the UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf, same gauge",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html. The MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf asks 10 x for a PVC wire",
+    "bend_flex_mm": "est: 15 x od_mm by likeness to the MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf"
+   }
+  },
+  "ul1007_24": {
+   "name": "UL1007 PVC hook-up wire, stranded, 24 AWG",
+   "kind": "signal", "awg": 24, "od_mm": 1.42, "strands": "7/0.203", "copper_mm2": 0.227,
+   "insulation": "pvc", "rated_c": 80, "volts": 300, "g_per_m": 4.2, "ohm_per_km": 94.2,
+   "bend_fixed_mm": 4.26, "bend_flex_mm": 21.3,
+   "colours": ["black", "blue", "brown", "grey", "green", "orange", "red", "violet", "white", "yellow"],
+   "sources": {
+    "od_mm, strands, volts, colours": "Remington UL1007 sheet, https://www.remingtonindustries.com/content/UL1007%20Hook%20Up%20Wire%20Data%20Sheet.pdf",
+    "rated_c": "AWM 1007 is 80 C: C&C Cables sheet, https://www.farnell.com/datasheets/2661371.pdf. Wire also passed as UL1569, such as Remington's, is 105 C",
+    "copper_mm2": "computed from the strand count and diameter",
+    "g_per_m": "C&C Cables UL1007/1569 sheet (OD 1.45 mm there), https://www.farnell.com/datasheets/2661371.pdf",
+    "ohm_per_km": "most allowed for the gauge, not typical: taken from the UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf, same gauge",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html. The MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf asks 10 x for a PVC wire",
+    "bend_flex_mm": "est: 15 x od_mm by likeness to the MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf"
+   }
+  },
+  "ul1007_26": {
+   "name": "UL1007 PVC hook-up wire, stranded, 26 AWG",
+   "kind": "signal", "awg": 26, "od_mm": 1.27, "strands": "7/0.16", "copper_mm2": 0.141,
+   "insulation": "pvc", "rated_c": 80, "volts": 300, "g_per_m": 2.98, "ohm_per_km": 150,
+   "bend_fixed_mm": 3.81, "bend_flex_mm": 19.1,
+   "colours": ["black", "blue", "brown", "grey", "green", "orange", "red", "violet", "white", "yellow"],
+   "sources": {
+    "od_mm, strands, volts, colours": "Remington UL1007 sheet, https://www.remingtonindustries.com/content/UL1007%20Hook%20Up%20Wire%20Data%20Sheet.pdf",
+    "rated_c": "AWM 1007 is 80 C: C&C Cables sheet, https://www.farnell.com/datasheets/2661371.pdf. Wire also passed as UL1569, such as Remington's, is 105 C",
+    "copper_mm2": "computed from the strand count and diameter",
+    "g_per_m": "2 lb per 1000 ft, rounded on the sheet, so +/-25 %: https://cdn.shopify.com/s/files/1/1381/0993/files/UL1007_Dual-Rated_Hookup_Wire.pdf",
+    "ohm_per_km": "most allowed for the gauge, not typical: taken from the UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf, same gauge",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html. The MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf asks 10 x for a PVC wire",
+    "bend_flex_mm": "est: 15 x od_mm by likeness to the MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf"
+   }
+  },
+  "ul1007_28": {
+   "name": "UL1007 PVC hook-up wire, stranded, 28 AWG",
+   "kind": "signal", "awg": 28, "od_mm": 1.17, "strands": "7/0.127", "copper_mm2": 0.0887,
+   "insulation": "pvc", "rated_c": 80, "volts": 300, "g_per_m": 2.13, "ohm_per_km": 215,
+   "bend_fixed_mm": 3.51, "bend_flex_mm": 17.5,
+   "colours": ["black", "blue", "brown", "grey", "green", "orange", "red", "violet", "white", "yellow"],
+   "sources": {
+    "od_mm, strands, volts, colours": "Remington UL1007 sheet, https://www.remingtonindustries.com/content/UL1007%20Hook%20Up%20Wire%20Data%20Sheet.pdf",
+    "rated_c": "AWM 1007 is 80 C: C&C Cables sheet, https://www.farnell.com/datasheets/2661371.pdf. Wire also passed as UL1569, such as Remington's, is 105 C",
+    "copper_mm2": "computed from the strand count and diameter",
+    "g_per_m": "est: copper + 2 % lay, 1.4 g/cm3 PVC to od_mm (the same sum reads 5 to 9 % light against the 22, 24 and 26 AWG sheets)",
+    "ohm_per_km": "most allowed, from the MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf, same 7/0.127 conductor",
+    "bend_fixed_mm": "3 x od_mm, the 'optimum' for an individual insulated conductor (least allowed is 2 x): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html. The MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf asks 10 x for a PVC wire",
+    "bend_flex_mm": "est: 15 x od_mm by likeness to the MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf"
+   }
+  },
+  "ul1061_28": {
+   "name": "UL1061 semi-rigid PVC hook-up wire, 28 AWG",
+   "kind": "signal", "awg": 28, "od_mm": 0.9, "strands": "7/0.127", "copper_mm2": 0.0887,
+   "insulation": "pvc", "rated_c": 80, "volts": 300, "g_per_m": 2.2, "ohm_per_km": 215,
+   "bend_fixed_mm": 9.0, "bend_flex_mm": 13.5,
+   "colours": null,
+   "sources": {
+    "od_mm, strands, rated_c, volts, ohm_per_km": "MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf (resistance is the most allowed; 105 C as style 10002)",
+    "copper_mm2": "computed from the strand count and diameter",
+    "g_per_m": "Letronic UL1061/10002 sheet, https://letronic.de/en/produkte/kabel/pdf/357/ul-106110002.pdf",
+    "bend_fixed_mm, bend_flex_mm": "10 x and 15 x od_mm, static and moving: MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf",
+    "colours": "null: not read from the sheet"
+   }
+  },
+  "rg178": {
+   "name": "RG178 coax, 50 ohm",
+   "kind": "coax", "awg": 30, "od_mm": 1.81, "strands": "7/0.102", "copper_mm2": null,
+   "insulation": "fep", "rated_c": 200, "volts": 750, "g_per_m": 8.4, "ohm_per_km": 802,
+   "bend_fixed_mm": 10.9, "bend_flex_mm": 18.1,
+   "colours": ["brown"],
+   "sources": {
+    "od_mm, strands, rated_c, volts, ohm_per_km, bend_fixed_mm, bend_flex_mm, colours": "Lapp 2170002 sheet, https://media.lappcdn.com/6/633/63339/e8ca584bae7c492c84394e4e2ff520c5.pdf: OD +/-0.13, 0.75 kV RMS, centre conductor only for the ohms, 6 x od_mm fixed, 10 x for occasional flexing; brown see-through FEP over PTFE",
+    "copper_mm2": "null: 802 ohm/km over a 0.057 mm2 centre is far more than copper's 302, so the strands are not solid copper",
+    "g_per_m": "Huber+Suhner RG178 as quoted in a search result; Lapp's is quoted as 10 (unverified)"
+   }
+  },
+  "coax_1.37": {
+   "name": "1.37 mm micro coax (u.FL cable)",
+   "kind": "coax", "awg": 30, "od_mm": 1.37, "strands": "7/0.102", "copper_mm2": 0.0572,
+   "insulation": "fep", "rated_c": 125, "volts": 1000, "g_per_m": 5.0, "ohm_per_km": null,
+   "bend_fixed_mm": 4.0, "bend_flex_mm": 13.7,
+   "colours": ["black", "grey"],
+   "sources": {
+    "rated_c, g_per_m, bend_fixed_mm": "Taoglas 1.37 mm double-shield sheet, https://www.taoglas.com/specifications/1.37_Micro_Coax_DoubleShielding_001221_Taoglas.pdf: 4 mm static, only 2.9 x od_mm, tighter than the coax rule of 6 x; weight is for the double shield",
+    "od_mm, strands, awg, colours": "Hirose U.FL catalogue, https://www.farnell.com/datasheets/4423789.pdf p 6 and 11",
+    "volts": "Caledonian 1.37 mm sheet, most allowed, https://www.caledonian-cables.com/files/datasheet/Coaxial%20cables/1.37%20MM%20MINI-COAX-LUCY.pdf",
+    "copper_mm2": "computed from the strand count and diameter, centre conductor only",
+    "ohm_per_km": "null: not on the sheets",
+    "bend_flex_mm": "est: 10 x od_mm, as Lapp gives for RG178"
+   }
+  },
+  "coax_1.13": {
+   "name": "1.13 mm micro coax (u.FL cable)",
+   "kind": "coax", "awg": 32, "od_mm": 1.13, "strands": "7/0.08", "copper_mm2": 0.0352,
+   "insulation": "fep", "rated_c": 90, "volts": 170, "g_per_m": null, "ohm_per_km": 600,
+   "bend_fixed_mm": 6.8, "bend_flex_mm": 11.3,
+   "colours": ["black", "grey"],
+   "sources": {
+    "od_mm, strands": "Multicomp Mini-1.13 sheet, https://www.farnell.com/datasheets/2921254.pdf",
+    "rated_c, volts, ohm_per_km, bend_fixed_mm": "Samtec MH113 assembly sheet, https://www.farnell.com/datasheets/2607149.pdf (ohms are the most allowed, centre conductor). The bare Multicomp cable is sold as 155 C and 4.5 mm least bend",
+    "awg, colours": "Hirose U.FL catalogue, https://www.farnell.com/datasheets/4423789.pdf p 6 and 11",
+    "copper_mm2": "computed from the strand count and diameter, centre conductor only",
+    "g_per_m": "null: not on the sheets",
+    "bend_flex_mm": "est: 10 x od_mm, as Lapp gives for RG178"
+   }
+  },
+  "coax_0.81": {
+   "name": "0.81 mm micro coax (u.FL cable)",
+   "kind": "coax", "awg": 36, "od_mm": 0.81, "strands": "7/0.05", "copper_mm2": 0.0137,
+   "insulation": null, "rated_c": null, "volts": null, "g_per_m": null, "ohm_per_km": null,
+   "bend_fixed_mm": 4.9, "bend_flex_mm": 8.1,
+   "colours": ["white", "black"],
+   "sources": {
+    "od_mm, strands, awg, colours": "Hirose U.FL catalogue, https://www.farnell.com/datasheets/4423789.pdf p 6 and 11",
+    "copper_mm2": "computed from the strand count and diameter, centre conductor only",
+    "bend_fixed_mm, bend_flex_mm": "est: 6 x and 10 x od_mm, the coax figures of NASA-STD-8739.4A with change 3, https://standards.nasa.gov/sites/default/files/standards/NASA/A/3/nasa-std-87394a_w_change_3.pdf table 7-1",
+    "insulation, rated_c, volts, g_per_m, ohm_per_km": "null: the catalogue says only 'fluorine resin' and gives none of the rest"
+   }
+  },
+  "thermocouple_k_30": {
+   "name": "Type K thermocouple pair, 30 AWG solid, PFA (Omega TT-K-30)",
+   "kind": "thermocouple", "awg": 30, "od_mm": 1.0, "flat_mm": [1.0, 0.6], "cores": 2, "strands": "1/0.25", "copper_mm2": null,
+   "insulation": "pfa", "rated_c": 260, "volts": null, "g_per_m": null, "ohm_per_km": null,
+   "bend_fixed_mm": null, "bend_flex_mm": null,
+   "colours": ["yellow", "red"],
+   "sources": {
+    "od_mm, flat_mm, rated_c, colours": "Omega TT-K-30 sheet, https://assets.rs-online.com/v1696590223/Datasheets/84cb4e0b0cb97ea9a1f99597effa3be7.pdf: yellow +, red -, clear overall",
+    "strands": "solid 30 AWG per the sheet; 0.25 mm is the AWG diameter",
+    "copper_mm2": "null: chromel and alumel, not copper",
+    "volts, g_per_m, ohm_per_km, bend_fixed_mm, bend_flex_mm": "null: the sheet gives none (its weight includes the spool); FAA AC 43.13-1B par 11-96 aa says to follow the thermocouple maker for the bend"
+   }
+  },
+  "servo_lead_22": {
+   "name": "Servo lead, flat 3 x 22 AWG PVC",
+   "kind": "ribbon", "awg": 22, "od_mm": 4.6, "flat_mm": [4.6, 1.6], "cores": 3, "strands": "17/0.15", "copper_mm2": 0.3,
+   "insulation": "pvc", "rated_c": null, "volts": null, "g_per_m": 14.8, "ohm_per_km": 59.4,
+   "bend_fixed_mm": 4.8, "bend_flex_mm": 24.0,
+   "colours": ["brown", "red", "orange"],
+   "sources": {
+    "od_mm, flat_mm, strands, colours": "Conrad/Rapid 808922 servo cable sheet, https://static.rapidonline.com/pdf/12-8347_v1.pdf",
+    "awg": "the sheet says 0.30 mm2, which is 22 AWG",
+    "copper_mm2": "computed from the strand count and diameter, one core",
+    "ohm_per_km": "one core, most allowed for 22 AWG: UL3135 maker's sheet (200 C, 600 V), https://p.globalsources.com/IMAGES/PDT/SPEC/900/K1226291900.pdf",
+    "g_per_m": "est: whole lead, copper + 2 % lay and 1.4 g/cm3 PVC over three 1.6 mm cores",
+    "bend_fixed_mm": "3 x the 1.6 mm thickness, bent the flat way, the least for flat cable (10 x is the 'optimum'): NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm": "est: 15 x the thickness by likeness to the MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf",
+    "rated_c, volts": "null: not on the sheet"
+   }
+  },
+  "servo_lead_26": {
+   "name": "Servo lead, flat 3 x 26 AWG PVC",
+   "kind": "ribbon", "awg": 26, "od_mm": 3.9, "flat_mm": [3.9, 1.3], "cores": 3, "strands": "30/0.08", "copper_mm2": 0.151,
+   "insulation": "pvc", "rated_c": null, "volts": null, "g_per_m": 8.78, "ohm_per_km": 123,
+   "bend_fixed_mm": 3.9, "bend_flex_mm": 19.5,
+   "colours": null,
+   "sources": {
+    "strands": "seller's listing as quoted in a search result, 30/0.08 and 1.3 mm a core, https://www.sdshobby.com/10pcs-26-26awg-servo-extension-flat-cable-200mm-p1773.html (unverified)",
+    "od_mm, flat_mm": "est: three of those 1.3 mm cores side by side",
+    "copper_mm2": "computed from the strand count and diameter, one core",
+    "ohm_per_km": "one core, from the same 30/0.08 conductor on the Handsontec soft silicone cable data sheet, table p 2, https://www.handsontec.com/dataspecs/cable/SiliconeRubber%20Cable.pdf",
+    "g_per_m": "est: whole lead, as servo_lead_22",
+    "bend_fixed_mm": "3 x the thickness, bent the flat way: NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html",
+    "bend_flex_mm": "est: 15 x the thickness, as servo_lead_22",
+    "insulation": "est",
+    "rated_c, volts, colours": "null: no sheet found"
+   }
+  }
+ },
+ "connectors": {
+  "jst_sh": {
+   "name": "JST SH 1.0 mm",
+   "pitch_mm": 1.0, "pins": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+   "amps_per_pin": 1.0, "volts": 50, "awg": [32, 28], "rated_c": 85, "colour": "white",
+   "plug": {"L_mm": 5.0, "W_mm": {"base": 1, "per_pin": 1}, "H_mm": 2.8},
+   "header": {"L_mm": 4.25, "W_mm": {"base": 2, "per_pin": 1}, "H_mm": 2.9},
+   "mated_L_mm": 6.25,
+   "sources": {
+    "all": "JST catalogue sheet, https://www.jst-mfg.com/product/pdf/eng/eSH.pdf; current is at 28 AWG; wire insulation 0.4-0.8 mm",
+    "plug": "SHR-nnV-S without the side ribs (SHR-nnV-S-B with them is 3 + n wide)",
+    "header, mated_L_mm": "side-entry SM type; mated along the board; top entry stands 6.3"
+   }
+  },
+  "jst_gh": {
+   "name": "JST GH 1.25 mm, locking",
+   "pitch_mm": 1.25, "pins": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+   "amps_per_pin": 1.0, "volts": 50, "awg": [30, 26], "rated_c": 105, "colour": "white",
+   "plug": {"L_mm": 5.7, "W_mm": {"base": 1.25, "per_pin": 1.25}, "H_mm": 4.15},
+   "header": {"L_mm": 4.05, "W_mm": {"base": 3.25, "per_pin": 1.25}, "H_mm": 4.25},
+   "mated_L_mm": 7.15,
+   "sources": {
+    "all": "JST catalogue sheet, https://www.jst-mfg.com/product/pdf/eng/eGH.pdf; current is at 26 AWG; wire insulation 0.76-1.0 mm",
+    "plug": "GHR-nnV-S",
+    "header, mated_L_mm": "side-entry SM type, leads stick out 0.8 more; mated along the board; top entry stands 7.3"
+   }
+  },
+  "jst_zh": {
+   "name": "JST ZH 1.5 mm",
+   "pitch_mm": 1.5, "pins": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
+   "amps_per_pin": 1.0, "volts": 50, "awg": [32, 26], "rated_c": 85, "colour": "white",
+   "plug": {"L_mm": 4.8, "W_mm": {"base": 1.5, "per_pin": 1.5}, "H_mm": 3.4},
+   "header": {"L_mm": 4.5, "W_mm": {"base": 1.5, "per_pin": 1.5}, "H_mm": 3.5},
+   "mated_L_mm": 5.9,
+   "sources": {
+    "all": "JST catalogue sheet, https://www.jst-mfg.com/product/pdf/eng/eZH.pdf; current is at 26 AWG; wire insulation 0.5-1.1 mm",
+    "plug": "ZHR-n",
+    "header, mated_L_mm": "top entry; height off the board, top entry; 7.4 along the board for side entry"
+   }
+  },
+  "jst_ph": {
+   "name": "JST PH 2.0 mm",
+   "pitch_mm": 2.0, "pins": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+   "amps_per_pin": 2.0, "volts": 100, "awg": [32, 24], "rated_c": 105, "colour": "white",
+   "plug": {"L_mm": 6.85, "W_mm": {"base": 1.8, "per_pin": 2}, "H_mm": 4.5},
+   "header": {"L_mm": 6.0, "W_mm": {"base": 1.9, "per_pin": 2}, "H_mm": 4.5},
+   "mated_L_mm": 8.0,
+   "sources": {
+    "all": "JST catalogue sheet, https://www.jst-mfg.com/product/pdf/eng/ePH.pdf; current is at 24 AWG; wire insulation 0.5-1.5 mm",
+    "plug": "PHR-n",
+    "header, mated_L_mm": "top entry; height off the board, top entry; 9.6 along the board for side entry"
+   }
+  },
+  "jst_xh": {
+   "name": "JST XH 2.5 mm",
+   "pitch_mm": 2.5, "pins": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20],
+   "amps_per_pin": 3.0, "volts": 250, "awg": [30, 22], "rated_c": 85, "colour": "white",
+   "plug": {"L_mm": 7.75, "W_mm": {"base": 2.3, "per_pin": 2.5}, "H_mm": 5.7},
+   "header": {"L_mm": 7.0, "W_mm": {"base": 2.4, "per_pin": 2.5}, "H_mm": 5.75},
+   "mated_L_mm": 9.8,
+   "sources": {
+    "all": "JST catalogue sheet, https://www.jst-mfg.com/product/pdf/eng/eXH.pdf; current is at 22 AWG; wire insulation 0.9-1.9 mm",
+    "plug": "XHP-n",
+    "header, mated_L_mm": "top entry; height off the board, top entry; 14.3 along the board for side entry"
+   }
+  },
+  "jst_sm": {
+   "name": "JST SM 2.5 mm, wire to wire, locking",
+   "pitch_mm": 2.5, "pins": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+   "amps_per_pin": 3.0, "volts": 250, "awg": [28, 22], "rated_c": 85, "colour": "black",
+   "plug": {"L_mm": 11.7, "W_mm": {"base": 0.5, "per_pin": 2.5}, "H_mm": 7.4},
+   "mate": {"L_mm": 18.2, "W_mm": {"base": 3, "per_pin": 2.5}, "H_mm": 7.5},
+   "mated_L_mm": 22.9,
+   "sources": {
+    "all": "JST catalogue sheet, https://www.jst-mfg.com/product/pdf/eng/eSM.pdf; also in white; wire insulation 1.2-1.8 mm",
+    "plug": "SMP-nnV, holds the socket contacts",
+    "mate": "SMR-nnV, holds the pins; 8.7 high over the latch when mated"
+   }
+  },
+  "dupont_2.54": {
+   "name": "2.54 mm crimp housing, single row ('Dupont'); 3 pins is the servo plug",
+   "pitch_mm": 2.54, "pins": [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+   "amps_per_pin": 3.0, "volts": null, "awg": [30, 22], "rated_c": 85, "colour": "black",
+   "plug": {"L_mm": 14.0, "W_mm": {"base": 0, "per_pin": 2.54}, "H_mm": 2.54},
+   "header": null,
+   "mated_L_mm": null,
+   "sources": {
+    "pitch_mm, pins, awg, plug": "Harwin M20 catalogue page, https://www.farnell.com/datasheets/1697136.pdf (M20-106 housing; wire insulation up to 1.60 mm)",
+    "amps_per_pin, rated_c": "Harwin M20 specification, 3 A most, https://cdn.sparkfun.com/assets/3/e/a/9/b/C001XX_M20_Series_Connectors.pdf",
+    "colour": "est",
+    "volts": "null: the specification gives only a withstand test",
+    "header, mated_L_mm": "null: no sheet read. Servo makers' plugs with a key rib are not in this entry"
+   }
+  },
+  "xt30u": {
+   "name": "AMASS XT30U",
+   "pitch_mm": 5.0, "pins": [2],
+   "amps_per_pin": 15, "volts": 500, "awg": [18, 16], "rated_c": 120, "colour": "yellow",
+   "plug": {"L_mm": 13.7, "W_mm": {"base": 10.2, "per_pin": 0}, "H_mm": 5.6},
+   "mate": {"L_mm": 12.4, "W_mm": {"base": 10.2, "per_pin": 0}, "H_mm": 5.6},
+   "mated_L_mm": 20.1,
+   "sources": {
+    "plug, mate": "AMASS catalogue, https://www.rcscomponents.kiev.ua/datasheets/Amas-cat1.pdf p 7; plug is the male (pin) half, mate the female",
+    "pitch_mm, pins, amps_per_pin, volts, awg, rated_c, colour": "older AMASS catalogue, https://datasheet.lcsc.com/datasheet/pdf/d9f4f29b66fa4f8aa0b5040d2a999d2f.pdf sheet 13/14: rated current, 30 A for a moment, DC volts. The newer catalogue allows 20 A on 16 AWG at a steep temperature rise",
+    "mated_L_mm": "est: the two lengths less the 6.00 mm nose of the female half"
+   }
+  },
+  "xt60": {
+   "name": "AMASS XT60",
+   "pitch_mm": 7.2, "pins": [2],
+   "amps_per_pin": 30, "volts": 500, "awg": [12, 12], "rated_c": 120, "colour": "yellow",
+   "plug": {"L_mm": 20.5, "W_mm": {"base": 16.0, "per_pin": 0}, "H_mm": 8.1},
+   "mate": {"L_mm": 21.3, "W_mm": {"base": 16.0, "per_pin": 0}, "H_mm": 8.1},
+   "mated_L_mm": 34.1,
+   "sources": {
+    "plug, mate": "AMASS catalogue, https://www.rcscomponents.kiev.ua/datasheets/Amas-cat1.pdf p 13; plug is the male (pin) half, mate the female",
+    "pitch_mm, pins, amps_per_pin, volts, awg, rated_c, colour": "older AMASS catalogue, https://datasheet.lcsc.com/datasheet/pdf/d9f4f29b66fa4f8aa0b5040d2a999d2f.pdf sheet for the XT60 family, and https://mrsdprojects.ri.cmu.edu/2025teamb/wp-content/uploads/sites/84/2025/05/xt60.pdf: rated current, 60 A for a moment, DC volts. The newer catalogue allows 35 A on 12 AWG at a steep temperature rise",
+    "mated_L_mm": "est: the two lengths less the 7.70 mm nose drawn on the XT60H female half"
+   }
+  },
+  "xt60h": {
+   "name": "AMASS XT60H with wire cover",
+   "pitch_mm": 7.2, "pins": [2],
+   "amps_per_pin": 30, "volts": 500, "awg": [12, 12], "rated_c": 120, "colour": "yellow",
+   "plug": {"L_mm": 23.85, "W_mm": {"base": 16.4, "per_pin": 0}, "H_mm": 9.2},
+   "mate": {"L_mm": 24.95, "W_mm": {"base": 16.4, "per_pin": 0}, "H_mm": 9.2},
+   "mated_L_mm": 41.1,
+   "sources": {
+    "plug, mate": "AMASS catalogue, https://www.rcscomponents.kiev.ua/datasheets/Amas-cat1.pdf p 13; plug is the male (pin) half, mate the female; cover fitted (grey or black)",
+    "pitch_mm, pins, amps_per_pin, volts, awg, rated_c, colour": "older AMASS catalogue, https://datasheet.lcsc.com/datasheet/pdf/d9f4f29b66fa4f8aa0b5040d2a999d2f.pdf p 11: rated current, 60 A for a moment, DC volts. The newer catalogue allows 35 A on 12 AWG at a steep temperature rise",
+    "mated_L_mm": "est: the two lengths less the 7.70 mm nose of the female half"
+   }
+  },
+  "xt90h": {
+   "name": "AMASS XT90H with wire cover",
+   "pitch_mm": 11.0, "pins": [2],
+   "amps_per_pin": 40, "volts": 500, "awg": [10, 10], "rated_c": 120, "colour": "yellow",
+   "plug": {"L_mm": 30.7, "W_mm": {"base": 21.3, "per_pin": 0}, "H_mm": 10.7},
+   "mate": {"L_mm": 29.7, "W_mm": {"base": 21.3, "per_pin": 0}, "H_mm": 10.9},
+   "mated_L_mm": 48.7,
+   "sources": {
+    "plug, mate": "AMASS catalogue, https://www.rcscomponents.kiev.ua/datasheets/Amas-cat1.pdf p 21; plug is the male (pin) half, mate the female; cover fitted. The older drawing gives the bodies as 20.80 x 9.90",
+    "pitch_mm, pins, amps_per_pin, volts, awg, rated_c, colour": "older AMASS catalogue, https://datasheet.lcsc.com/datasheet/pdf/d9f4f29b66fa4f8aa0b5040d2a999d2f.pdf p 23: rated current, 90 A for a moment, DC volts. The newer catalogue allows 45 A on 10 AWG at a steep temperature rise",
+    "mated_L_mm": "est: the two lengths less the 11.70 mm nose of the female half"
+   }
+  },
+  "mr30": {
+   "name": "AMASS MR30, 3 pole",
+   "pitch_mm": 3.5, "pins": [3],
+   "amps_per_pin": 15, "volts": 500, "awg": [16, 16], "rated_c": 120, "colour": "yellow",
+   "plug": {"L_mm": 15.4, "W_mm": {"base": 11.9, "per_pin": 0}, "H_mm": 5.3},
+   "mate": {"L_mm": 14.4, "W_mm": {"base": 11.9, "per_pin": 0}, "H_mm": 5.3},
+   "mated_L_mm": null,
+   "sources": {
+    "plug, mate": "AMASS catalogue, https://www.rcscomponents.kiev.ua/datasheets/Amas-cat1.pdf p 9; plug is the male (pin) half, mate the female; cover fitted",
+    "pitch_mm, pins, amps_per_pin, volts, awg, rated_c, colour": "older AMASS catalogue, https://datasheet.lcsc.com/datasheet/pdf/d9f4f29b66fa4f8aa0b5040d2a999d2f.pdf p 36: rated current, 30 A for a moment, DC volts. The newer catalogue allows 20 A on 16 AWG at a steep temperature rise",
+    "mated_L_mm": "null: not drawn"
+   }
+  },
+  "mt60": {
+   "name": "AMASS MT60, 3 pole, triangular",
+   "pitch_mm": 5.5, "pins": [3],
+   "amps_per_pin": 30, "volts": 500, "awg": [12, 12], "rated_c": 120, "colour": "yellow",
+   "plug": {"L_mm": 27.5, "W_mm": {"base": 12.5, "per_pin": 0}, "H_mm": 12.1},
+   "mate": {"L_mm": 26.7, "W_mm": {"base": 12.5, "per_pin": 0}, "H_mm": 12.1},
+   "mated_L_mm": 45.5,
+   "sources": {
+    "plug, mate": "AMASS catalogue, https://www.rcscomponents.kiev.ua/datasheets/Amas-cat1.pdf p 16; plug is the male (pin) half, mate the female; the pins sit on a triangle, so pitch_mm is corner to corner",
+    "pitch_mm, pins, amps_per_pin, volts, awg, rated_c, colour": "older AMASS catalogue, https://datasheet.lcsc.com/datasheet/pdf/d9f4f29b66fa4f8aa0b5040d2a999d2f.pdf p 40: rated current, 60 A for a moment, DC volts. The newer catalogue allows 35 A on 12 AWG at a steep temperature rise",
+    "mated_L_mm": "est: the two lengths less the 8.70 mm nose of the female half"
+   }
+  },
+  "bullet_2.0": {
+   "name": "2.0 mm bullet, AMASS GC2010",
+   "pitch_mm": null, "pins": [1],
+   "amps_per_pin": 15, "volts": null, "awg": [18, 18], "rated_c": 120, "colour": "gold",
+   "plug": {"L_mm": 16.5, "W_mm": {"base": 2.5, "per_pin": 0}, "H_mm": 2.5},
+   "mate": {"L_mm": 18.1, "W_mm": {"base": 2.5, "per_pin": 0}, "H_mm": 2.5},
+   "mated_L_mm": null,
+   "sources": {
+    "pins, amps_per_pin, awg, rated_c, plug, mate, colour": "older AMASS catalogue, https://datasheet.lcsc.com/datasheet/pdf/d9f4f29b66fa4f8aa0b5040d2a999d2f.pdf p 43, 30 A for a moment; AMASS GC2010 specification, https://datasheet.lcsc.com/datasheet/pdf/304b2527624282ae9fc44c5ba1eaedc2.pdf, allows 20 A. Round: W and H are both the largest diameter, bare metal with no heat-shrink. plug is the male half",
+    "pitch_mm, volts, mated_L_mm": "null: one bare contact, no voltage rating or mated drawing"
+   }
+  },
+  "bullet_3.5": {
+   "name": "3.5 mm bullet, AMASS GC3510",
+   "pitch_mm": null, "pins": [1],
+   "amps_per_pin": 25, "volts": null, "awg": [14, 14], "rated_c": 120, "colour": "gold",
+   "plug": {"L_mm": 12.7, "W_mm": {"base": 4.7, "per_pin": 0}, "H_mm": 4.7},
+   "mate": {"L_mm": 12.3, "W_mm": {"base": 4.7, "per_pin": 0}, "H_mm": 4.7},
+   "mated_L_mm": null,
+   "sources": {
+    "pins, amps_per_pin, awg, rated_c, plug, mate, colour": "AMASS GC3510 specification, https://www.ickey.cn/static-pf/datasheet/47/fb/6c23/47fb6c2345511d142a5b67b58d783942.pdf, the most allowed. Round: W and H are both the largest diameter, bare metal with no heat-shrink. plug is the male half",
+    "pitch_mm, volts, mated_L_mm": "null: one bare contact, no voltage rating or mated drawing"
+   }
+  },
+  "bullet_4.0": {
+   "name": "4.0 mm bullet, AMASS GC4010",
+   "pitch_mm": null, "pins": [1],
+   "amps_per_pin": 32, "volts": null, "awg": [12, 12], "rated_c": 120, "colour": "gold",
+   "plug": {"L_mm": 19.5, "W_mm": {"base": 4.8, "per_pin": 0}, "H_mm": 4.8},
+   "mate": {"L_mm": 20.5, "W_mm": {"base": 5.0, "per_pin": 0}, "H_mm": 5.0},
+   "mated_L_mm": null,
+   "sources": {
+    "pins, amps_per_pin, awg, rated_c, plug, mate, colour": "older AMASS catalogue, https://datasheet.lcsc.com/datasheet/pdf/d9f4f29b66fa4f8aa0b5040d2a999d2f.pdf p 50, 70 A for a moment. Round: W and H are both the largest diameter, bare metal with no heat-shrink. plug is the male half",
+    "pitch_mm, volts, mated_L_mm": "null: one bare contact, no voltage rating or mated drawing"
+   }
+  },
+  "ufl_plug": {
+   "name": "u.FL / IPEX MHF1 plug on 1.13 mm coax (Hirose U.FL-LP-068HF)",
+   "pitch_mm": null, "pins": [1],
+   "amps_per_pin": null, "volts": 170, "awg": [32, 32], "rated_c": 105, "colour": "silver",
+   "plug": {"L_mm": 5.5, "W_mm": {"base": 3.0, "per_pin": 0}, "H_mm": 1.93},
+   "header": {"L_mm": 2.6, "W_mm": {"base": 2.6, "per_pin": 0}, "H_mm": 1.25},
+   "mated_L_mm": null, "mated_H_mm": 2.4,
+   "sources": {
+    "pins, awg, rated_c, plug, header, mated_H_mm, colour": "Hirose U.FL catalogue, https://www.farnell.com/datasheets/4423789.pdf p 4, 9, 11 and 12 (receptacle U.FL-R-SMT-1, 3.1 over its leads; mated height 2.5 most). On 1.37 mm coax the LP-088HF plug is 1 mm longer and 1.85 high",
+    "plug.L_mm": "est: 4.0 from the contact axis to the cable end, drawn, plus half the 3.0 width",
+    "volts": "Samtec MH113 (MHF1) assembly sheet, https://www.farnell.com/datasheets/2607149.pdf",
+    "pitch_mm, amps_per_pin, mated_L_mm": "null: not in the catalogue. The plug presses on square to the cable, so mated length is the plug's; use mated_H_mm for the stack"
+   }
+  },
+  "sma_plug": {
+   "name": "SMA plug, straight, crimp on RG178 (L-com LCCN3025)",
+   "pitch_mm": null, "pins": [1],
+   "amps_per_pin": null, "volts": 250, "awg": null, "rated_c": 165, "colour": null,
+   "plug": {"L_mm": 26.59, "W_mm": {"base": 8.0, "per_pin": 0}, "H_mm": 8.0},
+   "mate": null,
+   "mated_L_mm": null,
+   "sources": {
+    "pins, volts, rated_c, plug": "https://l-com.com/Images/Downloadables/Datasheets/ds_LCCN3025.pdf: 250 V RMS, 8 mm is across the flats of the 5/16 in nut; 8.62 g",
+    "pitch_mm, amps_per_pin, awg, mate, mated_L_mm, colour": "null: one contact, and no figure on the sheet"
+   }
+  },
+  "mcx_plug": {
+   "name": "MCX plug, straight, crimp on RG178 (L-com LCCN45864)",
+   "pitch_mm": null, "pins": [1],
+   "amps_per_pin": null, "volts": 170, "awg": null, "rated_c": 125, "colour": null,
+   "plug": {"L_mm": 16.1, "W_mm": {"base": 4.8, "per_pin": 0}, "H_mm": 4.8},
+   "mate": null,
+   "mated_L_mm": null,
+   "sources": {
+    "pins, volts, rated_c, plug": "https://www.l-com.com/Images/Downloadables/Datasheets/ds_LCCN45864.pdf: 170 V RMS, 0.74 g",
+    "pitch_mm, amps_per_pin, awg, mate, mated_L_mm, colour": "null: one contact, and no figure on the sheet"
+   }
+  },
+  "dtm_2": {
+   "name": "Deutsch DTM, 2 way, sealed",
+   "pitch_mm": 4.19, "pins": [2],
+   "amps_per_pin": 7.5, "volts": 250, "awg": [22, 16], "rated_c": 125, "colour": "grey",
+   "plug": {"L_mm": 27.56, "W_mm": {"base": 12.07, "per_pin": 0}, "H_mm": 12.9},
+   "mate": {"L_mm": 41.15, "W_mm": {"base": 16.54, "per_pin": 0}, "H_mm": 16.21},
+   "mated_L_mm": null,
+   "sources": {
+    "pins, amps_per_pin, rated_c, plug, mate": "TE Deutsch DT family catalogue, https://www.electronshik.ru/pdf/d/Deutsch_DT_DTM_DTP.pdf, table 'DTM series dimensions' (for reference only, it says); the 3 way is left out because its inch and mm widths disagree",
+    "volts, pitch_mm": "TE DTM04-2P sheet, https://farnell.com/datasheets/4494669.pdf",
+    "awg, colour": "TE product titles in search results (unverified); black is sold too",
+    "mated_L_mm": "null: not drawn"
+   }
+  },
+  "dtm_4": {
+   "name": "Deutsch DTM, 4 way, sealed",
+   "pitch_mm": null, "pins": [4],
+   "amps_per_pin": 7.5, "volts": 250, "awg": [22, 16], "rated_c": 125, "colour": "grey",
+   "plug": {"L_mm": 30.1, "W_mm": {"base": 15.24, "per_pin": 0}, "H_mm": 17.65},
+   "mate": {"L_mm": 43.69, "W_mm": {"base": 19.2, "per_pin": 0}, "H_mm": 19.61},
+   "mated_L_mm": null,
+   "sources": {
+    "pins, amps_per_pin, rated_c, plug, mate": "TE Deutsch DT family catalogue, https://www.electronshik.ru/pdf/d/Deutsch_DT_DTM_DTP.pdf, table 'DTM series dimensions' (for reference only, it says); the 3 way is left out because its inch and mm widths disagree",
+    "volts": "TE DTM04-2P sheet, https://farnell.com/datasheets/4494669.pdf",
+    "awg, colour": "TE product titles in search results (unverified); black is sold too",
+    "mated_L_mm, pitch_mm": "null: not drawn"
+   }
+  },
+  "dtm_6": {
+   "name": "Deutsch DTM, 6 way, sealed",
+   "pitch_mm": null, "pins": [6],
+   "amps_per_pin": 7.5, "volts": 250, "awg": [22, 16], "rated_c": 125, "colour": "grey",
+   "plug": {"L_mm": 30.1, "W_mm": {"base": 15.24, "per_pin": 0}, "H_mm": 20.75},
+   "mate": {"L_mm": 43.69, "W_mm": {"base": 19.2, "per_pin": 0}, "H_mm": 23.8},
+   "mated_L_mm": null,
+   "sources": {
+    "pins, amps_per_pin, rated_c, plug, mate": "TE Deutsch DT family catalogue, https://www.electronshik.ru/pdf/d/Deutsch_DT_DTM_DTP.pdf, table 'DTM series dimensions' (for reference only, it says); the 3 way is left out because its inch and mm widths disagree",
+    "volts": "TE DTM04-2P sheet, https://farnell.com/datasheets/4494669.pdf",
+    "awg, colour": "TE product titles in search results (unverified); black is sold too",
+    "mated_L_mm, pitch_mm": "null: not drawn"
+   }
+  },
+  "dtm_8": {
+   "name": "Deutsch DTM, 8 way, sealed",
+   "pitch_mm": null, "pins": [8],
+   "amps_per_pin": 7.5, "volts": 250, "awg": [22, 16], "rated_c": 125, "colour": "grey",
+   "plug": {"L_mm": 30.1, "W_mm": {"base": 31.62, "per_pin": 0}, "H_mm": 15.24},
+   "mate": {"L_mm": 43.69, "W_mm": {"base": 31.62, "per_pin": 0}, "H_mm": 20.22},
+   "mated_L_mm": null,
+   "sources": {
+    "pins, amps_per_pin, rated_c, plug, mate": "TE Deutsch DT family catalogue, https://www.electronshik.ru/pdf/d/Deutsch_DT_DTM_DTP.pdf, table 'DTM series dimensions' (for reference only, it says); the 3 way is left out because its inch and mm widths disagree",
+    "volts": "TE DTM04-2P sheet, https://farnell.com/datasheets/4494669.pdf",
+    "awg, colour": "TE product titles in search results (unverified); black is sold too",
+    "mated_L_mm, pitch_mm": "null: not drawn"
+   }
+  },
+  "dtm_12": {
+   "name": "Deutsch DTM, 12 way, sealed",
+   "pitch_mm": null, "pins": [12],
+   "amps_per_pin": 7.5, "volts": 250, "awg": [22, 16], "rated_c": 125, "colour": "grey",
+   "plug": {"L_mm": 30.1, "W_mm": {"base": 40.01, "per_pin": 0}, "H_mm": 15.24},
+   "mate": {"L_mm": 43.69, "W_mm": {"base": 40.01, "per_pin": 0}, "H_mm": 20.22},
+   "mated_L_mm": null,
+   "sources": {
+    "pins, amps_per_pin, rated_c, plug, mate": "TE Deutsch DT family catalogue, https://www.electronshik.ru/pdf/d/Deutsch_DT_DTM_DTP.pdf, table 'DTM series dimensions' (for reference only, it says); the 3 way is left out because its inch and mm widths disagree",
+    "volts": "TE DTM04-2P sheet, https://farnell.com/datasheets/4494669.pdf",
+    "awg, colour": "TE product titles in search results (unverified); black is sold too",
+    "mated_L_mm, pitch_mm": "null: not drawn"
+   }
+  }
+ },
+ "rules": {
+  "bend_single_wire": {
+   "value": 3, "unit": "x od_mm",
+   "what": "Bend radius of one insulated wire, the 'optimum'; 2 x is the least allowed. A maker's own figure on the wire wins.",
+   "source": "NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html"
+  },
+  "bend_bundle": {
+   "value": 10, "unit": "x largest wire's od_mm",
+   "what": "Least bend radius of a bundle. 6 x at a breakout or where it reverses, if held there; 3 x where a wire ends and is held. NASA counts the bundle's own diameter instead: 10 x best, 3 x least for 10 AWG and thinner.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-96 aa (p 11-44) and 11-117 (p 11-51); NASA: NASA-STD-8739.4A with change 3, https://standards.nasa.gov/sites/default/files/standards/NASA/A/3/nasa-std-87394a_w_change_3.pdf table 7-1 (p 30)"
+  },
+  "bend_coax": {
+   "value": 6, "unit": "x od_mm",
+   "what": "Least bend radius of coax, fixed; 10 x is NASA's optimum. A harness with a coax or 8 AWG and larger in it takes the same figures.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-96 bb (p 11-45) and 11-117 a (p 11-51); NASA-STD-8739.4A with change 3, https://standards.nasa.gov/sites/default/files/standards/NASA/A/3/nasa-std-87394a_w_change_3.pdf table 7-1 (p 30)"
+  },
+  "bend_flat_cable": {
+   "value": 3, "unit": "x thickness",
+   "what": "Least bend radius of flat or ribbon cable bent the flat way; 10 x is the optimum. Polyimide insulation needs 10 x, optimum 15 x.",
+   "source": "NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html"
+  },
+  "bend_flexing": {
+   "value": 15, "unit": "x od_mm",
+   "what": "Least bend radius of a wire that moves in use. Makers' figures run 10 x (RG178, now and then), 12.5 x (extra-fine silicone), 15 x (PVC, UL3135 silicone).",
+   "source": "MEDI Kabel UL1061/10002 sheet, https://static.datasheets.com/doc/27769790-medikabel-186287-ds.pdf; Helukabel SIFF extra-fine silicone wire sheet, https://docs.rs-online.com/2dd7/A700000013423595.pdf; Lapp 2170002 and Helukabel UL3135 as listed on rg178 and silicone"
+  },
+  "support_span_max": {
+   "value": 610, "unit": "mm",
+   "what": "Longest run between clamps (24 in).",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-96 a (p 11-43) and 11-146 (p 11-57)"
+  },
+  "tie_spacing": {
+   "value": [[6.4, 19.1], [12.7, 38.1], [25.4, 50.8], [null, 76.2]], "unit": "[bundle diameter up to mm, spacing mm]",
+   "what": "Most distance between ties or lacing stitches by bundle diameter; the last row is for anything thicker.",
+   "source": "NASA-STD-8739.4A with change 3, https://standards.nasa.gov/sites/default/files/standards/NASA/A/3/nasa-std-87394a_w_change_3.pdf, table 9-1 (p 35)"
+  },
+  "tie_first_from_connector": {
+   "value": [[12.7, 25.4, 50.8], [25.4, 50.8, 76.2], [null, 76.2, 101.6]], "unit": "[bundle diameter up to mm, from mm, to mm]",
+   "what": "Distance from a connector to the first tie by bundle diameter.",
+   "source": "NASA-STD-8739.4A with change 3, https://standards.nasa.gov/sites/default/files/standards/NASA/A/3/nasa-std-87394a_w_change_3.pdf, table 9-2 (p 36-37)"
+  },
+  "straight_before_bend": {
+   "value": 3, "unit": "x bundle od",
+   "what": "Straight length from a connector, clamp or other fixed point to the start of the first bend. 2 x for a single wire, 6 x for coax or a bundle with coax or 8 AWG and larger, 10 x for polyimide.",
+   "source": "NASA Workmanship Standards book 12 sec 12.01 rev A bend table, https://web.archive.org/web/2020id_/https://workmanship.nasa.gov/lib/insp/2%20books/links/sections/Appendix.html"
+  },
+  "slack_between_supports": {
+   "value": 12.7, "unit": "mm",
+   "what": "Most sag between two supports (1/2 in); more is allowed only where the wire cannot touch anything that would chafe it. NASA's 1972 manual says the same per 381 mm of run.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-118 (p 11-52); NASA TM X-64685 vol III (1972), https://ntrs.nasa.gov/api/citations/19720025558/downloads/19720025558.pdf, par 18.4.8-18.4.9 (p 18-6)"
+  },
+  "slack_at_ends": {
+   "value": 2, "unit": "re-terminations",
+   "what": "Spare length at each end: enough to cut off and fit the connector again twice. No length is given.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-118 (p 11-52)"
+  },
+  "service_loop": {
+   "value": [76, 152], "unit": "mm",
+   "what": "How far a connector in a service loop should pull out (3 to 6 in). The loop bends no tighter than 3 x the bundle diameter and is tied every 102-152 mm (4-6 in).",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-139 a, 11-139 b(2) and 11-136 (p 11-55)"
+  },
+  "edge_clearance": {
+   "value": 9.5, "unit": "mm",
+   "what": "Wire to the edge of a hole it passes through (3/8 in); closer than that needs a grommet. NASA's 1972 manual keeps 6.4 mm from any structure beside it.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-115 (p 11-51) and 11-146 d (p 11-57); NASA TM X-64685 vol III (1972), https://ntrs.nasa.gov/api/citations/19720025558/downloads/19720025558.pdf, par 18.4.8 (p 18-6)"
+  },
+  "moving_part_clearance": {
+   "value": 12.7, "unit": "mm",
+   "what": "Wire to moving controls (1/2 in).",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-96 dd (p 11-45) and 11-125 (p 11-53)"
+  },
+  "hot_part_clearance": {
+   "value": null, "unit": "mm",
+   "what": "No figure found in a standard: the FAA says only to route wires away from hot equipment. Check the wire's rated_c against the temperature there.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-96 z (p 11-44) and 11-124 (p 11-53)"
+  },
+  "fuel_line_clearance": {
+   "value": 152, "unit": "mm",
+   "what": "Wire to a line of fuel, oil, hydraulic fluid, alcohol or oxygen, preferred and above it (6 in). 51 mm (2 in) is the least, or 12.7 mm where the wire is firmly clamped.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-96 w (p 11-44) and 11-126 (p 11-53)"
+  },
+  "conduit_fill_max": {
+   "value": 0.64, "unit": "bundle area / bore area",
+   "what": "The conduit's bore is to be about 25 % larger than the bundle's diameter, which is 64 % of the area (computed). Another paragraph allows 80 %.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-249 (p 11-101) and 11-252"
+  },
+  "lay_length_harness": {
+   "value": [8, 16], "unit": "x bundle od",
+   "what": "Length of one full turn when the wires of a round harness are twisted together.",
+   "source": "NASA-STD-8739.4A with change 3, https://standards.nasa.gov/sites/default/files/standards/NASA/A/3/nasa-std-87394a_w_change_3.pdf, par 7.2.18 (p 29); NASA TM X-64685 vol III (1972), https://ntrs.nasa.gov/api/citations/19720025558/downloads/19720025558.pdf, par 6.4.1 (p 6-3)"
+  },
+  "twist_pitch": {
+   "value": [[22, 30.5, 30.5], [20, 30.5, 30.5], [18, 33.9, 35.9], [16, 38.1, 43.5], [14, 40.6, 46.9], [12, 43.5, 50.8], [10, 46.9, 55.4]], "unit": "[AWG, mm per turn for a pair, mm per turn for three]",
+   "what": "Pitch of a twisted pair or triple by gauge, from a table of twists per foot (22 AWG: 10). Nothing is given thinner than 22 AWG.",
+   "source": "table of twists per foot on https://www.aircraftsystemstech.com/2017/05/wiring-installation.html, which copies the FAA airframe handbook (unverified)"
+  },
+  "splice_stagger": {
+   "value": null, "unit": "mm",
+   "what": "Splices in a bundle are staggered so that they do not add to its thickness in one place; no distance is given. No splice in a bend or where the wire flexes, nor within 2 bundle diameters of a breakout.",
+   "source": "FAA AC 43.13-1B with change 1, https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_43.13-1B_w-chg1.pdf, par 11-167 d and fig 11-18 (p 11-65); NASA-STD-8739.4A with change 3, https://standards.nasa.gov/sites/default/files/standards/NASA/A/3/nasa-std-87394a_w_change_3.pdf, par 7.2.35-7.2.37 (p 30)"
+  },
+  "strand_stiffness": {
+   "value": 0.23, "unit": "EI slipping / EI stuck, measured",
+   "what": "Bending stiffness EI of stranded wire lies between two bounds: every strand slipping, n*E*pi*d^4/64, and all stuck as one solid bar. A 7-strand PVC wire (0.56 mm2, 1.6 mm OD) measured about 3.1e-3 N.m2 for the first hint of a bend, then 0.7e-3 once its strands slipped, at radii under about 0.5 m, and 0.32e-3 with the copper yielding. For a routed wire use the slipping bound PLUS the insulation as a tube, E*pi*(D^4-d^4)/64: computed 0.76e-3 for that wire (E 117 GPa copper, 1.225 GPa PVC). The solid bound is 6.1e-3.",
+   "source": "Vemula et al. 2020, Int J Mech Sci 170, 105355, table 1 and sec 6, values read off fig 9, https://par.nsf.gov/servlets/purl/10163210; bounds: Cardou 2006 review p 1-2, https://imechanica.org/sites/default/files/Cardou_art_2006.pdf"
+  }
+ }
+}

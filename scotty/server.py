@@ -884,6 +884,26 @@ def assemble_status(run_dir: str) -> dict:
     return assemble.status(run_dir)
 
 
+from . import harness  # noqa: E402
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Route the wires", read_only_hint=False, destructive_hint=False, open_world_hint=False))
+@recorded
+def route_wires(design_path: str, out_path: str = "", measure_only: bool = False, only: list[str] | None = None,
+                picture: bool = True, cad: bool = False) -> dict:
+    """Route a design's wires by computation: NEVER work out a lead's route points yourself, call this. Each lead finds
+    its way round the real parts, gathers with its neighbours into looms, lies as a wire bends (never tighter than its
+    data sheet), leaves its plug straight, keeps off hot parts, and is tied down where there is something to tie it to.
+    Give every lead its `cores` (or `wire`) and `plugs` first, and every pin its `at` and `dir`: the design-format
+    page lists the fields, scotty/wires.json the wires and connectors with their makers' sizes. A lead drawn before
+    keeps its ends where they were; `keep: true` leaves a lead as drawn (a fold's loop, a run in a conduit).
+    Writes <design>-routed.json (a copy: the design is not touched), its harness (each conductor, plug and tie), and
+    pictures from Blender; cad: also one STEP of the wires, plugs and ties. Returns the faults before and after, counted
+    the same way, what is still wrong lead by lead, and the parts that block a lead with no way through: move or open
+    those parts, then run it again. measure_only: count the faults and change nothing. only: route just these leads."""
+    return harness.wires(design_path, out_path, measure_only, only, picture, cad)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="A run on Highland's computers (status and result)", read_only_hint=True,
                                       open_world_hint=True))
 @recorded
