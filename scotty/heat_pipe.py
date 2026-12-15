@@ -325,25 +325,42 @@ def route(scene, p, others, gap):
         if m:
             made.append((m[2], sh, sc, m, math.degrees(g)))
     short = min((m[0] for m in made), default=0)
-    for L, sh, sc, (c, deg, _), turn in sorted(made, key=lambda m: m[0]):
-        tried += 1
-        sec = shape(c, d, ends)
-        g, i = math.inf, 0
+    made.sort(key=lambda m: m[0])
+    hits = []
+    for at0 in range(0, len(made), 4000):                                # in batches, shortest first: most fall at the first look
+        some = made[at0:at0 + 4000]
+        look = np.full(len(some), np.inf), np.zeros(len(some), int)
         if len(pts):
-            near_, at = tree.query(c)
-            k = int((near_ - sec[3] / 2).argmin())
-            g, i = float(near_[k] - sec[3][k] / 2), int(at[k])           # at best: the thin way of its section
-            if g >= gap:
-                close = np.unique(np.concatenate([np.asarray(x, int) for x in tree.query_ball_point(c, sec[2].max() / 2 + gap + 1.5)]))
+            q = np.stack([m[3][0][np.linspace(0, len(m[3][0]) - 1, 60).astype(int)] for m in some])
+            sq = np.concatenate([np.zeros((len(q), 1)), np.cumsum(np.linalg.norm(np.diff(q, axis=1), axis=2), axis=1)], 1)
+            half = np.maximum(d - (d - th) * (1 - np.clip((sq - hot["length_mm"]) / (2 * d), 0, 1))
+                              - (d - tc) * (1 - np.clip((sq[:, -1:] - sq - cold["length_mm"]) / (2 * d), 0, 1)), min(th, tc)) / 2
+            far, ix = tree.query(q.reshape(-1, 3), workers=-1)
+            far = far.reshape(half.shape) - half
+            k = far.argmin(1)
+            look = far[np.arange(len(q)), k], ix.reshape(half.shape)[np.arange(len(q)), k]
+        for (L, sh, sc, (c, deg, _), turn), g, i in zip(some, *look):
+            tried += 1
+            if g >= gap:                                                 # the thin way of its section clears: now the whole of it
+                sec = shape(c, d, ends)
+                if hits:                                                 # what stopped the last ones likely stops this one
+                    old = np.array(hits)
+                    g, k = room(c, sec, pts[old])
+                    i = int(old[k])
+                close = [] if g < gap else np.unique(np.concatenate([np.asarray(x, int) for x in tree.query_ball_point(c, sec[2].max() / 2 + gap + 1.5)])) if len(pts) else []
                 if len(close):
                     g, k = room(c, sec, pts[close])
                     i = int(close[k])
-        if g >= gap:
-            best = dict(c=c, sec=sec, L=L, bends=deg, room=g, by=who[i] if len(who) else None, slide=[float(sh), float(sc)], turn=round(turn, 1))
+                if g < gap:
+                    hits[:] = [i] + [x for x in hits if x != i][:299]
+                else:
+                    best = dict(c=c, sec=sec, L=L, bends=deg, room=float(g), by=who[i] if len(close) else None, slide=[float(sh), float(sc)], turn=round(turn, 1))
+                    break
+            w = why.setdefault(who[i], [0, -math.inf])
+            w[0] += 1
+            w[1] = max(w[1], float(g))
+        if best:
             break
-        w = why.setdefault(who[i], [0, -math.inf])
-        w[0] += 1
-        w[1] = max(w[1], g)
     if best is None:
         bad = sorted(why.items(), key=lambda kv: -kv[1][0])[:4]
         return dict(error=f"no way for {p['id']}" + (": no two bends of %g mm join its ends" % r if not made else
@@ -397,13 +414,15 @@ def design(scene, job):
     cases = [dict(cs, q_total=total[cs["name"]]) for cs in job["cases"]]
     many = lambda v: v if isinstance(v, list) else [v]
     for p in job["pipes"]:
-        got, why = None, []
+        got, why, ways = None, [], {}
         for d, wick, fh, fc in itertools.product(many(p.get("d_mm", [6, 8])), many(p.get("wick", ["standard", "gravity"])),
                                                  many(p["hot"].get("flat_mm")), many(p["cold"].get("flat_mm"))):
             if (d, wick) not in CURVES:
                 continue
             q = dict(p, d_mm=float(d), wick=wick, hot=dict(p["hot"], flat_mm=fh), cold=dict(p["cold"], flat_mm=fc))
-            w = route(scene, q, laid, gap)
+            if (d, fh, fc) not in ways:                                  # (the wick does not change the way)
+                ways[(d, fh, fc)] = route(scene, q, laid, gap)
+            w = ways[(d, fh, fc)]
             if "error" in w:
                 why.append(f"{d:g} mm {wick}, flat {fh or d:g}/{fc or d:g}: {w['error']}")
                 continue
@@ -420,7 +439,7 @@ def design(scene, job):
             continue
         _, g, w = got
         laid.append(dict(id=p["id"], c=w["c"], sec=w["sec"]))
-        out.append(dict(g, pts=w["c"].round(3).tolist()))
+        out.append(dict(g, pts=w["c"].round(3).tolist(), no_room_for=sorted(set(why))))
         worst = min(g["cases"], key=lambda r: r["margin"] or math.inf)
         if g["short_W"]:
             find.append(dict(code="too_much_heat", level="function", where=p["id"], msg=f"{p['id']} may carry {worst['usable_W']} W in {worst['case']} "
