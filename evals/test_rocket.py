@@ -35,10 +35,22 @@ def test_sizing_sweep_and_findings():
     assert abs(s["flow_kg_s"] * 0.95 * e["cstar_ms"] / 20e5 * 1e6 / s["throat_area_mm2"] - 1) < 1e-3          # throat from c*
     assert abs(s["oxidizer_kg_s"] / s["fuel_kg_s"] - 3.2) < 1e-3
     assert len(r["sweep"]) == 5 and r["best_of"] in (2.8, 3.2) and abs(r["fuel_lower_heating_value_MJ_kg"] - 50.0) < 0.1
-    rich = rocket.run(dict(fuel="rp1", oxidizer="lox", of=0.8, pc_bar=20))
-    assert [x["id"] for x in rich["findings"]] == ["soot"]
     deep = rocket.run(dict(fuel="methane", oxidizer="lox", of=3.2, pc_bar=20, area_ratio=40))
     assert [x["id"] for x in deep["findings"]] == ["overexpanded"]
+
+
+def test_soot_against_cea():
+    """Solid carbon in a rich flame: CEA's chamber K, throat K, exit K, c*, vacuum Isp shifting and frozen, pc/pe, then the
+    solid carbon's mass share at the chamber, throat and exit in %."""
+    r = rocket.run(dict(fuel="rp1", oxidizer="lox", of=0.8, pc_bar=20, area_ratio=5, pa_bar=0))
+    e = r["equilibrium"]
+    at = [e[k] for k in ("chamber", "throat", "exit")]
+    mine = [*(a["T_K"] for a in at), e["cstar_ms"], e["isp_vacuum_s"], r["frozen"]["isp_vacuum_s"], 20 / at[2]["p_bar"]]
+    for g, c in zip(mine, (1365.99, 1265.55, 968.58, 1303.7, 221.59, 209.548, 27.615)):
+        assert abs(g / c - 1) < 3e-3, mine
+    for a, c in zip(at, (14.36, 15.31, 21.97)):
+        assert abs(a["solid_carbon_mass_pct"] - c) < 0.1, at
+    assert [x["id"] for x in r["findings"]] == ["soot"]
 
 
 def test_refuses_bad_input():

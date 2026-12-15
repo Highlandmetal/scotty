@@ -435,8 +435,8 @@ def rocket_combustion(fuel: str, oxidizer: str, of: float, pc_bar: float, area_r
     ratio (frozen, and the equilibrium exponent), cp, density, velocity and the exhaust's mole fractions. thrust_N
     sizes it: propellant flows and throat and exit areas, scaled by cstar_eff and cf_eff (1.0: ideal; take them from
     a hot-fire test). of_sweep [lowest, highest] or [lowest, highest, points] tabulates the mixture ratio and names
-    the best. Flags soot (under one oxygen atom a carbon atom: the gas-only equilibrium is off) and an exit pressure
-    under 0.4 x ambient (a bell nozzle's flow separates). Not here: wall heat flux, cooling, a plug nozzle's contour
+    the best. Solid carbon is counted where a rich mixture makes it (solid_carbon_mass_pct) and flagged: a real flame
+    that rich burns short of equilibrium. Flags an exit pressure under 0.4 x ambient too (a bell nozzle's flow separates). Not here: wall heat flux, cooling, a plug nozzle's contour
     or its altitude compensation, solid propellants and hydrazines. The first run fetches Cantera (about 30 MB,
     through uv); then about a second."""
     return rocket.run(dict(fuel=fuel, oxidizer=oxidizer, of=of, pc_bar=pc_bar, area_ratio=area_ratio, pe_bar=pe_bar, pa_bar=pa_bar,

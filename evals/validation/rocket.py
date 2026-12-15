@@ -1,6 +1,7 @@
 """rocket_combustion (Cantera's equilibrium on NASA's thermodynamic data) against NASA's CEA code, run through RocketCEA
 1.2.3 on 14 Dec 2026 (`uv run --with rocketcea`: CEA_Obj.get_IvacCstrTc_ChmMwGam, get_Temperatures, get_Isp(frozen=1),
-get_PcOvPe) for nine propellant pairs at the same mixture ratio, chamber pressure and area ratio, in vacuum. Code
+get_PcOvPe, get_SpeciesMassFractions) for nine propellant pairs and five mixtures rich enough to make soot, at the same
+mixture ratio, chamber pressure and area ratio, in vacuum. Code
 against code: no fired engine. An equilibrium model has no mesh.
 """
 import sys
@@ -24,6 +25,14 @@ CEA = {("lh2", "lox", 6.0, 70, 40, 0): (3485.02, 2304.57, 451.686, 430.536, 13.4
        ("rp1", "h2o2", 7.0, 30, 10, 10): (2744.62, 1611.94, 288.373, 283.333, 21.6341, 1.13829, 2576.03, 1445.94, 76.908),
        ("ethanol", "n2o", 4.5, 20, 5, 0): (3110.05, 1582.11, 265.780, 255.937, 25.3322, 1.14795, 2922.55, 1856.67, 31.490),
        ("methane_gas", "gox", 3.0, 10, 4, 0): (3310.04, 1863.47, 309.818, 295.844, 19.7371, 1.12700, 3158.28, 2522.02, 19.938)}
+SOOTY = ("chamber temperature (K)", "throat temperature (K)", "exit temperature (K)", "c* (m/s)", "vacuum Isp, shifting (s)", "pc / pe",
+         "solid carbon in the chamber (mass %)", "solid carbon at the throat (mass %)", "solid carbon at the exit (mass %)")
+# mixtures that make soot, (fuel, oxidizer, of, pc_bar, area_ratio): CEA's values in SOOTY's order
+RICH = {("rp1", "lox", 0.8, 20, 5): (1365.99, 1265.55, 968.58, 1303.7, 221.59, 27.615, 14.36, 15.31, 21.97),
+        ("rp1", "lox", 0.4, 20, 5): (1157.59, 1097.8, 866.78, 1133.6, 193.676, 26.406, 38.59, 39.91, 45.78),
+        ("methane", "lox", 0.8, 20, 5): (1122.49, 1064.06, 833.6, 1303.72, 222.222, 26.981, 8.71, 10.76, 18.76),
+        ("htpb", "n2o", 1.5, 20, 5): (1755.68, 1572.1, 1008.04, 1279.17, 213.666, 31.34, 18.02, 18.12, 20.01),
+        ("ethanol", "lox", 0.3, 20, 5): (1061.7, 1011.57, 801.56, 1110.08, 189.564, 26.566, 12.07, 13.69, 19.78)}
 
 
 def main():
@@ -37,10 +46,18 @@ def main():
         name = f"{ox}{' ' + str(100 - water) + ' %' if water else ''} / {fuel}, O/F {of}, {pc:g} bar, area ratio {eps}"
         rows += [dict(quantity=f"{name}: {q}", published=c, scotty=round(g, 4), error_pct=round(100 * (g / c - 1), 3))
                  for q, c, g in zip(QUANTITIES, cea, mine)]
+    for (fuel, ox, of, pc, eps), cea in RICH.items():
+        r = server.rocket_combustion(fuel=fuel, oxidizer=ox, of=of, pc_bar=pc, area_ratio=eps, pa_bar=0)
+        assert "error" not in r, r
+        e = r["equilibrium"]
+        at = [e[k] for k in ("chamber", "throat", "exit")]
+        mine = (*(a["T_K"] for a in at), e["cstar_ms"], e["isp_vacuum_s"], pc / at[2]["p_bar"], *(a["solid_carbon_mass_pct"] for a in at))
+        rows += [dict(quantity=f"{ox} / {fuel}, O/F {of}, {pc:g} bar, area ratio {eps}: {q}", published=c, scotty=round(g, 4),
+                      error_pct=round(100 * (g / c - 1), 3)) for q, c, g in zip(SOOTY, cea, mine)]
     save("rocket", rows, t0)
     worst = max(rows, key=lambda r: abs(r["error_pct"]))
     print(f"{len(rows)} quantities, worst {worst['error_pct']:+.3f} % ({worst['quantity']})")
-    for q in QUANTITIES:
+    for q in dict.fromkeys(QUANTITIES + SOOTY):
         errs = [r["error_pct"] for r in rows if r["quantity"].endswith(q)]
         print(f"  {q:<32} {min(errs):+.3f} to {max(errs):+.3f} %")
 

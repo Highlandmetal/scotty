@@ -77,6 +77,7 @@ why:
 | rotor_dynamics | Friswell Ex. 5.9.5, first two modes | 834.3 / 2890.7 rpm (unverified) | 834.6 / 2890.8 rpm | +0.03 / 0.00 % | benchmark |
 | turbojet_cycle | pyCycle's turbojet benchmark, 9 quantities | pyCycle regression values | | within 0.005 % | code-to-code |
 | rocket_combustion | NASA's CEA code on nine propellant pairs, 81 quantities (new 14 Dec) | CEA through RocketCEA 1.2.3 | | within 0.2 % (Isp and c* within 0.06 %) | code-to-code |
+| rocket_combustion | CEA on five mixtures rich enough to make soot, 45 quantities (new 14 Dec) | CEA through RocketCEA 1.2.3 | | temperatures, c*, Isp within 0.1 %; solid carbon within 0.1 % of the total mass | code-to-code |
 | heat_check | Network against hand sums (2) | | | within 0.05 % | verification |
 | heat_check | One part warming up: its rise at 2, 4, 8, 16 and 32 min (new 13 Dec) | the same balance by Runge-Kutta at 0.05 s | | within 0.4 % (the tool reports to 0.1 °C) | verification |
 | heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 % / +0.1 % (was +25 % / -19 %) | correlation |
@@ -621,6 +622,7 @@ method of NASA's CEA code (NASA RP-1311), solved by Cantera on its nasa_gas.yaml
 | Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
 |---|---|---|---|---|---|---|---|
 | Nine propellant pairs in vacuum: liquid oxygen with liquid hydrogen (O/F 6, 70 bar, area ratio 40), methane (3.4, 50 bar, 20), RP-1 (2.6, 68.9 bar, 20), ethanol (1.5, 20 bar, 8) and propane (2.8, 30 bar, 15); nitrous oxide with HTPB (7, 30 bar, 5) and ethanol (4.5, 20 bar, 5); 90 % peroxide with RP-1 (7, 30 bar, 10); gaseous oxygen and methane (3, 10 bar, 4). Nine quantities each | NASA's CEA code, run here through RocketCEA 1.2.3 on 14 Dec 2026 at the same inputs (confirmed: the values are that run's output) | e.g. oxygen and methane: 3506.2 K, c* 1833.2 m/s, vacuum Isp 353.10 s shifting and 330.57 s frozen | 3509.6 K, 1833.8 m/s, 353.20 s, 330.72 s | chamber temperature +0.03 to +0.13 %; c* +0.01 to +0.05 %; Isp shifting +0.01 to +0.04 %, frozen +0.03 to +0.05 %; molecular weight within 0.05 %; equilibrium gamma within 0.02 %; throat temperature within 0.14 %; exit temperature -0.13 to +0.09 %; pc / pe within 0.19 % | an equilibrium model: no mesh | 5 s (all nine) | `uv run python evals/validation/rocket.py` |
+| Five mixtures that make soot, 20 bar, area ratio 5: liquid oxygen with RP-1 (O/F 0.8 and 0.4), methane (0.8) and ethanol (0.3); nitrous oxide with HTPB (1.5). Nine quantities each | The same CEA run (confirmed) | e.g. oxygen and RP-1 at 0.8: 1366.0 K, c* 1303.7 m/s, solid carbon 14.36 % of the mass in the chamber and 21.97 % at the exit | 1364.9 K, 1303.4 m/s, 14.38 %, 21.98 % | temperatures -0.10 to +0.05 %; c* and Isp within 0.02 %; pc / pe within 0.06 %; solid carbon 0.00 to +0.08 % of the mass (up to +0.9 % of its own value) | no mesh | 28 s (all five) | the same |
 
 ### Where it is off and why
 
@@ -630,8 +632,11 @@ method of NASA's CEA code (NASA RP-1311), solved by Cantera on its nasa_gas.yaml
 - This is code against code: it shows the equilibrium and the expansion are solved correctly, not that an engine
   delivers them. A fired engine loses to incomplete mixing and burning, the boundary layer, divergence and finite
   reaction rates in the nozzle; cstar_eff and cf_eff are left at 1.0 unless given, and no fired engine was compared.
-- Gas only: a mixture with less than one oxygen atom for each carbon atom makes solid carbon, which is left out, and
-  the tool flags it. Solid propellants, metals and hydrazines are not in its table.
+- Solid carbon (soot) is counted since later on 14 Dec 2026; the first version left it out. It is the equilibrium
+  amount, moving at the gas's speed and temperature. Real flames this rich, a kerosene gas generator's above all, burn
+  well short of equilibrium, so the tool flags them and a hot-fire test's numbers should be used. The molecular
+  weight is the whole mass over the gas's moles; CEA's printed MW counts the solid's moles too, so it reads lower.
+- Solid propellants, metals and hydrazines are not in its table.
 - The exit pressure under 0.4 x ambient that it flags as separation in a bell nozzle is a rule of thumb (est), not
   checked against a test.
 

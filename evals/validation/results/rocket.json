@@ -486,10 +486,280 @@
    "published": 19.938,
    "scotty": 19.9406,
    "error_pct": 0.013
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: chamber temperature (K)",
+   "published": 1365.99,
+   "scotty": 1364.9,
+   "error_pct": -0.08
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: throat temperature (K)",
+   "published": 1265.55,
+   "scotty": 1264.5,
+   "error_pct": -0.083
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: exit temperature (K)",
+   "published": 968.58,
+   "scotty": 968.0,
+   "error_pct": -0.06
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: c* (m/s)",
+   "published": 1303.7,
+   "scotty": 1303.5,
+   "error_pct": -0.015
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: vacuum Isp, shifting (s)",
+   "published": 221.59,
+   "scotty": 221.55,
+   "error_pct": -0.018
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: pc / pe",
+   "published": 27.615,
+   "scotty": 27.6129,
+   "error_pct": -0.008
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: solid carbon in the chamber (mass %)",
+   "published": 14.36,
+   "scotty": 14.381,
+   "error_pct": 0.146
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: solid carbon at the throat (mass %)",
+   "published": 15.31,
+   "scotty": 15.331,
+   "error_pct": 0.137
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.8, 20 bar, area ratio 5: solid carbon at the exit (mass %)",
+   "published": 21.97,
+   "scotty": 21.979,
+   "error_pct": 0.041
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: chamber temperature (K)",
+   "published": 1157.59,
+   "scotty": 1156.5,
+   "error_pct": -0.094
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: throat temperature (K)",
+   "published": 1097.8,
+   "scotty": 1096.8,
+   "error_pct": -0.091
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: exit temperature (K)",
+   "published": 866.78,
+   "scotty": 866.1,
+   "error_pct": -0.078
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: c* (m/s)",
+   "published": 1133.6,
+   "scotty": 1133.5,
+   "error_pct": -0.009
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: vacuum Isp, shifting (s)",
+   "published": 193.676,
+   "scotty": 193.65,
+   "error_pct": -0.013
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: pc / pe",
+   "published": 26.406,
+   "scotty": 26.4058,
+   "error_pct": -0.001
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: solid carbon in the chamber (mass %)",
+   "published": 38.59,
+   "scotty": 38.643,
+   "error_pct": 0.137
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: solid carbon at the throat (mass %)",
+   "published": 39.91,
+   "scotty": 39.963,
+   "error_pct": 0.133
+  },
+  {
+   "quantity": "lox / rp1, O/F 0.4, 20 bar, area ratio 5: solid carbon at the exit (mass %)",
+   "published": 45.78,
+   "scotty": 45.82,
+   "error_pct": 0.087
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: chamber temperature (K)",
+   "published": 1122.49,
+   "scotty": 1121.4,
+   "error_pct": -0.097
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: throat temperature (K)",
+   "published": 1064.06,
+   "scotty": 1063.1,
+   "error_pct": -0.09
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: exit temperature (K)",
+   "published": 833.6,
+   "scotty": 833.0,
+   "error_pct": -0.072
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: c* (m/s)",
+   "published": 1303.72,
+   "scotty": 1303.5,
+   "error_pct": -0.017
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: vacuum Isp, shifting (s)",
+   "published": 222.222,
+   "scotty": 222.19,
+   "error_pct": -0.014
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: pc / pe",
+   "published": 26.981,
+   "scotty": 26.9796,
+   "error_pct": -0.005
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: solid carbon in the chamber (mass %)",
+   "published": 8.71,
+   "scotty": 8.788,
+   "error_pct": 0.896
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: solid carbon at the throat (mass %)",
+   "published": 10.76,
+   "scotty": 10.834,
+   "error_pct": 0.688
+  },
+  {
+   "quantity": "lox / methane, O/F 0.8, 20 bar, area ratio 5: solid carbon at the exit (mass %)",
+   "published": 18.76,
+   "scotty": 18.816,
+   "error_pct": 0.299
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: chamber temperature (K)",
+   "published": 1755.68,
+   "scotty": 1756.5,
+   "error_pct": 0.047
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: throat temperature (K)",
+   "published": 1572.1,
+   "scotty": 1572.3,
+   "error_pct": 0.013
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: exit temperature (K)",
+   "published": 1008.04,
+   "scotty": 1007.4,
+   "error_pct": -0.063
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: c* (m/s)",
+   "published": 1279.17,
+   "scotty": 1279.3,
+   "error_pct": 0.01
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: vacuum Isp, shifting (s)",
+   "published": 213.666,
+   "scotty": 213.66,
+   "error_pct": -0.003
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: pc / pe",
+   "published": 31.34,
+   "scotty": 31.3603,
+   "error_pct": 0.065
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: solid carbon in the chamber (mass %)",
+   "published": 18.02,
+   "scotty": 18.036,
+   "error_pct": 0.089
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: solid carbon at the throat (mass %)",
+   "published": 18.12,
+   "scotty": 18.124,
+   "error_pct": 0.022
+  },
+  {
+   "quantity": "n2o / htpb, O/F 1.5, 20 bar, area ratio 5: solid carbon at the exit (mass %)",
+   "published": 20.01,
+   "scotty": 20.009,
+   "error_pct": -0.005
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: chamber temperature (K)",
+   "published": 1061.7,
+   "scotty": 1060.8,
+   "error_pct": -0.085
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: throat temperature (K)",
+   "published": 1011.57,
+   "scotty": 1010.8,
+   "error_pct": -0.076
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: exit temperature (K)",
+   "published": 801.56,
+   "scotty": 801.0,
+   "error_pct": -0.07
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: c* (m/s)",
+   "published": 1110.08,
+   "scotty": 1109.9,
+   "error_pct": -0.016
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: vacuum Isp, shifting (s)",
+   "published": 189.564,
+   "scotty": 189.54,
+   "error_pct": -0.013
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: pc / pe",
+   "published": 26.566,
+   "scotty": 26.5661,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: solid carbon in the chamber (mass %)",
+   "published": 12.07,
+   "scotty": 12.118,
+   "error_pct": 0.398
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: solid carbon at the throat (mass %)",
+   "published": 13.69,
+   "scotty": 13.739,
+   "error_pct": 0.358
+  },
+  {
+   "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: solid carbon at the exit (mass %)",
+   "published": 19.78,
+   "scotty": 19.821,
+   "error_pct": 0.207
   }
  ],
- "runtime_s": 4.7,
- "commit": "34bb4ba",
+ "runtime_s": 33.4,
+ "commit": "4283be2",
  "machine": "Darwin arm64",
  "date": "2026-12-14"
 }

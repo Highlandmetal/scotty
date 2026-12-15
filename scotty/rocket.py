@@ -6,7 +6,8 @@ Cantera (BSD-3) finds the chemical equilibrium on NASA's thermodynamic data (its
 coefficients that NASA's CEA code uses). The method is CEA's (NASA RP-1311): burn at constant enthalpy and pressure
 in a chamber far wider than its throat, then expand at constant entropy, once with the composition following
 equilibrium all the way (shifting, the upper bound) and once frozen at the chamber's (the lower bound). A real nozzle
-sits between the two. The throat is where the mass flux peaks.
+sits between the two. The throat is where the mass flux peaks. Where the gas would hold more carbon than graphite
+allows, the rest comes out as solid carbon (soot), which keeps the gas's speed and temperature and takes no room.
 
 The propellants' formulas and enthalpies are CEA's reactant cards as RocketCEA 1.2.3 ships them (cal/mol at the
 temperature given: a cryogenic liquid at its boiling point).
@@ -89,10 +90,12 @@ def run(spec: dict) -> dict:
 
 def report(job, got):
     find, eq = [], got["equilibrium"]
-    if got["o_per_c"] is not None and got["o_per_c"] < 1:
-        find.append(dict(severity="function", id="soot", what=f"{got['o_per_c']:.2f} oxygen atoms for each carbon atom: solid carbon "
-                         "(soot) forms, which this gas-only equilibrium leaves out, so its numbers are off",
-                         fix="a higher mixture ratio (over one oxygen atom a carbon atom)"))
+    soot = {k: eq[k]["solid_carbon_mass_pct"] for k in ("chamber", "throat", "exit") if "solid_carbon_mass_pct" in eq[k]}
+    if soot:
+        find.append(dict(severity="function", id="soot", what="solid carbon (soot) forms: " + ", ".join(f"{v:.3g} % of the mass at the {k}" for k, v in soot.items()) +
+                         ". It is counted here at equilibrium; a real flame this rich burns short of equilibrium, so its temperature and c* "
+                         "differ from these, and the soot coats walls and blocks small passages",
+                         fix="a higher mixture ratio (well over one oxygen atom a carbon atom), or a hot-fire test's own numbers for a rich gas generator"))
     if job["pa_bar"] > 0 and eq["exit"]["p_bar"] < 0.4 * job["pa_bar"]:
         find.append(dict(severity="function", id="overexpanded", what=f"exit pressure {eq['exit']['p_bar']:.3g} bar is under 0.4 x the "
                          f"ambient {job['pa_bar']:.3g} bar: the flow in a bell nozzle leaves the wall about there (est), and the "
@@ -109,6 +112,22 @@ def report(job, got):
 
 
 # ---------------------------------------------------------------------------------------- below: run under uv only
+def root(f, a, b, tol):
+    """Where f crosses 0 between a and b (regula falsi, Illinois)."""
+    fa, fb = f(a), f(b)
+    while abs(b - a) > tol and fb:
+        c = b - fb * (b - a) / (fb - fa)
+        fc = f(c)
+        if fc * fb < 0:
+            a, fa = b, fb
+        else:
+            fa /= 2
+        if abs(c - b) <= tol:
+            return c
+        b, fb = c, fc
+    return b
+
+
 def study(job):
     import cantera as ct
     import numpy as np
@@ -131,47 +150,100 @@ def study(job):
     elements = {e for e in W if fa.get(e, 0.0) + oa.get(e, 0.0) > 0}
     gas = ct.Solution(thermo="ideal-gas", species=[s for s in species.values() if set(s.composition) <= elements and s.charge == 0])
     pa = job["pa_bar"] * 1e5
+    graphite = next(s for s in ct.Species.list_from_file("nasa_condensed.yaml") if s.name == "C(gr)").thermo
+    R = ct.gas_constant
+
+    # the mixture is the gas and y kmol of solid carbon, per kg of both
+    enthalpy = lambda y: (1 - y * W["C"]) * gas.enthalpy_mass + y * graphite.h(gas.T)
+    entropy = lambda y: (1 - y * W["C"]) * gas.entropy_mass + y * graphite.s(gas.T)
+    density = lambda y: gas.density / (1 - y * W["C"])
+
+    def excess():
+        """The log of the carbon's activity in the gas over graphite's (2 CO = C + CO2): above 0 soot forms."""
+        mu = gas.chemical_potentials
+        return (2 * mu[gas.species_index("CO")] - mu[gas.species_index("CO2")] - graphite.h(gas.T) + gas.T * graphite.s(gas.T)) / (R * gas.T)
+
+    def settle(pair, target, p, atoms, sooty=False):
+        """The equilibrium at p with this enthalpy ("HP") or entropy ("SP") per kg: sets the gas, returns its solid carbon.
+        sooty: soot is likely, so the gas alone is not tried first."""
+        T0 = gas.T
+        try:                                                           # the gas alone, right unless soot forms
+            if not sooty:
+                gas.TPX = T0, p, atoms
+                gas.equilibrate("TP")
+                setattr(gas, pair, (target, p))
+                gas.equilibrate(pair)
+                if "C" not in atoms or excess() <= 0:
+                    return 0.0
+                T0 = gas.T
+        except ct.CanteraError:                                        # far too rich for gas alone to hold
+            if "C" not in atoms:
+                raise
+            T0 = min(T0, 1500.0)
+        y, total = 0.0, enthalpy if pair == "HP" else entropy
+
+        def off(T):
+            nonlocal y
+
+            def over(solid):
+                gas.TPX = T, p, dict(atoms, C=atoms["C"] - solid)
+                gas.equilibrate("TP")
+                return excess()
+            y = root(over, 0.0, atoms["C"] * 0.9999, 1e-9) if over(0.0) > 0 else 0.0
+            over(y)
+            return (total(y) - target) / abs(target)
+        lo = hi = T0
+        while off(hi) < 0:
+            lo, hi = hi, hi * 1.05
+        while off(lo) > 0:
+            lo, hi = lo / 1.05, lo
+        off(root(off, lo, hi, 1e-5))
+        return y
 
     def solve(of, full=True):
         pc = job["pc_bar"] * 1e5
         atoms = {e: (fa.get(e, 0.0) + of * oa.get(e, 0.0)) / (1 + of) for e in elements}
         h0 = (fh + of * oh) / (1 + of)
         gas.TPX = 3000.0, pc, atoms                                    # the atoms as gas: equilibrium sorts them out
-        gas.equilibrate("TP")
-        gas.HP = h0, pc
-        gas.equilibrate("HP")
-        s0, Xc = gas.entropy_mass, np.copy(gas.X)
+        yc = settle("HP", h0, pc, atoms)
+        s0, Tc, Xc = entropy(yc), gas.T, np.copy(gas.X)
 
         def at(p, shift):
-            """The gas taken to p at the chamber's entropy: its speed and mass flux."""
+            """The gas taken to p at the chamber's entropy: its speed, its mass flux and its solid carbon."""
+            y = yc
             if shift:
-                gas.SP = s0, p
-                gas.equilibrate("SP")
-            else:
+                y = settle("SP", s0, p, atoms, bool(yc))
+            elif not y:
                 gas.SPX = s0, p, Xc
-            u = math.sqrt(max(0.0, 2 * (h0 - gas.enthalpy_mass)))
-            return u, gas.density * u
+            else:
+                def off(T):
+                    gas.TPX = T, p, Xc
+                    return (entropy(y) - s0) / s0
+                off(root(off, Tc * (p / pc) ** 0.5, Tc, 1e-6))
+            u = math.sqrt(max(0.0, 2 * (h0 - enthalpy(y))))
+            return u, density(y) * u, y
 
-        def here(u, shift):
-            p = gas.P
-            out = dict(p_bar=round(p / 1e5, 5), T_K=round(gas.T, 1), molecular_weight=round(gas.mean_molecular_weight, 3),
-                       gamma_frozen=round(gas.cp_mass / gas.cv_mass, 4), cp_J_kgK=round(gas.cp_mass, 1),
-                       density_kg_m3=round(gas.density, 5), velocity_ms=round(u, 1))
+        def here(u, shift, y):
+            p, rho, share = gas.P, density(y), 1 - y * W["C"]
+            cp = share * gas.cp_mass + y * graphite.cp(gas.T)
+            out = dict(p_bar=round(p / 1e5, 5), T_K=round(gas.T, 1), molecular_weight=round(gas.mean_molecular_weight / share, 3),
+                       gamma_frozen=round(cp / (cp - share * R / gas.mean_molecular_weight), 4), cp_J_kgK=round(cp, 1),
+                       density_kg_m3=round(rho, 5), velocity_ms=round(u, 1))
+            if y:
+                out["solid_carbon_mass_pct"] = round(100 * y * W["C"], 3)
             if shift:
                 out["mole_fractions"] = {n: round(float(x), 5) for n, x in sorted(zip(gas.species_names, gas.X), key=lambda a: -a[1]) if x >= 1e-4}
-                rho = gas.density                                      # the exponent of p against density as the composition shifts
-                gas.SP = s0, p * 0.99
-                gas.equilibrate("SP")
-                out["gamma_equilibrium"] = round(math.log(0.99) / math.log(gas.density / rho), 4)
+                after = at(p * 0.99, True)[2]                          # the exponent of p against density as the composition shifts
+                out["gamma_equilibrium"] = round(math.log(0.99) / math.log(density(after) / rho), 4)
             return out
 
         def expand(shift):
-            gas.SPX = s0, pc, Xc
-            chamber = here(0.0, shift)
+            gas.TPX = Tc, pc, Xc
+            chamber = here(0.0, shift, yc)
             a, b, r = math.log(0.40 * pc), math.log(0.70 * pc), (math.sqrt(5) - 1) / 2     # the throat: the mass flux's peak
             c, d = b - r * (b - a), a + r * (b - a)
             fc, fd = at(math.exp(c), shift)[1], at(math.exp(d), shift)[1]
-            while b - a > 1e-7:
+            while b - a > 1e-5:                                   # flat there: 1e-5 of pressure is 1e-10 of the flux
                 if fc > fd:
                     b, d, fd = d, c, fc
                     c = b - r * (b - a)
@@ -181,8 +253,8 @@ def study(job):
                     d = a + r * (b - a)
                     fd = at(math.exp(d), shift)[1]
             pt = math.exp((a + b) / 2)
-            ut, Gt = at(pt, shift)
-            throat = here(ut, shift)
+            ut, Gt, y = at(pt, shift)
+            throat = here(ut, shift, y)
             if job["pe_bar"]:
                 pe = job["pe_bar"] * 1e5
             else:                                                      # the supersonic pressure whose area is area_ratio x the throat's
@@ -193,8 +265,8 @@ def study(job):
                     mid = math.sqrt(lo * hi)
                     lo, hi = (mid, hi) if Gt / at(mid, shift)[1] >= job["area_ratio"] else (lo, mid)
                 pe = math.sqrt(lo * hi)
-            ue, Ge = at(pe, shift)
-            exit_ = here(ue, shift)
+            ue, Ge, y = at(pe, shift)
+            exit_ = here(ue, shift, y)
             cstar = pc / Gt
             isp = lambda p_amb: (ue + (pe - p_amb) / Ge) / G0
             out = dict(chamber_T_K=chamber["T_K"], cstar_ms=round(cstar, 1), area_ratio=round(Gt / Ge, 4), isp_vacuum_s=round(isp(0.0), 2), isp_ambient_s=round(isp(pa), 2),

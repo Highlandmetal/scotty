@@ -220,7 +220,7 @@ One of its nightly values has moved (0.555 against the recorded 0.605) and is un
 
 | Question | Evidence | Level |
 |---|---|---|
-| Code verification | 81 quantities on nine propellant pairs within 0.2 % of NASA's CEA code: code against code | 2 |
+| Code verification | 126 quantities, nine propellant pairs and five soot-making mixtures, within 0.2 % of NASA's CEA code (solid carbon within 0.1 % of the mass): code against code | 2 |
 | Solution verification | No mesh | - |
 | Validation | None against a fired engine | 0 |
 | Input pedigree | NASA Glenn thermodynamic coefficients (Cantera's nasa_gas.yaml) and CEA's reactant enthalpies; the efficiencies are the user's | 2 |
