@@ -260,7 +260,7 @@ def place(spec, kind="airflow"):
     if o := sims_settings():                                             # else not signed in, or offline: the defaults
         s, credit = {**s, **o.get("settings", {})}, o.get("credit_cents")
     pref = spec.get("where") or s["place"].get(kind) or "auto"
-    n = os.cpu_count() or 2
+    n = cpus()
     busy = busy_cores(n)
     free = int(s["max_local_cpu_pct"] / 100 * n - busy)
     want = int(spec.get("cores") or default_cores())
@@ -419,11 +419,22 @@ def worker_status(run, kind):
     return gone(run, st, st.get("stage")), st
 
 
+def cpus():
+    """The cores this process may use: a container's CPU limit where it has one (Linux cgroup v2), as os.cpu_count()
+    counts the whole host's there (128 on a rented machine allowed 32)."""
+    n = os.cpu_count() or 2
+    try:
+        quota, period = Path("/sys/fs/cgroup/cpu.max").read_text().split()
+        return n if quota == "max" else max(1, min(n, round(int(quota) / int(period))))
+    except (OSError, ValueError):
+        return n
+
+
 def default_cores():
     try:                                                                 # Apple: the performance cores only
         return int(subprocess.run(["sysctl", "-n", "hw.perflevel0.physicalcpu"], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout)
     except (OSError, ValueError):
-        return max(1, (os.cpu_count() or 2) // 2)
+        return max(1, cpus() // 2)
 
 
 # ------------------------------------------------------------------------------------------ the OpenFOAM case

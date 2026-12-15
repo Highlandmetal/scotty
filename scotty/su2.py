@@ -172,7 +172,8 @@ def config(case, walls, mach, T, p, iterations, far="farfield"):
     """SU2's settings: Euler, Roe second order without a limiter (JST read a sphere's stagnation pressure 10 % past
     the isentropic limit on tetrahedra; a limiter stalled the NACA 0012 at 4 orders), implicit with multigrid, the air
     along +x (AOA 0: the geometry is turned instead), forces as coefficients on 1 m2 so CFx is the drag over q,
-    moments about the origin. Stops when the density residual is down 6 orders."""
+    moments about the origin. Stops when the density residual is down 6 orders. ILU on 4 threads whatever the machine's:
+    cut finer it weakens (a 36,852-cell NACA 0012 settled in 270 iterations on 4, not in 4,000 on 32 or 64)."""
     w = ", ".join(walls)
     Path(case, "su2.cfg").write_text(f"""SOLVER= EULER
 MATH_PROBLEM= DIRECT
@@ -200,6 +201,7 @@ LINEAR_SOLVER= FGMRES
 LINEAR_SOLVER_PREC= ILU
 LINEAR_SOLVER_ERROR= 1E-4
 LINEAR_SOLVER_ITER= 10
+LINEAR_SOLVER_PREC_THREADS= 4
 MGLEVEL= 2
 MGCYCLE= W_CYCLE
 MG_PRE_SMOOTH= ( 1, 2, 3 )

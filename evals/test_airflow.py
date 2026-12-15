@@ -61,6 +61,14 @@ def test_a_part_inside_the_skin_that_feels_the_air_is_a_leak():
     assert found["air_inside"]["where"] == "battery", found
 
 
+def test_a_container_is_held_to_its_own_cores(monkeypatch):
+    """A rented machine's 32 cores on a host of 128: os.cpu_count() says 128 there."""
+    monkeypatch.setattr(cfd.os, "cpu_count", lambda: 128)
+    for limit, n in (("3200000 100000", 32), ("max 100000", 128), ("50000 100000", 1), ("", 128)):
+        monkeypatch.setattr(cfd.Path, "read_text", lambda self, *a, _l=limit, **k: _l)
+        assert cfd.cpus() == n, limit
+
+
 def test_where_a_run_goes(monkeypatch):
     """70 % of 10 cores is 7: with 1 busy a run takes the 6 left; with 9 busy it goes out if there is credit, else it
     takes one core here; the settings can send it out whatever the load."""

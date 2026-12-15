@@ -701,7 +701,7 @@ def main():
         d = tempfile.mkdtemp(prefix="scotty-fea-")
         Path(d, "job.inp").write_text("\n".join(lines) + "\n")
         r = subprocess.run([ccx, "-i", "job"], cwd=d, capture_output=True, text=True,
-                           env=dict(os.environ, OMP_NUM_THREADS=str(os.cpu_count() or 1),   # Windows: ccx's DLLs
+                           env=dict(os.environ, OMP_NUM_THREADS=os.environ.get("SCOTTY_CORES") or str(os.cpu_count() or 1),   # Windows: ccx's DLLs
                                     PATH=os.pathsep.join([str(CCX_ENV / sub) for sub in ("Library/bin", "Library/mingw-w64/bin", ".")]
                                                         + [os.environ["PATH"]])))
         if r.returncode or "*ERROR" in r.stdout:
