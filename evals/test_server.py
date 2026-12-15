@@ -16,7 +16,7 @@ def test_help_and_version_print_and_exit():
     import subprocess
     import sys
     from importlib import metadata
-    for arg, want in (("--help", "scotty login"), ("--version", metadata.version("scotty"))):
+    for arg, want in (("--help", "scotty login"), ("--version", metadata.version("highland-scotty"))):
         r = subprocess.run([sys.executable, "-c", "from scotty.server import main; main()", arg], stdin=subprocess.DEVNULL,
                            capture_output=True, text=True, timeout=60)
         assert r.returncode == 0 and want in r.stdout, r
@@ -30,4 +30,11 @@ def test_the_server_says_its_version():
     async def go():
         async with Client(server.mcp) as c:
             return c.server_info
-    assert asyncio.run(go()).version == metadata.version("scotty")
+    assert asyncio.run(go()).version == metadata.version("highland-scotty")
+
+
+def test_the_package_has_the_command_uvx_runs():
+    """`uvx highland-scotty@latest` runs the command named as the package; `scotty` is the one people type."""
+    from importlib import metadata
+    mine = {e.name: e.value for e in metadata.distribution("highland-scotty").entry_points if e.group == "console_scripts"}
+    assert mine == {"scotty": "scotty.server:main", "highland-scotty": "scotty.server:main"}

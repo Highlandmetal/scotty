@@ -127,7 +127,7 @@ def make(d: Path) -> Path:
 def write(tool: str, args: dict, out, t0: float, d: Path | None = None) -> str:
     when = time.gmtime(t0)
     try:
-        version = metadata.version("scotty")
+        version = metadata.version("highland-scotty")
     except metadata.PackageNotFoundError:
         version = "unknown"
     body = json.dumps(out, sort_keys=True, default=str)

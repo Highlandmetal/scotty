@@ -200,3 +200,32 @@ def test_a_run_that_just_finished_is_not_called_stopped(tmp_path):
     p.wait()                                                                  # a pid that has ended
     assert cfd.gone(tmp_path, dict(pid=p.pid, stage="done"), "done") is None
     assert "stopped at 'meshing'" in cfd.gone(tmp_path, dict(pid=p.pid, stage="meshing"), "meshing")["error"]
+
+
+def test_a_prebuilt_ardupilot_that_changed_is_never_run_and_the_pinned_commit_is_built(tmp_path, monkeypatch):
+    """ArduPilot rebuilds a release's files in place (4.7.3's on 14 Dec 2026): the file is refused, the run goes on."""
+    import subprocess
+    from types import SimpleNamespace
+    from scotty import flight_sim as FS
+    ran = []
+
+    def run(cmd, **kw):
+        ran.append(cmd)
+        if cmd[0] == "curl":
+            open(cmd[cmd.index("-o") + 1], "wb").write(b"another build")
+        if cmd[:2] == ["git", "clone"]:
+            (FS.CACHE / "ardupilot").mkdir(parents=True)
+            (FS.CACHE / "ardupilot" / "wscript").write_text("")
+        return SimpleNamespace(returncode=0, stdout=FS.AP_COMMIT)
+    monkeypatch.setattr(subprocess, "run", run)
+    monkeypatch.setattr(FS, "CACHE", tmp_path / "cache")
+    monkeypatch.setattr(FS, "built", lambda *a: None)
+    monkeypatch.setattr(FS, "prebuilt_here", lambda: True)
+    monkeypatch.setattr(FS.sys, "platform", "linux")
+    monkeypatch.delenv("SCOTTY_ARDUPILOT", raising=False)
+    monkeypatch.delenv("SCOTTY_OFFLINE", raising=False)
+    tree = FS.build(tmp_path, "uv", "copter")
+    assert tree == tmp_path / "cache" / "ardupilot" and (tree / "wscript").is_file()
+    assert not any(str(c[0]).endswith("arducopter") for c in ran)        # the changed file never ran
+    assert any(c[:2] == ["git", "clone"] for c in ran) and ran[-1][-2:] == ["waf", "copter"]
+    assert "building " + FS.AP_COMMIT[:12] in (tmp_path / "build.log").read_text()

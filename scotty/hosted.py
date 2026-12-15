@@ -415,7 +415,7 @@ def app():
             r.app.__class__ = Challenge
     path = urllib.parse.urlparse(RESOURCE).path
     a.router.routes[:0] = [Route("/.well-known/oauth-protected-resource" + p, metadata, methods=["GET"]) for p in dict.fromkeys(["", path])]
-    a.router.routes.append(Route("/health", lambda r: JSONResponse({"ok": True}), methods=["GET"]))
+    a.router.routes.append(Route("/health", lambda r: JSONResponse({"ok": True, "version": highland.VERSION}), methods=["GET"]))
     return a
 
 

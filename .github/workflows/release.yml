@@ -4,6 +4,11 @@
 # Highland's computers and the plugin run the tag's commit, never main. The Claude Desktop bundle (scotty.mcpb, from
 # mcpb/) is built in its own job without write permissions (its check runs a package from npm), then attested and
 # attached with the rest.
+#
+# Installs update themselves from here (Claude's and ChatGPT's link, uvx highland-scotty@latest), so nothing is released
+# until the tests pass on the tag. Then the same files go to PyPI (trusted publishing: no key kept anywhere) and hosted
+# Scotty is deployed (FLY_API_TOKEN: a deploy token for highland-scotty alone, in the `hosted` environment). Either can
+# be run again by itself from the run's page. Setup: docs/releasing.md.
 name: release
 on:
   push:
@@ -11,6 +16,20 @@ on:
 permissions:
   contents: read
 jobs:
+  solvers:
+    uses: ./.github/workflows/fea.yml
+  airflow:
+    uses: ./.github/workflows/airflow.yml
+  offline:
+    uses: ./.github/workflows/offline.yml
+  server:                                               # the server, hosted and local, and its sign-in
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+      - run: uv run --frozen pytest -q evals/test_server.py evals/test_hosted.py evals/test_login.py evals/test_highland.py evals/test_remote.py evals/test_usage.py evals/test_view.py evals/test_plugin_safety.py
   bundle:
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +44,7 @@ jobs:
           path: dist/scotty.mcpb
           if-no-files-found: error
   release:
-    needs: bundle
+    needs: [bundle, solvers, airflow, offline, server]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -39,6 +58,9 @@ jobs:
       - name: The tag is the version
         run: test "v$(uv version --short)" = "$GITHUB_REF_NAME"
       - run: uv build
+      - name: The wheel starts by both its commands
+        run: |
+          for c in scotty highland-scotty; do test "$(uvx --from dist/*.whl $c --version)" = "scotty ${GITHUB_REF_NAME#v}"; done
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
         with:
           name: mcpb
@@ -54,3 +76,49 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --generate-notes
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: package
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+          if-no-files-found: error
+  pypi:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+        with:
+          name: package
+          path: dist
+      - run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ dist/*
+  hosted:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: hosted
+    concurrency: hosted
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - name: flyctl 0.5.31, checked by its SHA-256
+        run: |
+          curl -fsSL -o flyctl.tgz https://github.com/superfly/flyctl/releases/download/v0.5.31/flyctl_0.5.31_Linux_x86_64.tar.gz
+          echo "12df9f489c830da10c9f762de65a65b2a5738635b836acae5d63bdee19d640bb  flyctl.tgz" | sha256sum -c
+          mkdir "$RUNNER_TEMP/fly" && tar -xzf flyctl.tgz -C "$RUNNER_TEMP/fly" && rm flyctl.tgz
+      - name: Deploy
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: '"$RUNNER_TEMP/fly/flyctl" deploy . --config deploy/fly.toml --dockerfile deploy/Dockerfile --remote-only'
+      - name: The live server is this version
+        run: |
+          for i in $(seq 12); do
+            live=$(curl -fsS -m 10 https://scotty.highlandmetal.ca/health | jq -r .version) || live=
+            [ "$live" = "${GITHUB_REF_NAME#v}" ] && exit 0
+            sleep 10
+          done
+          echo "::error::hosted Scotty says it is '$live', not ${GITHUB_REF_NAME#v}"; exit 1

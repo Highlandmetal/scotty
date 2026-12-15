@@ -257,7 +257,8 @@ claude plugin marketplace add Highlandmetal/scotty
 claude plugin install scotty@highland
 ```
 
-To update: `claude plugin marketplace update highland`, then `claude plugin update scotty@highland`.
+To have it update itself: in Claude Code type `/plugin`, open **Marketplaces**, choose `highland` and turn on auto-update.
+By hand: `claude plugin marketplace update highland`, then `claude plugin update scotty@highland`.
 
 **Any other tool that takes an MCP server** (Claude Desktop, Codex, VS Code with Copilot, Cursor, Gemini CLI, the
 OpenAI Agents SDK, Google ADK): start it with

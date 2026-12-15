@@ -190,7 +190,7 @@ def test_admin_sign_in_refused_cleanly(tmp_path, monkeypatch):
 
 def test_user_agent_is_scotty_and_its_version():
     from importlib import metadata
-    assert VERSION_UA == f"scotty/{metadata.version('scotty')}"
+    assert VERSION_UA == f"scotty/{metadata.version('highland-scotty')}"
 
 
 # ------------------------------------------------------------------------------------- 6. Highland's address only

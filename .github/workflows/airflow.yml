@@ -2,7 +2,9 @@
 name: airflow
 on:
   push:
+    branches: ["**"]                                   # a tag's run is release.yml's
   pull_request:
+  workflow_call:
   workflow_dispatch:
 permissions:
   contents: read

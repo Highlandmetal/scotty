@@ -44,7 +44,7 @@ def config_folder():
 
 CONFIG = config_folder()
 try:
-    VERSION = metadata.version("scotty")
+    VERSION = metadata.version("highland-scotty")
 except metadata.PackageNotFoundError:
     VERSION = "0+unknown"
 AGENT = f"scotty/{VERSION}"                            # the site tells Scotty from a browser by this (admins can't sign in)

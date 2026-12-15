@@ -37,7 +37,10 @@ claude plugin marketplace add Highlandmetal/scotty
 claude plugin install scotty@highland
 ```
 
-**Updating:** `claude plugin marketplace update highland`, then `claude plugin update scotty@highland`, and restart
+**Updating by itself:** in Claude Code type `/plugin`, open **Marketplaces**, choose `highland` and turn on auto-update.
+You do this once; it is off until you do.
+
+**Updating by hand:** `claude plugin marketplace update highland`, then `claude plugin update scotty@highland`, and restart
 Claude Code.
 
 Or just the server, for one project (`.mcp.json`, shared with the repo):
@@ -162,10 +165,10 @@ Copilot asks Scotty's questions only during an active turn, and cancels them in 
 As an extension (this repo has a `gemini-extension.json`, and it loads `AGENTS.md` as context):
 
 ```sh
-gemini extensions install https://github.com/Highlandmetal/scotty --ref v0.44.0
+gemini extensions install https://github.com/Highlandmetal/scotty --auto-update
 ```
 
-**Updating:** `gemini extensions update scotty`.
+With `--auto-update` it updates itself. By hand: `gemini extensions update scotty`.
 
 Or just the server, in `~/.gemini/settings.json` (or `.gemini/settings.json` in a project):
 

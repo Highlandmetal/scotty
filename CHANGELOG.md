@@ -3,6 +3,12 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## Unreleased
+
+- Releases wait for the tests on the tag, then update PyPI (`highland-scotty`, as `scotty` there is someone else's) and hosted Scotty by themselves ([docs/releasing.md](docs/releasing.md)); hosted Scotty's `/health` says its version
+- flight_sim and plane_sim on Linux: ArduPilot replaced its 4.7.3 files with another build of the same commit on 14 Dec, and Scotty stopped there; it still refuses a file it wasn't checked on, and now builds the pinned commit from source instead (git is needed, and it takes longer)
+- Claude Desktop: the extension's description no longer offers a machining price
+
 ## 0.44.0 (2026-12-14)
 
 - Highland quotes are gone: highland_price and highland_send_quote are removed, locally and hosted (Highland is a CAD and simulation platform, not a machine shop); add_shop_quote still records other shops' quotes, and check_machining and find_shops stay

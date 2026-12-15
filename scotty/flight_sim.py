@@ -283,13 +283,14 @@ def build(run, uv, vehicle="copter"):
             url = PREBUILT.format(V=vehicle.title(), v=vehicle, ver=AP_TAG.split("-")[1])
             if sh("curl", "-fsSL", "-o", b, url, check=False) and (vehicle != "copter" or sh("curl", "-fsSL", "-o", p, COPTER_PARM, check=False)):
                 import hashlib
-                for f in [b] + ([p] if vehicle == "copter" else []):
-                    if hashlib.sha256(f.read_bytes()).hexdigest() != AP_SHA[f.name]:
-                        f.unlink()
-                        raise RuntimeError(f"{f.name} from ArduPilot is not the build Scotty was checked on (its sha256 differs)")
-                b.chmod(0o755)
-                if sh(b, "--help", check=False):                         # it runs on this Linux
-                    return tree
+                other = [f.name for f in [b] + ([p] if vehicle == "copter" else [])
+                         if hashlib.sha256(f.read_bytes()).hexdigest() != AP_SHA[f.name]]
+                if other:                                                # ArduPilot rebuilds a release's files now and then: never run one
+                    log.write(f"{', '.join(other)} from ArduPilot is not the build Scotty was checked on (its sha256 differs): building {AP_COMMIT[:12]} from source\n")
+                else:
+                    b.chmod(0o755)
+                    if sh(b, "--help", check=False):                     # it runs on this Linux
+                        return tree
             b.unlink(missing_ok=True)
         if not (tree / "wscript").is_file():
             if tree == CACHE / "ardupilot":

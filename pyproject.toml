@@ -1,5 +1,5 @@
 [project]
-name = "scotty"
+name = "highland-scotty"                               # `scotty` on PyPI is someone else's project
 version = "0.44.0"
 description = "Open-source engineering agent: design checks, Blender assembly and skills for AI coding tools"
 license = "Apache-2.0"
@@ -13,6 +13,7 @@ dependencies = [
 
 [project.scripts]
 scotty = "scotty.server:main"
+highland-scotty = "scotty.server:main"                 # uvx highland-scotty@latest runs the command of the package's name
 
 [dependency-groups]
 dev = ["pytest>=8"]
