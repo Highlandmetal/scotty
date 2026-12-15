@@ -30,6 +30,7 @@ TOUCH = 0.05              # mm: two leads may lie against each other, as in a lo
 OVER = 0.2                # mm: a lead drawn this far into a part or another lead is a clash (surface samples are 0.06 off at most)
 STRAIGHT = 3.0            # mm: a lead leaves its plug straight this far before it turns
 SQUARE = 15.0             # degrees: and within this of the plug's own direction
+HELD = 25.0                # mm from its plug or pad a lead's wires count as held there (NASA-STD-8739.4 ties a harness 25-51 mm off)
 END = 3.0                 # mm: at its pad a lead meets its own device
 REACH = 30.0              # mm: the longest stand-off a tie mount is made on (the speed jet's clip rule)
 LEAN = 0.5                 # a tie mount stands to the wire's side: at most 30 degrees off square to it
@@ -295,10 +296,10 @@ def made_of(l, wires):
     return [wires[k] for k in [c.get("wire") for c in l.get("cores", [])] + [l.get("wire")] if k in wires]
 
 
-def bend_of(l, wires):
+def bend_of(l, wires, held=False):
     """The lead's least bend radius: its own, else its wire's sheet, else three diameters (NASA's workmanship standard);
-    a bundle, ten times its largest wire (FAA AC 43.13-1B 11-117) if that is more; a lead nobody specified, three times
-    its radius."""
+    a bundle, ten times its largest wire (FAA AC 43.13-1B 11-117) if that is more, but not held: where its wires end in a
+    plug or a joint that holds them (11-96 aa: three times there). A lead nobody specified, three times its radius."""
     if l.get("bend_r"):
         return float(l["bend_r"])
     cs = l.get("cores") or ([dict(wire=l["wire"])] if l.get("wire") else [])
@@ -310,7 +311,19 @@ def bend_of(l, wires):
     if not each:
         return 3.0 * float(l.get("r", 0.4))
     many = sum(int(c.get("n", 1)) for c in cs) > 1
-    return max(max(b for b, _ in each), 10.0 * max(od for _, od in each) if many else 0.0)
+    return max(max(b for b, _ in each), 10.0 * max(od for _, od in each) if many and not held else 0.0)
+
+
+def tight(l, p, wires, share=0.95):
+    """Where a 0.5 mm polyline bends tighter than the lead takes: HELD mm from an end on a device its wires are held."""
+    import numpy as np
+    s, bad = np.linspace(0, length(p), len(p)), None
+    for held in (False, True):
+        R = bend_of(l, wires, held)
+        b = radii(p, max(1.5, min(R / 2, 5.0))) < share * R
+        ends = (s < HELD) & (not l["from"].startswith("lead:")) | (s > s[-1] - HELD) & (not l["to"].startswith("lead:"))
+        bad = b if bad is None else np.where(ends, b, bad)
+    return bad
 
 
 def pin_dir(d, end):
@@ -355,8 +368,7 @@ def one(scene, l, fine, leads, wires, limits):
     cs = H3.cores(l, wires)
     if cs and H3.pack([c["od"] for c in cs])[1] > 2 * r + 0.1:
         f["too_fat"] = round(H3.pack([c["od"] for c in cs])[1], 2)
-    R = bend_of(l, wires)
-    bad = float((radii(p, max(1.5, min(R / 2, 5.0))) < 0.95 * R).sum() * 0.5)
+    bad = float(tight(l, p, wires).sum() * 0.5)
     if bad > 1:
         f["tight"] = round(bad, 1)
     mid = (s > END) & (s < L - END)
@@ -602,6 +614,7 @@ class Space:
         shut = room < 0
         shut &= ~self.near
         ends = [self.cell(q) for q in np.atleast_2d(b)]
+        ends = [e for e in ends if self.d_parts[e] > r] or ends                  # a joint where there is room for it
         start = self.cell(a)
         for how in ("clear", "squeezed", "through"):
             c = cost.copy()
@@ -625,13 +638,14 @@ class Space:
         return None, "none"
 
 
-def lay(space, path, a, b, da, db, r, R, tie=None):
-    """The path as a rod: least length and bending, its ends square to their plugs, off every part. Returns its points."""
+def lay(space, path, a, b, da, db, r, R, ends=None, straight=STRAIGHT + 0.5):
+    """The path as a rod: least length and bending, its ends square to their plugs, off every part. ends: its least bend
+    within HELD mm of each. Returns its points."""
     import numpy as np
     from scipy.linalg import cholesky, solve_triangular
     from scipy.optimize import minimize
     ds = min(max(R / 5, 0.6), 2.0)
-    s = min(STRAIGHT + ds, 0.3 * max(1e-6, float(np.linalg.norm(np.asarray(b) - a))))
+    s = min(straight, 0.3 * max(1e-6, float(np.linalg.norm(np.asarray(b) - a))))
     # the ends' straights: fixed
     m = max(1, round(s / ds))                                                    # (spaced as the rest: a bend is read off even steps)
     head = [a + da * s * k / m for k in range(m + 1)] if da is not None else [a]
@@ -651,6 +665,9 @@ def lay(space, path, a, b, da, db, r, R, tie=None):
             return p0
         step = np.linalg.norm(np.diff(p0, axis=0), axis=1).mean()
         wb = 0.35 * (R / step) ** 2
+        Rv, at = np.full(n - 2, float(R)), np.arange(1, n - 1) * step            # the least bend at each point
+        for end, d in zip(ends or (R, R), (at, (n - 1) * step - at)):
+            Rv[d < HELD - 1] = end
 
         def f(v):
             p = p0.copy()
@@ -668,9 +685,9 @@ def lay(space, path, a, b, da, db, r, R, tie=None):
             t = e / q[:, None]                                                   # length it is made in, or the solver hides a
             u, h = np.diff(t, axis=0), (q[:-1] + q[1:]) / 2                      # hairpin by bunching its points
             turn = np.maximum(np.linalg.norm(u, axis=1), 1e-9)
-            k = np.maximum(turn * R / h - aim, 0)
+            k = np.maximum(turn * Rv / h - aim, 0)
             E += 0.5 * 40 * hard * float((k ** 2).sum())
-            k *= 40 * hard * R / h
+            k *= 40 * hard * Rv / h
             a0, a1 = k[:, None] * u / turn[:, None], (k * turn / h / 2)[:, None]
             g0 = -(a0 - t[:-1] * (a0 * t[:-1]).sum(1)[:, None]) / q[:-1, None] - a1 * t[:-1]
             g1 = (a0 - t[1:] * (a0 * t[1:]).sum(1)[:, None]) / q[1:, None] - a1 * t[1:]
@@ -712,10 +729,13 @@ def lay(space, path, a, b, da, db, r, R, tie=None):
         p = p0.copy()
         p[nh:n - nt] = v0 + U @ z.x.reshape(-1, 3)
         q = resample(p, 0.5)
-        rad = radii(q, max(1.5, min(R / 2, 5.0)))
         ss = np.linspace(0, length(q), len(q))
+        sharp = radii(q, max(1.5, min(R / 2, 5.0))) < 0.97 * R
+        for end, on in zip(ends or (R, R), (ss < HELD, ss > ss[-1] - HELD)):
+            if end < R:
+                sharp = np.where(on, radii(q, max(1.5, min(end / 2, 5.0))) < 0.97 * end, sharp)
         mid = (ss > END) & (ss < ss[-1] - END)
-        bad = float((rad < 0.97 * R).sum() * 0.5) + 3 * float(((space.at(q, r)[0][mid] < r) | (space.beside(q)[0][mid] < r - 0.1)).sum() * 0.5)
+        bad = float(sharp.sum() * 0.5) + 3 * float(((space.at(q, r)[0][mid] < r) | (space.beside(q)[0][mid] < r - 0.1)).sum() * 0.5)
         if best is None or bad < best[0] - 0.2:
             best = (bad, p)
         if bad <= 1:
@@ -817,7 +837,7 @@ def ties(scene, l, pts, others, limits, moving):
     return out, miss
 
 
-WEIGH = dict(in_part=3.0, in_lead=2.0, tight=1.0, hot=3.0, not_square=3.0)      # how much a mm of each fault counts
+WEIGH = dict(in_part=3.0, in_lead=2.0, tight=1.0, hot=3.0, not_square=8.0)      # how much a mm of each fault counts (a crooked plug, as 8)
 
 
 def spots(scene, l, pts, wires, limits, leads):
@@ -826,7 +846,7 @@ def spots(scene, l, pts, wires, limits, leads):
     p = resample(pts, 0.5)
     s = np.linspace(0, length(p), len(p))
     R = bend_of(l, wires)
-    bad = radii(p, max(1.5, min(R / 2, 5.0))) < 0.95 * R
+    bad = tight(l, p, wires)
     bad &= (s > 2 * STRAIGHT) & (s < s[-1] - 2 * STRAIGHT)
     out, last = [], -math.inf
     for k in np.flatnonzero(bad):
@@ -851,13 +871,18 @@ def once(scene, l, leads, best, wires, limits, worn, first, todo, score):
         tp, was = resample(t["pts"], scene.h), a if key == "from" else b
         ot = t.get("_", {}).get("old")
         ot = resample(ot, 1.0) if ot is not None else tp
-        if min(np.linalg.norm(was - ot[0]), np.linalg.norm(was - ot[-1])) < 2 * (r + t["r"]) + 2:
+        if min(np.linalg.norm(was - ot[0]), np.linalg.norm(was - ot[-1])) < r + t["r"] + 2:
             head = np.linalg.norm(was - ot[0]) < np.linalg.norm(was - ot[-1])
             e = tp[0] if head else tp[-1]                                        # end to end: where the
             a, b = (e, b) if key == "from" else (a, e)                           # trunk ends now (at its plug's back)
             if any(np.linalg.norm(np.array(q) - e) < 1 for c in scene.d["harness"]["plugs"] for q in [c["back"], *c["ends"].values()]):
                 out = unit(tp[min(3, len(tp) - 1)] - tp[0] if head else tp[max(0, len(tp) - 4)] - tp[-1])
-                da, db = (out, db) if key == "from" else (da, out)               # both are in that plug: both leave it square
+                da, db = (out, db) if key == "from" else (da, out)               # both are in that plug: both leave it square,
+                q = next(c for c in scene.d["harness"]["plugs"] for k in [c["back"], *c["ends"].values()] if np.linalg.norm(np.array(k) - e) < 1)
+                w = np.array(q["wide"])                                          # each from its own pins
+                x = (was - e) @ w
+                x = np.sign(x or 1) * min(max(abs(x), r + t["r"]), max(0.0, q["size"][1] / 2 - r))
+                a, b = (e + w * x, b) if key == "from" else (a, e + w * x)
             continue
         if key == "from":
             a, b, da, db, flip = b, a, db, da, True
@@ -868,6 +893,8 @@ def once(scene, l, leads, best, wires, limits, worn, first, todo, score):
     far = float(np.linalg.norm(a - to))
     pad = max(25.0, 2 * R, 0.2 * far)
     lo, hi = box.min(0) - pad, box.max(0) + pad
+    held = bend_of(l, wires, True)
+    ends = tuple(R if goal is not None and k else R if l[e].startswith("lead:") else held for k, e in enumerate(("to", "from") if flip else ("from", "to")))
     tries = []
     for fine in (False, True):
         if fine and (min((t[0][0] for t in tries), default=1) == 0 or all(t[2] == "clear" for t in tries) and tries
@@ -879,13 +906,17 @@ def once(scene, l, leads, best, wires, limits, worn, first, todo, score):
             path, how = sp.path(a + (da * out if da is not None else 0), goal if goal is not None else b + (db * out if db is not None else 0), r, worn)
             if path is None:
                 break
-            x = lay(sp, path, a, path[-1] if goal is not None else b, da, db, r, R)
+            x = lay(sp, path, a, path[-1] if goal is not None else b, da, db, r, R, ends)
             tries.append((score(x[::-1] if flip else x), [[round(float(v), 3) for v in q] for q in (x[::-1] if flip else x)], how))
             if tries[-1][0][0] == 0:
                 break
-    if u["old"] is not None and goal is None and min((t[0][0] for t in tries), default=1) > 0:
-        old = resample(u["old"], sp.h)
-        x = lay(sp, old[::-1] if flip else old, a, b, da, db, r, R)
+    ways = [np.array(min(tries, key=lambda t: sum(t[0]))[1])[::-1 if flip else 1]] if tries else []
+    if u["old"] is not None and goal is None:
+        ways.append(resample(u["old"], sp.h)[::-1 if flip else 1])               # as it was drawn
+    for w in ways:                                                               # a short hop: its plugs' straights shorter
+        if min((t[0][0] for t in tries), default=1) == 0:
+            break
+        x = lay(sp, w, a, w[-1] if goal is not None else b, da, db, r, R, ends, 1.0)
         tries.append((score(x[::-1] if flip else x), [[round(float(v), 3) for v in q] for q in (x[::-1] if flip else x)], "clear"))
     return min(tries, key=lambda t: sum(t[0]))[1:] if tries else None
 
@@ -895,6 +926,7 @@ def plugs(scene, conns, wires):
     the way it has most room, pushes its leads' starts back by how far it stands out, and is in the others' way."""
     import numpy as np
     d, ends = scene.d, []
+    clips = {k for l in d.get("leads", []) for k in l.get("clips", [])}          # (the router takes them off)
     for l in d.get("leads", []):
         u = l.get("_")
         for key, at, way in (("from", "a", "da"), ("to", "b", "db")):
@@ -936,7 +968,7 @@ def plugs(scene, conns, wires):
             p = p[(p - at) @ z > 0.6]                                            # half a mm in on every side: resting on a part is not a hit
             hits = {}
             for j in scene.touching(p.min(0), p.max(0)):
-                if j == scene.part_of(row[0]["l"][row[0]["key"]]) or j in {k for e in row for k in free(e["l"])}:
+                if j == scene.part_of(row[0]["l"][row[0]["key"]]) or j in {k for e in row for k in free(e["l"])} | clips:
                     continue
                 hit = scene.tree(j).query(p, distance_upper_bound=0.5)[0] < 0.5
                 far = ~hit & ((p >= scene.parts[j]["lo"]) & (p <= scene.parts[j]["hi"])).all(1)
@@ -1000,6 +1032,13 @@ def spread(d, leads):
     return moved
 
 
+def leaves(p):
+    """The way a drawn lead leaves its end: over its first few mm, as its first step may be a spline's whim."""
+    import numpy as np
+    q = resample(p, 0.5)
+    return unit(q[min(int(STRAIGHT / 0.5), len(q) - 1)] - q[0])
+
+
 def route(scene, wires, conns, limits, only=None, rounds=6, log=lambda *a: None):
     """Every lead not marked keep, routed against the parts and one another. Changes the design's leads in place and
     returns what could not be done."""
@@ -1020,8 +1059,8 @@ def route(scene, wires, conns, limits, only=None, rounds=6, log=lambda *a: None)
         a = pa[0] if pa[0] is not None else (old[0] if old is not None else None)
         b = pb[0] if pb[0] is not None else (old[-1] if old is not None else None)
         dirs = l.get("dirs", {})
-        da = pa[1] if pa[1] is not None else unit(dirs["from"]) if dirs.get("from") else (unit(old[1] - old[0]) if old is not None else None)
-        db = pb[1] if pb[1] is not None else unit(dirs["to"]) if dirs.get("to") else (unit(old[-2] - old[-1]) if old is not None else None)
+        da = pa[1] if pa[1] is not None else unit(dirs["from"]) if dirs.get("from") else (leaves(old) if old is not None else None)
+        db = pb[1] if pb[1] is not None else unit(dirs["to"]) if dirs.get("to") else (leaves(old[::-1]) if old is not None else None)
         if fixed:
             continue
         if a is None or b is None:
@@ -1054,7 +1093,9 @@ def route(scene, wires, conns, limits, only=None, rounds=6, log=lambda *a: None)
             l = leads[i]
             fine = curves(all_)
             was = cost(one(scene, l, fine, all_, wires, limits)) if i in best else math.inf
-            if rnd > 1 and (was == 0 or stuck[i] > 1):                           # two rounds for all, then only what may still get better
+            far = float(np.linalg.norm(l["_"]["a"] - l["_"]["b"]))
+            short = len(l.get("pts") or []) > 1 and length(np.array(l["pts"])) < 1.6 * far + 20
+            if rnd > 1 and (was == 0 and short or stuck[i] > 1):                 # two rounds for all, then only what may still get better
                 continue
 
             def score(pts):

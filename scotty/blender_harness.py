@@ -191,8 +191,17 @@ def plug(q, conns):
             od = min(0.42 * H, 0.45 * (q["pitch"] or H))
             rod(f"{q['id']} cup {j}", e - z * 1.0, e + z * 2.2, od, gold)
             rod(f"{q['id']} shrink {j}", e + z * 1.4, e + z * 8.0, od * 1.06, material("heat shrink", (0.02, 0.02, 0.022), 0.5))
-    elif t.startswith(("bullet", "sma", "mcx", "ufl")):
+    elif t.startswith("bullet"):
         rod(q["id"], front, back, W / 2, m)
+    elif t.startswith(("sma", "mcx", "ufl")):                    # coax: its nut or snap ring, a neck, the crimp and its shrink
+        a = np.arange(6) * math.pi / 3
+        if t.startswith("sma"):
+            prism(f"{q['id']} nut", front, z, w, [(W / 2 * math.cos(k), W / 2 * math.sin(k)) for k in a], 0.42 * L, m)
+        else:
+            rod(f"{q['id']} ring", front, front + z * 0.42 * L, W / 2, m, 32)
+        rod(f"{q['id']} neck", front + z * 0.40 * L, front + z * 0.62 * L, 0.36 * W, m, 32)
+        rod(f"{q['id']} crimp", front + z * 0.60 * L, back, 0.27 * W, m, 32)
+        rod(f"{q['id']} shrink", back - z * 0.18 * L, back + z * 5, 0.30 * W, material("heat shrink", (0.02, 0.02, 0.022), 0.5), 24)
     else:                                                        # a crimp housing: a hole a wire, a latch on top
         block(q["id"], front, z, w, (L, W, H), m, 0.25)
         for j in range(n):

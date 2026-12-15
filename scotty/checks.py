@@ -11,6 +11,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from .harness import resample, tight
+
 LEVELS = ("safety", "function", "improve")
 CROSSED = {"uart_tx": "uart_rx", "uart_rx": "uart_tx"}   # every other pin kind joins like for like
 STRIP_MM = 3.0          # wire stripped at the joint
@@ -113,6 +115,13 @@ def _inner(pts, step=0.5, end=3.0):
     return out
 
 
+def _joint(a, b, p):
+    """Whether p is where one of these leads branches off the other: it comes out of the middle of it."""
+    out = 2 * max(a["r"], b["r"]) + 3.0
+    return any(l[end] == f'lead:{m.get("id")}' and math.dist(p, l["pts"][k]) < out
+               for l, m in ((a, b), (b, a)) for end, k in (("from", 0), ("to", -1)))
+
+
 def crossings(d):
     """Leads may lie side by side, not run through each other: a centreline inside the other lead is a fault (the speed
     jet's audit lists such pairs). A lead in a sleeve or conduit names it in `through`. Only leads with a radius `r`."""
@@ -129,7 +138,7 @@ def crossings(d):
             for j, q in near:
                 a, b = leads[i], leads[j]
                 if j > i and (i, j) not in hit and b["id"] not in a.get("through", []) and a["id"] not in b.get("through", []) \
-                        and math.dist(p, q) < max(a["r"], b["r"]):
+                        and math.dist(p, q) < max(a["r"], b["r"]) and not _joint(a, b, p):
                     hit[i, j] = p
     return [finding("leads_cross", "function", f'{leads[i]["id"]}+{leads[j]["id"]}',
                     f'{leads[i]["id"]} and {leads[j]["id"]} run through each other at ({", ".join(f"{c:.0f}" for c in p)}); '
@@ -142,6 +151,8 @@ def wiring(d):
     out, devices, used = [], d.get("devices", {}), {}
     span = d.get("requirements", {}).get("max_free_span_mm", SPAN_MM)
     ids = {f'lead:{l["id"]}' for l in d.get("leads", []) if l.get("id")}
+    wires = json.loads(Path(__file__).with_name("wires.json").read_bytes())["wires"]
+    seats = {k: p for q in d.get("harness", {}).get("plugs", []) for k, p in q["ends"].items()}    # route_wires: at the plug's back
     for lead in d.get("leads", []):
         lid = lead.get("id") or f'{lead["from"]}>{lead["to"]}'
         ends = [_pin(devices, lead["from"]), _pin(devices, lead["to"])]
@@ -167,7 +178,11 @@ def wiring(d):
         if straight > 10 and route_mm(pts) / straight > WANDER:
             out.append(finding("lead_wanders", "improve", lid,
                                f"the route is {route_mm(pts) / straight:.1f} times the straight line"))
-        bend = lead.get("bend_r", BEND_K * lead["r"] if "r" in lead else 0)
+        known = lead.get("cores") or lead.get("wire")                # its wires are named: their own limits, as route_wires has them
+        sharp = float(tight(lead, resample(pts, 0.5), wires).sum()) / 2 if known else 0
+        if sharp > 1:
+            out.append(finding("bend_too_tight", "function", lid, f"{sharp:.0f} mm of it bends tighter than its wires take"))
+        bend = 0 if known else lead.get("bend_r", BEND_K * lead["r"] if "r" in lead else 0)
         short = tight_straights(pts, bend) if bend else 0
         if short:
             out.append(finding("bend_too_tight", "function", lid,
@@ -177,11 +192,11 @@ def wiring(d):
         if lead.get("splices", 0) > 0:
             out.append(finding("lead_spliced", "improve", lid, f'{lead["splices"]} splice(s) in the lead'))
         hang = free_span(pts, lead.get("ties", []))
-        if hang > span:
+        if hang > span and not lead.get("held_along"):             # in a conduit or a slot it is held all its length
             out.append(finding("lead_unsupported", "function", lid,
                                f"{hang:.0f} mm of it hangs between ties ({span:.0f} mm allowed): add a tie point"))
-        for name, e, pt in zip((lead["from"], lead["to"]), ends, (pts[0], pts[-1])):
-            if e and "at" in e[2] and math.dist(e[2]["at"], pt) > 1.0:
+        for name, e, pt, key in zip((lead["from"], lead["to"]), ends, (pts[0], pts[-1]), ("from", "to")):
+            if e and "at" in e[2] and math.dist(seats.get(f"{lid}.{key}", e[2]["at"]), pt) > 1.0:
                 out.append(finding("lead_off_pin", "function", lid, f"the route does not end on {name}"))
     for name, lids in used.items():
         spec = _pin(devices, name)[2]

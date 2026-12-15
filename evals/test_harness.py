@@ -69,6 +69,12 @@ def test_the_harness_is_its_real_conductors(routed):
     assert len([q for q in h["plugs"] if q["type"] == "jst_gh"]) == 4
 
 
+def test_check_design_agrees(routed):
+    from scotty import checks
+    said = [f for f in checks.wiring(routed[1]) + checks.crossings(routed[1]) if f["code"] not in ("pin_shared",)]
+    assert not said, said
+
+
 def test_the_design_is_not_touched(routed):
     assert json.loads(routed[3].read_text()) == design()
 
