@@ -1,5 +1,6 @@
 """Offline mode, run records, and Blender assembly sent to Highland's computers (the site faked)."""
 import json
+import os
 import socket
 import urllib.request
 from pathlib import Path
@@ -22,6 +23,8 @@ def offline_on(monkeypatch):
     (socket.getaddrinfo, socket.socket.connect, socket.socket.connect_ex, socket.gethostbyname, socket.gethostbyname_ex,
      socket.socket.sendto, urllib.request.getproxies) = saved
     del socket._scotty_offline
+    for k in offline.ENV:                # guard() sets these itself: left on, later tests' uv and npm refuse to download
+        os.environ.pop(k, None)
 
 
 def test_offline_refuses_the_network_and_keeps_localhost(offline_on):

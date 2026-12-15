@@ -112,6 +112,7 @@ def start(design, out, render=True, where_=""):
         return dict(error=f"{geo} is there already and is not from an earlier assembly: name another out_dir")
     shutil.rmtree(geo, ignore_errors=True)
     geo.mkdir(parents=True)                             # a design of boxes only has no meshes to put in it
+    shutil.copyfile(design, geo / "design.json")          # first: it marks the folder as ours if a mesh below is refused
     d = json.loads(design.read_bytes())
     for f in files_of(d):
         src, to = (design.parent / f).resolve(), (geo / f).resolve()
@@ -119,7 +120,6 @@ def start(design, out, render=True, where_=""):
             return dict(error=f"the mesh {f} is outside the design's folder or a link: put the file itself in to send it out")
         to.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, to)
-    shutil.copyfile(design, geo / "design.json")
     job = dict(design=str(design), render=render)
     (out / "job.json").write_text(json.dumps(job))
     r = send_out(out, job, kind="assemble", name=f"{design.parent.name} assembly", cores=4, ram_gb=16)
