@@ -485,4 +485,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except (ValueError, OSError) as e:
+        print(json.dumps(dict(error=str(e))))
+    except KeyError as e:
+        print(json.dumps(dict(error=f"a pipe or a case is missing {e}")))

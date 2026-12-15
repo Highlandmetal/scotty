@@ -5,6 +5,8 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- design_heat_pipes: what a drawn heat pipe really touches, measured from the parts; new ones bent round the real parts, flattened where room is thin, with what they carry in every attitude (a wick law fitted to a maker's measured curves) and their source's temperature
+- grow_heat_spreader: a cap from a chip to a heat pipe, or a sink's shoe, its shape grown by topology optimisation clear of every other part, set against the best ordinary shape of the same mass; written as finished and as printed, with stock on the faces machined afterwards
 - route_wires: a design's wires, plugs and ties worked out by computation instead of by the AI: least-cost paths round the real parts, laid as elastic rods within each wire's bend radius, gathered into looms, tied to real surfaces, graded the same way before and after; pictures of the real conductors in Blender and one STEP of the harness. `scotty/wires.json`: 33 wires and 24 connectors with their makers' sizes
 
 ## 0.44.0 (2026-12-14)

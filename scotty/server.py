@@ -904,6 +904,52 @@ def route_wires(design_path: str, out_path: str = "", measure_only: bool = False
     return harness.wires(design_path, out_path, measure_only, only, picture, cad)
 
 
+from . import heat_grow, heat_pipe  # noqa: E402
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Heat pipes", read_only_hint=False, destructive_hint=False, open_world_hint=False))
+@recorded
+def design_heat_pipes(design_path: str, pipes: list[dict] | None = None, cases: list[dict] | None = None, measure: list[str] | None = None,
+                      out_dir: str = "", gap_mm: float = 1.0, joint: Literal["solder", "epoxy"] = "solder") -> dict:
+    """Work out heat pipes from the real parts: NEVER draw a pipe's bends or assume what it carries yourself, call this.
+    measure: pipes already in the design (by id): the area each really lies on the parts it is joined to (held_by), a
+    joint called soldered that touches over 12 mm counting as 12 mm. pipes: each {id, heat_W (W, or {case: W}), d_mm
+    (3-8, or a list to try), wick (standard, or gravity: made for the source above the sink; or a list), hot {at: the
+    middle of the chip's face [x, y, z], normal: out of it, along: the pipe's way, source_mm [l, w], length_mm,
+    plate_mm, pad {t, k, contact}, flat_mm (a list to try), slide_mm [from, to] across, turn_deg [...], limit_c}, cold {at:
+    the sink face's middle, normal: into the sink, along, length_mm, plate_mm, sheet_mm, wide_mm, k, flat_mm,
+    slide_mm, sink_K_W}, through: parts it may cut, replaces: parts it takes the place of}. cases: [{name, sink_c, up:
+    [x, y, z] which way is up then}]: give every attitude, a pipe lifting its water carries a fraction of its level
+    figure. Returns each pipe's length, bends, contact areas, resistances, what it carries and may use in each case, and
+    its source's temperature; findings where it carries too little, runs too hot, or has no way through (and what is in
+    it). out_dir: each pipe as an STL. The carrying law is fitted to one maker's measured curves: the pipe's own maker
+    confirms it, and a bench test in the worst attitude."""
+    if pipes and not cases:
+        return {"error": "cases: [{name, sink_c, up}] for each condition and attitude the pipes must work in"}
+    return heat_pipe.run(dict(design=design_path, pipes=pipes or [], cases=cases or [], gap_mm=gap_mm, joint=joint)
+                         | (dict(measure=measure) if measure else {}) | (dict(out=str(Path(out_dir).resolve())) if out_dir else {}))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Grow a heat spreader", read_only_hint=False, destructive_hint=False, open_world_hint=False))
+@recorded
+def grow_heat_spreader(spec: dict, out_path: str) -> dict:
+    """A metal part that carries heat, its shape grown by computation: metal only where heat flows, clear of every other
+    part. spec, for a cap from a chip to a heat pipe: {design (path), at: the cap's underside over the chip's middle,
+    normal, along, length_mm, width_mm, tall_mm (the room), shift_mm, chip {size_mm, heat_W}, pipes [{mesh}],
+    h_W_m2K (into the pipe), holds [{at, r_mm, bore_mm, t_mm}] (screw ears), skip (parts it replaces), also (other new
+    meshes to keep off), gap_mm}; for a sink's shoe: {face (the mesh whose top it must fit), at, normal, along, length_mm,
+    width_mm, deep_mm, pipes [{mesh, heat_W}], h_W_m2K (out of the face)}. Both: mass_g, k, density (g/cm3), skin_mm,
+    wall_mm, radius_mm (the least branch), cell_mm (0.8 to try, 0.5 to keep), base (the meshes' folder), stock_mm (left
+    on the faces that are machined after printing). Writes the finished part as STL at out_path, and with stock_mm the
+    part as printed beside it. Returns its temperatures set against the best ordinary shape of the same mass, by the same
+    sums: where the ordinary one is as good, say so and use it. No strength in it: check the part with stress_and_modes."""
+    need = [k for k in ("at", "normal", "along", "length_mm", "width_mm", "pipes", "h_W_m2K", "mass_g", "k", "density", "skin_mm", "wall_mm")
+            + (("tall_mm",) if spec.get("chip") else ("face", "deep_mm")) if spec.get(k) is None]
+    if need:
+        return {"error": f"spec needs {', '.join(need)}"}
+    return heat_grow.run(dict(spec, out=str(Path(out_path).resolve())))
+
+
 @mcp.tool(annotations=ToolAnnotations(title="A run on Highland's computers (status and result)", read_only_hint=True,
                                       open_world_hint=True))
 @recorded
