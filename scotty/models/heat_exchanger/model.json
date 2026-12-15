@@ -19,20 +19,20 @@
      "about": "Metal between the two waters. 0.5 mm is the thinnest the store's sources call leak-tight in laser powder bed"},
     {"name": "skin_mm", "unit": "mm", "default": 1.5, "min": 0.8, "max": 5, "about": "Outer wall: the headers and the plates over the core"},
     {"name": "port_bore_mm", "unit": "mm", "default": 10.1, "min": 3, "max": 25,
-     "about": "Bore of each port as printed. 10.1 leaves 1 mm to drill out to 11.1 mm and tap 1/4 NPT. The thread is not drawn"},
+     "about": "Bore of each port as printed, roofed by two 45 degree flats inside the circle that the drill takes off. 10.1 leaves 1 mm to drill out to 11.1 mm and tap 1/4 NPT. The thread is not drawn"},
     {"name": "cell_mm", "unit": "mm", "default": null, "min": 3, "max": 20, "about": "Gyroid cell size. Left out: the model picks it"},
     {"name": "core_mm", "unit": "mm", "default": null, "min": 15, "max": 150,
-     "about": "Edge of the cube core. Left out: the model picks it, a whole number of cells no larger than core_max_mm"},
+     "about": "Edge of the cube core. Left out: the model picks it, a whole number of cells no larger than core_max_mm. Given alone, the cell is fitted to it"},
     {"name": "voxel_mm", "unit": "mm", "default": null, "min": 0.1, "max": 1,
-     "about": "Grid the shape is built on. Left out: 0.6 x wall_mm for the print file, coarser if a large core needs it. Up to 0.8 x wall_mm builds faster, for a look"}
+     "about": "Grid the shape is built on. Left out: 0.6 x the thinnest of wall_mm, skin_mm and two thirds of a channel, 0.6 mm at most, coarser if a large core needs it. Up to 0.8 x builds faster, for a look"}
   ],
   "checks": [
     {"name": "heat", "passes": "the low estimate of the heat moved is heat_w or more (function); the film correlation is inside its Reynolds range, 100 to 2500 (improve)"},
     {"name": "pressure drop", "passes": "each water loses pressure_drop_max_kpa or less, core and ports (function)"},
     {"name": "flow spread", "passes": "the core's pressure drop is 5 or more times the velocity head of the jet from the port, so the water spreads over the core's face (improve)"},
     {"name": "strength", "passes": "safety factor 3 or more on yield at pressure_bar, flat header walls and lattice wall as clamped plates (function; under 1, safety)"},
-    {"name": "printable", "passes": "cell at least 5 mm, open channel at least 1.5 mm, wall at least 0.5 mm, at least 4 cells across (function)"},
-    {"name": "built shape", "passes": "after the build: the surface is closed, the metal is one piece, there are exactly two hollows and each reaches its ports, the least metal between the waters is wall_mm, and no metal outside the port bores starts in mid-air when printed Z up (function)"}
+    {"name": "printable", "passes": "cell at least 5 mm, open channel at least 1.5 mm, wall at least 0.5 mm, at least 4 cells across; cell at most 14 mm, the widest whose channels roof themselves, else the finding names the nearest size that does (function)"},
+    {"name": "built shape", "passes": "after the build: the surface is closed, the metal is one piece, there are exactly two hollows and each reaches its ports, the least metal between the waters is wall_mm, and no patch of metal over 0.5 mm2 starts in mid-air when printed Z up, the port bores included (function)"}
   ],
   "numbers": {"heat_low_w": "checks.heat_low_w", "heat_formula_w": "checks.heat_formula_w",
               "pressure_drop_pa": "checks.pressure_drop_pa", "core_mm": "checks.core_mm", "cell_mm": "checks.cell_mm",

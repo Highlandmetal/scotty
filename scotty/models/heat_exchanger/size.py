@@ -24,6 +24,8 @@ FILM_LOW = 0.35           # of the formula's film, for the low heat: what the on
 ROUGH = 1.6               # as-printed loss over smooth-wall CFD
 PORT_HEADS = 1.5
 CELL_MIN = 5.0            # mm: the finest cell in the store that was printed in metal and tested (W4410155950)
+CELL_STANDS = 14.0        # mm: the coarsest cell whose channels roof themselves. Measured on this model's own shapes, 4 to 14
+                          # cells across: nothing hangs to 10 mm, specks under 0.4 mm2 to 14, over 100 mm2 in all by 18
 GAP_MIN = 1.5             # mm of open channel (cell / 2 - wall) for the powder to come out, est
 CELLS_MIN = 4             # cells across the core: fewer and the faces, not the lattice, set the flow
 RE = (100.0, 2500.0)      # the film correlation's own range
@@ -34,6 +36,22 @@ WATER = [  # C, k W/m K, nu m2/s, Pr, rho kg/m3
     (60, .654, .474e-6, 2.99, 983.2), (70, .663, .413e-6, 2.56, 977.8), (80, .670, .365e-6, 2.22, 971.8),
     (90, .675, .326e-6, 1.96, 965.3), (95, .677, .310e-6, 1.85, 961.9)]
 CP = 4186.0               # J/kg K, within 0.5 % over the table
+
+
+CROWN = 0.5               # mm: half the flat left at the top of a port's roof, short enough to bridge
+
+
+def roof(r: float) -> float:
+    """Where the two 45 degree flats that roof a printed bore of radius r would meet, over its axis (mm). They stay
+    inside the circle, so drilling the bore takes them off, and leave 2 x CROWN of the round top between them."""
+    return CROWN + math.sqrt(r * r - CROWN ** 2)
+
+
+def port_area(bore: float) -> float:
+    """The open area of a port as printed (m2, bore in m): the circle less the two slivers its roof cuts off."""
+    r = bore * 500
+    d = roof(r) / math.sqrt(2)                           # the flats' distance from the axis
+    return (math.pi * r * r - 2 * (r * r * math.acos(d / r) - d * math.sqrt(r * r - d * d))) * 1e-6
 
 
 def water(t_c: float):
@@ -77,7 +95,7 @@ def state(core: float, cell: float, wall: float, k_wall: float, spec: dict, bore
             re = v * dh / nu
             h = film * 0.49 * re ** 0.62 * pr ** 0.4 * k / dh
             f = ROUGH * 7.2 * re ** -0.43
-            port = flow / (math.pi * bore ** 2 / 4)
+            port = flow / port_area(bore)
             sides.append(dict(c=c, re=re, h=h, v=v, out=t_in + sign * q / c, port_m_s=port,
                               core_pa=4 * f * core / dh * rho * v * v / 2, port_pa=2 * PORT_HEADS * rho * port * port / 2,
                               head_pa=rho * port * port / 2))
@@ -91,10 +109,16 @@ def state(core: float, cell: float, wall: float, k_wall: float, spec: dict, bore
 
 def search(spec: dict, k_wall: float, bore: float):
     """(core mm, cell mm): the smallest cube of whole cells that moves the heat on the low estimate within the pressure
-    drop allowed; when none does, the one that moves the most within it (or, failing that too, the largest). A given
-    cell_mm or core_mm is kept."""
+    drop allowed; when none does, the one that moves the most within it (or, failing that too, the largest). A cell that
+    needs support inside (over CELL_STANDS) is taken only when no finer one does the job. A given cell_mm or core_mm is
+    kept; to a core given alone the cell is fitted, so that it holds whole cells."""
     wall = spec["wall_mm"]
-    cells = [spec["cell_mm"]] if spec["cell_mm"] else [c for c in range(int(CELL_MIN), 21) if c / 2 - wall >= GAP_MIN]
+    cells = [c for c in range(int(CELL_MIN), 21) if c / 2 - wall >= GAP_MIN]
+    if spec["cell_mm"]:
+        cells = [spec["cell_mm"]]
+    elif spec["core_mm"]:
+        fitted = [round(spec["core_mm"] / n, 4) for n in range(CELLS_MIN, int(spec["core_mm"] // CELL_MIN) + 1)]
+        cells = [c for c in fitted if c / 2 - wall >= GAP_MIN] or cells
     best = most = None
     for cell in cells:
         if spec["core_mm"]:
@@ -104,9 +128,11 @@ def search(spec: dict, k_wall: float, bore: float):
         for core in cores:
             st = state(core / 1000, cell / 1000, wall / 1000, k_wall, spec, bore, FILM_LOW)
             ok = st["drop"] <= spec["pressure_drop_max_kpa"] * 1000
-            if ok and st["q"] >= spec["heat_w"] and (best is None or (core, -st["q"]) < best[0]):
-                best = ((core, -st["q"]), (core, cell))
-            key = (ok, st["q"])
+            stands = cell <= CELL_STANDS
+            rank = (not stands, core, -st["q"])
+            if ok and st["q"] >= spec["heat_w"] and (best is None or rank < best[0]):
+                best = (rank, (core, cell))
+            key = (ok, stands, st["q"])
             if most is None or key > most[0]:
                 most = (key, (core, cell))
     return (best or most or (None, (None, None)))[1]     # no cell leaves a channel, or no core holds four cells

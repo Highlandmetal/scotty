@@ -113,9 +113,10 @@ def gyroid(g: Grid, cell: float, band: float = 1.0, lo=None, hi=None):
     """Signed distance to the gyroid surface sin x cos y + sin y cos z + sin z cos x = 0 of period `cell` mm: the surface
     splits space into two channels that never meet, one where the field is positive and one where it is negative.
     Within `band` of the surface the distance is found by walking each point onto the surface (Newton steps along the
-    gradient, then squaring up to the nearest point); beyond it the field is held at +-band. lo, hi: the box the
+    gradient, then squaring up to the nearest point); beyond it the field is held at +-band, or at the deepest a channel
+    goes if that is less. Ask for no wider a band than you use: toward a channel's middle it may read deep. lo, hi: the box the
     lattice is used in; outside it the cheaper first-order distance stands."""
-    k = 2 * np.pi / cell
+    k, band = 2 * np.pi / cell, min(band, GYROID_DEPTH * cell)
     sx, cx, sy, cy, sz, cz = (f(F(k) * a) for a in (g.x, g.y, g.z) for f in (np.sin, np.cos))
     val = sx * cy + sy * cz + sz * cx
     grad = F(k) * np.sqrt((cx * cy - sz * sx) ** 2 + (cy * cz - sx * sy) ** 2 + (cz * cx - sy * sz) ** 2)
@@ -140,7 +141,9 @@ def gyroid(g: Grid, cell: float, band: float = 1.0, lo=None, hi=None):
     for _ in range(3):
         v, dv = _gyroid(q, k)
         q -= (v / np.maximum((dv * dv).sum(1), 1e-12))[:, None] * dv
-    d = np.linalg.norm(x - q, axis=1) * np.sign(_gyroid(x, k)[0])
+    d = np.linalg.norm(x - q, axis=1)
+    d[np.abs(_gyroid(q, k)[0]) > 1e-3] = band            # a walk from mid-channel that never reached the surface: far from it
+    d *= np.sign(_gyroid(x, k)[0])
     out.reshape(-1)[near] = np.clip(d, -band, band)
     return out
 

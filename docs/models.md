@@ -630,15 +630,15 @@ within the pressure drop allowed.
 | `material` | | AlSi10Mg | a printed metal of [materials.json](../scotty/materials.json), below | Its conductivity, yield and density as printed |
 | `wall_mm` | mm | 0.5 | 0.3 to 2 | Metal between the waters, no thinner than the material's printable wall |
 | `skin_mm` | mm | 1.5 | 0.8 to 5 | Outer wall |
-| `port_bore_mm` | mm | 10.1 | 3 to 25 | As printed: 1 mm under the 11.1 mm tap drill of 1/4 NPT. The thread is not drawn |
-| `cell_mm`, `core_mm` | mm | chosen | 3 to 20; 15 to 150 | Give either to fix it |
-| `voxel_mm` | mm | chosen | 0.1 to 1 | The grid: 0.6 × wall for the print file, up to 0.8 × wall for a quick look |
+| `port_bore_mm` | mm | 10.1 | 3 to 25 | As printed, with two 45° flats for a roof inside the circle: 1 mm under the 11.1 mm tap drill of 1/4 NPT, which takes them off. The thread is not drawn |
+| `cell_mm`, `core_mm` | mm | chosen | 3 to 20; 15 to 150 | Give either to fix it. To a core given alone the cell is fitted, so it holds whole cells |
+| `voxel_mm` | mm | chosen | 0.1 to 1 | The grid: 0.6 × the thinnest of wall, skin and two thirds of a channel, 0.6 mm at most unless a large core needs more; up to 0.8 × for a quick look |
 
 Its numbers for `sweep_model`: `heat_low_w`, `heat_formula_w`, `pressure_drop_pa`, `core_mm`, `cell_mm`, `area_m2`,
 `safety_factor`, and `mass_g` (from the built shape).
 
-The default spec gives a 40 mm core of 5 mm cells, 98 × 98 × 44 mm over the ports, 143 g in AlSi10Mg: 1,064 W on the
-low estimate and 1,994 W by the formula, 0.25 kPa lost. It builds in about 15 s on a laptop to a 14 MB print file (3MF).
+The default spec gives a 40 mm core of 5 mm cells, 98 × 98 × 44 mm over the ports, 144 g in AlSi10Mg: 1,064 W on the
+low estimate and 1,994 W by the formula, 0.30 kPa lost. It builds in about 15 s on a laptop to a 13 MB print file (3MF).
 
 Printed metals it takes (rows with `prints`; as-built numbers in the weaker build direction unless said, each value's
 source in the table; anything else is refused, because the same alloy as bar is another metal):
@@ -675,7 +675,8 @@ store, read 15 Dec 2026.
    closes its channels on the faces it does not use; pockets no port reaches are filled. The metal is everything
    within a skin of the water, plus the bosses. Then the water is taken out.
 7. **Printing rules drawn as shape**, Z up: funnels at 45°; over the core each channel ends in a 45° tent over its own
-   outline, with a solid lid above; each boss has a keel and a web down to the build plate; the core is square at
+   outline, with a solid lid above; each bore is roofed by two 45° flats and starts where the funnel is still as
+   wide, so no lip hangs between them; each boss has a keel and a web down to the build plate; the core is square at
    the plate.
 
 ### Checks
@@ -688,11 +689,12 @@ store, read 15 Dec 2026.
 | Flow spread | The core's drop is 5 × the port jet's velocity head or more (est) | improve |
 | Strength | Safety factor 3 or more on yield at `pressure_bar` | function; under 1, safety |
 | Printable | Cell 5 mm or more, open channel 1.5 mm or more, wall 0.5 mm or more, 4 cells or more across | function |
-| Built shape | Measured on the shape after the build: the surface is closed; the metal is one piece; exactly two hollows, each reaching its ports; the least metal between the waters is `wall_mm`; under 10 mm² of metal outside the bores starts in mid-air | function |
+| Stands by itself | Cell 14 mm or less: wider channels can't carry their own roofs. Else the finding names the nearest cell that does, with its heat and pressure drop | function |
+| Built shape | Measured on the shape after the build: the surface is closed; the metal is one piece; exactly two hollows in the metal, each reaching its ports; the least metal between the waters is `wall_mm`; no patch over 0.5 mm² (or one grid point) starts in mid-air, the bores included. Else the finding names a cell to try | function |
 
 The last row is the model checking its own geometry: `build.py` measures the shape it made and `verify()` turns the
-numbers into findings. On the default block: 2 hollows of 40.9 cm³ each, wall 0.500 mm, 6 mm³ of pockets filled,
-2 mm² unsupported.
+numbers into findings. On the default block: 2 hollows of 40.3 cm³ each, wall 0.500 mm, 7 mm³ of pockets filled,
+nothing unsupported.
 
 ### Checked against
 
@@ -715,8 +717,10 @@ numbers into findings. On the default block: 2 hollows of 40.9 cm³ each, wall 0
 - **Strength is a hand formula** on flat spans. Thin printed walls test weaker than data-sheet bars; the factor of 3
   is for that. No fatigue, thermal stress, thread or water-hammer check. Proof-test with water, never air.
 - **The printing limits are the store's**, what was printed and tested in papers, not a printer's promise. The 1 mm
-  bridge the support check allows is an estimate. The port bores' crowns print rough and are drilled out.
-- **The print file is a mesh**: `3mf/heat_exchanger.3mf`, and the same triangles as an STL. 14 MB for the default block, about
+  bridge the support check allows is an estimate. The check was run on 834 blocks over the spec's ranges: none loose, none with a sealed pocket. Cells to 10 mm
+  had nothing hanging, cells to 14 mm specks (one block of about 200 over the limit), 18 mm and up over 100 mm²
+  in all. A core of broken cells, when both sizes are given, can fail it.
+- **The print file is a mesh**: `3mf/heat_exchanger.3mf`, and the same triangles as an STL. 13 MB for the default block, about
   50 MB for a 60 to 90 mm core. A rented run sends the 3MF back and leaves an STL over 40 MB behind.
 - **The STEP is the outside only**, solid where the lattice and the water are: for `make_drawing` (its first note says
   so) and for fitting the block in an assembly. Not for printing, stress, heat or weight; the mass in `design.json` is

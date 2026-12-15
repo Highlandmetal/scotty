@@ -29,7 +29,8 @@ Strength
 Making it
 - Laser powder bed, built with the core's plates flat on the build plate (Z up). The headers are 45 degree funnels,
   each boss has a keel down to the plate, and the lattice carries itself, so no support is needed inside. The port
-  bores print 1 mm under size with a rough roof: drill and tap them after.
+  bores print 1 mm under size, each roofed by two 45 degree flats inside its circle: drill and tap them after, which
+  takes the flats off.
 - The limits (cell 5 mm, channel 1.5 mm, wall 0.5 mm) are the store's: what was printed and tested, not a printer's
   promise. Ask the shop for theirs, and how they get the powder out.
 - The part is a mesh (STL), not a STEP file: a lattice has no boundary-representation form worth having.
@@ -44,8 +45,9 @@ SF_MIN = 3.0
 SPREAD_MIN = 5.0          # core pressure drop over the port jet's velocity head, est
 WALL_MIN = 0.5            # mm, laser powder bed, leak-tight (W4417294905, W4405471554, W3198482819)
 BOSS_WALL, BOSS_LEN = 4.0, 14.0     # mm of metal round the bore for a 1/4 NPT thread, and the boss's length
+VOXEL_MAX = 0.6           # mm: two points in the 1 mm a ledge may bridge, or the overhang check misreads
 POINTS_MAX = 40e6         # grid points: about 3 GB in the build
-HANG_MAX = 10.0           # mm2 of metal starting in mid-air outside the bores: a few grid points at creases
+HANG_MAX = 0.5            # mm2: the widest patch of metal that may start in mid-air, past the 1 mm a ledge bridges (est)
 PLATE = 0.5               # a long clamped plate under pressure: stress = PLATE x p x (span / thickness)^2 (Roark)
 
 
@@ -58,10 +60,33 @@ def layout(spec: dict, core: float) -> dict:
     return dict(half=half, mouth=mouth, funnel=funnel, reach=half + funnel + BOSS_LEN, boss=r + BOSS_WALL)
 
 
-def rise(cell: float, wall: float) -> float:
+def rise(core: float, cell: float, wall: float) -> float:
     """Height over the core that a 45 degree tent over the widest channel outline needs (mm): half of the widest cut
-    through a channel, which is a quarter cell less half a wall, with a quarter of that again in hand."""
-    return round(1.25 * (cell / 4 - wall / 2), 3)
+    through a channel. Where the core stops on a half cell that is a quarter cell less half a wall, up to 1.04 times;
+    a core of broken cells may stop where two channels merge, up to 1.75 times (both measured on the lattice)."""
+    return round((1.25 if whole(core, cell) else 1.9) * (cell / 4 - wall / 2), 3)
+
+
+def whole(core: float, cell: float) -> bool:
+    return abs(core / cell - round(core / cell)) < 1e-3
+
+
+def stands(spec: dict, p: dict) -> str:
+    """The nearest size that prints without support inside, in words: the same core in whole cells, none too coarse. When
+    the block has that already, the next finer cell."""
+    from ...fea import TABLE
+    core, wall, was = p["core_mm"], p["wall_mm"], p["cell_mm"]
+    fine = whole(core, was) and was <= phys.CELL_STANDS
+    least = max(phys.CELL_MIN, 2 * (wall + phys.GAP_MIN))
+    cells = [core / n for n in range(phys.CELLS_MIN, int(core / least + 1e-6) + 1)]
+    cells = [c for c in cells if c <= phys.CELL_STANDS and (not fine or c < was - 0.01)]
+    if not cells:
+        return f"a larger core_mm of whole cells, each {least:g} to {phys.CELL_STANDS:g} mm"
+    cell = round(min(cells, key=lambda c: abs(c - was)), 4)
+    s = phys.state(core / 1000, cell / 1000, wall / 1000, TABLE[spec["material"]]["k_W_mK"], spec,
+                   spec["port_bore_mm"] / 1000, phys.FILM_LOW)
+    return (f"cell_mm = {cell:g} with core_mm = {core:g}, which moves {s['q']:.0f} W on the low estimate and loses "
+            f"{s['drop'] / 1000:.2f} kPa")
 
 
 def size(spec: dict, out_dir: str) -> dict:
@@ -86,25 +111,28 @@ def size(spec: dict, out_dir: str) -> dict:
     if lay["funnel"] < 2:
         return {"error": f"port_bore_mm = {spec['port_bore_mm']:g} mm is outside the allowed range for a {core:g} mm core, "
                          f"3 to {(lay['mouth'] - 2) * 2 * math.sqrt(2):.1f} mm"}
-    height = core + 2 * spec["skin_mm"] + rise(cell, spec["wall_mm"])
+    up = rise(core, cell, spec["wall_mm"])
+    height = core + 2 * spec["skin_mm"] + up
     points = lambda v: (2 * lay["reach"] / v + 5) ** 2 * (height / v + 5)
-    coarsest = round(0.8 * spec["wall_mm"], 3)           # a wall needs a grid point inside it
+    thin = min(("wall_mm", "skin_mm"), key=spec.get)     # a wall needs a grid point inside it, the outer one too
+    gap = max(cell / 2 - spec["wall_mm"], phys.GAP_MIN) / 1.5                   # and a channel two, or it closes up
+    coarsest = round(0.8 * min(spec[thin], gap), 3)
     finest = 0.1
     while points(finest) > POINTS_MAX:
         finest = round(finest + 0.01, 2)
-    voxel = spec["voxel_mm"] or max(round(0.6 * spec["wall_mm"], 2), finest)
+    voxel = spec["voxel_mm"] or max(round(min(0.6 * min(spec[thin], gap), VOXEL_MAX), 2), finest)
     if finest > coarsest:
-        return {"error": f"wall_mm = {spec['wall_mm']:g} mm is outside the allowed range for a {core:g} mm core, "
-                         f"{math.ceil(finest / 0.8 * 100) / 100:g} to 2 mm: a thinner wall needs a finer grid than the "
+        return {"error": f"{thin} = {spec[thin]:g} mm is outside the allowed range for a {core:g} mm core, "
+                         f"{math.ceil(finest / 0.8 * 100) / 100:g} to {2 if thin == 'wall_mm' else 5} mm: a thinner wall needs a finer grid than the "
                          f"{POINTS_MAX / 1e6:g} million points the build holds. Or a smaller core_max_mm"}
     if not finest <= voxel <= coarsest:
         return {"error": f"voxel_mm = {voxel:g} mm is outside the allowed range for this block, {finest:g} to {coarsest:g} mm "
-                         f"(a wall needs a grid point inside it, and the grid holds {POINTS_MAX / 1e6:g} million points)"}
+                         f"(a wall needs a grid point inside it and a channel two, and the grid holds {POINTS_MAX / 1e6:g} million points)"}
     args = (core / 1000, cell / 1000, spec["wall_mm"] / 1000, row["k_W_mK"], spec, bore)
     low, formula = phys.state(*args, phys.FILM_LOW), phys.state(*args)
     params = dict(core_mm=core, cell_mm=cell, wall_mm=spec["wall_mm"], skin_mm=spec["skin_mm"],
-                  bore_mm=spec["port_bore_mm"], boss_mm=2 * lay["boss"], boss_len_mm=BOSS_LEN,
-                  rise_mm=rise(cell, spec["wall_mm"]), voxel_mm=voxel)
+                  bore_mm=spec["port_bore_mm"], roof_mm=round(phys.roof(spec["port_bore_mm"] / 2), 4), boss_mm=2 * lay["boss"], boss_len_mm=BOSS_LEN,
+                  rise_mm=up, voxel_mm=voxel)
     summary = dict(core_mm=core, cell_mm=cell, cells_across=round(core / cell, 2), wall_mm=spec["wall_mm"],
                    voxel_mm=voxel, size_mm=[round(2 * lay["reach"], 1)] * 2 + [round(height, 1)],
                    flow="crossflow: hot along X, cold along Y", build="Z up, plates flat on the build plate")
@@ -170,11 +198,15 @@ def check(spec: dict, sized: dict) -> dict:
         bad.append(f"the open channel, {channel:.2f} mm, is under the {phys.GAP_MIN:g} mm the powder needs to come out (est)")
     if p["wall_mm"] < WALL_MIN:
         bad.append(f"wall {p['wall_mm']:g} mm is under the {WALL_MIN:g} mm that prints leak-tight")
-    if p["core_mm"] / p["cell_mm"] < phys.CELLS_MIN:
+    if p["core_mm"] / p["cell_mm"] < phys.CELLS_MIN - 1e-3:
         bad.append(f"{p['core_mm'] / p['cell_mm']:.1f} cells across is under {phys.CELLS_MIN}")
     if bad:
         f.append(finding("not_printable", "function", where, "; ".join(bad) + ": change cell_mm, core_mm or wall_mm, or "
                          "leave cell_mm and core_mm out for the model to pick"))
+    if p["cell_mm"] > phys.CELL_STANDS:
+        f.append(finding("needs_support", "function", where,
+                         f"cell {p['cell_mm']:g} mm is over the {phys.CELL_STANDS:g} mm whose channels carry their own roofs: "
+                         f"wider ones would need support inside, where no tool reaches. Instead: {stands(spec, p)}"))
     notes = [f"est: the heat is between {low['q']:.0f} W (films at {phys.FILM_LOW * 100:g} % of the formula) and {top['q']:.0f} W "
              "(the formula): one water test in the store reads 2 to 3 times under the formula. Nothing from this model "
              "has been built and measured",
@@ -197,15 +229,16 @@ def verify(spec: dict, sized: dict, facts: dict) -> dict:
         f.append(finding("hollows", "function", where,
                          f"the block holds {facts.get('hollows')} separate hollows, not two: " +
                          ("the two waters meet" if facts.get("hollows") == 1 else
-                          "a pocket is sealed off, so its powder can't come out")))
+                          "one is sealed off: a water can't pass, or powder can't come out")))
     if facts.get("wall_min_mm", 0) < wall - 0.02:
         f.append(finding("thin_wall", "function", where, f"the least metal between the two waters is "
                          f"{facts.get('wall_min_mm')} mm, under the {wall:g} mm asked"))
     if facts.get("outside_off_mm", 0) > 0.5 or abs(facts.get("outside_volume", 1) - 1) > 0.01:
         f.append(finding("outside_solid", "improve", where, f"the STEP of the outside strays {facts.get('outside_off_mm')} mm "
                          f"from the printed shape and holds {facts.get('outside_volume')} times its volume: do not draw or fit from it"))
-    if facts.get("unsupported_mm2", HANG_MAX + 1) > HANG_MAX:
+    patch = facts.get("unsupported_patch_mm2", math.inf)
+    if patch > max(HANG_MAX, 1.01 * facts.get("voxel_mm", 0) ** 2):          # one grid point is the least it can see
         f.append(finding("unsupported", "function", where,
-                         f"{facts.get('unsupported_mm2', 'an unknown area of')} mm2 of metal outside the port bores starts in "
-                         "mid-air when printed Z up: it needs support there"))
+                         f"a patch of {patch:g} mm2 starts in mid-air when printed Z up ({facts.get('unsupported_mm2')} mm2 in all): "
+                         f"it needs support there. Instead: {stands(spec, sized['params'])}"))
     return dict(checks=facts, findings=f)

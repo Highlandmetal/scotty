@@ -3,6 +3,8 @@ each check failing, and the built block measured (closed, one piece, two hollows
 ~/.cache/scotty/cad with uv."""
 import importlib
 import json
+import math
+import re
 import shutil
 
 import pytest
@@ -85,6 +87,7 @@ def test_the_default_block_is_the_smallest_that_moves_the_heat_on_the_low_estima
     (dict(pressure_bar=20, skin_mm=0.8), "strength", "safety"),
     (dict(cell_mm=3, core_mm=30), "not_printable", "function"),
     (dict(wall_mm=0.4, core_mm=30, cell_mm=5, heat_w=300), "not_printable", "function"),
+    (dict(cell_mm=15, heat_w=300), "needs_support", "function"),
 ])
 def test_each_check_fails_when_it_should(spec, code, level):
     r = sized(spec)
@@ -102,14 +105,56 @@ def test_more_flow_spreads_the_water_and_moves_more_heat():
 
 def test_what_the_built_shape_says_becomes_findings():
     s = sized({})
-    good = dict(closed=True, metal_pieces=1, hollows=2, wall_min_mm=0.5, unsupported_mm2=2.2)
+    good = dict(closed=True, metal_pieces=1, hollows=2, wall_min_mm=0.5, voxel_mm=0.3, unsupported_mm2=2.2, unsupported_patch_mm2=0.2)
     assert hx.verify(s["spec"], s, good)["findings"] == []
     for change, code, says in ((dict(closed=False), "open_surface", "not closed"), (dict(metal_pieces=3), "loose_metal", "3 separate"),
                                (dict(hollows=1), "hollows", "the two waters meet"), (dict(hollows=5), "hollows", "sealed off"),
-                               (dict(wall_min_mm=0.41), "thin_wall", "0.41 mm"), (dict(unsupported_mm2=74), "unsupported", "74 mm2")):
+                               (dict(wall_min_mm=0.41), "thin_wall", "0.41 mm"), (dict(unsupported_patch_mm2=3.4), "unsupported", "3.4 mm2")):
         f = hx.verify(s["spec"], s, dict(good, **change))["findings"]
         assert [x["code"] for x in f] == [code] and f[0]["level"] == "function" and says in f[0]["msg"], f
     assert len(hx.verify(s["spec"], s, {})["findings"]) == 5         # no facts at all fails every check
+
+
+def test_a_size_that_needs_support_is_answered_with_one_that_does_not():
+    def named(text):
+        m = re.search(r"cell_mm = (\S+) with core_mm = (\S+), which moves (\d+) W", text)
+        again = sized(dict(heat_w=50, wall_mm=0.8, cell_mm=float(m[1]), core_mm=float(m[2])))
+        assert again["passed"] and "needs_support" not in codes(again)
+        assert again["checks"]["heat_low_w"] == pytest.approx(float(m[3]), abs=1)          # the heat it was said to move
+        return float(m[1]), float(m[2])
+    coarse = sized(dict(heat_w=50, wall_mm=0.8, cell_mm=15, core_mm=60))
+    assert named(next(f["msg"] for f in coarse["findings"] if f["code"] == "needs_support")) == (12, 60)
+    broken = sized(dict(heat_w=50, wall_mm=0.8, cell_mm=8, core_mm=34))                    # 4.25 cells
+    assert named(hx.verify(broken["spec"], broken, dict(unsupported_patch_mm2=1.15))["findings"][-1]["msg"]) == (8.5, 34)
+    stood = sized(dict(heat_w=50, wall_mm=0.8, cell_mm=11, core_mm=44))                    # whole already: the next finer
+    assert named(hx.verify(stood["spec"], stood, dict(unsupported_patch_mm2=0.72))["findings"][-1]["msg"]) == (8.8, 44)
+    assert sized(dict(core_mm=37))["checks"]["cell_mm"] == pytest.approx(37 / 7, abs=1e-4)     # a core alone gets whole cells
+
+
+def test_the_ports_roof_stays_inside_the_circle_the_drill_clears():
+    for bore in (3, 10.1, 25):
+        r, c = bore / 2, phys.roof(bore / 2)
+        assert r < c < r * math.sqrt(2)                                                    # flats that cut the circle
+        n = 800
+        inside = sum(x * x + z * z < r * r and abs(x) + z < c for x in (r * (2 * i / n - 1) for i in range(n))
+                     for z in (r * (2 * j / n - 1) for j in range(n)))
+        assert phys.port_area(bore / 1000) * 1e6 == pytest.approx(inside * (2 * r / n) ** 2, rel=0.005)
+
+
+@needs_uv
+@pytest.mark.parametrize("spec", [
+    dict(core_mm=32, cell_mm=8, wall_mm=1.83, skin_mm=0.85, port_bore_mm=22.3),    # crumbled, hollow walls, the port's roof hung
+    dict(core_mm=28, cell_mm=7, wall_mm=1.48, skin_mm=0.81, port_bore_mm=23.9, voxel_mm=0.49),    # a film across both inlets
+    dict(core_mm=56, cell_mm=14, wall_mm=1.11, skin_mm=1.61, port_bore_mm=21.1),   # tents flatter than 45 degrees
+])
+def test_blocks_that_came_out_unprintable_build_sound(tmp_path, spec):
+    r = server.run_model("heat_exchanger", dict(heat_w=50, **spec), str(tmp_path))
+    r = r if isinstance(r, dict) else next(x for x in r if isinstance(x, dict))
+    assert "error" not in r, r
+    c = r["checks"]
+    assert c["closed"] and c["metal_pieces"] == 1 and c["hollows"] == 2 and c["unsupported_patch_mm2"] <= 0.5, c
+    assert not {"loose_metal", "hollows", "unsupported", "outside_solid", "open_surface"} & set(codes(r)), r["findings"]
+    assert c["hollow_cm3"][0] == pytest.approx(c["hollow_cm3"][1], rel=0.03)
 
 
 @needs_uv
@@ -122,12 +167,12 @@ def test_a_small_block_builds_closed_in_one_piece_with_two_waters_a_wall_apart(t
     assert c["closed"] and c["metal_pieces"] == 1 and c["hollows"] == 2
     assert c["hollow_cm3"][0] == pytest.approx(c["hollow_cm3"][1], rel=0.03)     # the two waters get the same room
     assert c["wall_min_mm"] == pytest.approx(0.5, abs=0.01)
-    assert c["unsupported_mm2"] < 10 and c["pockets_filled_mm3"] < 10
+    assert c["unsupported_mm2"] < 1 and c["pockets_filled_mm3"] < 10
     assert c["triangles"] < 0.7 * c["triangles_meshed"] and c["thinned_moved_mm"] <= 0.03
     assert c["outside_off_mm"] < 0.5 and c["outside_volume"] == pytest.approx(1, abs=0.005)     # the STEP is the print's outside
     d = server.make_drawing(str(tmp_path / p["step"]), str(tmp_path / "design.json"))
     assert len(d["holes"]) == 2 and all(h.startswith("2× Ø10.1 ") for h in d["holes"]), d      # each water's two ports
-    assert p["size_mm"] == pytest.approx(r["sizing"]["size_mm"], abs=0.05)
+    assert p["size_mm"] == pytest.approx(r["sizing"]["size_mm"], abs=0.06)          # (sizing rounds to 0.1)
     assert r["mass_g"] == pytest.approx(p["volume_mm3"] * 2670e-6, rel=1e-4) and 10 < r["mass_g"] < 60
     assert (tmp_path / "stl" / "heat_exchanger.stl").stat().st_size == 84 + 50 * c["triangles"]
     part = json.loads((tmp_path / "design.json").read_text())["parts"][0]
