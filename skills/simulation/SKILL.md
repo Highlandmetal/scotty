@@ -12,6 +12,8 @@ A simulation is worth what its inputs and its checks are worth. These rules appl
 - **Say what question the run answers** and what result would change the design.
 - **Simulate the whole thing.** The geometry in the run is the geometry in the CAD. If something is left out (pods,
   a landing skid, a cover), list it in the report; a drag number without the pods is not the drag.
+- **Look in `run_history` first.** The same run, or the same part at another speed, may be there, and so may the reason
+  it failed last time.
 - **Estimate first by hand.** A one-line estimate tells you whether the answer is believable.
 - **Say where it runs and what it costs.** Small runs go on the owner's machine. Anything long goes on Highland's
   computers, with the price agreed before it starts.

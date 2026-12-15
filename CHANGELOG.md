@@ -3,6 +3,13 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## Unreleased
+
+- Every run goes in one log on your computer, failed ones with the reason: `run_history` searches it, and a run that failed exactly this way last time says so
+- The exact-repeat cache now survives an update that didn't touch the tool: only a change to the code or solver version behind a tool clears its stored results (any change to Scotty cleared all of them)
+- airflow: the same shape at another speed reuses the mesh of its last run on this computer instead of meshing again: the same drag within 0.2 %, in about a third less time on a small drone-sized shape (`mesh_from` in the result says so; `fresh: true` meshes anew)
+- Share my simulation numbers: a switch in Settings at highlandmetal.ca, off by default; `share_runs` shows the exact numbers and asks before the first send (docs/learning.md)
+
 ## 0.44.0 (2026-12-14)
 
 - Highland quotes are gone: highland_price and highland_send_quote are removed, locally and hosted (Highland is a CAD and simulation platform, not a machine shop); add_shop_quote still records other shops' quotes, and check_machining and find_shops stay

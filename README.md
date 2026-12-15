@@ -229,6 +229,9 @@ It runs on your own machine. Your design files never leave it.
   from a PDF you have. PDFs are read in memory and never saved. Unpaywall asks for a contact email: set
   `SCOTTY_CONTACT_EMAIL`. Free keys make searching faster and less often busy: `OPENALEX_API_KEY`
   (openalex.org/settings/api) and `SEMANTIC_SCHOLAR_API_KEY` (semanticscholar.org).
+- **Run history** (`run_history`): every run on your computer in one log, failed ones with the reason, so your AI can
+  look before it starts a long one. An exact repeat of a costly run answers from the stored result at once, and an update
+  to Scotty clears only the tools it changed. The log stays on your computer.
 - **Learning store** (`search_knowledge`, `contribute_knowledge`, `my_contributions`): Highland's library of papers and
   numbers quoted from them, searched by meaning and by word, which grows as Scotty is used: papers
   you read from a free public copy go in (`SCOTTY_SHARE_PAPERS=off` stops it), and measurements or lessons you choose to
@@ -306,11 +309,17 @@ uv run python -m scotty.checks design.json
 ## Your data
 
 - Nothing of your work is uploaded unless you say so. Not signed in to highlandmetal.ca, Scotty tells Highland
-  nothing at all. Signed in, it sends Highland one thing by itself: the names of the tools that ran and how many
+  nothing at all. Signed in, and with nothing switched on, it sends Highland one thing by itself: the names of the tools that ran and how many
   times (for example airflow 3, toolpaths 1), and which of them failed by the error's type only (airflow:
   TimeoutError 1), so Highland can see what Scotty is used for, what breaks and what to build next. Never a file or
   its name, what you asked, a tool's settings, its results or an error's message. `SCOTTY_USAGE=off` stops it, and so
   does `SCOTTY_OFFLINE=1`. Scotty in ChatGPT or Claude runs on Highland's server, which counts its own tool calls.
+- Every run is logged on your computer, in `~/.local/share/scotty/runs.db` (`SCOTTY_RUNLOG=off` keeps none, or a path
+  moves it). Nothing in it is sent unless you turn on “Share my simulation numbers” in Settings at highlandmetal.ca,
+  which is off until you do. Even then nothing goes before Scotty has shown you the exact numbers and you said yes.
+  After that each finished run's numbers go by themselves: never CAD, pictures, names or paths
+  ([docs/learning.md](docs/learning.md#sharing-your-simulation-numbers)). “Keep my designs on this computer” always wins,
+  and `SCOTTY_SHARE_RUNS=off` stops it on this computer whatever the site says.
 - `send_feedback` sends Highland a bug report, a question, an idea or praise, in your words, with your account,
   and only when you say yes.
 - When you say yes to

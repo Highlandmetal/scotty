@@ -252,6 +252,8 @@ Scotty doesn't read a `.env` file.
 |---|---|
 | `SCOTTY_OFFLINE=1` | Refuse the network; everything runs from what `scotty prefetch` fetched ([offline.md](offline.md)) |
 | `SCOTTY_RECORDS` | One folder for every run record, instead of beside each design |
+| `SCOTTY_RUNLOG` | Where the log of every run is kept (default `~/.local/share/scotty/runs.db`), or `off` |
+| `SCOTTY_SHARE_RUNS=off` | Never shares this computer's simulation numbers, whatever Settings says ([learning.md](learning.md#sharing-your-simulation-numbers)) |
 | `SCOTTY_CORES` | Cores a local solver may use (default: all, or the run's `cores`) |
 | `SCOTTY_CONFIG` | Where the sign-in and settings live (default `~/.config/scotty`; `%APPDATA%\scotty` on Windows) |
 | `SCOTTY_BLENDER` | Blender to use, when it isn't on the PATH |

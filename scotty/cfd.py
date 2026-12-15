@@ -163,6 +163,10 @@ def start(spec: dict) -> dict:
                moment_about=air["about_from"],
                iterations=int(spec.get("iterations") or 1000), transition=bool(spec.get("transition")),
                smooth=not any(sharp_edges(t) for t in case_tris.values()), started=time.time())
+    job.update(areas(case_tris), mesh_key=mesh_key(run, job))
+    if where != "rented" and not spec.get("fresh") and (d := donor(job)):
+        job["donor"] = str(d)
+        why += f"; on the mesh of {d.name}, the same shape run before"
     (run / "job.json").write_text(json.dumps(job, indent=1))
     out = dict(run_dir=str(run), status="started", where=where, why=why, parts=len(shapes), length_m=round(float((hi - lo).max()), 3),
                next="airflow_status with this run_dir: it says how far it has got, then gives the result")
@@ -170,7 +174,45 @@ def start(spec: dict) -> dict:
         r = send_out(run, job)
         return {**r, "run_dir": str(run)} if "error" in r else {**out, **r}
     launch(run, [sys.executable, "-m", "scotty.cfd", str(run)], cwd=Path(__file__).parent.parent)
-    return {**out, "cores": int(cores)}
+    return {**out, "cores": int(job["cores"]), **({"mesh_from": job["donor"]} if job.get("donor") else {})}
+
+
+def areas(tris):
+    """The whole skin's area, and the area it shows the wind (half of every face's shadow: exact for a convex shape, high
+    where one part hides another), m2."""
+    import numpy as np
+    n = np.concatenate([np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]) / 2 for t in tris.values()])
+    return dict(skin_m2=round(float(np.linalg.norm(n, axis=1).sum()), 6), facing_m2=round(float(np.abs(n[:, 0]).sum() / 2), 6))
+
+
+def mesh_key(run, job):
+    """What the mesh is made from: the surfaces as turned to the wind, the mesh level, and the code that meshes. Not the
+    speed: no mesh setting reads it, but transition's (first_cell), whose meshes are never reused."""
+    import hashlib
+
+    from .record import physics_sha, sha
+    if job.get("transition"):
+        return None
+    files = [(f.name, sha(f)) for f in sorted((run / "geometry").glob("*.stl"))]
+    return hashlib.sha256(json.dumps([files, job["mesh"], job["cavities"], physics_sha("cfd")]).encode()).hexdigest()
+
+
+def donor(job):
+    """The newest finished run on this computer whose mesh this run would make again, from the run log: its folder."""
+    from . import runlog
+    if not job.get("mesh_key"):
+        return None
+    tags = ("check2", "check", "asked") if job.get("meshes") == 3 else ("check", "asked")
+    for d in runlog.folders("airflow"):
+        try:
+            j = json.loads((d / "job.json").read_bytes())
+        except (OSError, ValueError):
+            continue
+        if j.get("mesh_key") == job["mesh_key"] and j.get("cores") and all(
+                (d / t / "log.checkMesh").is_file() and len(pieces(d / t)) == j["cores"]
+                and all((p / "constant/polyMesh/owner").is_file() for p in pieces(d / t)) for t in tags):
+            return d
+    return None
 
 
 def sharp_edges(tris, angle=30):
@@ -695,21 +737,26 @@ def of_run(job, case, cmd, log):
         raise RuntimeError(f"{cmd} failed ({case / log}):\n{tail}")
 
 
-def mesh_and_solve(job, case, say, start_from=None):
-    """Mesh the case and solve it steady: from start_from's answer (the coarser case, mapped onto this mesh) or from
-    potential flow, stopping once the drag settles (or at job's iterations)."""
+def mesh_and_solve(job, case, say, start_from=None, mesh=None):
+    """Mesh the case (or take mesh's, an earlier run's case of the same shape: donor) and solve it steady: from start_from's
+    answer (the coarser case, mapped onto this mesh) or from potential flow, stopping once the drag settles (or at job's
+    iterations)."""
     n = job["cores"]
     mp = f"mpirun -np {n} --oversubscribe" if n > 1 else ""
     par = " -parallel" if n > 1 else ""
-    say("background mesh")
-    of_run(job, case, "blockMesh", "log.blockMesh")
-    of_run(job, case, "surfaceFeatureExtract", "log.surfaceFeatureExtract")
-    if n > 1:
-        of_run(job, case, "decomposePar -force", "log.decomposePar")
-    say("meshing the surfaces (snappyHexMesh)")
-    of_run(job, case, f"{mp} snappyHexMesh{par} -overwrite", "log.snappyHexMesh")
-    of_run(job, case, f"{mp} checkMesh{par} -constant", "log.checkMesh")
-    for d in [case / p for p in os.listdir(case) if p.startswith("processor")] or [case]:   # start fields into each piece
+    if mesh:
+        say(f"on the mesh of an earlier run of this shape ({mesh.parent.name})")
+        take_mesh(job, case, mesh)
+    else:
+        say("background mesh")
+        of_run(job, case, "blockMesh", "log.blockMesh")
+        of_run(job, case, "surfaceFeatureExtract", "log.surfaceFeatureExtract")
+        if n > 1:
+            of_run(job, case, "decomposePar -force", "log.decomposePar")
+        say("meshing the surfaces (snappyHexMesh)")
+        of_run(job, case, f"{mp} snappyHexMesh{par} -overwrite", "log.snappyHexMesh")
+        of_run(job, case, f"{mp} checkMesh{par} -constant", "log.checkMesh")
+    for d in pieces(case):                                               # start fields into each piece
         shutil.rmtree(d / "0", ignore_errors=True)
         shutil.copytree(case / "0.orig", d / "0")
     if start_from:
@@ -720,6 +767,28 @@ def mesh_and_solve(job, case, say, start_from=None):
         of_run(job, case, f"{mp} potentialFoam{par} -writephi", "log.potentialFoam")
     say("solving (simpleFoam)")
     watch(job, case, f"{mp} simpleFoam{par}", "log.simpleFoam", lambda F: settled(F[:, 1]))
+
+
+def take_mesh(job, case, donor):
+    """An earlier run's finished mesh for this case: the same surfaces and levels make the same mesh at any speed (without
+    transition no mesh setting reads the speed), so only the solving is left. A mesh is cut in one piece for each core:
+    cut again when this run has another number of them (the CPU limit gives what is free at the time)."""
+    old = pieces(donor)
+    for d in old:
+        shutil.copytree(d / "constant/polyMesh", (case / d.name if d != donor else case) / "constant/polyMesh", dirs_exist_ok=True)
+    if len(old) != job["cores"]:
+        if old != [donor]:
+            of_run(job, case, "reconstructParMesh -constant", "log.reconstructParMesh")
+            for d in pieces(case):
+                shutil.rmtree(d)
+        if job["cores"] > 1:
+            of_run(job, case, "decomposePar -force", "log.decomposePar")
+    shutil.copy(donor / "log.checkMesh", case / "log.checkMesh")
+
+
+def pieces(case):
+    """The case's processor folders, or the case itself when it runs on one core."""
+    return [case / p for p in sorted(os.listdir(case)) if p.startswith("processor")] or [case]
 
 
 def watch(job, case, cmd, log, done):
@@ -756,7 +825,7 @@ def transient(job, case, say, lv):
     U = job["speed_ms"]
     wash = 10 * L / U
     T, dt = wash + CYCLES * L / (ST * U), 0.5 * L / 1.5 / 2 ** lv[1] / U
-    for d in [case / p for p in os.listdir(case) if p.startswith("processor")] or [case]:
+    for d in pieces(case):
         last = max((x for x in os.listdir(d) if re.fullmatch(r"\d+(\.\d+)?", x)), key=float)
         if last != "0":
             shutil.rmtree(d / "0", ignore_errors=True)
@@ -897,6 +966,7 @@ def report(job, fine, rough, rougher=None):
                      **({"halves_differ_pct": round(fine["drift_pct"], 2), "cycles": CYCLES} if fine.get("drift_pct") is not None else {})),
         y_plus=fine["y_plus"],
         mesh_check=dict(coarse_cells=rough["cells"], change_pct=change),
+        **({"mesh_from": job["donor"]} if job.get("donor") else {}),
         blockage_pct=None, minutes=round((time.time() - job["started"]) / 60, 1), run_dir=job["run"], findings=[], notes=[
             ("est: steady RANS, k-omega SST with Langtry-Menter transition (kOmegaSSTLM), the wall resolved (y+ about 1)" if job.get("transition")
              else "est: steady RANS, k-omega SST with Spalding's wall function") + ", sea-level air; props and anything moving are "
@@ -987,6 +1057,7 @@ def work(run):
     if not Path(job["openfoam"]).exists():                               # sent out: this machine's own install
         job["openfoam"] = openfoam()
     job["cores"] = int(os.environ.get("SCOTTY_CORES") or job["cores"] or default_cores())
+    given = Path(job["donor"]) if job.get("donor") else None
     asked = LEVELS[job["mesh"]]
 
     try:
@@ -997,7 +1068,7 @@ def work(run):
             case = run / tag
             shutil.rmtree(case, ignore_errors=True)
             write_case(case, job, lv)
-            mesh_and_solve(job, case, lambda s: say(run, f"{'coarser mesh, ' if tag != 'asked' else ''}{s}", case=str(case)), prev)
+            mesh_and_solve(job, case, lambda s: say(run, f"{'coarser mesh, ' if tag != 'asked' else ''}{s}", case=str(case)), prev, given and given / tag)
             got[tag], prev = read(job, case), case
         if unsteady(got["asked"], job["iterations"]):
             got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(run, s, case=str(run / "asked")), asked))

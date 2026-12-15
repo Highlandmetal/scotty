@@ -35,6 +35,27 @@ that says "interlayer strength of printed PETG at elevated temperature".
    entry before anyone else is served it, and only approved entries reach other users. Your entries come back to you
    in your own searches, marked not reviewed, and `my_contributions` lists them and withdraws any of them.
 
+## Sharing your simulation numbers
+
+Separate from entries, and off until you turn on “Share my simulation numbers to make Scotty faster” in Settings at
+highlandmetal.ca. Highland uses the numbers to train models that answer similar questions faster.
+
+1. Turn it on. Nothing goes yet.
+2. After your next simulation, `share_runs` shows you the exact numbers and your own app asks you. An app that can't ask
+   sends nothing; run `scotty share-runs` in a terminal instead.
+3. After your yes, each later run's numbers go by themselves until you turn it off.
+
+- **What goes:** the fields in [`scotty/run_fields.json`](../scotty/run_fields.json) and nothing else, for airflow,
+  compressible airflow, stress and the ready-made models. Sizes are rounded to two figures, results to three.
+- **What never goes:** CAD, meshes, pictures, names, paths, or the pressure or stress over the surface (which would give
+  the shape away). The site refuses a send that holds anything not on the list.
+- **“Keep my designs on this computer” always wins.** Runs from before you turned sharing on, and runs imported into the
+  log, are never offered.
+- **Taking it back:** “Delete what I shared” in Settings deletes all of it, and the next model trained leaves it out. A
+  model already released can't unlearn it.
+- **What's left over:** your name isn't sent, but an unusual design could still be recognized from its size and speed.
+  Leave it off for work you must keep confidential.
+
 ## What is kept, and what is not
 
 - Never your CAD, files, paths or design. Entries are words and a few numbers; Highland refuses anything holding a path

@@ -381,6 +381,7 @@ def work(run):
     files, out = run / "files", run / "out"
     files.mkdir(exist_ok=True)
     os.environ["SCOTTY_RECORDS"] = str(run / "records")                 # the machine's own records stay on it
+    os.environ["SCOTTY_RUNLOG"] = "off"                                  # and the run is logged on the user's computer
     try:
         job = json.loads((run / "job.json").read_bytes())
         tool = job["tool"]

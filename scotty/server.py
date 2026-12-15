@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import inspect
 import json
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -17,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, runlog, sharing, spice, step_import, su2, supply, usage, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
@@ -218,7 +219,8 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
     still swinging goes on in time and is averaged). transition: Langtry-Menter transition on a wall resolved to y+ 1:
     it places laminar separation and laminar skin friction, but on a bluff round body its steady wake closes and the
     drag reads lower still (a sphere at Re 1.3e5: Cd 0.083 on the finest mesh, for 0.47), so it is not the fix there;
-    more cells and slower. A smooth body under Re 3e5 gets a finding either way. An exact repeat (same arguments,
+    more cells and slower. A smooth body under Re 3e5 gets a finding either way. The same shape, angles and mesh run
+    before at another speed: its mesh is used again (mesh_from names the run), so a speed sweep meshes once. An exact repeat (same arguments,
     files, Scotty and solver versions) answers from the stored result at once; fresh: true runs it again.
     Returns a run_dir at once: the run takes minutes for a small part, an hour or so for a drone. Then call
     airflow_status. Where it runs follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or
@@ -230,7 +232,7 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
     return sim(rented, lambda: cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
                                            beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations,
                                            cores=cores or None, moment_about_mm=moment_about_mm, where=where or None,
-                                           transition=transition, meshes=meshes)))
+                                           transition=transition, meshes=meshes, fresh=fresh)))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Airflow (status and result)", read_only_hint=True), meta=view.TOOL_META)
@@ -1076,6 +1078,48 @@ def search_knowledge(query: str, limit: int = 8) -> dict:
         return dict(error=str(e))
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Past runs", read_only_hint=True, open_world_hint=False))
+def run_history(tool: str = "", text: str = "", status: str = "", limit: int = 20) -> dict:
+    """Every run Scotty has done on this computer, newest first, from its one log: the tool, when, the conditions, the
+    headline numbers, how long it took, where its files and record are, and why a failed one failed. Look here before
+    starting a long run: the answer, or the reason it fails, may be there. tool: only that tool's (airflow). text: words
+    that must all appear in the design's path, the conditions, the result or the error. status: done, failed or started.
+    totals counts every run by tool with the hours spent. Runs from before the log aren't in it unless imported (their
+    source says so). Read from this computer; nothing is sent."""
+    if status not in ("", "done", "failed", "started"):
+        return dict(error="status: done, failed, started, or left out")
+    try:
+        return runlog.rows(tool, text, status, limit)
+    except (OSError, ValueError, sqlite3.Error) as e:
+        return dict(error=f"the run log: {e}")
+
+
+class RunsYes(BaseModel):
+    share: bool = Field(description="Share these numbers, and each later run's, until I switch it off")
+
+
+def runs_question(ctx: Context):
+    """The user's own yes to the exact numbers, asked by their app, before anything is shared for the first time."""
+    try:
+        if not can_ask(ctx) or sharing.off(fresh=True) or sharing.settings().get("share_ok_at") or not (rows := sharing.show()):
+            return None
+    except (OSError, ValueError, KeyError, sqlite3.Error):
+        return None                                     # the tool says why
+    return Elicit(sharing.question([n for _, n in rows]), RunsYes)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Share simulation numbers with Highland", read_only_hint=False,
+                                      destructive_hint=False, open_world_hint=True))
+def share_runs(said: Annotated[ElicitationResult[RunsYes], Resolve(runs_question)] = None) -> dict:
+    """Show the user the exact numbers of their finished runs that would go to Highland and, on their yes, send them, so
+    Highland can train faster answers. Works only while the user has "Share my simulation numbers" on in Settings at
+    highlandmetal.ca (off until they turn it on; you can't). Numbers only: sizes rounded to two figures, conditions and
+    results. Never CAD, pictures, names or paths. Asked once: after their yes each later run's numbers go by themselves
+    until they switch it off. They can delete what they shared in Settings. Call it when a result's share says runs
+    are waiting, or the user asks."""
+    return sharing.ask(None if said is None or (said.action == "accept" and said.data is None) else said.action == "accept" and said.data.share)
+
+
 class ShareYes(BaseModel):
     share: bool = Field(description="Send exactly this to Highland's learning store")
 
@@ -1255,6 +1299,7 @@ USAGE = """Scotty, the open-source engineering agent: an MCP server your AI app 
   scotty prefetch [name ...] | --list     fetch the solvers ahead of time
   scotty report <record.json> [--issue]   a sim report from a run record
   scotty check-records [folder]           check that run records are untouched
+  scotty share-runs                       see the numbers that would be shared with Highland, and say yes or no
   scotty host                             the hosted server (docs/hosted.md)
   scotty --version | --help"""
 
@@ -1282,6 +1327,8 @@ def main():
     if sys.argv[1:2] == ["host"]:                      # the hosted server for ChatGPT and claude.ai (docs/hosted.md)
         from .hosted import serve
         sys.exit(serve())
+    if sys.argv[1:2] == ["share-runs"]:                # for an AI app that can't ask the user itself
+        sys.exit(sharing.cli())
     if sys.argv[1:2] == ["check-records"]:
         from .record import check
         r = check(sys.argv[2] if len(sys.argv) > 2 else "records")

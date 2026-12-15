@@ -3,14 +3,16 @@ Scotty's own code (sha256) and every solver version it pins, the machine, and th
 beside the design (or the run), or to SCOTTY_RECORDS when a firm keeps them in one place. A records folder Scotty makes
 gets a .gitignore of *, so a design kept in git does not publish its records by accident.
 
-The same hashes key a result cache: an exact repeat of a costly run (same tool, arguments, input files, Scotty code and
-solver versions) answers from the stored result at once, unless fresh is true. And a user's own measurement of a
+A costly run's identity keys a result cache: an exact repeat (same tool, arguments, input files, and the same code and
+solver versions behind that tool) answers from the stored result at once, unless fresh is true. Every run also goes in
+one log on this computer (runlog.py). And a user's own measurement of a
 recorded result (log_test) goes into the records folder, chained to that record's sha256; with three or more in one
 tool's regime, later results there carry a corrected band beside the raw value, never in its place. Nothing here is
 sent anywhere.
 """
 from __future__ import annotations
 
+import ast
 import functools
 import hashlib
 import inspect
@@ -166,19 +168,46 @@ def check(d) -> dict:
 
 
 CACHE = Path.home() / ".cache" / "scotty" / "results"
-CACHED = ("airflow", "airflow_compressible", "antenna_check", "stress_and_modes")    # the costly runs
+CACHED = dict(airflow="cfd", airflow_compressible="su2", antenna_check="antenna", stress_and_modes="fea")   # the costly runs, and each one's module
+NOT_PHYSICS = {"highland", "login", "offline", "record", "runlog", "sharing", "usage", "remote", "server"}   # the account, the log, the network
 VOLATILE = ("where", "cores", "fresh", "run_dir", "rented")                     # where and how fast, not what
+
+
+@functools.cache
+def physics_sha(module: str) -> str:
+    """One hash over the code behind a tool's answer: its module and every module of Scotty's that one imports (inside a
+    function too), with the data files they name; NOT_PHYSICS aside. The solver versions are constants in those files, so
+    a new solver changes it, and a change anywhere else in Scotty doesn't."""
+    root, seen, todo, h = Path(__file__).parent, set(), [module], hashlib.sha256()
+    data = {p.name: p for p in root.iterdir() if p.is_file() and p.suffix != ".py"}
+    while todo:
+        m = todo.pop()
+        p = next((x for x in (root / f"{m.replace('.', '/')}.py", root / m.replace(".", "/") / "__init__.py") if x.is_file()), None)
+        if m in seen or m.split(".")[0] in NOT_PHYSICS or p is None:
+            continue
+        seen.add(m)
+        src = p.read_text(encoding="utf-8")
+        seen |= {f"file {n}" for n in data if f'"{n}"' in src}
+        inside = m.split(".") if p.name == "__init__.py" else m.split(".")[:-1]
+        for n in ast.walk(ast.parse(src)):
+            if isinstance(n, ast.ImportFrom) and n.level:
+                base = inside[:len(inside) - (n.level - 1)] + (n.module.split(".") if n.module else [])
+                todo += [".".join(base)] * bool(base) + [".".join([*base, a.name]) for a in n.names]
+    for m in sorted(seen):
+        p = data[m[5:]] if m.startswith("file ") else next(x for x in (root / f"{m.replace('.', '/')}.py", root / m.replace(".", "/") / "__init__.py") if x.is_file())
+        h.update(m.encode() + b"\0" + sha(p).encode())
+    return h.hexdigest()
 
 
 def cache_key(tool: str, args: dict) -> str:
     """The run's identity: tool, arguments (bar where and how fast it runs), every input file's sha256 (and the
-    assembly beside a design, which a run reads for the centre of mass), Scotty's code and its pinned solvers."""
+    assembly beside a design, which a run reads for the centre of mass), and the code and solver versions behind it."""
     ins = inputs(args)
     for v in declared(args):
         a = Path(v).expanduser().parent / "assembly" / "assembly.json"
         if a.is_file():
             ins[str(a.resolve())] = sha(a)
-    body = json.dumps([tool, {k: v for k, v in args.items() if k not in VOLATILE}, ins, code_sha(), solvers()],
+    body = json.dumps([tool, {k: v for k, v in args.items() if k not in VOLATILE}, ins, physics_sha(CACHED[tool])],
                       sort_keys=True, default=str)
     return hashlib.sha256(body.encode()).hexdigest()
 
@@ -295,7 +324,7 @@ def recorded(fn):
 
     @functools.wraps(fn)
     def wrap(*a, **k):
-        from . import bands
+        from . import bands, runlog, sharing
         t0 = time.time()
         b = sig.bind(*a, **k)
         b.apply_defaults()
@@ -303,16 +332,23 @@ def recorded(fn):
         key = cache_key(tool, args) if tool in CACHED else None
         hit = None if not key or args.get("fresh") else cached(key)
         if hit is not None:
-            out = dict(hit, cached=dict(key=key, note="an exact repeat (same arguments, input files, Scotty code and solver "
+            out = dict(hit, cached=dict(key=key, note="an exact repeat (same arguments, input files, and code and solver "
                                                       "versions): the stored result. fresh=true runs it again"))
             out.pop("record", None)
         else:
-            out = fn(*a, **k)
+            before = None if not key else runlog.failed_before(key)
+            try:
+                out = fn(*a, **k)
+            except Exception as e:
+                runlog.note(tool, args, {"error": f"{type(e).__name__}: {e}"}, t0, key)
+                raise
             if key and isinstance(out, dict) and "error" not in out and (out.get("status") == "started" or "stage" not in out):
                 try:
                     store(key, out)
                 except OSError:
                     pass
+            if before and isinstance(out, dict) and "error" not in out:
+                out["failed_before"] = dict(before, note="exactly this run failed last time: the same cause will stop it again unless it was the machine's")
         if isinstance(out, dict) and "error" not in out and "stage" not in out and out.get("status") != "started":
             if u := bands.uncertainty(tool, out):
                 out["uncertainty"] = u
@@ -323,5 +359,10 @@ def recorded(fn):
                 out["record"] = write(tool, args, out, t0)
             except OSError as e:
                 out["record_error"] = f"the run record was not written: {e}"
+            if runlog.note(tool, args, out, t0, key) and runlog.numbers(runlog.started(tool), args, out, 0) and out.get("status") != "started":
+                if o := sharing.offer():
+                    out["share"] = o
+                else:
+                    sharing.finished()
         return out
     return wrap

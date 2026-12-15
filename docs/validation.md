@@ -320,6 +320,22 @@ the nightly on Linux gave 0.230 and 0.231. So the record is now that converged a
 measured 0.47 than the old one (-51 % against -47 %): the old number was closer by not being converged, and the
 reason the answer is wrong (below) is the same.
 
+### The same shape at another speed (15 Dec 2026)
+
+A run takes the mesh of the last run of the same shape, attitude and mesh level on this computer, cut again when it has
+another number of cores. Checked through the tool itself on a 300 mm body with a 420 mm wing, against a fresh mesh:
+
+| Mesh | Speed | Drag, fresh mesh | Drag, mesh reused | Cores (fresh / reused; the mesh was made on) |
+|---|---|---|---|---|
+| coarse, 64k cells | 30 m/s | 1.472 N | 1.472 N | 1 / 4 (2) |
+| coarse, 64k cells | 40 m/s | 2.590 N | 2.590 N | 1 / 1 (4) |
+| coarse, 64k cells | 50 m/s | 4.021 N | 4.021 N | 4 / 3 (1) |
+| normal, 180k cells | 30 m/s | 1.628 N | 1.626 N | 4 / 1 (4) |
+
+Timed on a quiet Mac at 3 cores each, normal mesh: 120 s fresh against 80 s reused, and 116 s against 81 s (the reused
+runs 1 m/s faster, so that neither was the stored answer). Starting from the old run's flow field as well was tried and
+left out: it saved no time on the same shape, and moved the drag by up to 0.3 %.
+
 ### Grid convergence index (10 Dec 2026, round 2)
 
 The mesh check used to give only the drag's % change from the coarser mesh. It now gives Roache's grid convergence
@@ -1131,6 +1147,7 @@ what it does by its cases in evals/. A status tool's accuracy is its tool's.
 | highland_sign_in, highland_sign_out, highland_account | Signing in and out of highlandmetal.ca; the account's simulation credit and settings | Account tools |
 | search_papers, find_open_pdf, read_paper | Finding papers (OpenAlex, Semantic Scholar), their free legal copies (Unpaywall) and their text | Search and reading: a paper's numbers are its authors' |
 | search_knowledge, contribute_knowledge, my_contributions | Highland's learning store: searching what Highland and users have read and shared; sharing the user's own data with their yes; listing and withdrawing it ([docs/learning.md](learning.md)) | Search and bookkeeping: each result keeps its source, and a user's entry is their data, reviewed by Highland, not a standard |
+| run_history, share_runs | The log of every run on this computer; its numbers shared with Highland, only with the switch on and the user's yes ([docs/learning.md](learning.md#sharing-your-simulation-numbers)) | Bookkeeping: each entry repeats what its tool returned |
 | send_feedback | Sends Highland a bug report, question, idea or praise in the user's words, after their yes | Moves words; nothing calculated |
 
 ## Running it all
