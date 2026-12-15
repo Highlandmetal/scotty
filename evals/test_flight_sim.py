@@ -229,3 +229,24 @@ def test_a_prebuilt_ardupilot_that_changed_is_never_run_and_the_pinned_commit_is
     assert not any(str(c[0]).endswith("arducopter") for c in ran)        # the changed file never ran
     assert any(c[:2] == ["git", "clone"] for c in ran) and ran[-1][-2:] == ["waf", "copter"]
     assert "building " + FS.AP_COMMIT[:12] in (tmp_path / "build.log").read_text()
+
+
+def test_a_failed_ardupilot_build_says_why(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from scotty import flight_sim as FS
+    tree = tmp_path / "ardupilot"
+    tree.mkdir()
+    (tree / "wscript").write_text("")
+
+    def run(cmd, stdout=None, **kw):
+        if cmd[-1] != "copter":
+            return SimpleNamespace(returncode=0)
+        stdout.write("[1/9] Compiling a.cpp\na.cpp:3:1: error: no such type\nBuild failed\n")
+        stdout.flush()
+        return SimpleNamespace(returncode=1)
+    monkeypatch.setattr(FS.subprocess, "run", run)
+    monkeypatch.setattr(FS.sys, "platform", "linux")
+    monkeypatch.setenv("SCOTTY_ARDUPILOT", str(tree))
+    monkeypatch.delenv("SCOTTY_OFFLINE", raising=False)
+    with pytest.raises(RuntimeError, match=r"'python waf copter': a\.cpp:3:1: error: no such type"):
+        FS.build(tmp_path, "uv", "copter")

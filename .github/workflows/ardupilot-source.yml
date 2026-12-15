@@ -1,0 +1,26 @@
+# ArduPilot's SITL built from source on Linux: what flight_sim falls back to when ArduPilot's own files change. Not part of
+# a release's tests: a user meets it only then, and it takes several minutes.
+name: ArduPilot from source
+on:
+  push:
+    branches: ["**"]
+    paths: [scotty/flight_sim.py, .github/workflows/ardupilot-source.yml]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+      - name: Build copter and plane at the pinned commit
+        run: |
+          mkdir run
+          uv run python -c "import pathlib, shutil; from scotty import flight_sim as F; F.prebuilt_here = lambda: False; [print(F.build(pathlib.Path('run'), shutil.which('uv'), v)) for v in ('copter', 'plane')]"
+      - name: The end of the build log
+        if: failure()
+        run: grep -n -i -m 20 -A 5 'error' run/build.log || true; tail -n 60 run/build.log
