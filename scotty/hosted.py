@@ -100,7 +100,7 @@ def post(path, body, token, timeout=60):
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(highland.SITE + path, method="POST", data=json.dumps(body).encode(), headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with highland.OPEN(req, timeout=timeout) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         try:

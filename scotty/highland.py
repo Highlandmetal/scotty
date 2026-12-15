@@ -60,6 +60,16 @@ def allowed(base):
     return os.environ.get("SCOTTY_DEV") == "1" and re.fullmatch(r"http://(localhost|127\.0\.0\.1)(:\d+)?", base) is not None
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib sends a request's headers on to wherever a redirect points: the sign-in's token, and the hosted server's
+    secret, would follow a redirect to another site. Highland's API never redirects, so one is an error."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "a redirect, which Scotty does not follow with the sign-in", headers, fp)
+
+
+OPEN = urllib.request.build_opener(NoRedirect).open      # for every call that carries the token or the host's secret
+
+
 class SiteError(Exception):
     def __init__(self, message, status=None):
         super().__init__(message)
@@ -80,7 +90,7 @@ class Site:
         if Path(self.jar.filename).exists():
             os.chmod(self.jar.filename, 0o600)             # a session saved by an older Scotty may be readable by others
             self.jar.load(ignore_discard=True)
-        self.http = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(self.jar))
+        self.http = urllib.request.build_opener(NoRedirect, urllib.request.HTTPCookieProcessor(self.jar))
 
     def call(self, method, path, body=None):
         """The site's answer; with the browser sign-in's token when there is one (refreshed once if the site refuses it)."""

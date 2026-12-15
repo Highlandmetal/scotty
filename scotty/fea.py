@@ -175,6 +175,9 @@ def campbell(modes, hover_rpm, full_rpm=None, blades=2, pole_pairs=None, rotors=
 
 
 def campbell_svg(path, rpms, F, names, bands, hover_rpm, crossings) -> str:
+    path = Path(path).expanduser()                      # plot= named any file and it was overwritten (authorized_keys, a script)
+    if path.suffix.lower() != ".svg" or (path.exists() and path.read_bytes()[:4] != b"<svg"):
+        raise ValueError(f"plot is an .svg file to write, a new one or one drawn before: not {path.name}")
     W, H, L, R, T, B = 760, 460, 64, 170, 34, 46
     xmax, ymax = rpms[-1] * 1.05, F.max() * 1.25
     X = lambda rpm: L + (W - L - R) * rpm / xmax

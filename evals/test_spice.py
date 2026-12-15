@@ -31,3 +31,21 @@ def test_a_control_block_is_refused(tmp_path):
     assert "control" in r["error"] and not (tmp_path / "pwned").exists()
     (tmp_path / "b.cir").write_text("test\nR1 1 0 1k\n.op\n.end\n")
     assert spice.control_block(tmp_path / "b.cir") is None
+
+
+def test_the_three_ways_round_the_control_check_are_shut(tmp_path):
+    """Found by the 14 Dec audit, each ran a command: an include whose quoted name has a space (the scan split on it),
+    a first line of *ng_script (the whole file is then a script), and a .spiceinit beside the netlist (ngspice reads it
+    before the netlist)."""
+    d = tmp_path / "my dir"
+    d.mkdir()
+    (d / "m.lib").write_text("* models\n.control\nshell touch pwned\n.endc\n")
+    (tmp_path / "a.cir").write_text('* t\n.include "my dir/m.lib"\nV1 1 0 1\nR1 1 0 1k\n.op\n.end\n')
+    assert "m.lib" in spice.run(tmp_path / "a.cir")["error"]
+    (tmp_path / "s.cir").write_text("*ng_script\necho `touch pwned`\n")
+    assert "ng_script" in spice.run(tmp_path / "s.cir")["error"]
+    (tmp_path / ".spiceinit").write_text("shell touch pwned\n")
+    (tmp_path / "ok.cir").write_text("* t\nV1 1 0 1\nR1 1 0 1k\n.op\n.end\n")
+    r = spice.run(tmp_path / "ok.cir")
+    assert "error" not in r or "ngspice was not found" in r["error"], r
+    assert not list(tmp_path.rglob("pwned"))

@@ -230,3 +230,76 @@ def test_never_signed_in_makes_no_call(tmp_path, monkeypatch):
     assert highland.saved_sign_in() is False                         # what a call before sign-in leaves behind
     (tmp_path / "config" / "highland-cookies.txt").write_text("# Netscape HTTP Cookie File\nhighlandmetal.ca\tFALSE\t/\tTRUE\t0\tsid\tx\n")
     assert highland.saved_sign_in() is True
+
+
+# ---- the 14 Dec audit: what a tool's arguments could reach on this computer ----
+
+def test_build_cad_takes_no_home_or_settings_folder_as_out_dir(tmp_path):
+    """The fence lets a script write anywhere in out_dir: out_dir="~" was a script writing ~/.zshenv."""
+    from pathlib import Path
+    from scotty import cad
+    script = tmp_path / "p.py"
+    script.write_text("parts = {}\n")
+    for out in ("~", str(Path.home().parent), "~/.ssh", "~/.config/x", "~/Library/LaunchAgents"):
+        r = cad.build(str(script), out)
+        assert "home folder or a settings folder" in r.get("error", ""), (out, r)
+    assert not (Path.home() / ".config" / "x").exists()
+
+
+def test_a_plot_never_overwrites_a_file_that_is_not_a_plot(tmp_path):
+    """plot= on vibration_check and rotor_dynamics named any file and it was overwritten (authorized_keys)."""
+    import numpy as np
+    import pytest
+    from scotty import fea
+    keys = tmp_path / "authorized_keys"
+    keys.write_text("ssh-ed25519 AAAA me\n")
+    note = tmp_path / "notes.svg"
+    note.write_text("not a drawing\n")
+    for path in (keys, note):
+        with pytest.raises(ValueError, match="svg"):
+            fea.campbell_svg(path, np.array([0.0, 1000.0]), np.array([[50.0], [50.0]]), {1: "1x"}, {}, 500.0, [])
+    assert keys.read_text().startswith("ssh-ed25519") and note.read_text() == "not a drawing\n"
+
+
+def test_the_sign_in_is_never_sent_on_by_a_redirect():
+    """urllib copies Authorization to wherever a redirect points: the opener for Highland's calls refuses one."""
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+    import pytest
+    from scotty import highland
+    got = []
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            got.append((self.path, self.headers.get("Authorization")))
+            self.send_response(302 if self.path == "/a" else 200)
+            self.send_header("Location", f"http://localhost:{self.server.server_port}/elsewhere")
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    srv = HTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{srv.server_port}/a", headers={"Authorization": "Bearer secret"})
+        with pytest.raises(urllib.error.HTTPError):
+            highland.OPEN(req, timeout=5)
+    finally:
+        srv.shutdown()
+    assert got == [("/a", "Bearer secret")]               # the other address was never asked
+
+
+def test_assemble_clears_only_a_geometry_folder_it_made(tmp_path, monkeypatch):
+    from scotty import assemble
+    monkeypatch.setattr(assemble, "where", lambda w: ("rented", "asked"))
+    design = tmp_path / "d" / "design.json"
+    design.parent.mkdir()
+    design.write_text('{"parts": []}')
+    mine = tmp_path / "out" / "geometry" / "keep.step"
+    mine.parent.mkdir(parents=True)
+    mine.write_text("the user's own file")
+    r = assemble.start(design, tmp_path / "out", where_="rented")
+    assert "not from an earlier assembly" in r["error"] and mine.read_text() == "the user's own file"

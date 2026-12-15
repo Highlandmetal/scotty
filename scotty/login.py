@@ -62,7 +62,7 @@ def post(base, route, form):
                                  headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json",
                                           "User-Agent": highland.AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with highland.OPEN(req, timeout=30) as r:
             return json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
         try:

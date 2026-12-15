@@ -108,6 +108,8 @@ def start(design, out, render=True, where_=""):
     (out / "assembly.json").unlink(missing_ok=True)
     (out / "result.json").unlink(missing_ok=True)
     geo = out / "geometry"
+    if geo.exists() and not (geo / "design.json").is_file():   # only a folder an earlier call made is cleared
+        return dict(error=f"{geo} is there already and is not from an earlier assembly: name another out_dir")
     shutil.rmtree(geo, ignore_errors=True)
     geo.mkdir(parents=True)                             # a design of boxes only has no meshes to put in it
     d = json.loads(design.read_bytes())

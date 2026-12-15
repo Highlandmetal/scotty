@@ -182,6 +182,12 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
     if not script.is_file():
         return {"error": f"no script at {script}"}
     out = Path(out_dir).expanduser().resolve() if out_dir else script.parent / script.stem
+    home = Path.home().resolve()
+    inside = out.relative_to(home).parts if out.is_relative_to(home) else None
+    # the script may write anywhere in out_dir: never the home folder, a folder above it, or one of its settings folders
+    # (~/.ssh, ~/.config, ~/Library), where a file written is a program run at the next login
+    if home.is_relative_to(out) or (inside and (inside[0].startswith(".") or inside[0] == "Library") and inside[:2] != (".cache", "scotty")):
+        return {"error": f"out_dir {out} is the home folder or a settings folder: name a folder of the project"}
     out.mkdir(parents=True, exist_ok=True)
     out = out.resolve()
     mats = material if isinstance(material, dict) else {"*": material} if material not in (None, "") else {}
