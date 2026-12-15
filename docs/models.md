@@ -611,3 +611,136 @@ How to read it:
 
 A model of several materials, as this one, puts `materials` ({part id: a material's name or a density in kg/m3}) in the
 `params` its `size()` returns; `run_model` weighs each part by it.
+
+## The heat exchanger
+
+`heat_exchanger`: a water-to-water heat exchanger as one printed metal block. A gyroid lattice fills a cube core; hot
+water crosses it along X and cold along Y, a thin wall apart, and they never mix. Four 45° funnels and four ports. It
+tries every whole-cell cube the size limit allows and keeps the smallest that moves the heat, on the low estimate,
+within the pressure drop allowed.
+
+| Field | Unit | Default | Range | |
+|---|---|---|---|---|
+| `heat_w` | W | 1000 | 50 to 20,000 | Heat to move from the hot water to the cold |
+| `hot_in_c`, `cold_in_c` | °C | 60, 20 | 5 to 95 | Inlet temperatures; hot at least 5 °C over cold |
+| `hot_l_min`, `cold_l_min` | L/min | 1.5, 1.5 | 0.1 to 60 | Flows |
+| `pressure_drop_max_kpa` | kPa | 10 | 0.05 to 500 | Most either water may lose, port to port |
+| `pressure_bar` | bar | 3 | 0.5 to 20 | Highest working pressure on one side with the other empty |
+| `core_max_mm` | mm | 60 | 20 to 150 | Largest core edge |
+| `material` | | AlSi10Mg | a metal row of [materials.json](../scotty/materials.json) | Its conductivity, yield and density as printed |
+| `wall_mm` | mm | 0.5 | 0.3 to 2 | Metal between the waters |
+| `skin_mm` | mm | 1.5 | 0.8 to 5 | Outer wall |
+| `port_bore_mm` | mm | 10.1 | 3 to 25 | As printed: 1 mm under the 11.1 mm tap drill of 1/4 NPT. The thread is not drawn |
+| `cell_mm`, `core_mm` | mm | chosen | 3 to 20; 15 to 150 | Give either to fix it |
+| `voxel_mm` | mm | chosen | 0.1 to 1 | The grid: 0.6 × wall for the print file, up to 0.8 × wall for a quick look |
+
+Its numbers for `sweep_model`: `heat_low_w`, `heat_formula_w`, `pressure_drop_pa`, `core_mm`, `cell_mm`, `area_m2`,
+`safety_factor`, and `mass_g` (from the built shape).
+
+The default spec gives a 40 mm core of 5 mm cells, 98 × 98 × 44 mm over the ports, 143 g in AlSi10Mg: 1,064 W on the
+low estimate and 1,994 W by the formula, 0.25 kPa lost. It builds in about 10 s on a laptop to a 180 MB STL of 3.6 million
+triangles.
+
+### Method
+
+Sizing is plain Python in `scotty/models/heat_exchanger/size.py`; numbers marked W… are papers in Highland's learning
+store, read 15 Dec 2026.
+
+1. **Lattice.** A sheet gyroid of cell a and wall t has 3.0915 / a of surface per volume; each water gets
+   (1 − 3.0915 t / a) / 2 of the volume, and its hydraulic diameter is 4 × that share over the surface.
+2. **Film.** Nu = 0.49 Re^0.62 Pr^0.4 for 100 < Re < 2500 (Reynolds et al., as cited in W4390988050), on the speed in
+   the channel and the hydraulic diameter, water's properties at each side's mean temperature.
+3. **Heat.** Effectiveness-NTU, crossflow with neither fluid mixed. The wall adds its thickness over its conductivity.
+   Worked twice: with the formula's films, and with both at 35 % of them (the **low estimate**, which sizes the block).
+4. **Pressure drop.** Fanning f = 7.2 Re^-0.43 fitted to W4396707238's simulated gyroid, × 1.6 for printed walls
+   (W4410155950 measured 50 to 70 % over smooth-wall CFD), plus 1.5 velocity heads a port.
+5. **Strength.** Each flat header wall and each half-cell span of lattice wall as a long clamped plate:
+   stress = 0.5 p (span / thickness)², against yield as printed.
+6. **Shape.** A field part (below). The two waters are drawn first: each one's side of the gyroid half a wall back,
+   a funnel on two opposite faces, a bore through each. Each water is kept a wall from the other's funnels, which
+   closes its channels on the faces it does not use; pockets no port reaches are filled. The metal is everything
+   within a skin of the water, plus the bosses. Then the water is taken out.
+7. **Printing rules drawn as shape**, Z up: funnels at 45°; over the core each channel ends in a 45° tent over its own
+   outline, with a solid lid above; each boss has a keel and a web down to the build plate; the core is square at
+   the plate.
+
+### Checks
+
+| Check | Passes when | Else |
+|---|---|---|
+| Heat | The low estimate is `heat_w` or more | function |
+| | Reynolds number 100 to 2500 on both sides | improve |
+| Pressure drop | Each water loses `pressure_drop_max_kpa` or less | function |
+| Flow spread | The core's drop is 5 × the port jet's velocity head or more (est) | improve |
+| Strength | Safety factor 3 or more on yield at `pressure_bar` | function; under 1, safety |
+| Printable | Cell 5 mm or more, open channel 1.5 mm or more, wall 0.5 mm or more, 4 cells or more across | function |
+| Built shape | Measured on the shape after the build: the surface is closed; the metal is one piece; exactly two hollows, each reaching its ports; the least metal between the waters is `wall_mm`; under 10 mm² of metal outside the bores starts in mid-air | function |
+
+The last row is the model checking its own geometry: `build.py` measures the shape it made and `verify()` turns the
+numbers into findings. On the default block: 2 hollows of 40.9 cm³ each, wall 0.500 mm, 6 mm³ of pockets filled,
+2 mm² unsupported.
+
+### Checked against
+
+- **Lattice geometry**: W4220984747's printed core (4.6 mm cell, 0.3 mm wall) measured 670 m²/m³, 80 % open and a
+  2.39 mm hydraulic diameter. The formulas give 672, 80 % and 2.38.
+- **Film, in air**: a printed 316L gyroid at Re 792 (W4410155950) measured Nu 26.0. The formula gives 26.8.
+- **Film, in water**: a printed plastic gyroid at Re 10 to 40 (W4220984747) measured U = 120 to 160 W/m² K. The
+  formula gives 270 to 395, **2 to 3 times too high**, below its stated range. This is why the low estimate exists.
+- **Friction**: fitted to the two ends of one simulated curve, so it matches them by construction. No measured
+  pressure drop on water has been compared.
+- **Nothing from this model has been printed or tested.** A bench test with hot and cold water, a bucket, a scale
+  and two thermometers gives the heat to about ±15 % (W4220984747's own method) and would settle which estimate holds.
+
+### Limits
+
+- **Water only**, both sides, single phase, 5 to 95 °C. No fouling, no boiling.
+- **Even flow is assumed.** The funnels are plain; when the flow-spread check fails the block moves less than worked
+  out, by an amount this model does not give.
+- **Heat leaks are left out**: through the skin to the room, and along the metal between the hot and cold headers.
+- **Strength is a hand formula** on flat spans. Thin printed walls test weaker than data-sheet bars; the factor of 3
+  is for that. No fatigue, thermal stress, thread or water-hammer check. Proof-test with water, never air.
+- **The printing limits are the store's**, what was printed and tested in papers, not a printer's promise. The 1 mm
+  bridge the support check allows is an estimate. The port bores' crowns print rough and are drilled out.
+- **A mesh, not CAD.** The part is an STL with no STEP file, so `make_drawing` and the STEP tools do not take it. It
+  is 150 MB and more: over the 40 MB a file that a rented run sends back, so build it on your own computer.
+- **The grid** holds 40 million points: with a 0.5 mm wall the largest core is about 75 mm. A thicker wall allows a
+  larger core.
+
+## Field parts
+
+`scotty/fields.py` is for shapes a boundary-representation kernel can't hold: lattices, and fluids wound through each
+other. A `build_cad` script does `import fields` and sets a part to a `fields.Mesh`.
+
+A field is a numpy array over a `Grid` holding the signed distance to a surface in mm, negative inside. Shapes
+combine by `union`, `intersect` and `subtract`, and `offset(f, 1.5)` is the shape grown 1.5 mm all round. The way to
+use it: **say where the fluid goes, then grow the metal round it.** The wall is then the thickness asked everywhere,
+by construction.
+
+```python
+import fields
+g = fields.Grid((-20, -20, -20), (20, 20, 20), 0.3)                    # a box of points 0.3 mm apart
+water = fields.intersect(fields.gyroid(g, 6) - 0.25, fields.box(g, (-15,) * 3, (15,) * 3))
+parts = {"block": fields.mesh(g, fields.subtract(fields.offset(water, 1.5), water))}
+facts = {"pieces": len(fields.pieces(water < 0, g.h))}                 # measured here, read by a model's verify()
+```
+
+| | |
+|---|---|
+| `Grid(lo, hi, voxel)` | The points. Keep the voxel at or under 0.8 × the thinnest wall: a wall needs a point inside it |
+| `box`, `cylinder`, `halfspace` | Exact distances. `box(..., square=True)` keeps corners square when grown |
+| `gyroid(g, cell, band)` | Distance to the gyroid surface, exact to microns within `band` of it |
+| `union`, `intersect`, `subtract`, `offset` | A wall made by `offset` is never thinner than asked; it is thicker at corners |
+| `mesh(g, f)` | The closed surface where the field crosses zero (marching cubes, its table worked out in the code) |
+| `pieces(mask, voxel)` | Volumes of the separate regions: how many hollows, how many lumps of metal |
+| `joined(f, to, voxel)` | Shape f without the parts that do not reach `to`: pockets no port reaches, filled |
+| `gap(a, b)` | Least metal between two shapes |
+| `unsupported(solid, voxel)` | Metal that starts in mid-air printed layer by layer: not carried at 45° from below, nor within 1 mm of metal that is |
+
+Surfaces sit where the field crosses zero between grid points, so a smooth face is placed far finer than the voxel.
+The mesh is not decimated: a 100 mm lattice part at 0.3 mm is millions of triangles. Binary STL only.
+
+The approach (shapes as fields on a voxel grid, walls by offset, printing rules drawn as geometry, a recipe that
+reads top to bottom) follows the practice LEAP 71 describe for PicoGK and their open HelixHeatX heat exchanger. No
+code of theirs is used: the kernel here is numpy, written for Scotty.
+

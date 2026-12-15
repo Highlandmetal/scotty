@@ -612,6 +612,8 @@ def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, m
     (id, cad, mesh, volume, material and mass_g from the volume; fields already there, like held_by, are kept).
     Each STEP names its part and states its material; several parts also go in one file, out_dir/<script name>.step.
     Edit: call again with params={"width": 100}: only those values change, the script stays as written.
+    A lattice or two fluids wound through each other: `import fields` and set the part to fields.mesh(grid, field), a
+    shape as a distance field (docs/models.md, Field parts); it is written as an STL only, with no STEP.
     out_dir: the folder written (beside the script, named for it, if left out). material: 6061-T6, 7075-T6, Ti-6Al-4V,
     304 stainless, PLA, PETG, or a density in kg/m3, for every part; or {part id: one, "*": the rest}; else a part keeps
     the material design.json gives it. The script runs in a separate process, cwd out_dir, stopped after timeout_s;
@@ -681,7 +683,12 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     outrunner brushless motor as eight parts: stator size, slots and poles, turns and wire, Kv, resistance, losses,
     efficiency, winding and magnet temperatures and mass, by formula (no field solution), with voltage, temperature,
     current-density, slot-fill and bell-stress checks. About 3 s. None has been built: docs/models.md shows how far it
-    is from one real motor's published figures."""
+    is from one real motor's published figures.
+
+    heat_exchanger: heat_w, two water flows with their inlet temperatures and a core size limit give a water-to-water
+    block for laser powder bed: a gyroid lattice core with the two waters a wall apart, four funnels and ports. A
+    field part (a mesh, STL only, no STEP), about 180 MB and 10 s. The heat is given as a low and a formula
+    estimate, two times apart: none has been built, and docs/models.md shows what the formula has and has not met."""
     return models.run(model, spec, out_dir)
 
 

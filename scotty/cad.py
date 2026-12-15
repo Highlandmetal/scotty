@@ -216,7 +216,12 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
             design["parts"].append(p)
         key = next((k for k in (s["id"], "*") if k in mats), None)
         m = mats[key] if key else p.get("material")
-        p.update(cad=s["step"], mesh=s["stl"], volume_mm3=s["volume_mm3"], script=str(script), params=params or {})
+        p.update(mesh=s["stl"], volume_mm3=s["volume_mm3"], script=str(script), params=params or {})
+        if s["step"]:
+            p["cad"] = s["step"]
+        else:                                              # a field part (scotty/fields.py): the mesh is all there is
+            p.pop("cad", None)
+            p["form"] = "mesh"
         if isinstance(m, str):
             p["material"] = m
         d = density(m) if m is not None else "no material"
@@ -228,11 +233,14 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
                 p["density_kg_m3"] = d
             if isinstance(m, str):
                 named[s["id"]] = (m, d * 1e-3)
-                name_materials(out / s["step"], {s["id"]: named[s["id"]]})
+                if s["step"]:
+                    name_materials(out / s["step"], {s["id"]: named[s["id"]]})
     if res.pop("whole", None):                             # every part the script made, in one file, named the same way
         name_materials(out / f"{script.stem}.step", named)
         design["cad"] = res["whole"] = f"{script.stem}.step"
     dj.write_text(json.dumps(design, indent=1))
+    if any(not s["step"] for s in res["parts"]):
+        notes.append("a field part is a mesh (STL) with no STEP file: make_drawing and the STEP tools do not take it")
     notes.append("next: make_drawing for each made part; to change a size, run build_cad again with params")
     return dict(res, design=str(dj), out_dir=str(out), notes=res.get("notes", []) + notes)
 
@@ -321,6 +329,10 @@ def run_build(job):
         mapped = int(open("/proc/self/statm").read().split()[0]) * resource.getpagesize()   # OCP maps a lot already
         cap = mapped + (job["memory_mb"] << 20)
         resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("fields", Path(__file__).with_name("fields.py"))
+    fields = sys.modules["fields"] = importlib.util.module_from_spec(spec)   # a script's `import fields`: field parts
+    spec.loader.exec_module(fields)
     guard(job["out"])
     g = {"__name__": "__main__", "__file__": script, "params": dict(job["params"])}
     try:
@@ -328,7 +340,7 @@ def run_build(job):
         exec(compile(src, script, "exec"), g)
         parts = g.get("parts")
         if parts is None:
-            raise NameError("the script must set parts = {id: shape} (a build123d Part or Solid each)")
+            raise NameError("the script must set parts = {id: shape} (a build123d Part or Solid each, or a fields.Mesh)")
         parts = parts if isinstance(parts, dict) else {"part": parts}
     except BaseException as e:                           # SystemExit and MemoryError too: the caller gets them
         done(dict(error=f"{type(e).__name__}: {e}", **where(e, script)))
@@ -338,6 +350,15 @@ def run_build(job):
     for pid, s in parts.items():
         if not (isinstance(pid, str) and re.fullmatch(PART_ID, pid)):
             done(dict(error=f"part id {pid!r}: letters, digits, _ . - only (it names the part's files)"))
+        if isinstance(s, fields.Mesh):                   # a field part: a closed mesh, with no STEP form
+            if not (len(s.tris) and s.closed() and s.volume > 0):
+                done(dict(error=f"part {pid!r} is not a closed surface with its inside in: check the field it was meshed from"))
+            s.write_stl(out / "stl" / f"{pid}.stl")
+            lo, hi = s.box
+            res.append(dict(id=pid, step="", stl=f"stl/{pid}.stl", volume_mm3=round(s.volume, 3), triangles=len(s.tris),
+                            box_mm=[[round(v, 3) for v in lo], [round(v, 3) for v in hi]],
+                            size_mm=[round(v, 3) for v in hi - lo]))
+            continue
         s = getattr(s, "part", s)                        # a BuildPart context
         if not isinstance(s, bd.Shape) or not s.solids():
             done(dict(error=f"part {pid!r} is not a solid (a {type(s).__name__}): give a build123d Part or Solid"))
@@ -356,8 +377,13 @@ def run_build(job):
                         size_mm=[round(v, 3) for v in b.size]))
     if len(kids) > 1:                                    # and the parts together, where they sit, each under its name
         bd.export_step(bd.Compound(label=Path(job["whole"]).stem, children=kids), out / job["whole"])
+    facts = g.get("facts")                               # what the script measured on its own shapes, for a model's checks
+    try:
+        facts = json.loads(json.dumps(facts)) if isinstance(facts, dict) else None
+    except (TypeError, ValueError):
+        facts = None
     done(dict(parts=[r for r in res if "id" in r], notes=[r["note"] for r in res if "note" in r],
-              params=job["params"], whole=len(kids) > 1))
+              params=job["params"], whole=len(kids) > 1, **({"facts": facts} if facts else {})))
 
 
 # ISO 2768-1 linear (±) and ISO 2768-2 straightness and flatness, by the size's range

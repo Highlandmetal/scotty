@@ -3,6 +3,12 @@
 Each release in one line. The commits between tags have the detail: `git log v0.37.0..v0.38.0`.
 Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM.
 
+## Unreleased
+
+- Field parts (scotty/fields.py): shapes as distance fields on a grid for what a STEP kernel can't hold, used from a build_cad script with `import fields`. Say where the fluid goes and grow the metal round it (offset), so walls are the thickness asked by construction; gyroid, box, cylinder, half-space; its own marching cubes; and measures on the result (separate hollows, least wall, sealed pockets filled, metal that starts in mid-air when printed). A field part is a closed mesh: STL only, no STEP
+- Model: heat_exchanger, a water-to-water block for laser powder bed, the first field part: a gyroid core with the two waters a wall apart, sized as the smallest that moves the heat within the pressure drop; 45 degree funnels, tents over the channels and keels under the ports so it prints without support. Heat as a low and a formula estimate (the formula is 3 % off a printed metal gyroid in air and 2 to 3 times high against a plastic one on water); none built or tested
+- A model may measure the shape it built: build.py sets `facts`, and an optional verify() turns them into checks after the build
+
 ## 0.44.0 (2026-12-14)
 
 - Highland quotes are gone: highland_price and highland_send_quote are removed, locally and hosted (Highland is a CAD and simulation platform, not a machine shop); add_shop_quote still records other shops' quotes, and check_machining and find_shops stay

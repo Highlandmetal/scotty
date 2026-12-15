@@ -8,7 +8,9 @@ A model is a folder here, scotty/models/<name>/, holding three things:
                 same spec always giving the same answer, no network; "materials" {part id: material or kg/m3} when the
                 parts are not all the spec's material), and check(spec, sized) -> dict with
                 "checks" (the numbers) and "findings" (safety / function / improve, as check_design's)
-  build.py      a build_cad script: it reads params and sets parts = {id: shape}
+  build.py      a build_cad script: it reads params and sets parts = {id: shape}; it may set facts = {name: number}
+                measured on the shape it made, which an optional verify(spec, sized, facts) -> {"checks", "findings"}
+                in __init__.py turns into checks after the build (heat_exchanger does)
 
 run() validates the spec against the declared ranges (a value outside is refused with the range, never clamped), sizes,
 builds through cad.build (so the script runs fenced, and STEP, STL and design.json are written as build_cad writes
@@ -102,7 +104,7 @@ def size(model: str, spec: dict | None, out_dir: str) -> dict:
     findings = sorted(res["findings"], key=lambda f: LEVELS.index(f["level"]))
     return dict(model=model, spec=clean, sizing=sized["summary"], params=sized["params"], checks=res["checks"],
                 findings=findings, passed=not any(f["level"] in ("safety", "function") for f in findings),
-                notes=res.get("notes", []), materials=sized.get("materials"))
+                notes=res.get("notes", []), materials=sized.get("materials"), timeout_s=sized.get("timeout_s"))
 
 
 def build(s: dict, out_dir: str) -> dict:
@@ -110,9 +112,16 @@ def build(s: dict, out_dir: str) -> dict:
     from .. import cad
     # a model of several materials names each part's, from size() or in params (a material, or a density in kg/m3)
     built = cad.build(str(ROOT / s["model"] / "build.py"), out_dir, s["params"],
-                      s.get("materials") or s["params"].get("materials") or s["spec"].get("material"))
+                      s.get("materials") or s["params"].get("materials") or s["spec"].get("material"),
+                      timeout_s=s.get("timeout_s") or 120)
     if "error" in built:
         return built
+    mod = importlib.import_module(f"{__name__}.{s['model']}")
+    if hasattr(mod, "verify"):                           # a model that measures its built shape: build.py's facts
+        seen = mod.verify(s["spec"], s, built.get("facts") or {})
+        s = dict(s, checks={**s["checks"], **seen["checks"]},
+                 findings=sorted(s["findings"] + seen["findings"], key=lambda f: LEVELS.index(f["level"])))
+        s["passed"] = not any(f["level"] in ("safety", "function") for f in s["findings"])
     return dict(model=s["model"], spec=s["spec"], sizing=s["sizing"], parts=built["parts"],
                 mass_g=round(sum(p.get("mass_g") or 0 for p in built["parts"]), 3), checks=s["checks"],
                 findings=s["findings"], passed=s["passed"],
