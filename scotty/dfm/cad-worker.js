@@ -26,6 +26,7 @@ onmessage = async function (ev) {
   var m = ev.data, out;
   try {
     if (m.ext === 'step' || m.ext === 'stp' || m.ext === 'iges' || m.ext === 'igs') out = await readBrep(m.ext, m.buf);
+    else if (m.ext === 'meshes') out = fromMeshes(decodeMeshes(m.buf));
     else if (m.ext === 'stl') out = readStl(m.buf);
     else if (m.ext === 'dxf') out = readDxf(new TextDecoder().decode(new Uint8Array(m.buf)));
     else throw new Error('unsupported');
@@ -88,6 +89,22 @@ async function readBrep(ext, buf, fine) {
     : { linearUnit: 'millimeter', linearDeflectionType: 'bounding_box_ratio', linearDeflection: 0.0008, angularDeflection: 0.3 };
   var r = ext === 'iges' || ext === 'igs' ? lib.ReadIgesFile(new Uint8Array(buf), params) : lib.ReadStepFile(new Uint8Array(buf), params);
   if (!r || !r.success || !r.meshes || !r.meshes.length) throw new Error('no-geometry');
+  return fromMeshes(r);
+}
+// The studio's edited model (cad-edit.js encode): a JSON head, then each part's positions, normals and indices, read
+// into the reader's own shape so it's drawn and checked as a file is.
+function decodeMeshes(buf) {
+  var n = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n)));
+  var o = 4 + n + (4 - (n % 4)) % 4;
+  var take = function (C, k) { var a = new C(buf.slice(o, o + k * 4)); o += k * 4; return a; };
+  return { meshes: head.parts.map(function (p) {
+    var pos = take(Float32Array, p.nv * 3), nor = take(Float32Array, p.nv * 3), idx = take(Uint32Array, p.nt * 3);
+    return { name: p.name, color: p.color, attributes: { position: { array: pos }, normal: { array: nor } }, index: { array: idx },
+      brep_faces: p.faces.map(function (f) { return { first: f[0], last: f[1] }; }) };
+  }) };
+}
+// Meshes per solid ({ name, color, attributes, index, brep_faces }, occt-import-js's shape) to the model to draw.
+function fromMeshes(r) {
   var nv = 0, nt = 0;
   r.meshes.forEach(function (m) { nv += m.attributes.position.array.length / 3; nt += m.index.array.length / 3; });
   if (!nt) throw new Error('no-geometry');
@@ -103,15 +120,23 @@ async function readBrep(ext, buf, fine) {
   // Each solid in the file, as its run of triangles: checks look at one body at a time (an assembly's parts touch).
   var bodyOf = new Int32Array(nt);
   r.meshes.forEach(function (m, bi) { bodyOf.fill(bi, m._to, m._to + m.index.array.length / 3); });
-  var weld = welder(span(pos) * 1e-5), out = [], seen = new Set(), faces = [];
+  // edgeAt: where each solid's edges start in `edges` (floats), and the end, so a page can hide one solid's lines.
+  var weld = welder(span(pos) * 1e-5), out = [], seen = new Set(), faces = [], edgeAt = [];
   r.meshes.forEach(function (m) {
+    edgeAt.push(out.length);
     var fs = m.brep_faces && m.brep_faces.length ? m.brep_faces : [{ first: 0, last: m.index.array.length / 3 - 1 }];
     fs.forEach(function (f) { faces.push({ t0: m._to + f.first, t1: m._to + f.last }); faceBoundary(pos, idx, m._to + f.first, m._to + f.last, weld, seen, out); });
   });
   // Worked out after the model is sent, on copies: the originals go to the page.
   var keep = hasNor ? { pos: pos.slice(), nor: nor.slice(), idx: idx.slice() } : null;
   var planes = hasNor ? flatFaces(pos, nor, idx, faces) : [];
+  edgeAt.push(out.length);
+  // A solid with no name of its own is called what the file calls the product that holds it (a part made of several
+  // solids names the part, not each solid); never an assembly further up.
+  var held = {}; (function walk(n) { (n.meshes || []).forEach(function (k) { held[k] = String(n.name || ''); }); (n.children || []).forEach(walk); })(r.root || {});
   return { kind: 'mesh', pos: pos, nor: hasNor ? nor : null, idx: idx, edges: new Float32Array(out), tris: nt, planes: planes, faces: faces, bodyOf: bodyOf,
+    edgeAt: edgeAt, names: r.meshes.map(function (m, k) { return String(m.name || held[k] || ''); }),
+    colors: r.meshes.map(function (m) { return m.color && m.color.length === 3 ? m.color : null; }),   // the file's own colour per solid, when it has one
     later: keep && function () { var hs = findHoles(keep.pos, keep.nor, keep.idx, faces); if (hs.length) holeWalls(keep.pos, keep.idx, hs, bodyOf); return hs; },
     measure: keep && function (hs) { return RNKDFM.measure({ pos: keep.pos, nor: keep.nor, idx: keep.idx, faces: faces, holes: hs, planes: planes, open: RNKDFM.openEdges(keep.pos, keep.idx), bodies: r.meshes.length, bodyOf: bodyOf }); } };
 }
