@@ -333,6 +333,14 @@ def reads(g: Grid, f, pts):
                                    order=1, mode="nearest")
 
 
+def _welded(v, t) -> Mesh:
+    """The mesh with its corners on a 1 micron grid and those that fall together made one, as a reader of the STL makes
+    them (it has no corner numbers, only coordinates); triangles that lose a corner go, and their two sides meet."""
+    at, t2 = np.unique(np.rint(np.asarray(v, float) * 1e3).astype(np.int64), axis=0, return_inverse=True)
+    t = t2.reshape(-1)[np.asarray(t, np.int64)]
+    return Mesh(at / 1e3, t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 2] != t[:, 0])])
+
+
 def _unfinned(v, t) -> Mesh:
     """The mesh without its fins: two triangles back to back on the same three corners, which hold no metal and are
     what edge collapse leaves behind where it flattens a sliver. Each pass can bare another pair; unused corners go."""
@@ -410,7 +418,9 @@ def lighter(g: Grid, f, m: Mesh, within: float = 0.03, keep=(0.3, 0.35, 0.4, 0.5
     base = ndimage.maximum_filter(base, size=3)
     for share in keep:
         v, t = fast_simplification.simplify(m.verts.astype(F), m.tris.astype(np.int32), target_reduction=1 - share)
-        new = _unpinched(_unfinned(v, t))
+        new = _welded(v, t)
+        new = _unpinched(_unfinned(new.verts, new.tris))
+        new = _welded(new.verts, new.tris)                   # closed as a reader of the STL will see it
         if not (len(new.tris) and new.closed() and abs(new.volume / m.volume - 1) < 1e-3):
             continue
         d, cell = _strays(g, f, new)

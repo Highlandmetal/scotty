@@ -689,7 +689,7 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     heat_exchanger: heat_w, two water flows with their inlet temperatures and a core size limit give a water-to-water
     block for laser powder bed: a gyroid lattice core with the two waters a wall apart, four funnels and ports. It
     takes the printed metals of the materials table (AlSi10Mg, 316L, Ti-6Al-4V, IN718, IN625, CuCrZr, each as "... printed"
-    but the first). Gives a 3MF to print (about 15 MB, 15 s) and a STEP of the outside only, for make_drawing and for
+    but the first). Gives a 3MF to print (about 14 MB, 15 s) and a STEP of the outside only, for make_drawing and for
     fitting it. The heat is given as a low and a formula estimate, two times apart: none has been built, and docs/models.md shows what the formula has and has not met."""
     return models.run(model, spec, out_dir)
 

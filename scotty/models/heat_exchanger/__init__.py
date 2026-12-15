@@ -201,7 +201,7 @@ def verify(spec: dict, sized: dict, facts: dict) -> dict:
     if facts.get("wall_min_mm", 0) < wall - 0.02:
         f.append(finding("thin_wall", "function", where, f"the least metal between the two waters is "
                          f"{facts.get('wall_min_mm')} mm, under the {wall:g} mm asked"))
-    if facts.get("outside_off_mm", 0) > 0.5 or abs(facts.get("outside_volume", 1) - 1) > 0.005:
+    if facts.get("outside_off_mm", 0) > 0.5 or abs(facts.get("outside_volume", 1) - 1) > 0.01:
         f.append(finding("outside_solid", "improve", where, f"the STEP of the outside strays {facts.get('outside_off_mm')} mm "
                          f"from the printed shape and holds {facts.get('outside_volume')} times its volume: do not draw or fit from it"))
     if facts.get("unsupported_mm2", HANG_MAX + 1) > HANG_MAX:

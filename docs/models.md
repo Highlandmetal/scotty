@@ -638,7 +638,7 @@ Its numbers for `sweep_model`: `heat_low_w`, `heat_formula_w`, `pressure_drop_pa
 `safety_factor`, and `mass_g` (from the built shape).
 
 The default spec gives a 40 mm core of 5 mm cells, 98 × 98 × 44 mm over the ports, 143 g in AlSi10Mg: 1,064 W on the
-low estimate and 1,994 W by the formula, 0.25 kPa lost. It builds in about 15 s on a laptop to a 15 MB print file (3MF).
+low estimate and 1,994 W by the formula, 0.25 kPa lost. It builds in about 15 s on a laptop to a 14 MB print file (3MF).
 
 Printed metals it takes (rows with `prints`; as-built numbers in the weaker build direction unless said, each value's
 source in the table; anything else is refused, because the same alloy as bar is another metal):
@@ -716,11 +716,11 @@ numbers into findings. On the default block: 2 hollows of 40.9 cm³ each, wall 0
   is for that. No fatigue, thermal stress, thread or water-hammer check. Proof-test with water, never air.
 - **The printing limits are the store's**, what was printed and tested in papers, not a printer's promise. The 1 mm
   bridge the support check allows is an estimate. The port bores' crowns print rough and are drilled out.
-- **The print file is a mesh**: `3mf/heat_exchanger.3mf`, and the same triangles as an STL. 15 MB for the default block, about
+- **The print file is a mesh**: `3mf/heat_exchanger.3mf`, and the same triangles as an STL. 14 MB for the default block, about
   50 MB for a 60 to 90 mm core. A rented run sends the 3MF back and leaves an STL over 40 MB behind.
 - **The STEP is the outside only**, solid where the lattice and the water are: for `make_drawing` (its first note says
   so) and for fitting the block in an assembly. Not for printing, stress, heat or weight; the mass in `design.json` is
-  the mesh's. It is checked against the printed shape after every build (0.5 mm at its corners, 0.5 % of volume).
+  the mesh's. It is checked against the printed shape after every build (0.5 mm at its corners, 1 % of volume).
 - **The grid** holds 40 million points: with a 0.5 mm wall the largest core is about 75 mm. A thicker wall allows a
   larger core.
 

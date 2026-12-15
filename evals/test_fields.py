@@ -51,7 +51,10 @@ same = F.lighter(k, wall, lattice, within=0.0, keep=(0.1,))
 import build123d as bd
 thin.outside = bd.Box(12, 12, 12)
 
-facts = dict(ball=[ball.closed(), ball.volume], bar=[bar.closed(), bar.volume],              grown=[grown.closed(), grown.volume], rough=[rough.closed(), rough.volume, len(rough.tris)],
+# two corners a tenth of a micron apart are one to whoever reads the STL: the sliver between them goes, and it stays shut
+v, t = [(0, 0, 0), (5, 0, 0), (5, 1e-4, 0), (0, 5, 0), (0, 0, 5)], [(0, 2, 1), (0, 3, 2), (0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)]
+tet = F._welded(v, t)
+facts = dict(tet=[F.Mesh(v, t).closed(), tet.closed(), len(tet.verts), len(tet.tris), tet.volume], ball=[ball.closed(), ball.volume], bar=[bar.closed(), bar.volume],              grown=[grown.closed(), grown.volume], rough=[rough.closed(), rough.volume, len(rough.tris)],
              lattice=[lattice.closed(), lattice.volume], gap=F.gap(one, two), channels=len(F.pieces(F.union(one, two) < 0, k.h)),
              filled=filled, left=len(F.pieces(kept < 0, g.h)), table=hang(table), funnel=hang(funnel),
              thin=[thin.closed(), thin.volume, len(thin.tris), len(lattice.tris), thin.moved], same=same is lattice,
@@ -104,6 +107,7 @@ def test_a_mesh_is_thinned_only_as_far_as_it_is_measured_to_hold(built):
     closed, volume, few, many, moved = f["thin"]
     assert closed and few < 0.7 * many and volume == pytest.approx(f["lattice"][1], rel=1e-3) and 0 < moved <= 0.03
     assert f["same"]                                                 # nothing passes: the full mesh, not a worse one
+    assert f["tet"][:4] == [True, True, 4, 4] and f["tet"][4] == pytest.approx(125 / 6, rel=1e-3)
 
 
 def test_the_3mf_is_the_same_part_as_the_stl(built):
