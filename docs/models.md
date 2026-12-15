@@ -517,6 +517,8 @@ Two constants come from twelve makers' motors (seven fit, five held out; see [Ag
    is, the largest that fits comes back and the checks fail it.
 9. **Mounts.** The bell's boss is the prop mount and four bosses under the base take the frame's bolts: each as deep
    as twice its bolt's diameter (M3 under a 60 mm stator, M4 above), the thread a tapped hole in aluminium wants.
+   Where four M3 bosses under the base would reach the bearing's bore (stators under about 20 mm) they are M2, and a
+   stator with no room for those is not drawn.
 
 ### Checks
 

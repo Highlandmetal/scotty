@@ -41,7 +41,7 @@ def test_the_motor_is_listed_with_its_spec():
     (dict(airflow_m_s=-1), "airflow_m_s = -1 m/s is outside the allowed range, 0 to 40 m/s"),
     (dict(cooling="fan"), "no spec field called 'cooling': the fields are power_w"),
     (dict(max_diameter_mm=14), "no motor for 0.239 N m fits inside the limits: the smallest this model draws is 22.1 mm "
-                               "across and 18.1 mm long"),
+                               "across and 17.0 mm long"),
     (dict(max_length_mm=8), "fits inside the limits"),
 ])
 def test_a_bad_spec_is_refused_with_the_range_and_nothing_is_built(tmp_path, spec, says):

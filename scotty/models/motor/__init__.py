@@ -56,7 +56,8 @@ Geometry (build.py)
 - The winding is one solid ring round the teeth at the copper's mean density, not wire. The magnets are one part of
   separate bars. The bell is a flat cap with six vents and a boss, the prop mount; the base a disc, a stator carrier,
   a bearing tube and four bosses underneath for the frame's bolts. Both mounts are as deep as their tapped holes (twice
-  an M3's diameter under a 60 mm stator, an M4's above), which are not drawn; no shaft stub or clip, no leads, no
+  an M3's diameter under a 60 mm stator, an M4's above; M2 under the base where M3 bosses would reach the bearing's
+  bore), which are not drawn; no shaft stub or clip, no leads, no
   fillets. Leads and cable are not in the mass: most makers weigh their motors with them.
 """
 from __future__ import annotations

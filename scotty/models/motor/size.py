@@ -93,6 +93,8 @@ NU_GAP, K_AIR = 2.0, 0.028                # [BK] under the Taylor-vortex onset; 
 NU_AIR = 1.6e-5           # m2/s, air at 30 C
 BOLT_SMALL, BOLT_LARGE, BOLT_DS = 3.0, 4.0, 60.0   # mm: M3 prop and mount bolts under a 60 mm stator, M4 above (est
                                                   # from makers' mounts)
+BOLT_TINY = 2.0           # mm: M2 mount bolts where four M3 bosses would reach the bearing's bore (est from makers'
+                          # mounts on stators under about 20 mm)
 THREAD = 2.0              # tapped depth / bolt diameter in aluminium [MH: Machinery's Handbook, length of engagement]
 EPS_IN = 0.0              # no radiation counted from the winding to the inside of the bell (safe side)
 BELL_YIELD = 250e6        # Pa, low-carbon steel (est: 1010-1018, between hot-rolled and cold-drawn)
@@ -137,16 +139,19 @@ def geometry(torque: float, ds: float, stack: float, grade: float, family=None) 
     edge = 2 * ht + (2 * math.pi * rb / slots - wt) + max(0.0, 2 * math.pi * ra / slots - wt - open_)   # coated sides
     room = slot - COAT * edge                                                       # inside the stator's coat
     coil = room / 2 / ht                                                            # a coil side's mean thickness
-    bolt = BOLT_SMALL if ds < BOLT_DS else BOLT_LARGE
+    prop = BOLT_SMALL if ds < BOLT_DS else BOLT_LARGE                               # the prop mount's bolts
+    bolt = prop if ro - 2.5 * prop >= bear_od / 2 else BOLT_TINY                    # the base's four, clear of the bore
     # the prop mount (boss) and the base's four mount bosses hold tapped holes: 2 x the bolt's diameter of thread
-    cap, boss, base = max(1.0, 0.03 * ds), max(2.0, 0.08 * ds, THREAD * bolt), max(1.5, 0.05 * ds)
+    cap, boss, base = max(1.0, 0.03 * ds), max(2.0, 0.08 * ds, THREAD * prop), max(1.5, 0.05 * ds)
     base = max(base, 2 * bear_w + 0.5 - (1 + coil + stack))                         # the tube holds both bearings
     mount = max(0.0, THREAD * bolt - base)                                          # the bosses under the base plate
     mount_r = min(ro - 1.25 * bolt, max(bear_od / 2 + 1.25 * bolt + 0.5, 0.35 * ds))
+    if mount > 0 and mount_r - 1.25 * bolt < bear_od / 2:                           # only below the first stator that draws
+        return f"a {ds:g} mm stator has no room for four M{bolt:g} mount bosses round its {bear_od:g} mm bearing"
     wall = max(1.5, 0.04 * ds)
     rbo = rm + ring
     zb, zc = -stack / 2 - coil - 1, stack / 2 + coil + 1                            # base top, bell underside
-    r_boss = d_sh / 2 + max(1.5, 0.06 * ds, 2.5 * bolt)                           # a tapped hole beside the shaft
+    r_boss = d_sh / 2 + max(1.5, 0.06 * ds, 2.5 * prop)                           # a tapped hole beside the shaft
     vent = 0.5 * (rm - r_boss)
     g = dict(slots=slots, poles=poles, kw=kw, ds=ds, stack=stack, ro=ro, ra=ra, rb=rb, ri=ri, wt=wt, ht=ht, yoke=yoke,
              shoe=shoe, open=open_, slot=slot, coil=coil, gap=gap, lm=lm, rg=rg, rm=rm, ring=ring, rbo=rbo, tau_p=tau_p,
