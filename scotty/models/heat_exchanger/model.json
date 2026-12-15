@@ -14,7 +14,7 @@
      "about": "Highest working pressure, gauge, on either side with the other side empty"},
     {"name": "core_max_mm", "unit": "mm", "default": 60, "min": 20, "max": 150, "about": "Largest edge the cube core may have"},
     {"name": "material", "default": "AlSi10Mg", "choices": "materials",
-     "about": "A row of Scotty's materials table that prints by laser powder bed: AlSi10Mg is the usual one. Its conductivity, yield strength and density are used"},
+     "about": "A printed metal of Scotty's materials table (a row with 'prints'): AlSi10Mg, 316L printed, Ti-6Al-4V printed, IN718 printed, IN625 printed, CuCrZr printed. Its conductivity, yield strength and density as printed are used, and wall_mm may not be under its thinnest printable wall (0.4 mm; 0.8 mm for CuCrZr)"},
     {"name": "wall_mm", "unit": "mm", "default": 0.5, "min": 0.3, "max": 2,
      "about": "Metal between the two waters. 0.5 mm is the thinnest the store's sources call leak-tight in laser powder bed"},
     {"name": "skin_mm", "unit": "mm", "default": 1.5, "min": 0.8, "max": 5, "about": "Outer wall: the headers and the plates over the core"},

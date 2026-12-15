@@ -53,3 +53,19 @@ def test_names_find_their_row():
     assert fea.find("Stainless 304") == "304 stainless"
     assert fea.find("petg") == "PETG" and fea.find("PC") == "PC"
     assert fea.find("carbon steel") is None and fea.find("") is None
+
+
+def test_printed_metals_are_marked_complete_and_never_stand_in_for_bar():
+    printed = {k: m for k, m in fea.TABLE.items() if m.get("prints")}
+    assert list(printed) == ["AlSi10Mg", "316L printed", "Ti-6Al-4V printed", "IN718 printed", "IN625 printed",
+                             "CuCrZr printed"]
+    for k, m in printed.items():
+        assert m["kind"] == "metal" and all(m.get(f) is not None for f in FIELDS), k
+        named = {f.strip() for key in m["sources"] for f in key.split(",")}
+        assert set(FIELDS[:-1]) | {"endurance_MPa", "prints"} <= named, k
+        assert 0 < m["nu"] < 0.5 and m["yield_MPa"] <= m["uts_MPa"]
+        assert m["prints"]["process"] == "laser powder bed" and 0.1 <= m["prints"]["wall_min_mm"] <= 1
+    assert fea.find("printed titanium") == "Ti-6Al-4V printed" and fea.find("Ti-6Al-4V") == "Ti-6Al-4V"
+    assert fea.find("Inconel 718 printed") == "IN718 printed" and fea.find("CuCrZr") == "CuCrZr printed"
+    assert fea.find("316L") is None and fea.find("copper") == "C110 copper"      # bar is not the printed metal
+    assert fea.material("316L printed")["yield_MPa"] == 490

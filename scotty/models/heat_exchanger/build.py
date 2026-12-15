@@ -75,8 +75,34 @@ del hot_funnels, hot_bores, cold_funnels, cold_bores
 water = F.union(hot, cold)
 block = F.box(g, (-reach, -reach, bottom), (reach, reach, top))
 lid = F.box(g, (-half - skin, -half - skin, half), (half + skin, half + skin, top), square=True)
-metal = F.subtract(F.intersect(F.union(F.offset(water, skin), lid, hot_metal, cold_metal), block), water)
+shell = F.intersect(F.union(F.offset(water, skin), lid, hot_metal, cold_metal), block)   # the block with nothing hollowed
+metal = F.subtract(shell, water)
 del hot_metal, cold_metal
+
+
+def outside():
+    """The block's outside as plain solids, for a STEP file a drawing or an assembly can use: the body, and at each
+    port a funnel, a boss with its keel and web, and the bore. Sharp where the print is rounded by its skin, and solid
+    where the lattice and the water are. Returned without and with the bores, the first to check against the field."""
+    import build123d as bd
+    R, a, x1 = p["boss_mm"] / 2, half + funnel - 2, half + funnel + 0.5 + skin
+    m0 = mouth + skin * math.sqrt(2)                     # a funnel's skin, half-width where it leaves the core's face
+    low = bd.Align.MIN
+    port = [bd.loft([bd.Plane.YZ.offset(half) * bd.Rectangle(2 * m0, 2 * m0),
+                     bd.Plane.YZ.offset(x1) * bd.Rectangle(2 * (m0 - x1 + half), 2 * (m0 - x1 + half))]),
+            bd.Pos(a, 0, 0) * bd.Rot(0, 90, 0) * bd.Cylinder(max(R, r + skin), reach - a, align=(bd.Align.CENTER, bd.Align.CENTER, low)),
+            bd.extrude(bd.Plane.YZ.offset(a) * bd.Polygon((-R / math.sqrt(2), -R / math.sqrt(2)), (0, -R * math.sqrt(2)),
+                                                          (R / math.sqrt(2), -R / math.sqrt(2)), align=None), reach - a, dir=(1, 0, 0)),
+            bd.Pos(a, 0, bottom) * bd.Box(reach - a, skin, -bottom, align=(low, bd.Align.CENTER, low))]
+    bore = bd.Pos(half + funnel - 1, 0, 0) * bd.Rot(0, 90, 0) * bd.Cylinder(r, reach - half - funnel + 1,
+                                                                             align=(bd.Align.CENTER, bd.Align.CENTER, low))
+    solid = bd.Pos(0, 0, bottom) * bd.Box(2 * (half + skin), 2 * (half + skin), top - bottom,
+                                           align=(bd.Align.CENTER, bd.Align.CENTER, low))
+    for turn in (0, 90, 180, 270):
+        solid = solid + [bd.Rot(0, 0, turn) * s for s in port]
+    solid = solid & bd.Pos(0, 0, bottom) * bd.Box(2 * reach, 2 * reach, top - bottom, align=(bd.Align.CENTER, bd.Align.CENTER, low))
+    return solid, solid - [bd.Rot(0, 0, turn) * bore for turn in (0, 90, 180, 270)]
+
 
 part = F.mesh(g, metal)
 plugged = F.box(g, (-reach + 1, -reach + 1, bottom), (reach - 1, reach - 1, top))   # the ports stopped, to count hollows
@@ -85,9 +111,16 @@ solid = F.pieces(np.asarray(metal) < 0, g.h)
 hangs = F.unsupported(np.asarray(metal) < 0, g.h)                                # metal that starts in mid-air
 off_axis = np.minimum(np.hypot(g.y, g.z) + 0 * g.x, np.hypot(g.x, g.z) + 0 * g.y)
 in_bore = (off_axis < r + 2 * g.h) & (np.maximum(np.abs(g.x), np.abs(g.y)) > half + funnel - 1)
-facts = dict(closed=part.closed(), triangles=len(part.tris), voxel_mm=g.h, grid_points=g.points,
+full = len(part.tris)
+part = F.lighter(g, metal, part, within=0.06 * t)       # the print file: fewer triangles, each face within 6 % of a wall
+facts = dict(closed=part.closed(), triangles=len(part.tris), triangles_meshed=full, thinned_moved_mm=round(part.moved, 4),
+             voxel_mm=g.h, grid_points=g.points,
              metal_pieces=len(solid), hollows=len(hollows), hollow_cm3=[round(v / 1000, 2) for v in hollows[:4]],
              pockets_filled_mm3=round(filled_hot + filled_cold, 2), wall_min_mm=round(F.gap(hot, cold), 3),
              unsupported_mm2=round(float((hangs & ~in_bore).sum()) * g.h ** 2, 1),
              unsupported_in_bores_mm2=round(float((hangs & in_bore).sum()) * g.h ** 2, 1))
+plain, part.outside = outside()
+corners, _ = plain.tessellate(0.2)
+facts.update(outside_off_mm=round(float(np.abs(F.reads(g, shell, [tuple(v) for v in corners])).max()), 2),
+             outside_volume=round(plain.volume / (float(np.clip(0.5 - shell / g.h, 0, 1).sum(dtype=float)) * g.h ** 3), 4))
 parts = {"heat_exchanger": part}

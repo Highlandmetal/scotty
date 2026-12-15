@@ -70,8 +70,13 @@ def size(spec: dict, out_dir: str) -> dict:
         return {"error": f"hot_in_c = {spec['hot_in_c']:g} C is outside the allowed range for cold water at "
                          f"{spec['cold_in_c']:g} C, {spec['cold_in_c'] + 5:g} to 95 C"}
     row = TABLE[spec["material"]]
-    if row.get("kind") != "metal" or not row.get("k_W_mK"):
-        return {"error": f"material: {spec['material']} is not a metal with a conductivity in the materials table"}
+    printed = [k for k, m in TABLE.items() if m.get("prints")]
+    if not row.get("prints"):
+        return {"error": f"material: {spec['material']} is not a printed metal in the materials table (a lattice like "
+                         f"this is only made by printing): name one of {', '.join(printed)}"}
+    if spec["wall_mm"] < row["prints"]["wall_min_mm"]:
+        return {"error": f"wall_mm = {spec['wall_mm']:g} mm is outside the allowed range for {spec['material']}, "
+                         f"{row['prints']['wall_min_mm']:g} to 2 mm: its maker's sheet gives no thinner printed wall"}
     bore = spec["port_bore_mm"] / 1000
     core, cell = phys.search(spec, row["k_W_mK"], bore)
     if core is None:
@@ -196,6 +201,9 @@ def verify(spec: dict, sized: dict, facts: dict) -> dict:
     if facts.get("wall_min_mm", 0) < wall - 0.02:
         f.append(finding("thin_wall", "function", where, f"the least metal between the two waters is "
                          f"{facts.get('wall_min_mm')} mm, under the {wall:g} mm asked"))
+    if facts.get("outside_off_mm", 0) > 0.5 or abs(facts.get("outside_volume", 1) - 1) > 0.005:
+        f.append(finding("outside_solid", "improve", where, f"the STEP of the outside strays {facts.get('outside_off_mm')} mm "
+                         f"from the printed shape and holds {facts.get('outside_volume')} times its volume: do not draw or fit from it"))
     if facts.get("unsupported_mm2", HANG_MAX + 1) > HANG_MAX:
         f.append(finding("unsupported", "function", where,
                          f"{facts.get('unsupported_mm2', 'an unknown area of')} mm2 of metal outside the port bores starts in "

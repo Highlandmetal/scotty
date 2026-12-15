@@ -2,7 +2,8 @@
 
 Two tools: `build_cad` makes or changes parts from a build123d script; `make_drawing` turns one part's STEP into a
 dimensioned drawing to cut it from. Both run on your computer, in a Python of their own
-(`~/.cache/scotty/cad`, made once with uv: build123d 0.14.0 and matplotlib 3.11.2; `SCOTTY_CAD_ENV` moves it).
+(`~/.cache/scotty/cad`, made once with uv: build123d 0.14.0, matplotlib 3.11.2 and
+fast-simplification 0.2.0; `SCOTTY_CAD_ENV` moves it).
 
 ## How the agent uses them
 
@@ -79,5 +80,8 @@ the script can't read Scotty's own folder (`~/.config/scotty`: the Highland sign
   its assembly, and the tolerances come from ISO 2768 or the stacks, not from a fit analysis.
 - Holes on slanted axes, counterbores and threads are not called out as such (a counterbore shows as two holes;
   threads are not modelled); fillets, chamfers, slots and pockets get no callout beyond the baseline sizes.
-- Six baseline sizes and six hole positions each way at most; more are left to the model (note 1: the STEP is master).
+- Eight baseline sizes (the farthest face always among them) and six hole positions each way at most; more are left to
+  the model (note 1: the STEP is master).
+- A field part (a lattice, [models.md](models.md#field-parts)) is drawn from the STEP of its outside, if it has one; note 1 then
+  says the inside is in the print file.
 - Scale is picked from ISO 5455's list to fit A3; a long thin part may come out small.

@@ -360,11 +360,11 @@ def snapshot(d):
 
 def collect(src, dst, files=None, left=None):
     """Copies of src's files (or only those in files) into dst, smallest first (a table goes before a mesh), each under
-    40 MB, until left bytes (OUT_MAX) are used: (the bytes left, the files that stayed behind)."""
+    40 MB (but a .3mf, the print file a run was for), until left bytes (OUT_MAX) are used: (the bytes left, the files that stayed behind)."""
     left, stayed = OUT_MAX if left is None else left, []
     for p in sorted(files if files is not None else (x for x in src.rglob("*") if x.is_file()), key=lambda p: (p.stat().st_size, p)):
         size = p.stat().st_size
-        if p.is_symlink() or size > 40 * 10**6 or size > left:
+        if p.is_symlink() or size > left or (size > 40 * 10**6 and p.suffix != ".3mf"):
             stayed.append(p.relative_to(src).as_posix())
             continue
         to = dst / p.relative_to(src)

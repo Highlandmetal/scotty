@@ -627,8 +627,8 @@ within the pressure drop allowed.
 | `pressure_drop_max_kpa` | kPa | 10 | 0.05 to 500 | Most either water may lose, port to port |
 | `pressure_bar` | bar | 3 | 0.5 to 20 | Highest working pressure on one side with the other empty |
 | `core_max_mm` | mm | 60 | 20 to 150 | Largest core edge |
-| `material` | | AlSi10Mg | a metal row of [materials.json](../scotty/materials.json) | Its conductivity, yield and density as printed |
-| `wall_mm` | mm | 0.5 | 0.3 to 2 | Metal between the waters |
+| `material` | | AlSi10Mg | a printed metal of [materials.json](../scotty/materials.json), below | Its conductivity, yield and density as printed |
+| `wall_mm` | mm | 0.5 | 0.3 to 2 | Metal between the waters, no thinner than the material's printable wall |
 | `skin_mm` | mm | 1.5 | 0.8 to 5 | Outer wall |
 | `port_bore_mm` | mm | 10.1 | 3 to 25 | As printed: 1 mm under the 11.1 mm tap drill of 1/4 NPT. The thread is not drawn |
 | `cell_mm`, `core_mm` | mm | chosen | 3 to 20; 15 to 150 | Give either to fix it |
@@ -638,8 +638,22 @@ Its numbers for `sweep_model`: `heat_low_w`, `heat_formula_w`, `pressure_drop_pa
 `safety_factor`, and `mass_g` (from the built shape).
 
 The default spec gives a 40 mm core of 5 mm cells, 98 × 98 × 44 mm over the ports, 143 g in AlSi10Mg: 1,064 W on the
-low estimate and 1,994 W by the formula, 0.25 kPa lost. It builds in about 10 s on a laptop to a 180 MB STL of 3.6 million
-triangles.
+low estimate and 1,994 W by the formula, 0.25 kPa lost. It builds in about 15 s on a laptop to a 15 MB print file (3MF).
+
+Printed metals it takes (rows with `prints`; as-built numbers in the weaker build direction unless said, each value's
+source in the table; anything else is refused, because the same alloy as bar is another metal):
+
+| Material | W/m K | Yield, MPa | Density, kg/m³ | Thinnest wall, mm | State |
+|---|---|---|---|---|---|
+| `AlSi10Mg` | 100 | 233 | 2,670 | 0.4 | as built |
+| `316L printed` | 16.3 | 490 | 7,970 | 0.4 | as built |
+| `Ti-6Al-4V printed` | 6.7 | 945 | 4,410 | 0.4 | 2 h at 800 °C in argon |
+| `IN718 printed` | 11.1 | 650 | 8,150 | 0.4 | as built; ageing nearly doubles the yield |
+| `IN625 printed` | 9.8 | 630 | 8,440 | 0.4 (est) | as built |
+| `CuCrZr printed` | 320 (est) | 230 | 8,840 | 0.8 | 3 h at 550 °C, for conductivity |
+
+On water the films hold the heat back, not the metal: the default block moves 1,064 W in AlSi10Mg and 1,015 W in
+titanium, 5 % less. Choose by corrosion, strength, weight and price. Which alloys suit which water is not checked.
 
 ### Method
 
@@ -702,8 +716,11 @@ numbers into findings. On the default block: 2 hollows of 40.9 cm³ each, wall 0
   is for that. No fatigue, thermal stress, thread or water-hammer check. Proof-test with water, never air.
 - **The printing limits are the store's**, what was printed and tested in papers, not a printer's promise. The 1 mm
   bridge the support check allows is an estimate. The port bores' crowns print rough and are drilled out.
-- **A mesh, not CAD.** The part is an STL with no STEP file, so `make_drawing` and the STEP tools do not take it. It
-  is 150 MB and more: over the 40 MB a file that a rented run sends back, so build it on your own computer.
+- **The print file is a mesh**: `3mf/heat_exchanger.3mf`, and the same triangles as an STL. 15 MB for the default block, about
+  50 MB for a 60 to 90 mm core. A rented run sends the 3MF back and leaves an STL over 40 MB behind.
+- **The STEP is the outside only**, solid where the lattice and the water are: for `make_drawing` (its first note says
+  so) and for fitting the block in an assembly. Not for printing, stress, heat or weight; the mass in `design.json` is
+  the mesh's. It is checked against the printed shape after every build (0.5 mm at its corners, 0.5 % of volume).
 - **The grid** holds 40 million points: with a 0.5 mm wall the largest core is about 75 mm. A thicker wall allows a
   larger core.
 
@@ -732,13 +749,15 @@ facts = {"pieces": len(fields.pieces(water < 0, g.h))}                 # measure
 | `gyroid(g, cell, band)` | Distance to the gyroid surface, exact to microns within `band` of it |
 | `union`, `intersect`, `subtract`, `offset` | A wall made by `offset` is never thinner than asked; it is thicker at corners |
 | `mesh(g, f)` | The closed surface where the field crosses zero (marching cubes, its table worked out in the code) |
+| `lighter(g, f, m, within)` | The mesh with 30 to 65 % of its triangles, kept only if it is closed and measured within `within` mm of where it was against the field; else the mesh unchanged |
 | `pieces(mask, voxel)` | Volumes of the separate regions: how many hollows, how many lumps of metal |
 | `joined(f, to, voxel)` | Shape f without the parts that do not reach `to`: pockets no port reaches, filled |
 | `gap(a, b)` | Least metal between two shapes |
 | `unsupported(solid, voxel)` | Metal that starts in mid-air printed layer by layer: not carried at 45° from below, nor within 1 mm of metal that is |
 
 Surfaces sit where the field crosses zero between grid points, so a smooth face is placed far finer than the voxel.
-The mesh is not decimated: a 100 mm lattice part at 0.3 mm is millions of triangles. Binary STL only.
+A field part is written as binary STL and as 3MF (a fifth of the bytes, coordinates to a micron). Give the mesh an
+`outside`, a build123d solid, and the part gets a STEP of that: what a drawing or an assembly needs of it.
 
 The approach (shapes as fields on a voxel grid, walls by offset, printing rules drawn as geometry, a recipe that
 reads top to bottom) follows the practice LEAP 71 describe for PicoGK and their open HelixHeatX heat exchanger. No

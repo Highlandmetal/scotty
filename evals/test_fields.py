@@ -1,9 +1,11 @@
 """Field parts (scotty/fields.py) through build_cad: the surface closes whatever the pattern, shapes hold their volume,
-walls made by offset are the thickness asked, and a part that is a mesh is written without a STEP file. Shapes written
-here only. The first run makes ~/.cache/scotty/cad with uv."""
+walls made by offset are the thickness asked, a mesh is thinned only as far as it was measured to hold, and a field part
+is written as STL and 3MF, with a STEP of its outside when the script gives one. Shapes written here only. The first run makes ~/.cache/scotty/cad with uv."""
 import json
 import math
 import shutil
+import xml.etree.ElementTree as ET
+import zipfile
 
 import pytest
 
@@ -43,11 +45,18 @@ funnel = F.intersect(*(F.halfspace(g, (0, 0, -8), n) for n in ((1, 0, -1), (-1, 
                      F.halfspace(g, (0, 0, 0), (0, 0, 1)))
 hang = lambda f: float(F.unsupported(f < 0, g.h).sum()) * g.h ** 2
 
+# thinned: the lattice keeps its surface; asked for what can't be held, the mesh comes back as it was
+thin = F.lighter(k, wall, lattice)
+same = F.lighter(k, wall, lattice, within=0.0, keep=(0.1,))
+import build123d as bd
+thin.outside = bd.Box(12, 12, 12)
+
 facts = dict(ball=[ball.closed(), ball.volume], bar=[bar.closed(), bar.volume],              grown=[grown.closed(), grown.volume], rough=[rough.closed(), rough.volume, len(rough.tris)],
              lattice=[lattice.closed(), lattice.volume], gap=F.gap(one, two), channels=len(F.pieces(F.union(one, two) < 0, k.h)),
              filled=filled, left=len(F.pieces(kept < 0, g.h)), table=hang(table), funnel=hang(funnel),
+             thin=[thin.closed(), thin.volume, len(thin.tris), len(lattice.tris), thin.moved], same=same is lattice,
              brick=[brick.closed(), brick.volume, hang(F.box(g, (-5, -4, -3), (5, 4, 3)))])
-parts = {"ball": ball, "lattice": lattice}
+parts = {"ball": ball, "lattice": thin}
 """
 
 
@@ -90,12 +99,51 @@ def test_metal_that_starts_in_mid_air_is_found(built):
     assert 100 < f["table"] < 135                                    # a 12 mm top on a 2 mm post, less 1 mm of ledge round it
 
 
-def test_a_field_part_is_a_mesh_with_no_step_file(built):
+def test_a_mesh_is_thinned_only_as_far_as_it_is_measured_to_hold(built):
+    f = built[0]["facts"]
+    closed, volume, few, many, moved = f["thin"]
+    assert closed and few < 0.7 * many and volume == pytest.approx(f["lattice"][1], rel=1e-3) and 0 < moved <= 0.03
+    assert f["same"]                                                 # nothing passes: the full mesh, not a worse one
+
+
+def test_the_3mf_is_the_same_part_as_the_stl(built):
+    r, out = built
+    for p in r["parts"]:
+        with zipfile.ZipFile(out / p["mesh_3mf"]) as z:
+            assert set(z.namelist()) == {"[Content_Types].xml", "_rels/.rels", "3D/3dmodel.model"}
+            root = ET.fromstring(z.read("3D/3dmodel.model"))
+        ns = "{http://schemas.microsoft.com/3dmanufacturing/core/2015/02}"
+        assert root.get("unit") == "millimeter"
+        v = [[float(x.get(a)) for a in "xyz"] for x in root.iter(ns + "vertex")]
+        t = [[int(x.get(a)) for a in ("v1", "v2", "v3")] for x in root.iter(ns + "triangle")]
+        tri = read_stl(str(out / p["stl"]))
+        assert len(t) == len(tri) == p["triangles"] and len(v) < len(t)
+        assert all(abs(v[i][c] - tri[n][k][c]) < 6e-4 for n in range(0, len(t), 97) for k, i in enumerate(t[n]) for c in range(3))
+        assert min(min(x) for x in v) < 0                            # signs survive
+        assert (out / p["mesh_3mf"]).stat().st_size < 0.4 * (out / p["stl"]).stat().st_size
+
+
+def test_an_outside_solid_becomes_the_parts_step_and_its_mass_stays_the_meshs(built):
+    r, out = built
+    p = next(p for p in r["parts"] if p["id"] == "lattice")
+    assert p["step"] == "cad/lattice.step" and (out / p["step"]).is_file()
+    part = next(x for x in json.loads((out / "design.json").read_text())["parts"] if x["id"] == "lattice")
+    assert part["form"] == "mesh" and part["cad"] == "cad/lattice.step" and part["mesh_3mf"] == "3mf/lattice.3mf"
+    assert part["mass_g"] == pytest.approx(p["volume_mm3"] * 2670e-6, rel=1e-3) and part["mass_g"] < 0.5 * 12 ** 3 * 2670e-6
+    assert any("outside only" in n for n in r["notes"])
+    from scotty import machining
+    assert machining.check_design(out / "design.json") == dict(parts={}, findings=[])     # a lattice is not machined
+    d = server.make_drawing(str(out / "cad" / "lattice.step"), str(out / "design.json"))
+    assert "error" not in d, d
+    assert "Outside only: the inside is in the print file, lattice.3mf" in open(d["files"]["svg"]).read()
+
+
+def test_a_field_part_with_no_outside_has_no_step_file(built):
     r, out = built
     ball = next(p for p in r["parts"] if p["id"] == "ball")
     assert ball["step"] == "" and ball["triangles"] > 5000 and ball["size_mm"] == pytest.approx([16, 16, 16], abs=0.05)
     assert ball["mass_g"] == pytest.approx(ball["volume_mm3"] * 2670e-6, rel=1e-4)
-    assert not list((out / "cad").glob("*.step")) and not (out / "shapes.step").exists()
+    assert not (out / "cad" / "ball.step").exists() and not (out / "shapes.step").exists()
     tri = read_stl(str(out / "stl" / "ball.stl"))
     assert len(tri) == ball["triangles"]
     part = next(p for p in json.loads((out / "design.json").read_text())["parts"] if p["id"] == "ball")

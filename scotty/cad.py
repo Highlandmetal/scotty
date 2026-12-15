@@ -29,7 +29,7 @@ import tempfile
 import time
 from pathlib import Path
 
-PKGS = ["build123d==0.14.0", "matplotlib==3.11.2"]
+PKGS = ["build123d==0.14.0", "matplotlib==3.11.2", "fast-simplification==0.2.0"]   # the last thins a field part's mesh
 PY = "3.12"
 ENV = Path(os.environ.get("SCOTTY_CAD_ENV") or Path.home() / ".cache" / "scotty" / "cad")
 GENERAL = "ISO 2768-mK"
@@ -219,9 +219,12 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
         p.update(mesh=s["stl"], volume_mm3=s["volume_mm3"], script=str(script), params=params or {})
         if s["step"]:
             p["cad"] = s["step"]
-        else:                                              # a field part (scotty/fields.py): the mesh is all there is
+        else:
             p.pop("cad", None)
-            p["form"] = "mesh"
+        if s.get("form") == "mesh":                        # a field part (scotty/fields.py): the mesh is the part
+            p.update(form="mesh", mesh_3mf=s["mesh_3mf"])
+        else:
+            p.pop("form", None), p.pop("mesh_3mf", None)
         if isinstance(m, str):
             p["material"] = m
         d = density(m) if m is not None else "no material"
@@ -239,8 +242,14 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
         name_materials(out / f"{script.stem}.step", named)
         design["cad"] = res["whole"] = f"{script.stem}.step"
     dj.write_text(json.dumps(design, indent=1))
-    if any(not s["step"] for s in res["parts"]):
-        notes.append("a field part is a mesh (STL) with no STEP file: make_drawing and the STEP tools do not take it")
+    meshes = [s for s in res["parts"] if s.get("form") == "mesh"]
+    if meshes:
+        notes.append("a field part is a mesh: print the 3MF (or the STL, the same triangles)")
+    if any(s["step"] for s in meshes):
+        notes.append("its STEP is the outside only, solid where the lattice and channels are: for make_drawing and for fitting "
+                     "it in an assembly, not for printing, stress, heat or weight")
+    if any(not s["step"] for s in meshes):
+        notes.append("a field part with no outside solid has no STEP file: make_drawing and the STEP tools do not take it")
     notes.append("next: make_drawing for each made part; to change a size, run build_cad again with params")
     return dict(res, design=str(dj), out_dir=str(out), notes=res.get("notes", []) + notes)
 
@@ -263,7 +272,8 @@ def draw(step: str, design_path: str = "", part: str = "", out_dir: str = "", ti
     out.mkdir(parents=True, exist_ok=True)
     job = dict(do="draw", step=str(step_p), out=str(out), part=pid, name=p.get("name") or pid,
                material=p.get("material") or "(material not given)", mass_g=p.get("mass_g"), tolerance_class=tol,
-               stack_tol=min(stack) if stack else None, design=d.get("name", ""))
+               stack_tol=min(stack) if stack else None, design=d.get("name", ""),
+               mesh=Path(p["mesh_3mf"]).name if p.get("form") == "mesh" and p.get("mesh_3mf") else "")
     try:
         return child(job, out, timeout_s, fenced=False)
     except RuntimeError as e:                              # python() says what went wrong
@@ -354,8 +364,21 @@ def run_build(job):
             if not (len(s.tris) and s.closed() and s.volume > 0):
                 done(dict(error=f"part {pid!r} is not a closed surface with its inside in: check the field it was meshed from"))
             s.write_stl(out / "stl" / f"{pid}.stl")
+            (out / "3mf").mkdir(exist_ok=True)
+            s.write_3mf(out / "3mf" / f"{pid}.3mf")
             lo, hi = s.box
-            res.append(dict(id=pid, step="", stl=f"stl/{pid}.stl", volume_mm3=round(s.volume, 3), triangles=len(s.tris),
+            step = ""
+            if s.outside is not None:                    # the part's outside as a solid: what a STEP can hold of it
+                k = getattr(s.outside, "part", s.outside)
+                if not isinstance(k, bd.Shape) or not k.solids() or not all(x.is_valid for x in k.solids()):
+                    done(dict(error=f"part {pid!r}: its outside is not a valid solid (give a build123d Part or Solid)"))
+                k = copy.copy(k)
+                k.label = pid
+                kids.append(k)
+                bd.export_step(k, out / "cad" / f"{pid}.step")
+                step = f"cad/{pid}.step"
+            res.append(dict(id=pid, step=step, form="mesh", stl=f"stl/{pid}.stl", mesh_3mf=f"3mf/{pid}.3mf",
+                            volume_mm3=round(s.volume, 3), triangles=len(s.tris),
                             box_mm=[[round(v, 3) for v in lo], [round(v, 3) for v in hi]],
                             size_mm=[round(v, 3) for v in hi - lo]))
             continue
@@ -402,8 +425,9 @@ def general(cls: str, size: float, table, to) -> float:
 
 
 def holes(s):
-    """Full round holes: concave cylindrical faces (facing their axis) grouped by axis and radius, each with
-    its centre (on its axis, at its open end), axis, diameter, depth (None: through)."""
+    """Full round holes: concave cylindrical faces (facing their axis) grouped by axis and radius, a group split where
+    the faces leave a gap along the axis (holes from opposite sides, a pin's two lugs), each with its centre (on its
+    axis, at its open end), axis, diameter, depth (None: through)."""
     import math
     from build123d import GeomType, Vector
     groups = {}
@@ -422,11 +446,18 @@ def holes(s):
         if f.normal_at(0.5, 0.5).dot(to_axis) <= 0:
             continue                                     # convex: a boss, a pin or the part's outside
         ts = [(Vector(v) - foot).dot(d) for v in f.vertices()]
-        g = groups.setdefault(key, dict(r=f.radius, d=d, foot=foot, area=0.0, lo=math.inf, hi=-math.inf))
-        g["area"] += f.area
-        g["lo"], g["hi"] = min(g["lo"], *ts), max(g["hi"], *ts)
+        groups.setdefault(key, []).append(dict(r=f.radius, d=d, foot=foot, area=f.area, lo=min(ts), hi=max(ts)))
+    runs = []
+    for faces in groups.values():
+        faces.sort(key=lambda g: g["lo"])
+        for i, g in enumerate(faces):
+            if i and g["lo"] <= runs[-1]["hi"] + 1e-3:
+                runs[-1]["area"] += g["area"]
+                runs[-1]["hi"] = max(runs[-1]["hi"], g["hi"])
+            else:
+                runs.append(g)
     out = []
-    for g in groups.values():
+    for g in runs:
         L = g["hi"] - g["lo"]
         if L <= 1e-6 or g["area"] < 0.95 * 2 * math.pi * g["r"] * L:
             continue                                     # part of a round (a fillet), not a whole bore
@@ -525,7 +556,8 @@ def run_draw(job):
         o = Vector(*dt["c"]).dot(e) if dt else (lo.X, lo.Y, lo.Z)[i]
         at = {round(Vector(*f["c"]).dot(e), 2) for f in planes(s) if near(abs(Vector(*f["n"]).dot(e)), 1)}
         at |= {round((lo.X, lo.Y, lo.Z)[i], 2), round((hi.X, hi.Y, hi.Z)[i], 2)}
-        steps[axis] = (o, sorted((a for a in at if abs(a - o) > 1e-3), key=lambda a: abs(a - o))[:MAXD])
+        far = sorted((a for a in at if abs(a - o) > 1e-3), key=lambda a: abs(a - o))
+        steps[axis] = (o, far if len(far) <= 8 else far[:7] + far[-1:])      # the farthest always: where the part ends
     nh["front"], nv["front"], nv["top"] = len(steps["x"][1]), len(steps["z"][1]), len(steps["y"][1])
     for k, _, _, group in shown:
         us, vs = spots(k, group)
@@ -755,7 +787,8 @@ def run_draw(job):
     # notes and the title block
     ax.text(M + 4, M + TB_H - 2, "\n".join([
         "NOTES",
-        "1. Dimensions in mm. Third angle projection. The model (STEP) is master.",
+        "1. Dimensions in mm. Third angle projection. " + ("The model (STEP) is master." if not job.get("mesh") else
+                                                           f"Outside only: the inside is in the print file, {job['mesh']}."),
         f"2. General tolerances {cls} unless noted (±{fmt(lin)} at this size).",
         "3. Boxed dimensions are basic: the position frame holds them.",
         "4. Break sharp edges 0.2-0.5 mm. Remove burrs.",

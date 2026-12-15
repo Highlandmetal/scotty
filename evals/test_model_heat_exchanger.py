@@ -34,7 +34,9 @@ def test_the_heat_exchanger_is_listed_with_its_spec():
 @pytest.mark.parametrize("spec, says", [
     (dict(heat_w=10), "heat_w = 10 W is outside the allowed range, 50 to 20000 W"),
     (dict(hot_in_c=22), "hot_in_c = 22 C is outside the allowed range for cold water at 20 C, 25 to 95 C"),
-    (dict(material="PA12"), "PA12 is not a metal"),
+    (dict(material="PA12"), "PA12 is not a printed metal"),
+    (dict(material="6061-T6"), "name one of AlSi10Mg, 316L printed, Ti-6Al-4V printed, IN718 printed, IN625 printed, CuCrZr printed"),
+    (dict(material="CuCrZr printed"), "wall_mm = 0.5 mm is outside the allowed range for CuCrZr printed, 0.8 to 2 mm"),
     (dict(voxel_mm=0.5), "voxel_mm = 0.5 mm is outside the allowed range for this block, 0.23 to 0.4 mm"),
     (dict(core_mm=120, cell_mm=10), "wall_mm = 0.5 mm is outside the allowed range for a 120 mm core, 0.77 to 2 mm"),
     (dict(core_mm=20, cell_mm=5, port_bore_mm=25), "port_bore_mm = 25 mm is outside the allowed range for a 20 mm core, 3 to 18.4 mm"),
@@ -121,8 +123,26 @@ def test_a_small_block_builds_closed_in_one_piece_with_two_waters_a_wall_apart(t
     assert c["hollow_cm3"][0] == pytest.approx(c["hollow_cm3"][1], rel=0.03)     # the two waters get the same room
     assert c["wall_min_mm"] == pytest.approx(0.5, abs=0.01)
     assert c["unsupported_mm2"] < 10 and c["pockets_filled_mm3"] < 10
-    assert p["step"] == "" and p["size_mm"] == pytest.approx(r["sizing"]["size_mm"], abs=0.05)
+    assert c["triangles"] < 0.7 * c["triangles_meshed"] and c["thinned_moved_mm"] <= 0.03
+    assert c["outside_off_mm"] < 0.5 and c["outside_volume"] == pytest.approx(1, abs=0.005)     # the STEP is the print's outside
+    d = server.make_drawing(str(tmp_path / p["step"]), str(tmp_path / "design.json"))
+    assert len(d["holes"]) == 2 and all(h.startswith("2× Ø10.1 ") for h in d["holes"]), d      # each water's two ports
+    assert p["size_mm"] == pytest.approx(r["sizing"]["size_mm"], abs=0.05)
     assert r["mass_g"] == pytest.approx(p["volume_mm3"] * 2670e-6, rel=1e-4) and 10 < r["mass_g"] < 60
     assert (tmp_path / "stl" / "heat_exchanger.stl").stat().st_size == 84 + 50 * c["triangles"]
     part = json.loads((tmp_path / "design.json").read_text())["parts"][0]
     assert part["form"] == "mesh" and part["params"]["cell_mm"] == 5
+
+
+def test_every_printed_alloy_sizes_a_block_and_the_poor_conductors_lose_little():
+    """Water films, not the wall, hold most of the heat back: a wall of nickel alloy (10 W/m K) moves within 15 % of
+    a copper one (320). Copper needs its 0.8 mm wall, so all are sized with it."""
+    from scotty.fea import TABLE
+    heat = {}
+    for k in (k for k, m in TABLE.items() if m.get("prints")):
+        s = sized(dict(material=k, core_mm=40, cell_mm=5, wall_mm=0.8))
+        assert "error" not in s, (k, s)
+        heat[k] = s["checks"]["heat_low_w"]
+    assert len(heat) == 6
+    assert heat["CuCrZr printed"] > heat["AlSi10Mg"] > heat["316L printed"] > heat["IN625 printed"]
+    assert heat["IN625 printed"] > 0.85 * heat["CuCrZr printed"]

@@ -15,10 +15,11 @@ What holds and what doesn't:
 - gyroid is the distance to the gyroid's surface, exact to a few microns within `band` of it and held at +-band beyond.
 - A wall needs a grid point inside it: keep the voxel at or under 0.8 x the thinnest wall. Surfaces sit where the field
   crosses zero between grid points, so a smooth face is placed far finer than the voxel.
-- The mesh is every voxel's worth of triangles, undecimated: a 100 mm lattice part at 0.3 mm is millions of them.
-  shortcut: no decimation and no 3MF, binary STL only; add them when a file is too large to send to a printer.
+- The mesh is every voxel's worth of triangles: a 100 mm lattice part at 0.3 mm is millions of them. lighter() thins
+  it and keeps the result only if it is still closed and measured within a few hundredths of a millimetre of the
+  field; a part is written as binary STL and as 3MF (the same triangles, a fifth of the bytes).
 
-Runs in the CAD Python (numpy and scipy come with build123d there).
+Runs in the CAD Python (numpy and scipy come with build123d there; lighter() needs fast-simplification).
 """
 from __future__ import annotations
 
@@ -189,6 +190,8 @@ class Mesh:
 
     def __init__(self, verts, tris):
         self.verts, self.tris = np.asarray(verts, float), np.asarray(tris, np.int64)
+        self.moved = 0.0                                     # mm from the mesh it was thinned from (lighter)
+        self.outside = None                                  # a build123d solid of the part's outside, for a STEP file
 
     @property
     def volume(self) -> float:
@@ -221,6 +224,58 @@ class Mesh:
         with open(path, "wb") as f:
             f.write(b"Scotty field part".ljust(80, b" ") + struct.pack("<I", len(rec)))
             rec.tofile(f)
+
+
+    def write_3mf(self, path) -> None:
+        """The same triangles as a 3MF file in millimetres (3MF core: one mesh object, shared vertices, zipped): about
+        a fifth of the STL's bytes. Coordinates to a micron. Written here, with no library: the lines are laid
+        out as fixed-width digits in numpy (leading zeros are valid numbers in 3MF), which takes seconds for millions."""
+        import zipfile
+
+        def digits(x, n):                                    # (m,) whole numbers -> (m, n) ASCII digits
+            return (x[:, None] // 10 ** np.arange(n - 1, -1, -1, dtype=np.int64) % 10 + 48).astype(np.uint8)
+
+        def lines(template: bytes, cols):                    # one line per row: the template with each '#' run filled
+            row = np.frombuffer(template, np.uint8)
+            out = np.tile(row, (len(cols[0]), 1))
+            at = np.flatnonzero(row == ord("#"))
+            starts = at[np.r_[True, np.diff(at) > 1]]
+            for a, c in zip(starts, cols):
+                out[:, a:a + c.shape[1]] = c
+            return out.tobytes()
+
+        q = np.rint(np.abs(self.verts) * 1e3).astype(np.int64)
+        whole = len(str(int(q.max() // 10 ** 3)))
+        num = b"#" * (1 + whole) + b"." + b"#" * 3
+        coords = []
+        for i in range(3):
+            d = digits(q[:, i], whole + 3)
+            sign = np.where(self.verts[:, i] < 0, ord("-"), ord("0")).astype(np.uint8)[:, None]
+            coords += [np.hstack([sign, d[:, :whole]]), d[:, whole:]]
+        wide = len(str(len(self.verts)))
+        ref = b"#" * wide
+        parts = {
+            "[Content_Types].xml": [b'<?xml version="1.0" encoding="UTF-8"?>\n<Types xmlns="http://schemas.openxmlformats.org/'
+                                    b'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.'
+                                    b'openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="'
+                                    b'application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>'],
+            "_rels/.rels": [b'<?xml version="1.0" encoding="UTF-8"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/'
+                            b'package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://'
+                            b'schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>'],
+            "3D/3dmodel.model": [
+                b'<?xml version="1.0" encoding="UTF-8"?>\n<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.'
+                b'microsoft.com/3dmanufacturing/core/2015/02">\n<resources><object id="1" type="model"><mesh><vertices>\n',
+                lines(b'<vertex x="' + num + b'" y="' + num + b'" z="' + num + b'"/>\n', coords),
+                b"</vertices><triangles>\n",
+                lines(b'<triangle v1="' + ref + b'" v2="' + ref + b'" v3="' + ref + b'"/>\n',
+                      [digits(self.tris[:, i], wide) for i in range(3)]),
+                b'</triangles></mesh></object></resources><build><item objectid="1"/></build></model>\n'],
+        }
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            for name, chunks in parts.items():
+                with z.open(name, "w", force_zip64=True) as f:
+                    for c in chunks:
+                        f.write(c)
 
 
 def mesh(g: Grid, f) -> Mesh:
@@ -260,6 +315,110 @@ def mesh(g: Grid, f) -> Mesh:
         out[pick] = base + np.searchsorted(at, node[pick])
         base += len(at)
     return Mesh(np.concatenate(verts), out)
+
+
+def _strays(g: Grid, f, m: Mesh):
+    """|f| read between the grid points at m's vertices, edge middles and triangle centres, and the grid point by each."""
+    from scipy import ndimage
+    a, b, c = (m.verts[m.tris[:, i]] for i in range(3))
+    at = ((np.concatenate([m.verts, (a + b) / 2, (b + c) / 2, (c + a) / 2, (a + b + c) / 3]) - g.lo) / g.h).T
+    cell = tuple(np.clip(np.rint(at).astype(np.int64), 0, np.array(g.shape)[:, None] - 1))
+    return np.abs(ndimage.map_coordinates(f, at, order=1, mode="nearest")), cell
+
+
+def reads(g: Grid, f, pts):
+    """Field f at points (n, 3) in mm, read between the grid points."""
+    from scipy import ndimage
+    return ndimage.map_coordinates(np.ascontiguousarray(g.full(f), F), ((np.asarray(pts, float) - g.lo) / g.h).T,
+                                   order=1, mode="nearest")
+
+
+def _unfinned(v, t) -> Mesh:
+    """The mesh without its fins: two triangles back to back on the same three corners, which hold no metal and are
+    what edge collapse leaves behind where it flattens a sliver. Each pass can bare another pair; unused corners go."""
+    v, t = np.asarray(v, float), np.asarray(t, np.int64)
+    while len(t):
+        low = np.take_along_axis(t, (t.argmin(1)[:, None] + np.arange(3)) % 3, 1)        # turned, not flipped
+        n = len(v)
+        key = low[:, 0] * n + np.minimum(low[:, 1], low[:, 2])
+        order = np.lexsort((np.maximum(low[:, 1], low[:, 2]), key))
+        a, b = low[order[:-1]], low[order[1:]]
+        pair = np.flatnonzero((a[:, 0] == b[:, 0]) & (a[:, 1] == b[:, 2]) & (a[:, 2] == b[:, 1]))
+        pair = pair[np.r_[True, np.diff(pair) > 1]] if len(pair) else pair               # a triangle goes once
+        if not len(pair):
+            break
+        t = np.delete(t, np.r_[order[pair], order[pair + 1]], 0)
+    used, t = np.unique(t, return_inverse=True)
+    return Mesh(v[used], t.reshape(-1, 3))
+
+
+def _unpinched(m: Mesh, apart: float = 0.003, most: int = 2000) -> Mesh:
+    """The mesh with no edge shared by more than two triangles. Edge collapse leaves a few in a million, where two sheets
+    come to run between the same two corners: the triangles are paired off round the edge with the metal between them,
+    and every pair but the first gets a corner of its own on the middle of it, `apart` mm into its sheet. More than
+    `most` is a mesh not worth mending: returned as is, for closed() to refuse."""
+    v, t = m.verts, m.tris
+    for _ in range(6):                                       # a triangle with two such edges is mended one at a time
+        n = len(v)
+        half = np.concatenate([t[:, i] * n + t[:, (i + 1) % 3] for i in range(3)])
+        u, count = np.unique(half, return_counts=True)
+        if not 0 < (count > 1).sum() <= most:
+            break
+        sides = {}
+        for at in np.flatnonzero(np.isin(half, u[count > 1])).tolist():
+            i, k = divmod(at, len(t))
+            sides.setdefault((int(t[k, i]), int(t[k, (i + 1) % 3])), []).append((k, int(t[k, (i + 2) % 3])))
+        done, verts, tris = set(), [], []
+        for (a, b), out in sides.items():
+            back = list(sides.get((b, a), []))
+            if len(out) != len(back):
+                return m                                     # not closed to begin with
+            if a > b:
+                continue
+            e = (v[b] - v[a]) / max(np.linalg.norm(v[b] - v[a]), 1e-30)
+            x = np.cross(e, np.eye(3)[np.abs(e).argmin()])
+            y = np.cross(e, x)
+            turn = lambda c: np.arctan2((v[c] - v[a]) @ y, (v[c] - v[a]) @ x)
+            for i, (k, c) in enumerate(out):                 # turning back from a triangle, its metal ends at the next
+                o, d = back.pop(min(range(len(back)), key=lambda j: (turn(c) - turn(back[j][1])) % (2 * np.pi)))
+                if i == 0 or k in done or o in done:
+                    continue
+                done |= {k, o}
+                mid, to = (v[a] + v[b]) / 2, (v[c] + v[d]) / 2
+                new = n + len(verts)
+                verts.append(mid + apart * (to - mid) / max(np.linalg.norm(to - mid), apart))
+                tris += [(a, new, c), (new, b, c), (b, new, d), (new, a, d)]
+        if not done:
+            break
+        v, t = np.concatenate([v, verts]), np.concatenate([np.delete(t, sorted(done), 0), tris])
+    return Mesh(v, t)
+
+
+def lighter(g: Grid, f, m: Mesh, within: float = 0.03, keep=(0.3, 0.35, 0.4, 0.5, 0.65)) -> Mesh:
+    """Mesh m with about `keep` of its triangles (quadric edge collapse, the fast-simplification package), the shares
+    tried in order and the first taken that is still closed, holds m's volume to 0.1 % and is nowhere more than
+    `within` mm further from field f's surface than m itself is within a voxel of the same place (m sits a few
+    microns off a smooth face and more along a sharp edge, which the grid rounds). Its .moved is that measured
+    distance. If none passes, m: the measurement decides, not the simplifier, which can leave fins and pinched edges
+    (mended above) or fold a thin wall. `within` far under the thinnest wall keeps a wall's two faces apart."""
+    import fast_simplification
+    from scipy import ndimage
+    f = np.ascontiguousarray(g.full(f), F)
+    d, cell = _strays(g, f, m)
+    base = np.zeros(g.shape, F)
+    np.maximum.at(base, cell, d.astype(F))
+    base = ndimage.maximum_filter(base, size=3)
+    for share in keep:
+        v, t = fast_simplification.simplify(m.verts.astype(F), m.tris.astype(np.int32), target_reduction=1 - share)
+        new = _unpinched(_unfinned(v, t))
+        if not (len(new.tris) and new.closed() and abs(new.volume / m.volume - 1) < 1e-3):
+            continue
+        d, cell = _strays(g, f, new)
+        new.moved = max(float((d - base[cell]).max()), 0.0)
+        if new.moved <= within:
+            new.outside = m.outside
+            return new
+    return m
 
 
 # ---------------------------------------------------------------------------------------- measured on the result
