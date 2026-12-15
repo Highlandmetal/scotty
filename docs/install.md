@@ -1,13 +1,15 @@
 # Installing Scotty in your AI tool
 
 Scotty is an MCP server that runs on your own computer (over stdio). Every tool below starts it with the same
-command, pinned to a release's wheel so you get exactly the code that was tagged (no git needed):
+command, which gets the newest release from PyPI each time it starts (no git needed):
 
 ```sh
-uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl scotty
+uvx highland-scotty@latest
 ```
 
-Always use the full `--from` command: `scotty` on PyPI is an unrelated project, so `uvx scotty` runs someone else's code.
+It gets the newest release each time it starts, so there is nothing to update. To stay on one version, or on a computer
+without a network, give the version instead: `uvx highland-scotty@X.Y.Z`. Use the whole name: `scotty` on PyPI is an
+unrelated project, so `uvx scotty` runs someone else's code.
 
 ChatGPT and claude.ai on the web can't start a program on your computer: they use hosted Scotty, a smaller set of
 tools at `https://scotty.highlandmetal.ca/mcp` ([hosted.md](hosted.md)).
@@ -15,11 +17,11 @@ tools at `https://scotty.highlandmetal.ca/mcp` ([hosted.md](hosted.md)).
 You need [uv](https://docs.astral.sh/uv/). The first start downloads Scotty and its packages (a minute or so); after
 that it starts at once.
 
-**Updating:** change the version in the command or config, in both places (`v0.44.0` and `scotty-0.44.0`), to the
-[latest release](https://github.com/Highlandmetal/scotty/releases/latest), and restart your AI tool.
+**Installed before?** If your command or config still has a version and a long address in it (`--from https://…whl`), it
+stays on that version: change it once to the one above, and restart your AI tool.
 
-Formats checked against each tool's own documentation on 2026-12-10. The `uvx` command above was checked by
-starting the server from the release wheel and from a clone. The Claude Code `claude mcp add` line was run, and its output is
+Formats checked against each tool's own documentation on 2026-12-10. The server was started from the release wheel
+and from a clone. The Claude Code `claude mcp add` line was run, and its output is
 the snippet below. The other snippets were not run in their tools.
 
 **Questions asked straight to you.** Scotty sometimes needs to ask you something without the AI seeing it: the
@@ -46,7 +48,7 @@ Claude Code.
 Or just the server, for one project (`.mcp.json`, shared with the repo):
 
 ```sh
-claude mcp add --transport stdio --scope project scotty -- uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl scotty
+claude mcp add --transport stdio --scope project scotty -- uvx highland-scotty@latest
 ```
 
 That writes:
@@ -57,13 +59,13 @@ That writes:
     "scotty": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl", "scotty"]
+      "args": ["highland-scotty@latest"]
     }
   }
 }
 ```
 
-The `--` matters: without it, Claude Code reads `--from` as its own option. Drop `--scope project` to add it for
+The `--` matters: without it, Claude Code can take what follows as its own options. Drop `--scope project` to add it for
 yourself only. Questions only appear in interactive sessions; under `claude -p` they are cancelled.
 
 ## Claude Desktop
@@ -82,7 +84,7 @@ Or by hand: Settings > Developer > Edit Config opens `claude_desktop_config.json
   "mcpServers": {
     "scotty": {
       "command": "uvx",
-      "args": ["--from", "https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl", "scotty"]
+      "args": ["highland-scotty@latest"]
     }
   }
 }
@@ -98,7 +100,7 @@ Quit the app fully and open it again. Its docs don't say whether it supports eli
 ## OpenAI Codex CLI
 
 ```sh
-codex mcp add scotty -- uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl scotty
+codex mcp add scotty -- uvx highland-scotty@latest
 ```
 
 or in `~/.codex/config.toml` (or `.codex/config.toml` in a trusted project):
@@ -106,7 +108,7 @@ or in `~/.codex/config.toml` (or `.codex/config.toml` in a trusted project):
 ```toml
 [mcp_servers.scotty]
 command = "uvx"
-args = ["--from", "https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl", "scotty"]
+args = ["highland-scotty@latest"]
 ```
 
 The CLI, the IDE extension and the Codex app read the same file. Codex turns down MCP questions unless your
@@ -123,7 +125,7 @@ approval policy allows them (`approval_policy.granular.mcp_elicitations = true`)
     "scotty": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl", "scotty"]
+      "args": ["highland-scotty@latest"]
     }
   }
 }
@@ -132,14 +134,14 @@ approval policy allows them (`approval_policy.granular.mcp_elicitations = true`)
 Or for every workspace:
 
 ```sh
-code --add-mcp '{"name":"scotty","type":"stdio","command":"uvx","args":["--from","https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl","scotty"]}'
+code --add-mcp '{"name":"scotty","type":"stdio","command":"uvx","args":["highland-scotty@latest"]}'
 ```
 
 That line is for macOS and Linux shells. In PowerShell on Windows (5.1 and 7), `--%` passes the rest as typed, so
 the escaped quotes reach VS Code intact:
 
 ```powershell
-code --% --add-mcp "{\"name\":\"scotty\",\"type\":\"stdio\",\"command\":\"uvx\",\"args\":[\"--from\",\"https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl\",\"scotty\"]}"
+code --% --add-mcp "{\"name\":\"scotty\",\"type\":\"stdio\",\"command\":\"uvx\",\"args\":[\"highland-scotty@latest\"]}"
 ```
 
 Copilot asks Scotty's questions only during an active turn, and cancels them in Autopilot.
@@ -154,7 +156,7 @@ Copilot asks Scotty's questions only during an active turn, and cancels them in 
     "scotty": {
       "type": "stdio",
       "command": "uvx",
-      "args": ["--from", "https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl", "scotty"]
+      "args": ["highland-scotty@latest"]
     }
   }
 }
@@ -177,7 +179,7 @@ Or just the server, in `~/.gemini/settings.json` (or `.gemini/settings.json` in 
   "mcpServers": {
     "scotty": {
       "command": "uvx",
-      "args": ["--from", "https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl", "scotty"]
+      "args": ["highland-scotty@latest"]
     }
   }
 }
@@ -197,7 +199,7 @@ from agents.mcp import MCPServerStdio
 async def main():
     async with MCPServerStdio(
         name="scotty",
-        params={"command": "uvx", "args": ["--from", "https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl", "scotty"]},
+        params={"command": "uvx", "args": ["highland-scotty@latest"]},
         client_session_timeout_seconds=60,      # the default is 5 s; the first start fetches Scotty
     ) as scotty:
         agent = Agent(name="Engineer", instructions="Use Scotty's tools.", mcp_servers=[scotty])
@@ -220,7 +222,7 @@ root_agent = LlmAgent(
     name="engineer",
     instruction="Use Scotty's tools.",
     tools=[McpToolset(connection_params=StdioConnectionParams(server_params=StdioServerParameters(
-        command="uvx", args=["--from", "https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl", "scotty"])))],
+        command="uvx", args=["highland-scotty@latest"])))],
 )
 ```
 
@@ -237,7 +239,7 @@ Neither can start a program on your computer: they use hosted Scotty at `https:/
 You only need this to use your simulation settings and credit:
 
 1. Ask your AI for something that needs your account: Scotty opens Highland's "Connect Scotty on this computer?"
-   page in your browser. Or run the full command in a terminal: `uvx --from https://github.com/Highlandmetal/scotty/releases/download/v0.44.0/scotty-0.44.0-py3-none-any.whl scotty login`.
+   page in your browser. Or run the full command in a terminal: `uvx highland-scotty@latest login`.
 2. Click **Approve** (sign in with the emailed code first if you aren't signed in to the site). Your browser goes on
    to your Highland dashboard, which says Scotty is connected; Scotty finishes by itself.
 3. Where there's no browser (SSH, a server), sign in with the emailed code instead: `scotty login` asks for it in the
