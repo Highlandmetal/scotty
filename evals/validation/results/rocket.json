@@ -1,0 +1,495 @@
+{
+ "case": "rocket",
+ "rows": [
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: chamber temperature (K)",
+   "published": 3485.02,
+   "scotty": 3489.7,
+   "error_pct": 0.134
+  },
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: c* (m/s)",
+   "published": 2304.57,
+   "scotty": 2305.6,
+   "error_pct": 0.045
+  },
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: vacuum Isp, shifting (s)",
+   "published": 451.686,
+   "scotty": 451.74,
+   "error_pct": 0.012
+  },
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: vacuum Isp, frozen (s)",
+   "published": 430.536,
+   "scotty": 430.76,
+   "error_pct": 0.052
+  },
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: chamber molecular weight",
+   "published": 13.4604,
+   "scotty": 13.467,
+   "error_pct": 0.049
+  },
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: chamber gamma (equilibrium)",
+   "published": 1.14016,
+   "scotty": 1.14,
+   "error_pct": -0.014
+  },
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: throat temperature (K)",
+   "published": 3292.37,
+   "scotty": 3296.8,
+   "error_pct": 0.135
+  },
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: exit temperature (K)",
+   "published": 1440.64,
+   "scotty": 1438.8,
+   "error_pct": -0.128
+  },
+  {
+   "quantity": "lox / lh2, O/F 6.0, 70 bar, area ratio 40: pc / pe",
+   "published": 459.244,
+   "scotty": 460.1328,
+   "error_pct": 0.194
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: chamber temperature (K)",
+   "published": 3506.22,
+   "scotty": 3509.6,
+   "error_pct": 0.096
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: c* (m/s)",
+   "published": 1833.22,
+   "scotty": 1833.8,
+   "error_pct": 0.032
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: vacuum Isp, shifting (s)",
+   "published": 353.102,
+   "scotty": 353.2,
+   "error_pct": 0.028
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: vacuum Isp, frozen (s)",
+   "published": 330.571,
+   "scotty": 330.72,
+   "error_pct": 0.045
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: chamber molecular weight",
+   "published": 21.5784,
+   "scotty": 21.587,
+   "error_pct": 0.04
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: chamber gamma (equilibrium)",
+   "published": 1.12924,
+   "scotty": 1.1291,
+   "error_pct": -0.012
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: throat temperature (K)",
+   "published": 3340.36,
+   "scotty": 3343.7,
+   "error_pct": 0.1
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: exit temperature (K)",
+   "published": 2102.93,
+   "scotty": 2102.7,
+   "error_pct": -0.011
+  },
+  {
+   "quantity": "lox / methane, O/F 3.4, 50 bar, area ratio 20: pc / pe",
+   "published": 159.214,
+   "scotty": 159.3524,
+   "error_pct": 0.087
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: chamber temperature (K)",
+   "published": 3676.93,
+   "scotty": 3679.8,
+   "error_pct": 0.078
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: c* (m/s)",
+   "published": 1795.1,
+   "scotty": 1795.6,
+   "error_pct": 0.028
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: vacuum Isp, shifting (s)",
+   "published": 343.776,
+   "scotty": 343.86,
+   "error_pct": 0.024
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: vacuum Isp, frozen (s)",
+   "published": 321.683,
+   "scotty": 321.81,
+   "error_pct": 0.039
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: chamber molecular weight",
+   "published": 23.4831,
+   "scotty": 23.491,
+   "error_pct": 0.034
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: chamber gamma (equilibrium)",
+   "published": 1.13715,
+   "scotty": 1.137,
+   "error_pct": -0.013
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: throat temperature (K)",
+   "published": 3492.61,
+   "scotty": 3495.6,
+   "error_pct": 0.086
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: exit temperature (K)",
+   "published": 2080.83,
+   "scotty": 2080.5,
+   "error_pct": -0.016
+  },
+  {
+   "quantity": "lox / rp1, O/F 2.6, 68.9476 bar, area ratio 20: pc / pe",
+   "published": 166.912,
+   "scotty": 167.0404,
+   "error_pct": 0.077
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: chamber temperature (K)",
+   "published": 3189.07,
+   "scotty": 3192.7,
+   "error_pct": 0.114
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: c* (m/s)",
+   "published": 1720.31,
+   "scotty": 1721.0,
+   "error_pct": 0.04
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: vacuum Isp, shifting (s)",
+   "published": 304.283,
+   "scotty": 304.36,
+   "error_pct": 0.025
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: vacuum Isp, frozen (s)",
+   "published": 292.831,
+   "scotty": 292.99,
+   "error_pct": 0.054
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: chamber molecular weight",
+   "published": 22.171,
+   "scotty": 22.179,
+   "error_pct": 0.036
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: chamber gamma (equilibrium)",
+   "published": 1.13456,
+   "scotty": 1.1345,
+   "error_pct": -0.005
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: throat temperature (K)",
+   "published": 3018.54,
+   "scotty": 3022.0,
+   "error_pct": 0.115
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: exit temperature (K)",
+   "published": 1885.52,
+   "scotty": 1884.8,
+   "error_pct": -0.038
+  },
+  {
+   "quantity": "lox / ethanol, O/F 1.5, 20 bar, area ratio 8: pc / pe",
+   "published": 55.2916,
+   "scotty": 55.3526,
+   "error_pct": 0.11
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: chamber temperature (K)",
+   "published": 3498.12,
+   "scotty": 3501.2,
+   "error_pct": 0.088
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: c* (m/s)",
+   "published": 1810.54,
+   "scotty": 1811.1,
+   "error_pct": 0.031
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: vacuum Isp, shifting (s)",
+   "published": 340.676,
+   "scotty": 340.77,
+   "error_pct": 0.028
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: vacuum Isp, frozen (s)",
+   "published": 319.022,
+   "scotty": 319.16,
+   "error_pct": 0.043
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: chamber molecular weight",
+   "published": 22.0363,
+   "scotty": 22.044,
+   "error_pct": 0.035
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: chamber gamma (equilibrium)",
+   "published": 1.1316,
+   "scotty": 1.1314,
+   "error_pct": -0.018
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: throat temperature (K)",
+   "published": 3330.96,
+   "scotty": 3334.1,
+   "error_pct": 0.094
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: exit temperature (K)",
+   "published": 2127.24,
+   "scotty": 2127.0,
+   "error_pct": -0.011
+  },
+  {
+   "quantity": "lox / propane, O/F 2.8, 30 bar, area ratio 15: pc / pe",
+   "published": 113.806,
+   "scotty": 113.9039,
+   "error_pct": 0.086
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: chamber temperature (K)",
+   "published": 3389.39,
+   "scotty": 3390.5,
+   "error_pct": 0.033
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: c* (m/s)",
+   "published": 1608.07,
+   "scotty": 1608.2,
+   "error_pct": 0.008
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: vacuum Isp, shifting (s)",
+   "published": 272.2,
+   "scotty": 272.23,
+   "error_pct": 0.011
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: vacuum Isp, frozen (s)",
+   "published": 258.269,
+   "scotty": 258.34,
+   "error_pct": 0.027
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: chamber molecular weight",
+   "published": 26.7531,
+   "scotty": 26.758,
+   "error_pct": 0.018
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: chamber gamma (equilibrium)",
+   "published": 1.14964,
+   "scotty": 1.1495,
+   "error_pct": -0.012
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: throat temperature (K)",
+   "published": 3195.04,
+   "scotty": 3196.2,
+   "error_pct": 0.036
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: exit temperature (K)",
+   "published": 2208.1,
+   "scotty": 2208.9,
+   "error_pct": 0.036
+  },
+  {
+   "quantity": "n2o / htpb, O/F 7.0, 30 bar, area ratio 5: pc / pe",
+   "published": 29.552,
+   "scotty": 29.5502,
+   "error_pct": -0.006
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: chamber temperature (K)",
+   "published": 2744.62,
+   "scotty": 2747.3,
+   "error_pct": 0.098
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: c* (m/s)",
+   "published": 1611.94,
+   "scotty": 1612.4,
+   "error_pct": 0.029
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: vacuum Isp, shifting (s)",
+   "published": 288.373,
+   "scotty": 288.4,
+   "error_pct": 0.009
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: vacuum Isp, frozen (s)",
+   "published": 283.333,
+   "scotty": 283.44,
+   "error_pct": 0.038
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: chamber molecular weight",
+   "published": 21.6341,
+   "scotty": 21.639,
+   "error_pct": 0.023
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: chamber gamma (equilibrium)",
+   "published": 1.13829,
+   "scotty": 1.1385,
+   "error_pct": 0.018
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: throat temperature (K)",
+   "published": 2576.03,
+   "scotty": 2578.2,
+   "error_pct": 0.084
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: exit temperature (K)",
+   "published": 1445.94,
+   "scotty": 1445.2,
+   "error_pct": -0.051
+  },
+  {
+   "quantity": "h2o2 90 % / rp1, O/F 7.0, 30 bar, area ratio 10: pc / pe",
+   "published": 76.908,
+   "scotty": 76.9823,
+   "error_pct": 0.097
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: chamber temperature (K)",
+   "published": 3110.05,
+   "scotty": 3112.1,
+   "error_pct": 0.066
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: c* (m/s)",
+   "published": 1582.11,
+   "scotty": 1582.5,
+   "error_pct": 0.025
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: vacuum Isp, shifting (s)",
+   "published": 265.78,
+   "scotty": 265.83,
+   "error_pct": 0.019
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: vacuum Isp, frozen (s)",
+   "published": 255.937,
+   "scotty": 256.04,
+   "error_pct": 0.04
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: chamber molecular weight",
+   "published": 25.3322,
+   "scotty": 25.338,
+   "error_pct": 0.023
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: chamber gamma (equilibrium)",
+   "published": 1.14795,
+   "scotty": 1.1479,
+   "error_pct": -0.004
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: throat temperature (K)",
+   "published": 2922.55,
+   "scotty": 2924.6,
+   "error_pct": 0.07
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: exit temperature (K)",
+   "published": 1856.67,
+   "scotty": 1856.7,
+   "error_pct": 0.002
+  },
+  {
+   "quantity": "n2o / ethanol, O/F 4.5, 20 bar, area ratio 5: pc / pe",
+   "published": 31.49,
+   "scotty": 31.503,
+   "error_pct": 0.041
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: chamber temperature (K)",
+   "published": 3310.04,
+   "scotty": 3313.4,
+   "error_pct": 0.102
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: c* (m/s)",
+   "published": 1863.47,
+   "scotty": 1864.2,
+   "error_pct": 0.039
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: vacuum Isp, shifting (s)",
+   "published": 309.818,
+   "scotty": 309.93,
+   "error_pct": 0.036
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: vacuum Isp, frozen (s)",
+   "published": 295.844,
+   "scotty": 295.97,
+   "error_pct": 0.043
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: chamber molecular weight",
+   "published": 19.7371,
+   "scotty": 19.744,
+   "error_pct": 0.035
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: chamber gamma (equilibrium)",
+   "published": 1.127,
+   "scotty": 1.1268,
+   "error_pct": -0.018
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: throat temperature (K)",
+   "published": 3158.28,
+   "scotty": 3161.7,
+   "error_pct": 0.108
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: exit temperature (K)",
+   "published": 2522.02,
+   "scotty": 2524.4,
+   "error_pct": 0.094
+  },
+  {
+   "quantity": "gox / methane_gas, O/F 3.0, 10 bar, area ratio 4: pc / pe",
+   "published": 19.938,
+   "scotty": 19.9406,
+   "error_pct": 0.013
+  }
+ ],
+ "runtime_s": 4.7,
+ "commit": "34bb4ba",
+ "machine": "Darwin arm64",
+ "date": "2026-12-14"
+}

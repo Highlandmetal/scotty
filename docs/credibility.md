@@ -83,6 +83,7 @@ Levels 0 to 3 as above; a dash where the question does not apply (no mesh, or th
 | ducted_rotor | 2 | 0 | 0 | 1 | 0 |
 | rotor_dynamics | 3 | 1 | 0 | 1 | 0 |
 | turbojet_cycle | 2 | - | 0 | 1 | 0 |
+| rocket_combustion | 2 | - | 0 | 2 | 0 |
 | heat_check | 3 | 2 | 0 | 1 | 1 |
 | battery_cells | 1 | 0 | 1 | 2 | 1 |
 | compass_field | 2 | - | 0 | 1 | 0 |
@@ -214,6 +215,16 @@ One of its nightly values has moved (0.555 against the recorded 0.605) and is un
 | Validation | None against a running engine | 0 |
 | Input pedigree | pyCycle's generic NASA compressor and turbine maps, not a small engine's | 1 |
 | Uncertainty | None stated | 0 |
+
+### rocket_combustion ([evidence](validation.md#rocket_combustion-cantera-equilibrium-on-nasas-thermodynamic-data))
+
+| Question | Evidence | Level |
+|---|---|---|
+| Code verification | 81 quantities on nine propellant pairs within 0.2 % of NASA's CEA code: code against code | 2 |
+| Solution verification | No mesh | - |
+| Validation | None against a fired engine | 0 |
+| Input pedigree | NASA Glenn thermodynamic coefficients (Cantera's nasa_gas.yaml) and CEA's reactant enthalpies; the efficiencies are the user's | 2 |
+| Uncertainty | Shifting and frozen bound the nozzle; no band on the result | 0 |
 
 ### heat_check ([evidence](validation.md#heat_check-a-lumped-network))
 

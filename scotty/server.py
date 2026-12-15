@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, rocket, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
@@ -416,6 +416,32 @@ def turbojet_cycle(design_path: str = "", engine: dict | None = None,
     points the generic maps can't reach (low power: off NASA's axial map). The first run fetches pyCycle, OpenMDAO
     and Cantera (about 150 MB, through uv); then seconds a point."""
     return turbojet.run(dict(design=design_path or None, engine=engine))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Rocket combustion and ideal nozzle", read_only_hint=True, open_world_hint=True))
+@recorded
+def rocket_combustion(fuel: str, oxidizer: str, of: float, pc_bar: float, area_ratio: float = 0, pe_bar: float = 0,
+                      pa_bar: float = 1.01325, thrust_N: float = 0, of_sweep: list[float] | None = None,
+                      fuel_water_pct: float = 0, oxidizer_water_pct: float = 0, cstar_eff: float = 1.0, cf_eff: float = 1.0) -> dict:
+    """What a rocket's propellants burn to and what an ideal nozzle makes of it: chemical equilibrium in Cantera on
+    NASA's thermodynamic data, by the method of NASA's CEA code (within 0.2 % of CEA on nine propellant pairs). fuel:
+    lh2, gh2, methane (liquid), methane_gas, propane, rp1, jet_a, ethanol, methanol, isopropanol or htpb. oxidizer: lox,
+    gox, n2o or h2o2. of: oxidiser mass over fuel mass. pc_bar: chamber pressure. The nozzle by area_ratio (exit over
+    throat area) or pe_bar (exit pressure); neither: it expands to pa_bar (the ambient pressure, 1.01325; 0 for
+    vacuum). fuel_water_pct / oxidizer_water_pct: water in it by mass (75 % ethanol: 25; 90 % peroxide: 10).
+    Returns the fuel's lower heating value and, for shifting equilibrium (the upper bound) and for a composition
+    frozen at the chamber's (the lower bound): c*, specific impulse and thrust coefficient in vacuum and at pa_bar,
+    the area ratio, and at the chamber, throat and exit the pressure, temperature, molecular weight, specific-heat
+    ratio (frozen, and the equilibrium exponent), cp, density, velocity and the exhaust's mole fractions. thrust_N
+    sizes it: propellant flows and throat and exit areas, scaled by cstar_eff and cf_eff (1.0: ideal; take them from
+    a hot-fire test). of_sweep [lowest, highest] or [lowest, highest, points] tabulates the mixture ratio and names
+    the best. Flags soot (under one oxygen atom a carbon atom: the gas-only equilibrium is off) and an exit pressure
+    under 0.4 x ambient (a bell nozzle's flow separates). Not here: wall heat flux, cooling, a plug nozzle's contour
+    or its altitude compensation, solid propellants and hydrazines. The first run fetches Cantera (about 30 MB,
+    through uv); then about a second."""
+    return rocket.run(dict(fuel=fuel, oxidizer=oxidizer, of=of, pc_bar=pc_bar, area_ratio=area_ratio, pe_bar=pe_bar, pa_bar=pa_bar,
+                           thrust_N=thrust_N, of_sweep=of_sweep, fuel_water_pct=fuel_water_pct, oxidizer_water_pct=oxidizer_water_pct,
+                           cstar_eff=cstar_eff, cf_eff=cf_eff))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True), meta=view.TOOL_META)

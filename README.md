@@ -137,6 +137,13 @@ It runs on your own machine. Your design files never leave it.
   EGT and surge margin flagged. Checked: pyCycle's own NPSS-checked turbojet benchmark through Scotty's cycle to
   0.1 % (airflow, fuel-air ratio, TSFC, T3, off-design rpm), Cantera's exit within 1.5 % of the cycle's T4. Seconds;
   the first run fetches about 150 MB.
+- **Rocket combustion** (`rocket_combustion`): what a fuel and an oxidiser burn to at a mixture ratio and chamber
+  pressure, and what an ideal nozzle makes of it: flame temperature, the exhaust's composition, molecular weight and
+  specific-heat ratio, c*, specific impulse and thrust coefficient (shifting equilibrium and frozen), the fuel's
+  heating value, a mixture-ratio sweep, and the flows and throat area for a thrust. [Cantera](https://cantera.org)
+  on NASA's thermodynamic data, by the method of NASA's CEA code: within 0.2 % of CEA on nine propellant pairs
+  (oxygen, nitrous oxide or peroxide with hydrogen, methane, propane, kerosene, alcohols or HTPB). Ideal: no wall
+  heat flux, cooling or nozzle losses. About a second; the first run fetches about 30 MB.
 - **Heat** (`heat_check`): every part's temperature over a mission (ground, hover, cruise, in the sun), as a network
   of the parts, the air in each sealed bay, the joints and the air outside, from the design: which part runs out of
   margin first and what a pad, screws, a vent or a fan would buy. Checked against hand sums for one part in still air,
