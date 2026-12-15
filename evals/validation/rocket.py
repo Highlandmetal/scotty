@@ -1,8 +1,8 @@
 """rocket_combustion (Cantera's equilibrium on NASA's thermodynamic data) against NASA's CEA code, run through RocketCEA
 1.2.3 on 14 Dec 2026 (`uv run --with rocketcea`: CEA_Obj.get_IvacCstrTc_ChmMwGam, get_Temperatures, get_Isp(frozen=1),
 get_PcOvPe, get_SpeciesMassFractions) for nine propellant pairs and five mixtures rich enough to make soot, at the same
-mixture ratio, chamber pressure and area ratio, in vacuum. Code
-against code: no fired engine. An equilibrium model has no mesh.
+mixture ratio, chamber pressure and area ratio, in vacuum; and the RL10A-3-3A's delivered Isp against its ideal. An
+equilibrium model has no mesh.
 """
 import sys
 import time
@@ -54,8 +54,14 @@ def main():
         mine = (*(a["T_K"] for a in at), e["cstar_ms"], e["isp_vacuum_s"], pc / at[2]["p_bar"], *(a["solid_carbon_mass_pct"] for a in at))
         rows += [dict(quantity=f"{ox} / {fuel}, O/F {of}, {pc:g} bar, area ratio {eps}: {q}", published=c, scotty=round(g, 4),
                       error_pct=round(100 * (g / c - 1), 3)) for q, c, g in zip(SOOTY, cea, mine)]
+    # a fired engine: the RL10A-3-3A as NASA's engine model, matched to Pratt & Whitney's test data, gives it (TM-107318, 1997,
+    # table 2.5.1: O/F 5.26, 482 psia at the injector face, area ratio 61). Ideal against delivered: the gap is the engine's losses
+    e = server.rocket_combustion(fuel="lh2", oxidizer="lox", of=5.26, pc_bar=33.23, area_ratio=61, pa_bar=0)
+    for kind, r in (("shifting", e["equilibrium"]), ("frozen", e["frozen"])):
+        rows.append(dict(quantity=f"RL10A-3-3A: delivered vacuum Isp against the ideal, {kind} (s)", published=440.3, scotty=r["isp_vacuum_s"],
+                         error_pct=round(100 * (r["isp_vacuum_s"] / 440.3 - 1), 3)))
     save("rocket", rows, t0)
-    worst = max(rows, key=lambda r: abs(r["error_pct"]))
+    worst = max(rows[:-2], key=lambda r: abs(r["error_pct"]))
     print(f"{len(rows)} quantities, worst {worst['error_pct']:+.3f} % ({worst['quantity']})")
     for q in dict.fromkeys(QUANTITIES + SOOTY):
         errs = [r["error_pct"] for r in rows if r["quantity"].endswith(q)]

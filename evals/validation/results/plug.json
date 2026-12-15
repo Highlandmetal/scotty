@@ -1,0 +1,273 @@
+{
+ "case": "plug",
+ "rows": [
+  {
+   "quantity": "TN D-3852 configuration 1: exit Mach",
+   "published": 2.456,
+   "scotty": 2.4559,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "TN D-3852 configuration 1: area ratio",
+   "published": 2.94,
+   "scotty": 2.9402,
+   "error_pct": 0.01
+  },
+  {
+   "quantity": "TN D-3852 configuration 1: throat angle (deg)",
+   "published": 43.817,
+   "scotty": 43.606,
+   "error_pct": -0.48
+  },
+  {
+   "quantity": "TN D-3852 configuration 1: length from the lip (cm)",
+   "published": 14.48,
+   "scotty": 14.6477,
+   "error_pct": 1.16
+  },
+  {
+   "quantity": "TN D-3852 configuration 1: radius where it is furthest off, x 7.5 cm (cm; error in % of the lip radius)",
+   "published": 1.23,
+   "scotty": 1.4515,
+   "error_pct": 3.39
+  },
+  {
+   "quantity": "TN D-3852 configuration 2: exit Mach",
+   "published": 2.456,
+   "scotty": 2.4559,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "TN D-3852 configuration 2: area ratio",
+   "published": 2.94,
+   "scotty": 2.9402,
+   "error_pct": 0.01
+  },
+  {
+   "quantity": "TN D-3852 configuration 2: throat angle (deg)",
+   "published": 43.817,
+   "scotty": 43.606,
+   "error_pct": -0.48
+  },
+  {
+   "quantity": "TN D-3852 configuration 2: length from the lip (cm)",
+   "published": 13.35,
+   "scotty": 13.7504,
+   "error_pct": 3.0
+  },
+  {
+   "quantity": "TN D-3852 configuration 2: radius where it is furthest off, x 7.5 cm (cm; error in % of the lip radius)",
+   "published": 1.02,
+   "scotty": 1.2442,
+   "error_pct": 3.66
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 90: thrust coefficient against its theory",
+   "published": 1.59,
+   "scotty": 1.5867,
+   "error_pct": -0.21
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 90: thrust coefficient against its CFD",
+   "published": 1.5442,
+   "scotty": 1.5867,
+   "error_pct": 2.75
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 60: thrust coefficient against its theory",
+   "published": 1.56,
+   "scotty": 1.5589,
+   "error_pct": -0.07
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 60: thrust coefficient against its CFD",
+   "published": 1.5159,
+   "scotty": 1.5589,
+   "error_pct": 2.84
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 44.41: thrust coefficient against its theory",
+   "published": 1.53,
+   "scotty": 1.5296,
+   "error_pct": -0.03
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 44.41: thrust coefficient against its CFD",
+   "published": 1.4879,
+   "scotty": 1.5296,
+   "error_pct": 2.8
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 31.76: thrust coefficient against its theory",
+   "published": 1.48,
+   "scotty": 1.4848,
+   "error_pct": 0.32
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 31.76: thrust coefficient against its CFD",
+   "published": 1.4409,
+   "scotty": 1.4848,
+   "error_pct": 3.05
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 22.5: thrust coefficient against its theory",
+   "published": 1.43,
+   "scotty": 1.4278,
+   "error_pct": -0.15
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 22.5: thrust coefficient against its CFD",
+   "published": 1.3967,
+   "scotty": 1.4278,
+   "error_pct": 2.23
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 16.32: thrust coefficient against its theory",
+   "published": 1.37,
+   "scotty": 1.3692,
+   "error_pct": -0.06
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 16.32: thrust coefficient against its CFD",
+   "published": 1.3305,
+   "scotty": 1.3692,
+   "error_pct": 2.91
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 15: thrust coefficient against its theory",
+   "published": 1.35,
+   "scotty": 1.3529,
+   "error_pct": 0.21
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 15: thrust coefficient against its CFD",
+   "published": 1.3119,
+   "scotty": 1.3529,
+   "error_pct": 3.13
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 11.25: thrust coefficient against its theory",
+   "published": 1.29,
+   "scotty": 1.2937,
+   "error_pct": 0.29
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 11.25: thrust coefficient against its CFD",
+   "published": 1.2528,
+   "scotty": 1.2937,
+   "error_pct": 3.26
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 9: thrust coefficient against its theory",
+   "published": 1.24,
+   "scotty": 1.2436,
+   "error_pct": 0.29
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 9: thrust coefficient against its CFD",
+   "published": 1.2063,
+   "scotty": 1.2436,
+   "error_pct": 3.09
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 7.5: thrust coefficient against its theory",
+   "published": 1.2,
+   "scotty": 1.1996,
+   "error_pct": -0.03
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 7.5: thrust coefficient against its CFD",
+   "published": 1.1682,
+   "scotty": 1.1996,
+   "error_pct": 2.69
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 6.43: thrust coefficient against its theory",
+   "published": 1.16,
+   "scotty": 1.1601,
+   "error_pct": 0.01
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 6.43: thrust coefficient against its CFD",
+   "published": 1.1265,
+   "scotty": 1.1601,
+   "error_pct": 2.98
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 5.62: thrust coefficient against its theory",
+   "published": 1.12,
+   "scotty": 1.1235,
+   "error_pct": 0.31
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 5.62: thrust coefficient against its CFD",
+   "published": 1.0883,
+   "scotty": 1.1235,
+   "error_pct": 3.23
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 4.5: thrust coefficient against its theory",
+   "published": 1.06,
+   "scotty": 1.0582,
+   "error_pct": -0.17
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 4.5: thrust coefficient against its CFD",
+   "published": 1.0279,
+   "scotty": 1.0582,
+   "error_pct": 2.95
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 3.75: thrust coefficient against its theory",
+   "published": 1.0,
+   "scotty": 0.9994,
+   "error_pct": -0.06
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 3.75: thrust coefficient against its CFD",
+   "published": 0.9719,
+   "scotty": 0.9994,
+   "error_pct": 2.83
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 3.21: thrust coefficient against its theory",
+   "published": 0.95,
+   "scotty": 0.9448,
+   "error_pct": -0.55
+  },
+  {
+   "quantity": "DemoP1 at pc/pa 3.21: thrust coefficient against its CFD",
+   "published": 0.9224,
+   "scotty": 0.9448,
+   "error_pct": 2.43
+  },
+  {
+   "quantity": "US Standard Atmosphere 1976 at 5000 m (geopotential): pressure (bar)",
+   "published": 0.5402,
+   "scotty": 0.5402,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "US Standard Atmosphere 1976 at 11000 m (geopotential): pressure (bar)",
+   "published": 0.22632,
+   "scotty": 0.2263,
+   "error_pct": 0.0
+  },
+  {
+   "quantity": "US Standard Atmosphere 1976 at 20000 m (geopotential): pressure (bar)",
+   "published": 0.054749,
+   "scotty": 0.0547,
+   "error_pct": -0.0
+  },
+  {
+   "quantity": "US Standard Atmosphere 1976 at 32000 m (geopotential): pressure (bar)",
+   "published": 0.0086802,
+   "scotty": 0.0087,
+   "error_pct": -0.0
+  }
+ ],
+ "runtime_s": 0.1,
+ "commit": "23f831d",
+ "machine": "Darwin arm64",
+ "date": "2026-12-14"
+}

@@ -189,7 +189,7 @@ def study(job):
                 gas.TPX = T, p, dict(atoms, C=atoms["C"] - solid)
                 gas.equilibrate("TP")
                 return excess()
-            y = root(over, 0.0, atoms["C"] * 0.9999, 1e-9) if over(0.0) > 0 else 0.0
+            y = root(over, 0.0, atoms["C"] * 0.9999, 1e-8) if over(0.0) > 0 else 0.0
             over(y)
             return (total(y) - target) / abs(target)
         lo = hi = T0
@@ -197,7 +197,7 @@ def study(job):
             lo, hi = hi, hi * 1.05
         while off(lo) > 0:
             lo, hi = lo / 1.05, lo
-        off(root(off, lo, hi, 1e-5))
+        off(root(off, lo, hi, 1e-3))
         return y
 
     def solve(of, full=True):

@@ -712,8 +712,8 @@
   {
    "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: throat temperature (K)",
    "published": 1011.57,
-   "scotty": 1010.8,
-   "error_pct": -0.076
+   "scotty": 1010.7,
+   "error_pct": -0.086
   },
   {
    "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: exit temperature (K)",
@@ -748,18 +748,30 @@
   {
    "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: solid carbon at the throat (mass %)",
    "published": 13.69,
-   "scotty": 13.739,
-   "error_pct": 0.358
+   "scotty": 13.74,
+   "error_pct": 0.365
   },
   {
    "quantity": "lox / ethanol, O/F 0.3, 20 bar, area ratio 5: solid carbon at the exit (mass %)",
    "published": 19.78,
    "scotty": 19.821,
    "error_pct": 0.207
+  },
+  {
+   "quantity": "RL10A-3-3A: delivered vacuum Isp against the ideal, shifting (s)",
+   "published": 440.3,
+   "scotty": 461.4,
+   "error_pct": 4.792
+  },
+  {
+   "quantity": "RL10A-3-3A: delivered vacuum Isp against the ideal, frozen (s)",
+   "published": 440.3,
+   "scotty": 441.94,
+   "error_pct": 0.372
   }
  ],
- "runtime_s": 33.4,
- "commit": "4283be2",
+ "runtime_s": 32.1,
+ "commit": "23f831d",
  "machine": "Darwin arm64",
  "date": "2026-12-14"
 }

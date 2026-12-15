@@ -1,0 +1,327 @@
+{
+ "case": "cooling",
+ "rows": [
+  {
+   "quantity": "annular rig, O/F 6, 41.4 bar: average throat heat flux (MW/m2)",
+   "published": 54,
+   "scotty": 49.478,
+   "error_pct": -8.37
+  },
+  {
+   "quantity": "TN D-6638 nozzle, 21.1 bar: throat heat flux (MW/m2)",
+   "published": 16.5,
+   "scotty": 18.242,
+   "error_pct": 10.56
+  },
+  {
+   "quantity": "TN D-6638 nozzle, 21.1 bar: throat heat-transfer coefficient (W/m2K)",
+   "published": 7500,
+   "scotty": 7740.4,
+   "error_pct": 3.21
+  },
+  {
+   "quantity": "TN D-6638 nozzle, 42.61 bar: throat heat flux (MW/m2)",
+   "published": 31.5,
+   "scotty": 32.12,
+   "error_pct": 1.97
+  },
+  {
+   "quantity": "TN D-6638 nozzle, 42.61 bar: throat heat-transfer coefficient (W/m2K)",
+   "published": 13900,
+   "scotty": 13588.8,
+   "error_pct": -2.24
+  },
+  {
+   "quantity": "annular rig, configuration 1 (72 channels, 1.27 x 1.70 mm), 0.841 kg/s of liquid hydrogen in at 83 bar (band): hot-gas wall (K)",
+   "published": 765,
+   "scotty": 889.5,
+   "error_pct": 16.27
+  },
+  {
+   "quantity": "annular rig, configuration 1, 0.841 kg/s in at 83 bar: coolant pressure drop (bar; measured with the manifolds, worked out without)",
+   "published": 41.36,
+   "scotty": 30.874,
+   "error_pct": -25.35
+  },
+  {
+   "quantity": "annular rig, configuration 1 (72 channels, 1.27 x 1.70 mm), 0.841 kg/s of liquid hydrogen in at 95 bar (assumed): hot-gas wall (K)",
+   "published": 765,
+   "scotty": 808.1,
+   "error_pct": 5.63
+  },
+  {
+   "quantity": "annular rig, configuration 1, 0.841 kg/s in at 95 bar: coolant pressure drop (bar; measured with the manifolds, worked out without)",
+   "published": 41.36,
+   "scotty": 25.463,
+   "error_pct": -38.44
+  },
+  {
+   "quantity": "annular rig, configuration 1 (72 channels, 1.27 x 1.70 mm), 0.841 kg/s of liquid hydrogen in at 110 bar (band): hot-gas wall (K)",
+   "published": 765,
+   "scotty": 790.3,
+   "error_pct": 3.31
+  },
+  {
+   "quantity": "annular rig, configuration 1, 0.841 kg/s in at 110 bar: coolant pressure drop (bar; measured with the manifolds, worked out without)",
+   "published": 41.36,
+   "scotty": 21.356,
+   "error_pct": -48.37
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.909 kg/s of liquid hydrogen in at 83 bar (band): hot-gas wall (K)",
+   "published": 700,
+   "scotty": 654.9,
+   "error_pct": -6.44
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.909 kg/s of liquid hydrogen in at 95 bar (assumed): hot-gas wall (K)",
+   "published": 700,
+   "scotty": 647.0,
+   "error_pct": -7.57
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.909 kg/s of liquid hydrogen in at 110 bar (band): hot-gas wall (K)",
+   "published": 700,
+   "scotty": 635.2,
+   "error_pct": -9.26
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.841 kg/s of liquid hydrogen in at 83 bar (band): hot-gas wall (K)",
+   "published": 727,
+   "scotty": 664.8,
+   "error_pct": -8.56
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.841 kg/s of liquid hydrogen in at 95 bar (assumed): hot-gas wall (K)",
+   "published": 727,
+   "scotty": 659.2,
+   "error_pct": -9.33
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.841 kg/s of liquid hydrogen in at 110 bar (band): hot-gas wall (K)",
+   "published": 727,
+   "scotty": 651.5,
+   "error_pct": -10.39
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.773 kg/s of liquid hydrogen in at 83 bar (band): hot-gas wall (K)",
+   "published": 753,
+   "scotty": 687.4,
+   "error_pct": -8.71
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.773 kg/s of liquid hydrogen in at 95 bar (assumed): hot-gas wall (K)",
+   "published": 753,
+   "scotty": 677.2,
+   "error_pct": -10.07
+  },
+  {
+   "quantity": "annular rig, configuration 2 (100 channels, 1.52 x 1.02 mm), 0.773 kg/s of liquid hydrogen in at 110 bar (band): hot-gas wall (K)",
+   "published": 753,
+   "scotty": 669.9,
+   "error_pct": -11.04
+  },
+  {
+   "quantity": "annular rig, configuration 3 (400 channels, 1.27 x 0.254 mm), 0.714 kg/s of liquid hydrogen in at 83 bar (band): hot-gas wall (K)",
+   "published": 492,
+   "scotty": 395.8,
+   "error_pct": -19.55
+  },
+  {
+   "quantity": "annular rig, configuration 3 (400 channels, 1.27 x 0.254 mm), 0.714 kg/s of liquid hydrogen in at 95 bar (assumed): hot-gas wall (K)",
+   "published": 492,
+   "scotty": 407.3,
+   "error_pct": -17.22
+  },
+  {
+   "quantity": "annular rig, configuration 3 (400 channels, 1.27 x 0.254 mm), 0.714 kg/s of liquid hydrogen in at 110 bar (band): hot-gas wall (K)",
+   "published": 492,
+   "scotty": 407.4,
+   "error_pct": -17.2
+  },
+  {
+   "quantity": "DLR chamber, methane in 1.2 x 2.0 mm channels, measured flux: hot-gas wall at 52 mm (K)",
+   "published": 348,
+   "scotty": 517.395,
+   "error_pct": 48.68
+  },
+  {
+   "quantity": "DLR chamber, methane in 1.2 x 2.0 mm channels, measured flux: hot-gas wall at 85 mm (K)",
+   "published": 406,
+   "scotty": 544.698,
+   "error_pct": 34.16
+  },
+  {
+   "quantity": "DLR chamber, methane in 1.2 x 2.0 mm channels, measured flux: hot-gas wall at 119 mm (K)",
+   "published": 462,
+   "scotty": 578.361,
+   "error_pct": 25.19
+  },
+  {
+   "quantity": "DLR chamber, methane in 1.2 x 2.0 mm channels, measured flux: hot-gas wall at 152 mm (K)",
+   "published": 484,
+   "scotty": 626.134,
+   "error_pct": 29.37
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.8 x 2.8 mm channels, measured flux: hot-gas wall at 52 mm (K)",
+   "published": 376,
+   "scotty": 460.174,
+   "error_pct": 22.39
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.8 x 2.8 mm channels, measured flux: hot-gas wall at 85 mm (K)",
+   "published": 395,
+   "scotty": 472.503,
+   "error_pct": 19.62
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.8 x 2.8 mm channels, measured flux: hot-gas wall at 119 mm (K)",
+   "published": 423,
+   "scotty": 484.567,
+   "error_pct": 14.55
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.5 x 4.6 mm channels, measured flux: hot-gas wall at 52 mm (K)",
+   "published": 355,
+   "scotty": 406.052,
+   "error_pct": 14.38
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.5 x 4.6 mm channels, measured flux: hot-gas wall at 85 mm (K)",
+   "published": 365,
+   "scotty": 425.88,
+   "error_pct": 16.68
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.5 x 4.6 mm channels, measured flux: hot-gas wall at 119 mm (K)",
+   "published": 379,
+   "scotty": 443.239,
+   "error_pct": 16.95
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.5 x 4.6 mm channels, measured flux: hot-gas wall at 152 mm (K)",
+   "published": 381,
+   "scotty": 450.621,
+   "error_pct": 18.27
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.3 x 9.0 mm channels, measured flux: hot-gas wall at 52 mm (K)",
+   "published": 329,
+   "scotty": 345.203,
+   "error_pct": 4.92
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.3 x 9.0 mm channels, measured flux: hot-gas wall at 85 mm (K)",
+   "published": 347,
+   "scotty": 368.665,
+   "error_pct": 6.24
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.3 x 9.0 mm channels, measured flux: hot-gas wall at 119 mm (K)",
+   "published": 375,
+   "scotty": 390.679,
+   "error_pct": 4.18
+  },
+  {
+   "quantity": "DLR chamber, methane in 0.3 x 9.0 mm channels, measured flux: hot-gas wall at 152 mm (K)",
+   "published": 391,
+   "scotty": 407.984,
+   "error_pct": 4.34
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 1.2 x 2.0 mm channels, measured flux: hot-gas wall at 52 mm (K)",
+   "published": 315,
+   "scotty": 361.076,
+   "error_pct": 14.63
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 1.2 x 2.0 mm channels, measured flux: hot-gas wall at 85 mm (K)",
+   "published": 348,
+   "scotty": 372.21,
+   "error_pct": 6.96
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 1.2 x 2.0 mm channels, measured flux: hot-gas wall at 119 mm (K)",
+   "published": 359,
+   "scotty": 385.782,
+   "error_pct": 7.46
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 1.2 x 2.0 mm channels, measured flux: hot-gas wall at 152 mm (K)",
+   "published": 368,
+   "scotty": 401.835,
+   "error_pct": 9.19
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.8 x 2.8 mm channels, measured flux: hot-gas wall at 52 mm (K)",
+   "published": 336,
+   "scotty": 337.354,
+   "error_pct": 0.4
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.8 x 2.8 mm channels, measured flux: hot-gas wall at 85 mm (K)",
+   "published": 344,
+   "scotty": 335.352,
+   "error_pct": -2.51
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.8 x 2.8 mm channels, measured flux: hot-gas wall at 119 mm (K)",
+   "published": 355,
+   "scotty": 336.677,
+   "error_pct": -5.16
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.5 x 4.6 mm channels, measured flux: hot-gas wall at 52 mm (K)",
+   "published": 327,
+   "scotty": 324.791,
+   "error_pct": -0.68
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.5 x 4.6 mm channels, measured flux: hot-gas wall at 85 mm (K)",
+   "published": 338,
+   "scotty": 321.659,
+   "error_pct": -4.83
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.5 x 4.6 mm channels, measured flux: hot-gas wall at 119 mm (K)",
+   "published": 339,
+   "scotty": 320.908,
+   "error_pct": -5.34
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.5 x 4.6 mm channels, measured flux: hot-gas wall at 152 mm (K)",
+   "published": 342,
+   "scotty": 321.66,
+   "error_pct": -5.95
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.3 x 9.0 mm channels, measured flux: hot-gas wall at 52 mm (K)",
+   "published": 314,
+   "scotty": 258.972,
+   "error_pct": -17.52
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.3 x 9.0 mm channels, measured flux: hot-gas wall at 85 mm (K)",
+   "published": 339,
+   "scotty": 267.246,
+   "error_pct": -21.17
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.3 x 9.0 mm channels, measured flux: hot-gas wall at 119 mm (K)",
+   "published": 350,
+   "scotty": 276.198,
+   "error_pct": -21.09
+  },
+  {
+   "quantity": "DLR chamber, hydrogen in 0.3 x 9.0 mm channels, measured flux: hot-gas wall at 152 mm (K)",
+   "published": 361,
+   "scotty": 285.442,
+   "error_pct": -20.93
+  }
+ ],
+ "runtime_s": 29.3,
+ "commit": "23f831d",
+ "machine": "Darwin arm64",
+ "date": "2026-12-14"
+}

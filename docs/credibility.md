@@ -83,7 +83,9 @@ Levels 0 to 3 as above; a dash where the question does not apply (no mesh, or th
 | ducted_rotor | 2 | 0 | 0 | 1 | 0 |
 | rotor_dynamics | 3 | 1 | 0 | 1 | 0 |
 | turbojet_cycle | 2 | - | 0 | 1 | 0 |
-| rocket_combustion | 2 | - | 0 | 2 | 0 |
+| rocket_combustion | 2 | - | 1 | 2 | 0 |
+| plug_nozzle | 2 | - | 0 | 2 | 0 |
+| rocket_cooling | 1 | 0 | 2 | 1 | 1 |
 | heat_check | 3 | 2 | 0 | 1 | 1 |
 | battery_cells | 1 | 0 | 1 | 2 | 1 |
 | compass_field | 2 | - | 0 | 1 | 0 |
@@ -222,9 +224,29 @@ One of its nightly values has moved (0.555 against the recorded 0.605) and is un
 |---|---|---|
 | Code verification | 126 quantities, nine propellant pairs and five soot-making mixtures, within 0.2 % of NASA's CEA code (solid carbon within 0.1 % of the mass): code against code | 2 |
 | Solution verification | No mesh | - |
-| Validation | None against a fired engine | 0 |
+| Validation | One large engine's delivered Isp (RL10A-3-3A, 95.4 % of the ideal), from NASA's matched model of it and not a raw reading | 1 |
 | Input pedigree | NASA Glenn thermodynamic coefficients (Cantera's nasa_gas.yaml) and CEA's reactant enthalpies; the efficiencies are the user's | 2 |
 | Uncertainty | Shifting and frozen bound the nozzle; no band on the result | 0 |
+
+### plug_nozzle ([evidence](validation.md#plug_nozzle-angelinos-contour-ideal-thrust-with-altitude))
+
+| Question | Evidence | Level |
+|---|---|---|
+| Code verification | NASA's printed coordinates for two plugs (radius within 3.7 % of the lip's) and a published plug's theory at 15 pressure ratios (within 0.6 %) | 2 |
+| Solution verification | Closed forms, no mesh | - |
+| Validation | None against a fired plug; 2 to 3 % over a published CFD | 0 |
+| Input pedigree | The gas from rocket_combustion, or the user's gamma and c*; the 1976 standard atmosphere | 2 |
+| Uncertainty | None stated beyond the 2 to 5 % a real plug loses | 0 |
+
+### rocket_cooling ([evidence](validation.md#rocket_cooling-bartz-and-real-fluid-channels))
+
+| Question | Evidence | Level |
+|---|---|---|
+| Code verification | The coolant's heat balance on water in the test suite; no closed-form case with a name | 1 |
+| Solution verification | 150 cells along the wall; no convergence study recorded | 0 |
+| Validation | Three fired chambers: throat flux within 11 %; the cooled wall -17 to +6 % on NASA's (inlet pressure assumed) and, on DLR's with the flux measured, -21 to +15 % with hydrogen and +4 to +49 % with methane. No kerosene or alcohol | 2 |
+| Input pedigree | Fluids from CoolProp; GRCop-84 from NASA's report; the other walls' conductivity and limits partly estimated, and marked so in the answer | 1 |
+| Uncertainty | The flux carries the range seven measured chambers fell in; the wall temperature's is stated in the notes, not carried | 1 |
 
 ### heat_check ([evidence](validation.md#heat_check-a-lumped-network))
 

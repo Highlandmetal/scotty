@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, rocket, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, plug, rocket, cooling, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
@@ -436,12 +436,68 @@ def rocket_combustion(fuel: str, oxidizer: str, of: float, pc_bar: float, area_r
     sizes it: propellant flows and throat and exit areas, scaled by cstar_eff and cf_eff (1.0: ideal; take them from
     a hot-fire test). of_sweep [lowest, highest] or [lowest, highest, points] tabulates the mixture ratio and names
     the best. Solid carbon is counted where a rich mixture makes it (solid_carbon_mass_pct) and flagged: a real flame
-    that rich burns short of equilibrium. Flags an exit pressure under 0.4 x ambient too (a bell nozzle's flow separates). Not here: wall heat flux, cooling, a plug nozzle's contour
-    or its altitude compensation, solid propellants and hydrazines. The first run fetches Cantera (about 30 MB,
+    that rich burns short of equilibrium. Flags an exit pressure under 0.4 x ambient too (a bell nozzle's flow
+    separates). Not here: a plug nozzle (plug_nozzle), wall heat and cooling (rocket_cooling), solid propellants and
+    hydrazines. The first run fetches Cantera (about 30 MB,
     through uv); then about a second."""
     return rocket.run(dict(fuel=fuel, oxidizer=oxidizer, of=of, pc_bar=pc_bar, area_ratio=area_ratio, pe_bar=pe_bar, pa_bar=pa_bar,
                            thrust_N=thrust_N, of_sweep=of_sweep, fuel_water_pct=fuel_water_pct, oxidizer_water_pct=oxidizer_water_pct,
                            cstar_eff=cstar_eff, cf_eff=cf_eff))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Plug (aerospike) nozzle", read_only_hint=True, open_world_hint=True))
+@recorded
+def plug_nozzle(pc_bar: float, shape: str = "annular", fuel: str = "", oxidizer: str = "", of: float = 0, gamma: float = 0,
+                cstar_ms: float = 0, area_ratio: float = 0, pressure_ratio: float = 0, design_alt_m: float | None = None,
+                thrust_N: float = 0, thrust_alt_m: float = 0, throat_area_mm2: float = 0, width_mm: float = 0, keep_pct: float = 100,
+                cstar_eff: float = 1.0, cf_eff: float = 1.0, altitudes_m: list[float] | None = None, points: int = 40,
+                fuel_water_pct: float = 0, oxidizer_water_pct: float = 0) -> dict:
+    """A plug (aerospike) nozzle: its contour by Angelino's method and its thrust with altitude beside an ideal bell of the
+    same area ratio. shape: annular (round) or linear (one side, width_mm wide). The gas from the propellants (fuel,
+    oxidizer and of, as rocket_combustion takes them) or from gamma and, for Isp and flow, cstar_ms. pc_bar: chamber
+    pressure. The design point by one of area_ratio (exit over throat), pressure_ratio (pc over ambient) or design_alt_m.
+    The size by one of thrust_N (at thrust_alt_m, sea level unless given) or throat_area_mm2. keep_pct: the share of the
+    full plug's length kept (an aerospike is cut at 20 to 40). cstar_eff and cf_eff: 1.0 is ideal; a plug gives 2 to 5 %
+    less thrust than ideal. Returns the design point (exit Mach, area ratio, the angle the throat is turned to), the lip,
+    throat gap, length and base, the contour's points (x from the lip, radius or height, Mach, wall pressure) for CAD,
+    and at each of altitudes_m the thrust coefficient, thrust, Isp, the bell's, and the gain over it, with what the cut
+    costs. Flags a throat gap under 1 mm (its error is the thrust's) and a long tip. Contour within 4 % of the lip radius
+    of a NASA plug's printed coordinates; thrust within 1 % of a published plug study's theory, 2 to 3 % over its CFD. Not
+    here: wall heat (rocket_cooling), the slipstream's effect in flight, side losses of a linear plug's ends. Immediate
+    with gamma; with propellants about a second (the first run fetches Cantera, about 30 MB, through uv)."""
+    return plug.run(dict(pc_bar=pc_bar, shape=shape, fuel=fuel, oxidizer=oxidizer, of=of, gamma=gamma, cstar_ms=cstar_ms, area_ratio=area_ratio,
+                         pressure_ratio=pressure_ratio, design_alt_m=design_alt_m, thrust_N=thrust_N, thrust_alt_m=thrust_alt_m,
+                         throat_area_mm2=throat_area_mm2, width_mm=width_mm, keep_pct=keep_pct, cstar_eff=cstar_eff, cf_eff=cf_eff,
+                         altitudes_m=altitudes_m, points=points, fuel_water_pct=fuel_water_pct, oxidizer_water_pct=oxidizer_water_pct))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Rocket wall heat and cooling", read_only_hint=True, open_world_hint=True))
+@recorded
+def rocket_cooling(fuel: str, oxidizer: str, of: float, pc_bar: float, stations: list[dict], coolant: str = "", coolant_in_K: float = 0,
+                   coolant_in_bar: float = 0, coolant_kg_s: float = 0, flow: str = "counter", channels: int = 0, channel_width_mm: float = 0,
+                   channel_height_mm: float = 0, wall_mm: float = 0, wall: str = "copper", wall_k: float = 0, wall_max_K: float = 0,
+                   roughness_um: float = 1.0, wall_K: float = 700, throat_area_mm2: float = 0, cstar_eff: float = 0.95, gas_factor: float = 1.0,
+                   fuel_water_pct: float = 0, oxidizer_water_pct: float = 0) -> dict:
+    """The heat a rocket's gas puts in its wall (Bartz's equation on Cantera's gas) and, with coolant in channels behind it,
+    the wall's and the coolant's temperatures and pressure along it (real-fluid properties in CoolProp). fuel, oxidizer, of
+    and pc_bar as rocket_combustion takes them. stations, in the gas's order: {x_mm, r_mm (the cooled wall's radius)} for a
+    round bore, with r_other_mm for an annulus's other wall, or mach on a plug's surface (plug_nozzle's contour points go
+    straight in, with its throat_area_mm2). coolant: the fuel, the oxidiser, water or nitrogen, with its inlet coolant_in_K and
+    coolant_in_bar; its flow is all of that propellant unless coolant_kg_s is given; flow counter (in at the nozzle's end)
+    or with. channels, channel_width_mm, channel_height_mm (a station may carry its own) and wall_mm (the hot wall's
+    thickness). wall: copper, grcop84, grcop42, cucrzr, inconel718, 316l or alsi10mg, or wall_k and wall_max_K. With no
+    coolant it gives the heat flux at wall_K. gas_factor scales the gas side: 1 until a hot-fire test gives this engine's.
+    Returns the peak wall temperature and heat flux, the total heat, the coolant's outlet state and, along the wall, both
+    sides' coefficients, flux (with the range measured chambers fall in) and temperatures. Flags a wall over its
+    material's limit, coolant boiling or running out, kerosene coking, and an outlet pressure too low for the injector.
+    Checked on three fired chambers: the throat's flux within 11 %, the cooled wall's temperature -21 to +15 % with
+    hydrogen and 4 to 49 % too hot with methane: a design estimate, so leave at least 20 %. Not here: film cooling, soot, stress and fatigue of the wall, heat-sink burn time. A
+    few seconds; the first run fetches Cantera and CoolProp (about 40 MB, through uv)."""
+    return cooling.run(dict(fuel=fuel, oxidizer=oxidizer, of=of, pc_bar=pc_bar, stations=stations, coolant=coolant, coolant_in_K=coolant_in_K,
+                            coolant_in_bar=coolant_in_bar, coolant_kg_s=coolant_kg_s, flow=flow, channels=channels, channel_width_mm=channel_width_mm,
+                            channel_height_mm=channel_height_mm, wall_mm=wall_mm, wall=wall, wall_k=wall_k, wall_max_K=wall_max_K,
+                            roughness_um=roughness_um, wall_K=wall_K, throat_area_mm2=throat_area_mm2, cstar_eff=cstar_eff, gas_factor=gas_factor,
+                            fuel_water_pct=fuel_water_pct, oxidizer_water_pct=oxidizer_water_pct))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True), meta=view.TOOL_META)

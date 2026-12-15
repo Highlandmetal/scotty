@@ -142,8 +142,17 @@ It runs on your own machine. Your design files never leave it.
   specific-heat ratio, c*, specific impulse and thrust coefficient (shifting equilibrium and frozen), the fuel's
   heating value, a mixture-ratio sweep, and the flows and throat area for a thrust. [Cantera](https://cantera.org)
   on NASA's thermodynamic data, by the method of NASA's CEA code: within 0.2 % of CEA on nine propellant pairs
-  (oxygen, nitrous oxide or peroxide with hydrogen, methane, propane, kerosene, alcohols or HTPB). Ideal: no wall
-  heat flux, cooling or nozzle losses. About a second; the first run fetches about 30 MB.
+  (oxygen, nitrous oxide or peroxide with hydrogen, methane, propane, kerosene, alcohols or HTPB), soot included.
+  Ideal: no nozzle or burning losses. About a second; the first run fetches about 30 MB.
+- **Plug (aerospike) nozzle** (`plug_nozzle`): an annular or linear plug's contour for CAD, its throat gap, and its thrust
+  and specific impulse with altitude beside an ideal bell of the same area ratio, cut to the length you keep. Checked:
+  within 4 % of the lip radius of two NASA plugs' printed coordinates, and 2 to 3 % over a published plug's CFD.
+  Immediate.
+- **Rocket cooling** (`rocket_cooling`): the heat a rocket's gas puts in its wall, and with coolant in channels behind it
+  the wall's and the coolant's temperatures and pressure along a round chamber, an annular one or a plug: a wall over its
+  alloy's limit, boiling, kerosene coking and too little pressure left for the injector flagged.
+  [CoolProp](http://www.coolprop.org) (MIT) for the fluids. Checked on three fired chambers: the throat's flux within
+  11 %, the cooled wall -21 to +15 % with hydrogen and 4 to 49 % too hot with methane, so leave margin. A few seconds.
 - **Heat** (`heat_check`): every part's temperature over a mission (ground, hover, cruise, in the sun), as a network
   of the parts, the air in each sealed bay, the joints and the air outside, from the design: which part runs out of
   margin first and what a pad, screws, a vent or a fan would buy. Checked against hand sums for one part in still air,
