@@ -276,7 +276,7 @@ def build(run, uv, vehicle="copter"):
             if check and not ok:
                 said = (run / "build.log").read_text(errors="replace").rpartition("\n$ ")[2].strip().splitlines()[1:] or ["no output"]
                 why = next((s for s in said if "error:" in s.lower()), said[-1])      # the compiler's first error, not waf's last line
-                raise RuntimeError(f"building ArduPilot failed at '{' '.join(map(str, cmd[-3:]))}': {why.strip()[:300]} (see {run / 'build.log'})")
+                raise RuntimeError(f"building ArduPilot failed at '{' '.join(map(str, cmd[-5:]))}': {why.strip()[:300]} (see {run / 'build.log'})")
             return ok
         if prebuilt_here() and not (tree / "wscript").is_file():
             b, p = tree / "build" / "sitl" / "bin" / f"ardu{vehicle}", tree / "Tools" / "autotest" / "default_params" / "copter.parm"
@@ -310,8 +310,8 @@ def build(run, uv, vehicle="copter"):
                 h.write_text(s.replace("class PACKED AP_FWVersion {", "#if CONFIG_HAL_BOARD == HAL_BOARD_SITL\nclass AP_FWVersion {\n"
                                        "#else\nclass PACKED AP_FWVersion {\n#endif", 1))
         py = [uv, "run", "--no-project", "--quiet"] + [a for p in BUILD_PKGS for a in ("--with", p)] + ["python"]
-        sh(*py, "waf", "configure", "--board", "sitl", cwd=tree)
-        sh(*py, "waf", vehicle, cwd=tree)
+        # one command: configure keeps its python's path for the build, and uv's environment goes when its command ends
+        sh(*py, "waf", "configure", "--board", "sitl", vehicle, cwd=tree)
     return tree
 
 

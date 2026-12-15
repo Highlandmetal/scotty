@@ -227,7 +227,7 @@ def test_a_prebuilt_ardupilot_that_changed_is_never_run_and_the_pinned_commit_is
     tree = FS.build(tmp_path, "uv", "copter")
     assert tree == tmp_path / "cache" / "ardupilot" and (tree / "wscript").is_file()
     assert not any(str(c[0]).endswith("arducopter") for c in ran)        # the changed file never ran
-    assert any(c[:2] == ["git", "clone"] for c in ran) and ran[-1][-2:] == ["waf", "copter"]
+    assert any(c[:2] == ["git", "clone"] for c in ran) and ran[-1][-5:] == ["waf", "configure", "--board", "sitl", "copter"]
     assert "building " + FS.AP_COMMIT[:12] in (tmp_path / "build.log").read_text()
 
 
@@ -248,5 +248,5 @@ def test_a_failed_ardupilot_build_says_why(tmp_path, monkeypatch):
     monkeypatch.setattr(FS.sys, "platform", "linux")
     monkeypatch.setenv("SCOTTY_ARDUPILOT", str(tree))
     monkeypatch.delenv("SCOTTY_OFFLINE", raising=False)
-    with pytest.raises(RuntimeError, match=r"'python waf copter': a\.cpp:3:1: error: no such type"):
+    with pytest.raises(RuntimeError, match=r"'waf configure --board sitl copter': a\.cpp:3:1: error: no such type"):
         FS.build(tmp_path, "uv", "copter")
