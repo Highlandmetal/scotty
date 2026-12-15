@@ -314,7 +314,7 @@ def route(scene, p, others, gap):
         from scipy.spatial import cKDTree
         tree = cKDTree(pts)
     best, why, tried = None, {}, 0
-    ways = [(g, sh, sc, x, y) for g in hot.get("turn_deg", [0]) for sh in slide(hot) for sc in slide(cold) for x in range(0, 61, 4) for y in range(0, 41, 4)]
+    ways = [(g, sh, sc, x, y) for g in hot.get("turn_deg", [0]) for sh in slide(hot) for sc in slide(cold) for x in range(0, 61, 2) for y in range(0, 41, 2)]
     made = []
     for g, sh, sc, x, y in ways:
         g = math.radians(g)

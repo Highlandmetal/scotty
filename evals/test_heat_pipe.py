@@ -113,5 +113,8 @@ def test_a_grown_cap_keeps_its_gap_and_is_set_against_an_ordinary_block(design, 
     t = read_stl(tmp_path / "cap.stl").reshape(-1, 3)
     assert t[:, 2].min() == pytest.approx(0.5, abs=0.05)                                  # flat on its pad
     off = [max(abs(x) - 5, 0) ** 2 + max(abs(y - 12) - 2, 0) ** 2 + max(abs(z - 3) - 3, 0) ** 2 for x, y, z in t.tolist()]
-    assert math.sqrt(min(off)) >= 0.45
+    assert math.sqrt(min(off)) >= 0.5
+    import numpy as np
+    flat = np.abs(t.reshape(-1, 3, 3)[:, :, 2] - 0.5).max(1) < 0.02                        # the chip's face, every triangle a cutter's
+    assert flat.sum() > 100 and np.load(tmp_path / "cap.npz")["machined"][flat].all()
     assert "mass_g" in server.grow_heat_spreader({k: v for k, v in spec.items() if k != "mass_g"}, str(tmp_path / "x.stl"))["error"]

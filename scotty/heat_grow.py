@@ -24,6 +24,7 @@ import sys
 from pathlib import Path
 
 PKGS = ["numpy==2.5.5", "scipy==1.18.1", "scikit-image==0.26.0"]
+ROUND = 1.2                            # mm: the ball a part's underside is rounded to, over the small parts below it
 EMPTY = 1e-3                           # an empty cube's share of the metal's conductivity (air's is 2e-4 of it: this keeps the sums solvable)
 PENAL = 3.0                            # SIMP's power: half-dense cubes carry an eighth, so cubes settle solid or empty
 
@@ -123,17 +124,25 @@ def grow(b, share, radius, rounds=80, log=lambda *a: None):
 
 
 def solid(b, y, share):
-    """Cut to solid or empty at the level that keeps the mass, and what hangs loose dropped."""
+    """Cut to solid or empty at the level that keeps the mass, what hangs loose dropped and its mass spent on the rest."""
     import numpy as np
     from scipy.ndimage import label
     keep = b.keep[b.room]
     n = int(round(share * b.n))
-    lev = np.sort(y[~keep])[::-1][max(min(n - int(keep.sum()), (~keep).sum() - 1), 0)]
-    g = np.zeros(b.room.shape, bool)
-    g[b.room] = keep | (y > lev)
-    lab, _ = label(g)
-    big = np.bincount(lab[b.keep]).argmax() if b.keep.any() else 1
-    return (lab == big) & g
+    order = np.sort(y[~keep])[::-1]
+
+    def cut(m):
+        g = np.zeros(b.room.shape, bool)
+        g[b.room] = keep | (y > order[min(max(m, 0), len(order) - 1)])
+        lab, _ = label(g)
+        return (lab == (np.bincount(lab[b.keep]).argmax() if b.keep.any() else 1)) & g
+    lo, hi = n - int(keep.sum()), len(order) - 1
+    best = cut(lo)
+    while hi - lo > max(n // 500, 1):
+        m = (lo + hi) // 2
+        g = cut(m)
+        lo, hi, best = (m, hi, g) if g.sum() <= n else (lo, m, best)
+    return best
 
 
 def judge(b, g):
@@ -186,9 +195,16 @@ def main():
     clear = None
     if job.get("design"):
         clear = others(job, F, lo, cells, h)                         # mm to the nearest other part
-        room &= clear(P).reshape(X.shape) >= job.get("gap_mm", 0.5) + h / 2      # (a cube's side is half of it nearer than its middle)
+        far = clear(P).reshape(X.shape) - job.get("gap_mm", 0.5) - h / 2         # (a cube's side is half of it nearer than its middle)
+        room &= distance_transform_edt(far < ROUND) * h <= ROUND                 # only where a ball goes: smooth over the small parts
     for m in took:
         room &= ~m
+    rim = None
+    if chip:                                                         # nothing over the pipe's top: one flat rim, and the pipe lays in from above
+        rim = min(float(np.median(np.where(m, Z, -np.inf).max(2)[m.any(2)])) for m in took) + h / 2
+        room &= Z < rim
+        for m in took:
+            room &= ~np.logical_or.accumulate(m, 2)
     keep, heat, out = (np.zeros(room.shape, bool), np.zeros(room.shape), np.zeros(room.shape))
     touches, held = [], np.zeros(room.shape, bool)
     for p, m in zip(pipes, took):
@@ -211,7 +227,7 @@ def main():
         for q in job.get("holds", []):
             c = F @ np.asarray(q["at"], float)
             far = np.hypot(X - c[0], Y - c[1])
-            room &= far > q["bore_mm"] / 2                            # its screw's hole, all the way up
+            room &= (far > q["r_mm"]) | ((far > q["bore_mm"] / 2) & (Z >= c[2]) & (Z <= c[2] + q["t_mm"]))     # its screw's hole, and its head's seat kept clear
             on = (far <= q["r_mm"]) & (Z >= c[2]) & (Z <= c[2] + q["t_mm"]) & room
             if not on.any():
                 raise ValueError(f"no room for the hold at {q['at']}")
@@ -240,6 +256,8 @@ def main():
     share = job["mass_g"] / cm3 / job["density"] / b.n
     y, hist = grow(b, share, job.get("radius_mm", 1.5) / h, job.get("rounds", 80), log)
     g = solid(b, y, share)
+    soft = np.zeros(room.shape)
+    soft[room] = y
     plain, how = block(b, keep & ~held, X, Y, Z, at, int(g.sum()), h) if chip else ordinary(b, keep, took, top[:, :, None] - Z, Y, int(g.sum()), h)
     res = dict(cubes=b.n, cell_mm=h, rounds=len(hist), rise_by_round=[round(x, 3) for x in hist[:: max(len(hist) // 12, 1)]],
                grown=dict(judge(b, g), mass_g=grams(g)), ordinary_same_mass=dict(how, mass_g=grams(plain)), solid_block=dict(judge(b, room), mass_g=grams(room)))
@@ -248,12 +266,12 @@ def main():
     if job.get("out"):
         o = Path(job["out"])
         o.parent.mkdir(parents=True, exist_ok=True)
-        fixed = dict(pipes=[p["tris"] for p in pipes], face=face, chip=(at, chip["size_mm"]) if chip else None, clear=clear, gap=job.get("gap_mm", 0.5),
+        fixed = dict(pipes=[p["tris"] for p in pipes], face=face, chip=(at, chip["size_mm"], rim) if chip else None, clear=clear, gap=job.get("gap_mm", 0.5),
                      holds=[(F @ np.asarray(q["at"], float), q) for q in job.get("holds", [])])
-        res["mesh"], res["tris"], res["mesh_mass_g"], cutter = skin_mesh(g, F, lo, h, o, job["density"], job["skin_mm"], job["wall_mm"], **fixed)
+        res["mesh"], res["tris"], res["mesh_mass_g"], cutter = skin_mesh(g, soft, F, lo, h, o, job["density"], job["skin_mm"], job["wall_mm"], **fixed)
         res["machined_share"] = round(float(cutter.mean()), 2)
         if job.get("stock_mm"):
-            raw = skin_mesh(g, F, lo, h, o.with_name(o.stem + "_printed.stl"), job["density"], job["skin_mm"], job["wall_mm"], stock=job["stock_mm"], **fixed)
+            raw = skin_mesh(g, soft, F, lo, h, o.with_name(o.stem + "_printed.stl"), job["density"], job["skin_mm"], job["wall_mm"], stock=job["stock_mm"], **fixed)
             res["as_printed"] = dict(mesh=raw[0], mass_g=raw[2], stock_mm=job["stock_mm"])
         np.savez_compressed(o.with_suffix(".npz"), solid=g, plain=plain, keep=keep, room=room, lo=lo, h=h, frame=F, machined=cutter)
     res["seconds"] = round(time.time() - t0)
@@ -313,7 +331,11 @@ def others(job, F, lo, cells, h):
         pts.append(surface_points(Path(job.get("base", ".")) / m))
     if not pts:
         return lambda p: np.full(len(p), 99.0)
-    t = cKDTree(np.concatenate(pts) @ F.T)
+    pts = np.concatenate(pts) @ F.T
+    if job.get("chip"):                                               # the chip's own top, its pad's thickness under the face: the face goes there
+        at, w = F @ np.asarray(job["at"], float), job["chip"]["size_mm"]
+        pts = pts[~((np.abs(pts[:, 0] - at[0]) < w[0] / 2 + 1) & (np.abs(pts[:, 1] - at[1]) < w[1] / 2 + 1) & (pts[:, 2] < at[2] - job.get("gap_mm", 0.5) + 0.05))]
+    t = cKDTree(pts)
     return lambda p: t.query(p, distance_upper_bound=5.0, workers=-1)[0].clip(max=5.0)
 
 
@@ -342,51 +364,61 @@ def block(b, keep, X, Y, Z, at, cubes, h):
     return best
 
 
-def skin_mesh(g, F, lo, h, out, density, skin, wall, pipes, face=None, chip=None, holds=(), clear=None, gap=0.5, stock=0.0):
+def skin_mesh(g, soft, F, lo, h, out, density, skin, wall, pipes, face=None, chip=None, holds=(), clear=None, gap=0.5, stock=0.0):
     """The grown solid as a smooth closed mesh in the design's own axes. What grew is the cubes smoothed; what has to fit
     is cut true from its own surface, not from the cubes: the face and the skin under it, the pad over the chip, the
     walls round the pipes and their grooves, the holds and their screws' holes, the gap to every other part. Those that fit
     are machined after printing: with stock (mm) this is the part as printed, that much over on each of them and its
     screw holes left solid to drill. Returns the file, its triangles, its mass and which triangles are machined."""
     import numpy as np
-    from scipy.ndimage import gaussian_filter, label, map_coordinates, zoom
+    from scipy.ndimage import distance_transform_edt, gaussian_filter, label, map_coordinates, zoom
     from skimage.measure import marching_cubes
-    f = gaussian_filter(zoom(np.pad(g.astype(float), 2), 2, order=1, grid_mode=True, mode="nearest"), 1.8)
-    a, b = 0.2, 0.7                                                   # the level that keeps what grew
+    f = gaussian_filter(zoom(np.pad(soft * g, 2), 2, order=1, grid_mode=True, mode="nearest"), 2.4)
+    level = [0.05, 0.9]                                               # the level that keeps what grew
     for _ in range(25):
-        m = (a + b) / 2
-        a, b = (m, b) if (f > m).sum() / 8 > g.sum() else (a, m)
+        m = sum(level) / 2
+        level = [m, level[1]] if (f > m).sum() / 8 > g.sum() else [level[0], m]
     ax = [lo[i] + ((np.arange(f.shape[i]) + 0.5) / 2 - 2) * h for i in range(3)]
     X, Y, Z = np.meshgrid(*ax, indexing="ij")
     P = np.c_[X.ravel(), Y.ravel(), Z.ravel()]
-    v = (f - a) * 3.2 * h                                             # about mm inside its surface
+    slope = np.sqrt(sum(x ** 2 for x in np.gradient(f, h / 2)))
+    v = np.clip((f - level[0]) / np.maximum(slope, 0.15), -3, 3)      # about mm inside its surface
+
+    def join(v, w, r=1.2):                                            # two solids as one, the corner between them filled to a radius
+        return np.maximum(v, w) + np.maximum(r - np.abs(v - w), 0) ** 2 / (4 * r)
     size = np.array(g.shape) * h
     cut = np.minimum.reduce([X - lo[0], lo[0] + size[0] - X, Y - lo[1], lo[1] + size[1] - Y])
-    fit, ears = np.full(v.shape, 9.0), []                             # the faces a cutter makes
+    fit = np.full(v.shape, 9.0)                                       # the faces a cutter makes
     if face is not None:
         top = height(face, X[:, :, 0], Y[:, :, 0])
         under = np.where(np.isfinite(top), top, -1e3)[:, :, None] - Z        # mm under the face
-        v = np.maximum(v, skin - under)
+        v = join(v, skin - under)
         fit = np.minimum(fit, under + stock)
     else:
-        at, w = chip
-        v = np.maximum(v, np.minimum.reduce([w[0] / 2 - np.abs(X - at[0]), w[1] / 2 - np.abs(Y - at[1]), at[2] + skin - Z]))
-        fit = np.minimum(fit, Z - lo[2] + stock)
+        at, w, rim = chip
+        v = join(v, np.minimum.reduce([w[0] / 2 - np.abs(X - at[0]), w[1] / 2 - np.abs(Y - at[1]), at[2] + skin - Z]))
+        fit = np.minimum(fit, np.minimum(Z - lo[2], rim - Z) + stock)
     for c, q in holds:
         far = np.hypot(X - c[0], Y - c[1])
-        v = np.maximum(v, np.where(np.abs(Z - c[2] - q["t_mm"] / 2) < q["t_mm"] / 2 + stock, np.minimum(q["r_mm"] - far, q["t_mm"] / 2 + stock - np.abs(Z - c[2] - q["t_mm"] / 2)), -9))
+        tall = q["t_mm"] / 2 - np.abs(Z - c[2] - q["t_mm"] / 2)
+        v = join(v, np.minimum(q["r_mm"] - far, tall + stock))
+        fit = np.minimum(fit, np.maximum(far - q["r_mm"], tall) + stock)      # the seat faced flat for the screw's head
         if not stock:
             fit = np.minimum(fit, far - q["bore_mm"] / 2)
-            ears.append(np.where(far <= q["r_mm"] + 0.3, np.abs(np.abs(Z - c[2] - q["t_mm"] / 2) - q["t_mm"] / 2), 9.0))
     for t in pipes:
         d = off(t, P).reshape(v.shape)
         m = d < 0
         mid = np.where(m.any((1, 2)), (Z * m).sum((1, 2)) / np.maximum(m.sum((1, 2)), 1), np.nan)
         mid = np.interp(ax[0], ax[0][~np.isnan(mid)], mid[~np.isnan(mid)])[:, None, None]
-        v = np.maximum(v, np.minimum(wall - d, (Z - mid) * (1 if face is not None else -1) + h / 2))
+        if face is None:                                              # over its middle the groove goes straight up
+            k = np.minimum(np.arange(len(ax[2])), np.abs(ax[2] - mid).argmin(2))
+            d = np.take_along_axis(d, np.broadcast_to(k[:, None, :], d.shape), 2)
+        v = join(v, np.minimum(wall - d, (Z - mid) * (1 if face is not None else -1) + h / 2 + stock), 0.8)
         fit = np.minimum(fit, d - 0.05 + stock)                       # 0.05 a side for the solder
     if clear is not None:
-        cut = np.minimum(cut, clear(P).reshape(v.shape) - gap - 0.05)      # (0.05: the other parts are points)
+        far = clear(P).reshape(v.shape) - gap - 0.15                   # (the other parts are points 0.3 mm apart, and the mesh cuts its corners)
+        ball = gaussian_filter(ROUND - distance_transform_edt(far < ROUND) * h / 2, 1.5)         # where a ball goes: what it cannot reach into is passed over
+        cut = np.minimum(cut, np.minimum(ball, far + 0.1))
     v = np.minimum(v, np.minimum(cut, fit))
     lab, _ = label(v > 0)
     v = np.where((lab == np.bincount(lab[v > 0]).argmax()) | (v <= 0), v, -0.1)
@@ -398,8 +430,8 @@ def skin_mesh(g, F, lo, h, out, density, skin, wall, pipes, face=None, chip=None
     rec = np.zeros(len(q), dtype=[("n", "<3f4"), ("v", "<9f4"), ("a", "<u2")])
     rec["v"] = q.reshape(-1, 9)
     out.write_bytes(b"\0" * 80 + np.uint32(len(q)).tobytes() + rec.tobytes())
-    near = np.minimum.reduce([np.abs(fit)] + ears)
-    cutter = map_coordinates(near, (p[t].mean(1) - 1).T, order=1, mode="nearest") < 0.12 * h / 0.5
+    m = p[t].mean(1) - 1                                              # each triangle's middle: on a cut face?
+    cutter = np.abs(map_coordinates(fit, m.T, order=1, mode="nearest")) < 0.24 * h
     return str(out), len(q), round(vol / 1000 * density, 2), cutter
 
 
