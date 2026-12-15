@@ -61,5 +61,68 @@
     "mesh_unsettled"
    ]
   }
- ]
+ ],
+ "machines": {
+  "Linux x86_64": {
+   "rows": [
+    {
+     "quantity": "stagnation pressure coefficient",
+     "published": 1.0641,
+     "scotty": 1.0524,
+     "error_pct": -1.1
+    },
+    {
+     "quantity": "pressure drag coefficient (exact: 0)",
+     "published": 0,
+     "scotty": -0.00452,
+     "error_pct": null
+    }
+   ],
+   "commit": "5d45d84",
+   "date": "2026-12-14",
+   "source": "two runs on two rented EPYC machines (commits 7e74d10 and 5d45d84), meshed on one thread: the same meshes and the same figures at all four levels",
+   "levels": [
+    {
+     "level": "coarse/check",
+     "cells": 51651,
+     "cp0": 1.0265,
+     "pressure_cd": 0.0176,
+     "top_surface_mach": 0.761,
+     "iterations": 181
+    },
+    {
+     "level": "coarse/asked",
+     "cells": 81140,
+     "cp0": 1.0395,
+     "pressure_cd": 0.0056,
+     "top_surface_mach": 0.779,
+     "iterations": 74,
+     "minutes": 2.7,
+     "findings": [
+      "mesh_unsettled"
+     ]
+    },
+    {
+     "level": "fine/check",
+     "cells": 140732,
+     "cp0": 1.0421,
+     "pressure_cd": -0.00147,
+     "top_surface_mach": 0.8,
+     "iterations": 805
+    },
+    {
+     "level": "fine/asked",
+     "cells": 253321,
+     "cp0": 1.0524,
+     "pressure_cd": -0.00452,
+     "top_surface_mach": 0.821,
+     "iterations": 102,
+     "minutes": 10.7,
+     "findings": [
+      "mesh_unsettled"
+     ]
+    }
+   ]
+  }
+ }
 }

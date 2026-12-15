@@ -34,8 +34,9 @@ why:
   81,541 and at 254,562 cells), and on a busy laptop it was faster at the fine level (160 s against 445 s).
   airflow_compressible now meshes on one thread, so the same design and settings give the same answer twice. SU2
   sphere, re-run 13 Dec on the Mac on one thread: the same four meshes as on 9 Dec (52,044 / 81,284 / 139,101 /
-  259,846 cells), stagnation coefficient 1.0509 and pressure drag -0.00467, unchanged. Linux's own rows wait for its
-  first nightly run on one thread.
+  259,846 cells), stagnation coefficient 1.0509 and pressure drag -0.00467, unchanged. Linux, two runs
+  on 14 Dec on two rented machines: the same four meshes both times (51,651 / 81,140 / 140,732 / 253,321 cells),
+  stagnation coefficient 1.0524 and pressure drag -0.00452. The meshes are not the Mac's, so Linux keeps its own rows.
 - **Two kinds of machine give two meshes** where the answer is sensitive to the mesh. The NACA 0012's subsonic lift on
   the finest mesh reads 0.2756 on the Mac and 0.2928 on Linux (x86-64), each the same every run; the cell counts
   differ (290,929 against 290,943), so the triangles do. This is the scatter the section on airflow_compressible
