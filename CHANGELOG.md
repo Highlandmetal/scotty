@@ -5,6 +5,8 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- New model `actuator`: torque and speed at a robot's joint in, the lightest planetary-geared actuator out, every gear, pin, bearing and motor part its own solid, ready for `assemble_in_blender` ([docs/models.md](docs/models.md#the-actuator)); checked on AGMA's tables and by mass against four actuators on sale (-24 to +30 %), none built yet
+
 ## 0.45.0 (2026-12-15)
 
 - Install with `uvx highland-scotty@latest`, which gets the newest release each time it starts; an older command with a version in it stays on that version until you change it once ([docs/install.md](docs/install.md))

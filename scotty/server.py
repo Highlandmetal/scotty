@@ -681,7 +681,12 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     outrunner brushless motor as eight parts: stator size, slots and poles, turns and wire, Kv, resistance, losses,
     efficiency, winding and magnet temperatures and mass, by formula (no field solution), with voltage, temperature,
     current-density, slot-fill and bell-stress checks. About 3 s. None has been built: docs/models.md shows how far it
-    is from one real motor's published figures."""
+    is from one real motor's published figures.
+
+    actuator: a robot joint's continuous_nm, peak_nm and speed_rad_s, with volts, max_diameter_mm and max_mass_g, give the
+    lightest planetary-geared actuator that fits, 30 to 80 parts with what holds each, ready for assemble_in_blender: teeth
+    by AGMA's bending and contact, the motor model's motor, bearings, carriers, housing, output. Use it for each joint of
+    a robot instead of a cylinder. When none fits it says which limit stops it. About 1 s to size and a minute to build."""
     return models.run(model, spec, out_dir)
 
 

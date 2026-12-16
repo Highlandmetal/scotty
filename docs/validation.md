@@ -104,6 +104,9 @@ why:
 | run_model's motor | The same: idle current | makers' figures | | 1.01 fitted / **1.37** held out, spread 0.62 to 2.34 (was **0.58 / 0.81**) | calibration / validation |
 | run_model's motor | The same: loss at full throttle (10 points) | V x I - torque x speed | | **0.73 / 0.75** (was 0.49 / 0.49) | validation |
 | run_model's motor | The same: winding temperature | none published | | not validated | |
+| run_model's actuator | Tooth geometry factors J (30) and I (15), 20° teeth, 21 to 135 teeth (new 15 Dec) | ANSI/AGMA 908-B89 | | J -1 to +3 %, I within 4 % | verification |
+| run_model's actuator | Shigley example 14-4: bending and contact stress on the book's J, Ks and contact point | 64.44, 585.3 MPa | 64.4, 585 MPa | within 0.2 %; its own J is **9 % over** the book's chart | verification |
+| run_model's actuator | Four CubeMars actuators at their own torque, speed, ratio and diameter: mass | 490 to 940 g | 475 to 1,226 g | **-24 to +30 %**, all longer and thinner | validation (size only) |
 
 Bold: an error an engineer must allow for. Each is explained in its section.
 

@@ -6,7 +6,8 @@ A model is a folder here, scotty/models/<name>/, holding three things:
                 its numbers (name: where it sits in run()'s answer), which sweep.py tabulates and ranks by
   __init__.py   size(spec, out_dir) -> dict with "params" for the build script and a short "summary" (pure Python, the
                 same spec always giving the same answer, no network; "materials" {part id: material or kg/m3} when the
-                parts are not all the spec's material), and check(spec, sized) -> dict with
+                parts are not all the spec's material; "held" {part id: what design.json says of it, such as role, kind
+                and held_by} for a model of an assembly), and check(spec, sized) -> dict with
                 "checks" (the numbers) and "findings" (safety / function / improve, as check_design's)
   build.py      a build_cad script: it reads params and sets parts = {id: shape}
 
@@ -102,7 +103,7 @@ def size(model: str, spec: dict | None, out_dir: str) -> dict:
     findings = sorted(res["findings"], key=lambda f: LEVELS.index(f["level"]))
     return dict(model=model, spec=clean, sizing=sized["summary"], params=sized["params"], checks=res["checks"],
                 findings=findings, passed=not any(f["level"] in ("safety", "function") for f in findings),
-                notes=res.get("notes", []), materials=sized.get("materials"))
+                notes=res.get("notes", []), materials=sized.get("materials"), held=sized.get("held"))
 
 
 def build(s: dict, out_dir: str) -> dict:
@@ -113,6 +114,13 @@ def build(s: dict, out_dir: str) -> dict:
                       s.get("materials") or s["params"].get("materials") or s["spec"].get("material"))
     if "error" in built:
         return built
+    if s.get("held"):                                    # what holds each part, for check_design and assemble_in_blender
+        f = Path(built["design"])
+        d = json.loads(f.read_bytes())
+        d["parts"] = [{**p, **s["held"].get(p["id"], {})} for p in d["parts"]]
+        for p in d["parts"][1:]:                         # the build's sizes once, not in each of fifty parts
+            p.pop("params", None)
+        f.write_text(json.dumps(d, indent=1))
     return dict(model=s["model"], spec=s["spec"], sizing=s["sizing"], parts=built["parts"],
                 mass_g=round(sum(p.get("mass_g") or 0 for p in built["parts"]), 3), checks=s["checks"],
                 findings=s["findings"], passed=s["passed"],
