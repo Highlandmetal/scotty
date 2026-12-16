@@ -512,7 +512,7 @@ def world(bot, root, heap=0, seed=1, torn=()):
         else:
             g.contype, g.conaffinity, g.friction = 1, 2, [0.6, 0.01, 0.001]
     b = s.worldbody.add_body(name="magnet", mocap=True, pos=[0, 0, 9])
-    b.add_geom(type=mj.mjtGeom.mjGEOM_CYLINDER, size=[DISC, THICK, 0], contype=2, conaffinity=1, friction=[1.0, 0.02, 0.001])
+    b.add_geom(type=mj.mjtGeom.mjGEOM_CYLINDER, size=[DISC, THICK, 0], contype=2, conaffinity=1, priority=1, friction=[0.05, 0.01, 0.001])   # slippery: the engine takes a carried body for a still one, so its friction would drag; run() holds instead
     rng, scrap = np.random.default_rng(seed), []
     if heap:
         s.worldbody.add_geom(type=mj.mjtGeom.mjGEOM_ELLIPSOID, size=MOUND, contype=2, conaffinity=1, friction=[1.2, 0.02, 0.001])
@@ -533,24 +533,26 @@ def world(bot, root, heap=0, seed=1, torn=()):
             b.quat = unit(rng.normal(size=4))
             b.add_geom(type=mj.mjtGeom.mjGEOM_BOX, size=np.maximum(h * 0.92, 0.004), contype=3, conaffinity=3, density=900, friction=[0.8, 0.01, 0.001])
             scrap.append((name, c.tolist()))
-    s.option.timestep, s.option.cone = 0.002, mj.mjtCone.mjCONE_PYRAMIDAL
+    s.option.timestep, s.option.cone = 0.002 if heap else 0.0005, mj.mjtCone.mjCONE_PYRAMIDAL
     m = s.compile()
     return m, mj.MjData(m), scrap
 
 
-GRIP = ("neck", "shoulder")                                        # what the magnet really holds
+GRIP = ("neck", "shoulder")                                        # what goes to the magnet first
+PULL = 30.0                                                        # times its weight, and up to three times that close to the face: it is slammed flat
+AWAY, TRAVEL, FAR, UP = 2.0, 4.2, 8.5, 5.0                         # s it is held before it is hauled off; s and m sideways to the heap; m the face is up there
 
 
-def run(bot, m, d, secs, magnet, pull=0.0, hold=0.0, until=None, aim=None, speed=1.0):
+def run(bot, m, d, secs, magnet, pull=0.0, hold=0.0, until=None, aim=None, speed=1.0, since=0.0, stuck=None):
     """Steps the world for secs of film, at speed times real time; the magnet goes where magnet(t) says (place, turn) and pulls each part pull times its
-    weight, what is not in GRIP hardly at all, so that it hangs; the motors go that firmly for the pose they start in, or for aim's, a row a frame."""
+    weight, what is in GRIP harder, so that it goes up head first; the motors go that firmly for the pose they start in, or for aim's, a row a frame. stuck keeps where on the face each part was caught: there it stays."""
     mj, frames = bot.mj, []
     have = [n for n in bot.names if mj.mj_name2id(m, mj.mjtObj.mjOBJ_JOINT, n) >= 0]
     body = [m.body(bot.m.body(i).name).id for i in range(1, bot.m.nbody)]
     out = [0, *body, m.body("magnet").id, *(m.body(f"scrap{i}").id for i in range(m.nbody - bot.m.nbody - 1))]
     qa, va = (np.array([getattr(m.joint(n), k)[0] for n in have]) for k in ("qposadr", "dofadr"))
     want, gain = d.qpos[qa].copy(), np.array([min(60.0, 0.35 * m.actuator(n).forcerange[1]) for n in have])
-    sub, held = round(speed / FPS / m.opt.timestep), [2.2 if any(k in m.body(b).name for k in GRIP) else 0.02 for b in body]
+    sub, held = round(speed / FPS / m.opt.timestep), [2.2 if any(k in m.body(b).name for k in GRIP) else 0.9 for b in body]
     for f in range(round(secs * FPS)):
         if aim is not None:
             want = aim[min(f, len(aim) - 1)]
@@ -562,13 +564,17 @@ def run(bot, m, d, secs, magnet, pull=0.0, hold=0.0, until=None, aim=None, speed
             d.xfrc_applied[:] = 0
             if pull:
                 face, going = np.array(p) - THICK * R[:, 2], (np.array(p) - magnet(t - 0.01)[0]) / 0.01
-                for b, much in zip(body, held):
-                    v = d.xipos[b] - face                          # to the nearest place on the magnet's face
-                    v[2], r = 0.0, np.linalg.norm(v[:2])
-                    v = face + v * min(1.0, 0.8 * DISC / max(r, 1e-6)) - d.xipos[b]
+                for i, (b, much) in enumerate(zip(body, held)):
+                    spot = stuck.get(i)
+                    if spot is None:                               # to the nearest place on the magnet's face
+                        spot = R.T @ (d.xipos[b] - face) * (1, 1, 0)
+                        spot = spot * min(1.0, 0.7 * DISC / max(np.linalg.norm(spot), 1e-6))
+                    v = face + R @ spot - d.xipos[b]
                     far = np.linalg.norm(v)
-                    d.xfrc_applied[b, :3] = m.body_mass[b] * (9.81 * pull * min(1.0, 0.25 + t / 0.5) * v / max(far, 0.08) * min(3.0, (0.9 / (far + 0.35)) ** 2)
-                                                              - 4.0 * (d.cvel[b, 3:] - going)) * much
+                    if far < 0.16:
+                        stuck[i] = spot
+                    d.xfrc_applied[b, :3] = m.body_mass[b] * (9.81 * pull * min(1.0, 0.25 + (t + since) / 0.5) * v / max(far, 0.12) * min(3.0, (0.9 / (far + 0.35)) ** 2)
+                                                              - (40.0 if far < 0.2 else 4.0) * (d.cvel[b, 3:] - going)) * much
             d.qfrc_applied[va] = hold * (gain * (want - d.qpos[qa]) - 0.08 * gain * d.qvel[va])
             mj.mj_step(m, d)
         frames.append((d.xpos[out].copy(), d.xquat[out].copy()))
@@ -621,24 +627,37 @@ def ending(bot, root, q, marks):
     d.qvel[:3] = *going, 0
     d.qvel[[m.joint(n).dofadr[0] for n in bot.names]] = np.clip(v[[bot.v[n] for n in bot.names]], -8, 8)
     mj.mj_forward(m, d)
-    stuck, start = 0.85, chase[-1][:2]
-    rise = lambda t: 0.33 * max(0.0, t - stuck) ** 2
-    up = run(bot, m, d, 4.4, lambda t: ((*(start + going * 0.7 * (1 - math.exp(-t / 0.7))), HIGH + THICK + rise(t)), side(4 * math.sin(3 * t) * math.exp(-t / 2))), 11.0, 0.35,
-             aim=q[taken:][:, [bot.q[n] for n in bot.names]])
-    rel, hinge = d.qpos[:7].copy(), d.qpos[names].copy()
-    rel[:3] -= d.mocap_pos[0]
+    # one move, from the stage to over the heap, as a load on a cable goes: s after it takes hold
+    start, yard_at = chase[-1][:2], np.array([*(chase[-1][:2] + going * 0.7), 0]) + [0, FAR, 0]
+
+    def path(t):
+        x = (t - AWAY) / TRAVEL
+        pulled = 5.77 * FAR / TRAVEL ** 2 * math.sin(2 * math.pi * min(max(x, 0.0), 1.0))         # about how hard it is hauled sideways, m/s2
+        after = max(0.0, t - AWAY - TRAVEL)
+        swing = math.sin(2.6 * after) * math.exp(-0.9 * after)
+        at = *(start + going * 0.7 * (1 - math.exp(-t / 0.7)) + [0, FAR * ease(x) + 0.16 * swing]), THICK + HIGH + (UP - HIGH) * ease((t - 1.2) / 3.4)
+        return at, side(4 * math.sin(3 * t) * math.exp(-t / 2) - 3.2 * pulled - 5 * swing)
+
+    kick = q[taken:][:, [bot.q[n] for n in bot.names]]
+    stuck = {}
+    up = run(bot, m, d, AWAY, path, PULL, 0.35, aim=kick, stuck=stuck)
+    had, going_on = d.qpos.copy(), d.qvel.copy()
 
     m, d, scrap = world(bot, root, heap=260)
+    own, spun = bot.m.nq, bot.m.nv
     for _ in range(2500):                                          # the heap settles with the robot held out of the way
-        d.qpos[:3], d.qvel[:bot.m.nv] = (0, 0, 30), 0
+        d.qpos[:3], d.qvel[:spun] = (0, 0, 30), 0
         mj.mj_step(m, d)
-    d.qpos[[m.joint(n).qposadr[0] for n in bot.names]], d.qvel[:bot.m.nv] = hinge, 0
-    high, there, let_go = 5.0 + THICK, 2.6, 3.6
-    swing = lambda t: ((0, -6.0 * (1 - min(t, there) / there) ** 2 + 0.12 * math.sin(3 * max(0, t - there)) * math.exp(-max(0, t - there)), high), side(-5 * math.sin(2.2 * t) * math.exp(-t / 3)))
-    d.qpos[:3], d.qpos[3:7] = np.array(swing(0)[0]) + rel[:3], rel[3:]
-    d.qvel[:3] = (np.array(swing(0.01)[0]) - swing(0)[0]) / 0.01    # already moving with the magnet
+    d.qpos[:own], d.qvel[:spun] = had, going_on                    # the very same moment, measured from the heap
+    d.qpos[:3] -= yard_at
     mj.mj_forward(m, d)
-    yard = run(bot, m, d, let_go, swing, 14.0, 0.06)
+
+    def swing(t):
+        at, R = path(t + AWAY)
+        return tuple(np.array(at) - yard_at), R
+
+    let_go = TRAVEL + 1.2
+    yard = run(bot, m, d, let_go, swing, PULL, 0.25, aim=kick[round(AWAY * FPS):], since=AWAY, stuck=stuck)
     robot = {m.body(bot.m.body(i).name).id for i in range(1, bot.m.nbody)}
 
     def hit(d):
@@ -670,7 +689,7 @@ def ending(bot, root, q, marks):
         if best is None or score > best[0]:
             best = score, rest, seed, hits
     print("breaks on frame", broke, "of the yard; way", best[2], "score", round(best[0], 2), "face seen", f"{best[3]}/9")
-    return chase, up, yard + best[1], scrap, broke
+    return chase, up, yard + best[1], scrap, broke, yard_at
 
 
 def main():
@@ -687,12 +706,14 @@ def main():
         bot.mj.mj_kinematics(bot.m, bot.d)
         pos.append(bot.d.xpos.copy())
         rot.append(bot.d.xquat.copy())
-    chase, up, yard, scrap, broke = ending(bot, root, q, marks)
+    chase, up, yard, scrap, broke, yard_at = ending(bot, root, q, marks)
     q = q[:marks.pop("kick")]
     bot.d.qpos[:] = bot.m.qpos0                                    # as drawn: where every body is in the design's own places
     bot.mj.mj_kinematics(bot.m, bot.d)
     n = bot.m.nbody
-    marks |= {"hit": marks["land"] + round(HIT * FPS), "taken": len(q), "yard": len(q) + len(up), "broke": len(q) + len(up) + broke, "end": len(q) + len(up) + len(yard)}
+    marks |= {"hit": marks["land"] + round(HIT * FPS), "taken": len(q), "yard": len(q) + len(up), "there": len(q) + len(up) + round(TRAVEL * FPS), "broke": len(q) + len(up) + broke, "end": len(q) + len(up) + len(yard)}
+    head = [p[bot.body["neck_pitch"]][2] for p, _ in up]
+    marks["clamp"] = len(q) + next(i for i, z in enumerate(head) if z > 0.97 * max(head[:FPS]))   # it meets the magnet
     pos += [p[:n] for p, _ in up + yard]
     rot += [r[:n] for _, r in up + yard]
     hinge = np.array([[x[bot.q[n]] for n in bot.names] for x in q])
@@ -702,7 +723,7 @@ def main():
     print("walked", q[marks["wave"]][:2] - q[marks["walk"]][:2])
     np.savez(to, qpos=q, pos=np.array(pos), rot=np.array(rot), bodies=[bot.m.body(i).name for i in range(n)], marks=json.dumps(marks), fps=FPS,
              magnet=np.array(chase + [np.concatenate((p[n], r[n])) for p, r in up + yard]), scrap=json.dumps(scrap), scrap_pos=np.array([p[n + 1:] for p, _ in yard]),
-             scrap_rot=np.array([r[n + 1:] for _, r in yard]), drawn=bot.d.xpos.copy(), air=AIR, torn=[int(bot.body[j]) for j in TORN], disc=(DISC, THICK), mound=MOUND,
+             scrap_rot=np.array([r[n + 1:] for _, r in yard]), drawn=bot.d.xpos.copy(), air=AIR, yard_at=yard_at, torn=[int(bot.body[j]) for j in TORN], disc=(DISC, THICK), mound=MOUND,
              owner=json.dumps({bot.m.geom(i).name: int(bot.m.geom_bodyid[i]) for i in range(bot.m.ngeom)}),
              joint=json.dumps({n: [int(bot.body[n]), int(bot.m.body_parentid[bot.body[n]])] for n in bot.names}))
 

@@ -21,7 +21,7 @@ import render as R  # noqa: E402
 ACT, LOOK, WHICH, PERCENT = [a or b for a, b in zip([*sys.argv[sys.argv.index("--") + 3:], "", "", "", ""], ("act.npz", "grey", "all", "50"))]
 A = np.load(ACT)
 FPS, MARK, BODIES = int(A["fps"]), json.loads(str(A["marks"])), [str(b) for b in A["bodies"]]
-YARD = Vector((0, 80, 0))                                          # the yard is its own set, out of the stage's light
+YARD = Vector(A["yard_at"])                                        # the heap, in the dark beside the stage
 PARTS_FLY, SETTLED, HANG = 1.15, 0.1, 0.3                          # s each part takes to close in; s standing before it wakes; s hung apart first
 APART = (1.7, 1.55, 1.20)                                          # how far apart it hangs: deep, wide, tall, times its size
 
@@ -149,8 +149,9 @@ def lens(camera):
     m = camera[0].data.materials[1]
     b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
     b.inputs["Base Color"].default_value, socket = (0.004, 0.005, 0.007, 1), b.inputs["Emission Strength"]
-    on, hit, blink, out = MARK["land"], MARK["hit"], MARK["see"] + int(2.35 * FPS), MARK["broke"] + int(4.6 * FPS)
+    on, hit, clamp, blink, out = MARK["land"], MARK["hit"], MARK["clamp"], MARK["see"] + int(2.35 * FPS), MARK["broke"] + int(4.6 * FPS)
     for f, v in ((0, 0), (on, 6), (on + 2, 0), (on + 4, 9), (hit, 0), (hit + 3, 6), (hit + 5, 0), (hit + 9, 4), (hit + 11, 1), (hit + 14, 9), (blink, 0), (blink + 2, 9), (blink + 6, 0), (blink + 8, 9),
+                 (clamp, 0), (clamp + 3, 12), (clamp + 5, 0), (clamp + 8, 5), (clamp + 11, 0), (clamp + 13, 9), (clamp + 26, 2), (clamp + 29, 9),       # squeezed
                  (MARK["broke"], 1), (MARK["broke"] + 5, 9), (out, 3), (out + 3, 8), (out + 9, 2), (out + 11, 6), (out + 20, 4), (out + 22, 1), (out + 27, 3.5), (out + 36, 2), (out + 44, 0.8), (out + 48, 1.6), (out + 56, 0)):
         socket.default_value = v
         socket.keyframe_insert("default_value", frame=f)
@@ -172,16 +173,17 @@ def cylinder(name, r, h, z, mat, parent, bevel=0.0):
 
 
 def magnet(grey):
-    """A scrap yard's lifting magnet: ribbed drum, two iron poles with the coil between them, bolts, three chains to a hook."""
+    """A scrap yard's lifting magnet: ribbed drum, two iron poles with the coil between them, bolts, three chains to a ring on the
+    crane's hook, the hook's block on four wire ropes, and the power: a terminal box on the lid, two leads tied up a chain and on up to the crane."""
     r, half = (float(x) for x in A["disc"])
     e = bpy.data.objects.new("magnet", None)
     bpy.context.collection.objects.link(e)
     if grey:
         shell = iron = chain = R.material("magnet", (0.25, 0.25, 0.26), 0.0, 0.5, 0.0)
-        coil = R.material("coil", (0.06, 0.06, 0.065), 0.0, 0.6, 0.0)
+        coil = rubber = R.material("coil", (0.06, 0.06, 0.065), 0.0, 0.6, 0.0)
     else:
         shell, iron, chain = P.coat("crane yellow", (0.55, 0.27, 0.02), 0.0, 0.45, 1.0), P.coat("magnet iron", (0.09, 0.08, 0.075), 0.8, 0.5, 0.6), P.coat("chain", (0.05, 0.045, 0.04), 0.8, 0.5, 0.0)
-        coil = P.coat("coil", (0.16, 0.05, 0.02), 0.6, 0.5, 0.4)
+        coil, rubber = P.coat("coil", (0.16, 0.05, 0.02), 0.6, 0.5, 0.4), P.coat("lead", (0.012, 0.012, 0.013), 0.0, 0.55, 0.2)
 
     def again(o, name, at, turn=0.0):
         n = o.copy()                                               # the same mesh, somewhere else
@@ -228,8 +230,60 @@ def magnet(grey):
             o.rotation_mode = "QUATERNION"
             o.rotation_quaternion = way.to_track_quat("X", "Z") @ Quaternion((1, 0, 0), math.pi / 2 * (i % 2))
     bpy.data.objects.remove(link)
-    cylinder("hook block", 0.20, 0.42, peak.z + 0.12, shell, e, 0.04)
-    cylinder("cable", 0.045, 16, peak.z + 8.3, chain, e)
+
+    def tube(name, points, radius, mat):
+        c = bpy.data.curves.new(name, "CURVE")
+        c.dimensions, c.bevel_depth, c.bevel_resolution, c.resolution_u, c.use_fill_caps = "3D", radius, 4, 16, True
+        s = c.splines.new("BEZIER")
+        s.bezier_points.add(len(points) - 1)
+        for b, p in zip(s.bezier_points, points):
+            b.co, b.handle_left_type, b.handle_right_type = p, "AUTO", "AUTO"
+        o = bpy.data.objects.new(name, c)
+        bpy.context.collection.objects.link(o)
+        o.parent = e
+        c.materials.append(mat)
+
+    def box(name, size, at, mat, turn=0.0):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=at, rotation=(0, 0, turn))
+        o = bpy.context.object
+        o.name, o.parent, o.scale = name, e, size
+        o.data.materials.append(mat)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        b = o.modifiers.new("edge", "BEVEL")
+        b.width, b.segments = 0.012, 2
+
+    top = peak.z
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.17, minor_radius=0.036, location=(0, 0, top + 0.14), rotation=(math.pi / 2, 0, 0))
+    ring = bpy.context.object
+    ring.name, ring.parent = "ring", e
+    ring.data.materials.append(chain)
+    bpy.ops.object.shade_smooth()
+    bowl = [(0, 0.12 * math.cos(math.radians(g)), top + 0.355 + 0.12 * math.sin(math.radians(g))) for g in (-195, -150, -110, -70, -30, 10, 40)]
+    tube("hook", [*bowl, (0, 0.02, top + 0.54), (0, 0, top + 0.72)], 0.044, iron)
+    box("crosshead", (0.30, 0.34, 0.16), (0, 0, top + 0.76), shell)
+    for x, rad, thick, mat in ((-0.125, 0.31, 0.03, shell), (0.125, 0.31, 0.03, shell), (-0.05, 0.27, 0.06, iron), (0.05, 0.27, 0.06, iron), (0, 0.06, 0.32, chain)):      # cheeks, sheaves, pin
+        o = cylinder("block", rad, thick, 0, mat, e, 0.008)
+        o.location, o.rotation_euler = (x, 0, top + 1.06), (0, math.pi / 2, 0)
+    for x in (-0.05, 0.05):
+        for y in (-0.262, 0.262):
+            cylinder("rope", 0.018, 16, 0, chain, e).location = (x, y, top + 9.06)
+    a, tied = -math.pi / 4, 2 * math.pi * 2 / 3 + 0.5                      # rad round the lid: the box, and the chain its leads go up
+    foot, out_ = Vector((0.74 * r * math.cos(tied), 0.74 * r * math.sin(tied), half)), Vector((math.cos(tied), math.sin(tied), 0))
+    at = Vector((0.55 * r * math.cos(a), 0.55 * r * math.sin(a), half))
+    box("terminal box", (0.46, 0.34, 0.34), at + Vector((0, 0, 0.17)), shell, a)
+    box("box lid", (0.50, 0.38, 0.03), at + Vector((0, 0, 0.355)), iron, a)
+    for k in (-1, 1):                                              # slack at both ends, so that nothing pulls on the box
+        beside = Vector((math.sin(a), -math.cos(a), 0)) * 0.05 * k  # side by side all the way, so that they never cross
+        plug = at + beside * 2 + Vector((0, 0, 0.40))
+        cylinder("gland", 0.045, 0.12, 0, chain, e, 0.01).location = plug
+        up = [foot.lerp(peak, u) + out_ * 0.10 + beside for u in (0.42, 0.62, 0.82)]
+        tube("lead", [plug, plug + Vector((0.05, -0.06, 0.34)), at.lerp(foot.lerp(peak, 0.42), 0.5) + beside * 1.6 + Vector((0.26, -0.22, 0.34)), *up,
+                      *(Vector(v) + beside for v in ((0.10, -0.62, top + 0.30), (0.08, -0.66, top + 0.75), (0, -0.40, top + 1.75), (0, -0.38, top + 4), (0, -0.38, top + 16)))], 0.030, rubber)
+    way = (peak - foot).normalized()
+    for u in (0.42, 0.62, 0.82):                                   # the ties
+        o = cylinder("tie", 0.115, 0.03, 0, rubber, e, 0.01)
+        o.location, o.rotation_mode = foot.lerp(peak, u) + out_ * 0.05, "QUATERNION"
+        o.rotation_quaternion = way.to_track_quat("Z", "Y")
     off = [YARD if f >= MARK["yard"] else Vector() for f in range(MARK["end"])]
     rows = [Matrix.Translation(o) @ mat4(g[:3], g[3:]) for o, g in zip(off, A["magnet"])]
     bake(e, rows)
@@ -336,15 +390,14 @@ def smooth(x, secs):
 
 
 def stage_and_camera(sc):
-    for at, size in ((Vector(), 60), (YARD, 60)):
-        bpy.ops.mesh.primitive_plane_add(size=size, location=at)
-        bpy.context.object.data.materials.append(concrete())
+    bpy.ops.mesh.primitive_plane_add(size=90, location=(0, YARD.y / 2, 0))
+    bpy.context.object.data.materials.append(concrete())
     sc.world = bpy.data.worlds.new("black")
     sc.world.use_nodes = True
     bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND")
     bg.inputs["Color"].default_value, bg.inputs["Strength"].default_value = (0, 0, 0, 1), 0.0
     taken, yard, end = MARK["taken"], MARK["yard"], MARK["end"]
-    walk = [smooth(A["pos"][:yard, 1, i], 0.35) for i in (0, 1)]
+    walk = [smooth(np.concatenate((A["pos"][:taken, 1, i], A["magnet"][taken:yard, i], np.full(end - yard, A["magnet"][yard - 1, i]))), 0.35) for i in (0, 1)]
     for name, at, watts, angle, size, colour in (("key", (2.3, 1.3, 6.8), 2600, 34, 0.10, (1, 0.94, 0.84)), ("rim", (-3.4, -1.6, 4.2), 700, 50, 0.25, (0.62, 0.78, 1.0)),
                                                  ("fill", (4.5, -2.4, 1.6), 50, 70, 0.8, (0.8, 0.88, 1.0)),
                                                  ("under", (4.4, -2.4, 0.5), 620, 70, 0.5, (1.0, 0.80, 0.55))):           # lights it and the magnet's face from below
@@ -368,28 +421,42 @@ def stage_and_camera(sc):
              (M["doom"] + 1.0, 6, 5.2, 0.5, 1.85), (M["doom"] + 1.8, 4, 6.0, 0.5, 2.10), (M["taken"], -4, 6.4, 0.6, 2.15), (M["taken"] + 1.4, -8, 6.4, 0.6, 2.25),
              (M["taken"] + 3.4, -12, 7.0, 0.6, 2.35), (M["taken"] + 9, -12, 7.1, 0.6, 2.35)]
     ts, vals = np.array([s[0] for s in shots]), np.array([s[1:] for s in shots], float)
-    grid = np.arange(yard) / FPS
-    rows = []
+    grid = np.arange(end) / FPS
+    stage = []
     each = [smooth(np.interp(grid, ts, v), 0.5) for v in vals.T]
-    for f in range(yard):
+    for f in range(end):
         az, d, h, look = (e[f] for e in each)
         eye = Vector((walk[0][f] + d * math.cos(math.radians(az)), walk[1][f] + d * math.sin(math.radians(az)), h))
-        rows.append(Matrix.Translation(eye) @ (Vector((walk[0][f], walk[1][f], look)) - eye).to_track_quat("-Z", "Y").to_matrix().to_4x4())
+        stage.append((eye, Vector((walk[0][f], walk[1][f], look))))
     rest, faces, last = last_look()
-    spot("yard key", YARD + Vector((4.6, 3.6, 6.5)), YARD + Vector((0, 0, 0.6)), 4200, 52, 0.12, (0.80, 0.88, 1.0), 0.5)
-    spot("yard rim", YARD + Vector((-4.0, -2.0, 4.0)), YARD + Vector((0, 0, 0.7)), 1300, 60, 0.15, (1.0, 0.66, 0.36), 0.5)
-    spot("yard magnet", YARD + Vector((6.5, -4.0, 2.2)), YARD + Vector((0, -0.6, 4.6)), 2800, 66, 0.2, (1.0, 0.84, 0.62), 0.6)
-    spot("yard magnet rim", YARD + Vector((-4.6, 4.0, 8.0)), YARD + Vector((0, -0.5, 4.9)), 2000, 60, 0.2, (0.62, 0.78, 1.0), 0.6)
-    broke, n = MARK["broke"], end - yard
+    broke, there = MARK["broke"], MARK["there"]
+    over = [smooth(A["magnet"][:, i] + np.where(np.arange(end) < yard, 0, YARD[i]), 0.12) for i in (0, 1)]
+    for name, at, aim, watts, angle, size, colour in (("yard key", (4.6, 3.6, 6.5), (0, 0, 0.6), 4200, 52, 0.12, (0.80, 0.88, 1.0)), ("yard rim", (-4.0, -2.0, 4.0), (0, 0, 0.7), 1300, 60, 0.15, (1.0, 0.66, 0.36)),
+                                                     ("magnet", (6.5, -4.0, 2.2), (0, -0.6, 4.6), 2800, 66, 0.2, (1.0, 0.84, 0.62)), ("magnet rim", (-4.6, 4.0, 8.0), (0, -0.5, 4.9), 2000, 60, 0.2, (0.62, 0.78, 1.0))):
+        o = spot(name, YARD + Vector(at), YARD + Vector(aim), watts, angle, size, colour, 0.6 if "magnet" in name else 0.5)
+        goes = "magnet" in name                                    # two go along with the magnet, two wait at the heap
+        for f, w in ((yard, 0), (yard + (there - yard) // 3, watts if goes else 0), (there - 20, watts)):
+            o.data.energy = w
+            o.data.keyframe_insert("energy", frame=f)
+        if goes:
+            m = o.rotation_euler.to_matrix().to_4x4()
+            bake(o, [Matrix.Translation(Vector(at) + Vector((x, y, 0))) @ m for x, y in zip(*over)])
     hips = [smooth(A["pos"][yard:, 1, i], 0.12) for i in range(3)]
-    for f in range(yard, end):
+    rows = []
+    for f, (eye, look) in enumerate(stage):                        # one shot: round it, then along with the magnet to the heap, in on the blow, then to its face
         t = (f - broke) / FPS
-        near, s = ease((t + 1.7) / 1.8), ease((t - 2.4) / 2.8)    # wide on the magnet over the heap, in on the blow, then to its face
-        body = YARD + Vector([h[f - yard] for h in hips])
-        look = (YARD + Vector((0, 0, 3.15))).lerp(body + Vector((0, 0, 0.1)), near)
-        eye = (YARD + Vector((9.2, 1.2, 1.7))).lerp(YARD + Vector((3.6, hips[1][broke - yard] + 0.5, 1.6)), near).lerp(last, s)
-        rows.append(Matrix.Translation(eye) @ (look.lerp(rest, s) - eye).to_track_quat("-Z", "Y").to_matrix().to_4x4())
-    for hit, size, long in ((MARK["hit"], 0.035, 0.4), (taken + int(0.7 * FPS), 0.03, 0.5), (MARK["broke"], 0.08, 1.0)):       # the blows shake the camera
+        if f >= yard:
+            along, near, s = ease((f - yard) / (there - yard + 4)), ease((t + 1.7) / 1.8), ease((t - 2.4) / 2.8)
+            body = YARD + Vector([h[f - yard] for h in hips])
+            eye = eye.lerp(YARD + Vector((9.2, 1.2, 1.7)), along)
+            look = Vector((over[0][f], look.y + over[1][f] - over[1][yard], look.z + (3.15 - look.z) * along + 2.0 * math.sin(math.pi * along)))
+            look.y += (YARD.y - look.y) * along ** 4
+            look.x = stage[f][1].x * (1 - along) + look.x * along
+            look = look.lerp(body + Vector((0, 0, 0.1)), near)
+            eye = eye.lerp(YARD + Vector((3.6, hips[1][broke - yard] + 0.5, 1.6)), near).lerp(last, s)
+            look = look.lerp(rest, s)
+        rows.append(Matrix.Translation(eye) @ (look - eye).to_track_quat("-Z", "Y").to_matrix().to_4x4())
+    for hit, size, long in ((MARK["hit"], 0.035, 0.4), (MARK["clamp"], 0.09, 0.8), (MARK["broke"], 0.08, 1.0)):       # the blows shake the camera
         for i in range(int(long * FPS)):
             fade = size * (1 - i / (long * FPS)) ** 2
             rows[hit + i] = rows[hit + i] @ Matrix.Translation((fade * math.sin(2.9 * i + 1), fade * math.cos(2.3 * i), 0)) @ Matrix.Rotation(0.35 * fade * math.sin(2.1 * i), 4, "Z")
@@ -409,6 +476,7 @@ def main():
     sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = 1080, 1920, int(PERCENT)
     sc.view_settings.view_transform = "AgX"
     sc.render.use_persistent_data = True
+    sc.render.use_motion_blur = True
     sc.render.motion_blur_shutter, sc.render.motion_blur_position = 0.4, "START"
     if grey:
         sc.render.engine = "BLENDER_EEVEE_NEXT"
@@ -429,7 +497,6 @@ def main():
     a, _, b = WHICH.partition("-")
     frames = range(MARK["end"]) if WHICH == "all" else range(int(a), int(b) + 1) if b else [int(x) for x in WHICH.split(",")]
     for f in frames:
-        sc.render.use_motion_blur = f != MARK["yard"] - 1           # not across the cut
         sc.frame_set(f)
         sc.render.filepath = str(R.OUT / f"{f:04d}.png")
         if not Path(sc.render.filepath).exists():
