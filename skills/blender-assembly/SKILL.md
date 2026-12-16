@@ -44,5 +44,11 @@ angle and compare the numbers side by side. Guessing again without measuring tak
 Grey pictures come first, every time, and they are free. Final renders come only when asked:
 
 - real materials and real colours per part, from the maker's photos and data;
+- never mix a material by eye. Search Poly Haven and ambientCG (both CC0) for every one first, and give each part the
+  material and finish its own design names:
+  - prefer a photographed surface, at the size its maker measured (every Poly Haven texture; on ambientCG, a
+    `creationMethod` other than `PBRProcedural`, which means made in software);
+  - clean machined metal and plastic have no photographs there: use the library's surface with a measured metal colour
+    (physicallybased.info, CC0), and say that it stands in;
 - the same set of shots each time, so revisions can be compared: hero, inside, exploded, wiring only;
 - heavy renders belong on Highland's computers, not the owner's computer. Say what it will cost before starting.
