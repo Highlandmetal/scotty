@@ -223,6 +223,21 @@ def test_timing(tmp_path):
     assert t["stages"]["solve"] == 5.0 and t["stages"]["thinking and writing"] == 2.0 and t["errors"][0]["tool"] == "robot_check"
 
 
+def test_the_weekly_report(tmp_path):
+    """Tokens from the run's own total; week against week; a run stopped at the clock says what it doesn't know."""
+    end = dict(type="result", subtype="success", total_cost_usd=2.0, modelUsage=dict(a=dict(outputTokens=40, cacheReadInputTokens=900, inputTokens=1, cacheCreationInputTokens=9), b=dict(outputTokens=2)))
+    said = [dict(type="assistant", timestamp="2026-12-15T10:00:00.000Z", message=dict(id="m", usage=dict(input_tokens=1, cache_read_input_tokens=5, cache_creation_input_tokens=2, output_tokens=1), content=[]))] * 2
+    log = tmp_path / "run.jsonl"
+    log.write_text("\n".join(map(json.dumps, [*said, end])))
+    assert R.timing(log)["tokens"] == dict(written=42, read_cached=900, read_new=10)
+    log.write_text("\n".join(map(json.dumps, said)))
+    assert R.timing(log)["tokens"] == dict(written=None, read_cached=5, read_new=3) and R.timing(log)["cost_usd"] is None
+    row = lambda v, **k: dict(dict(version=v, date="2026-12-15", total=80, minutes=100, to_90=50, edition=1, tokens=dict(written=200000, read_cached=9e6, read_new=1e6), cost_usd=10), **k)
+    t = R.weekly([row("v001"), row("v002", total=88, minutes=50, cost_usd=5), row("v003", tokens=None, cost_usd=None, to_90=None)], tmp_path / "v002")
+    assert "Minutes: 100 to 50 (-50 %)" in t and "Score: 80 to 88 (+10 %)" in t and "| 200 k | 10.00 M | $10.00 |" in t and "| - | - | - |" in t
+    assert "against" not in R.weekly([row("v001")], tmp_path / "v001")
+
+
 def test_prediction():
     row = lambda n, off=1: dict(size=n, seconds=(2 + 1e-4 * n ** 1.3) * off, answer=1.0, error_pct=0.1)
     s = S.summary([row(3000), row(6000), row(12000), row(24000)])

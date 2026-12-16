@@ -24,7 +24,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from book import brief
+from book import SPEC, brief
 
 HERE = Path(__file__).resolve().parent
 SCOTTY = HERE.parents[1]
@@ -100,12 +100,23 @@ def claude(prompt, cwd, log, minutes, usd, closed, scotty=None, model=MODEL, eff
                 time.sleep(3)
 
 
+def tokens(end, seen) -> dict:
+    """Tokens written (thinking with them), read again from the cache, and read new. A run stopped at the clock leaves no
+    total: what it read is added up from its messages (`seen`), and what it wrote isn't known."""
+    use = list((end.get("modelUsage") or {}).values())
+    of = lambda k: sum(u.get(k) or 0 for u in use)
+    if use:
+        return dict(written=of("outputTokens"), read_cached=of("cacheReadInputTokens"), read_new=of("inputTokens") + of("cacheCreationInputTokens"))
+    got = lambda k: sum(u.get(k) or 0 for u in seen.values())
+    return dict(written=None, read_cached=got("cache_read_input_tokens"), read_new=got("input_tokens") + got("cache_creation_input_tokens"))
+
+
 def timing(log: Path) -> dict:
     """Where the minutes went, from the run's events: each tool call from when Claude asked to when it was answered,
     what is left being Claude itself. Calls that ran side by side count once in the total."""
     t = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp()
     stage = {n: k for k, v in STAGES.items() for n in v}
-    asked, calls, first, last, end = {}, [], None, None, {}
+    asked, calls, first, last, end, seen = {}, [], None, None, {}, {}
     for line in log.read_text(errors="replace").splitlines():
         try:
             e = json.loads(line)
@@ -117,6 +128,8 @@ def timing(log: Path) -> dict:
             continue
         at = t(e["timestamp"])
         first, last = first if first is not None else at, at
+        if e["type"] == "assistant" and e["message"].get("id"):
+            seen[e["message"]["id"]] = e["message"].get("usage") or {}
         for c in e["message"]["content"] if isinstance(e["message"].get("content"), list) else []:
             if c.get("type") == "tool_use":
                 asked[c["id"]] = (c["name"].replace("mcp__scotty__", ""), at)
@@ -136,7 +149,7 @@ def timing(log: Path) -> dict:
     stages["thinking and writing"] = last - first - busy
     mins = lambda s: round(s / 60, 1)
     bad = [c for c in calls if c["error"]]
-    return dict(minutes=mins(last - first), calls=len(calls), failed=len(bad), turns=end.get("num_turns"), cost_usd=round(end.get("total_cost_usd") or 0, 2),
+    return dict(minutes=mins(last - first), calls=len(calls), failed=len(bad), turns=end.get("num_turns"), cost_usd=round(end["total_cost_usd"], 2) if end.get("total_cost_usd") else None, tokens=tokens(end, seen),
                 ended=end.get("subtype") or "stopped at the clock", stages={k: mins(v) for k, v in sorted(stages.items(), key=lambda x: -x[1])},
                 slowest=[dict(tool=c["tool"], minutes=mins(c["s"])) for c in sorted(calls, key=lambda c: -c["s"])[:10]],
                 errors=[dict(tool=c["tool"], error=c["error"]) for c in bad[:40]])
@@ -315,6 +328,32 @@ def sweep():
             say(f"{name}: deleted in the Lab, its files are gone; its scores and lessons stay")
 
 
+def weekly(h, v: Path) -> str:
+    """Is it getting better, faster and cheaper: every version on one line, and this one against the last."""
+    m = lambda n: "-" if n is None else f"{n / 1e6:.2f} M" if n >= 1e6 else f"{n / 1e3:.0f} k"
+    s = lambda n, unit="": "-" if n is None else f"{n:g}{unit}"
+    T = lambda x: x.get("tokens") or {}
+    read = lambda x: (T(x).get("read_cached") or 0) + (T(x).get("read_new") or 0) or None
+    rows = [f"| {x['version']} | {x['date']} | {x['total']:g} | {s(x.get('edition'))} | {s(x.get('minutes'))} | {s(x.get('to_half'))} | {s(x.get('to_90'))} | {m(T(x).get('written'))} | {m(read(x))} | "
+            f"{'-' if x.get('cost_usd') is None else '$%.2f' % x['cost_usd']} | {s(x.get('calls'))} | {s(x.get('failed'))} |" for x in h]
+    out = ["# Weekly humanoid: better, faster, cheaper?", "", "| Version | Date | Score | Designed to edition | Minutes | to 50 points | to 90 points | Tokens written | Tokens read | Cost at API prices | Tool calls | Failed |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|", *rows, "", "Scores are all on today's grader. Minutes, tokens and cost are the design alone; minutes to 50 and to 90 points are on the grader of",
+           "that week, so compare them only between versions of the same edition."]
+    k = next((i for i, x in enumerate(h) if x["version"] == v.name), None)
+    if k:
+        a, b = h[k - 1], h[k]
+        pair = lambda name, p, q: f"- {name}: {p:g} to {q:g} ({100 * (q / p - 1):+.0f} %)" if p and q is not None else None
+        out += ["", f"## {b['version']} against {a['version']}", "", *filter(None, [pair("Score", a["total"], b["total"]), pair("Minutes", a.get("minutes"), b.get("minutes")), pair("Minutes to 90 points", a.get("to_90"), b.get("to_90")),
+                pair("Tokens written", T(a).get("written"), T(b).get("written")), pair("Tokens read", read(a), read(b)), pair("Cost, $", a.get("cost_usd"), b.get("cost_usd"))])]
+    stages = load(v / "timing.json", {}).get("stages") or {}
+    if stages:
+        out += ["", f"## Where {v.name}'s minutes went", "", "Calls side by side each count, so these can add up to more than the total.", "", *(f"- {n}: {x:g}" for n, x in stages.items() if x)]
+    if (v / "learn.jsonl").is_file():
+        x = timing(v / "learn.jsonl")
+        out += ["", f"Learning from it took {x['minutes']:g} minutes" + (f" and ${x['cost_usd']:.2f}" if x.get("cost_usd") else "") + " on top."]
+    return "\n".join(out) + "\n"
+
+
 def after(v: Path, a, scotty="unknown"):
     if not (v / "speed.json").is_file():
         uv(HERE / "speed.py", v / "speed.json", timeout=7200, env=dict(SCOTTY_UNDER_TEST=str(v / "scotty" if (v / "scotty").is_dir() else SCOTTY)))
@@ -327,15 +366,20 @@ def after(v: Path, a, scotty="unknown"):
             say(f"{w.name}: graded again, the grader has changed")
             again = graded(w, render=False)
             x.update(grader=again["grader"], total=again["total"], skills=again["skills"])
+    if (v / "run.jsonl").is_file():
+        save(v / "timing.json", timing(v / "run.jsonl"))
     t, s = load(v / "timing.json", {}), load(v / "speed.json", {})
+    to = lambda points: next((x["minute"] for x in load(v / "progress.json", []) if x["total"] >= points), None)
     was = next((x for x in h if x["version"] == v.name), {})
     h.append(dict(version=v.name, date=was.get("date") or time.strftime("%Y-%m-%d"), scotty=scotty, model=a.model, grader=g["grader"], total=g["total"], skills=g["skills"],
-                  minutes=t.get("minutes"), to_half=next((x["minute"] for x in load(v / "progress.json", []) if x["total"] >= 50), None), calls=t.get("calls"), failed=t.get("failed"), cost_usd=t.get("cost_usd"),
+                  minutes=t.get("minutes"), to_half=to(50), to_90=to(90), edition=was.get("edition") or SPEC["edition"], tokens=t.get("tokens"), calls=t.get("calls"), failed=t.get("failed"), cost_usd=t.get("cost_usd"),
                   solver_s={k: x.get("seconds") for k, x in s.items()}, predicted_off_pct={k: (x.get("predicted") or {}).get("off_pct") for k, x in s.items()}))
     save(RUNS / "history.json", sorted(h, key=lambda x: x["version"]))
     learn(v, a)
     pictures(v)
     save(v / "history.json", history())
+    (v / "WEEKLY.md").write_text(weekly(history(), v))
+    shutil.copy(v / "WEEKLY.md", RUNS / "WEEKLY.md")
     r = None if a.no_lab else lab("put", v)
     say(f"{v.name}: {g['total']} of 100", g["skills"], "in the Lab" if r else "not in the Lab")
 
