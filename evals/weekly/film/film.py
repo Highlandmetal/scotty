@@ -1,8 +1,9 @@
-"""The weekly film: Blender 4.2 --background --python film.py -- ROBOT_DIR OUT_DIR ACT.npz [grey|paint] [FRAMES] [PERCENT]
+"""The weekly film: Blender 4.2 --background --python film.py -- ROBOT_DIR OUT_DIR ACT.npz [grey|real|bare] [FRAMES] [PERCENT]
 
 A black stage, one spotlight and a concrete floor. The week's robot comes together in the air out of its own parts, drops,
 shakes it off, finds the camera, is glad, sees the magnet, runs too late, and is hauled off and dropped in the yard. moves.py made ACT.npz. FRAMES is all, 10-90, or
-10,50,90; PERCENT is of 1080 x 1920. Any version drops in: parts are placed by its own design.json and robot.xml.
+10,50,90; PERCENT is of 1080 x 1920. Any version drops in: parts are placed by its own design.json and robot.xml, wear real materials
+(materials.py: real is its painted colours, bare is what its design names), and carry its own wires and, from screws.json beside ACT.npz, its screws.
 """
 import json
 import math
@@ -10,11 +11,13 @@ import random
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path[:0] = [str(Path(__file__).resolve().parents[k]) for k in (0, 1)]
+import materials as M  # noqa: E402
 import paint as P  # noqa: E402
 import render as R  # noqa: E402
 
@@ -77,13 +80,23 @@ def robot(mats):
         bpy.context.collection.objects.link(e)
         bake(e, [p[b] for p in poses])
         empties.append(e)
-    parts, lost = [], []
+    parts, lost, screws, there = [], [], {}, {}
+    if (f := Path(ACT).parent / "screws.json").exists():
+        for x in json.loads(f.read_text()):
+            screws.setdefault(x["part"], []).append(x)
     for p in d["parts"]:
         if p.get("fastener"):
             continue
         made = R.part(p, mats)
-        if LOOK == "paint":
-            P.dress(p, made)
+        for o in made:                                             # real size, so that a material's pictures are too
+            o.data.transform(Matrix.Diagonal((*o.scale, 1)))
+            o.scale = (1, 1, 1)
+            if LOOK != "grey":
+                o.data.materials.clear()
+                o.data.materials.append(M.real((M.wears if LOOK == "bare" else M.painted)(p, o.name.split(".")[0].endswith("_output"))))
+        bpy.context.view_layer.update()
+        if made and p["id"] in screws and p["id"] != "camera":
+            fasten(made[0], screws[p["id"]])
         if p["id"] == "camera":
             lens(made)
         if not made:
@@ -120,9 +133,10 @@ def robot(mats):
     rng, still = random.Random(4), poses[0]
     air = float(A["air"])
     last_start = MARK["land"] / FPS - SETTLED - PARTS_FLY
-    for k, (_, made, c, size) in enumerate(parts):
+    for k, (name, made, c, size) in enumerate(parts):
         when = 1.0 if heads[k] else 0.9 * min(1.0, 0.8 * deep[k] / far + 0.2 * (1 - size.length / big))
         begin = HANG + (last_start - HANG) * when
+        there[name] = begin + PARTS_FLY
         goal = still[made[0]["b"]] @ drawn[made[0]["b"]].inverted()        # the standing pose, from the drawn one
         home, turned, flight = goal @ c, goal.to_quaternion(), []
         hung = Vector((home.x * APART[0], home.y * APART[1], air + 0.10 + (home.z - air) * APART[2])) + Vector([rng.uniform(-0.035, 0.035) for _ in range(3)])
@@ -136,12 +150,81 @@ def robot(mats):
         for o in made:
             local = Vector(o["c"]) - c
             bake(o, [m @ Matrix.Translation(local) for m in flight])
+    wires(d.get("leads") or [], empties, drawn, {i: made[0]["b"] for i, made, _, _ in parts}, above, there)
     return parts
+
+
+def fasten(o, screws, heads={}):  # noqa: B006  one of each size a file
+    """Socket head cap screws (ISO 4762) joined to the part whose clearance holes they go through."""
+    for s in screws:
+        if s["m"] not in heads:
+            d, h, hexagon = {2: (3.8, 2, 1.5), 2.5: (4.5, 2.5, 2), 3: (5.5, 3, 2.5), 4: (7, 4, 3), 5: (8.5, 5, 4)}[s["m"]]
+            b = bmesh.new()
+            rings = [[b.verts.new((r * math.cos(a) / 1000, r * math.sin(a) / 1000, z / 1000)) for a in (2 * math.pi * k / 24 for k in range(24))]
+                     for r, z in ((d / 2, 0), (d / 2, h * 0.92), (d / 2 - h * 0.08, h))]
+            flat = lambda a: hexagon / 2 / math.cos((a + math.pi / 6) % (math.pi / 3) - math.pi / 6)           # the key's hexagon, 24 points round
+            rings += [[b.verts.new((flat(a) * math.cos(a) / 1000, flat(a) * math.sin(a) / 1000, z / 1000)) for a in (2 * math.pi * k / 24 for k in range(24))] for z in (h, h / 2)]
+            for u, v in zip(rings, rings[1:]):
+                for k in range(24):
+                    b.faces.new((u[k], u[(k + 1) % 24], v[(k + 1) % 24], v[k]))
+            b.faces.new(rings[-1])
+            heads[s["m"]] = bpy.data.meshes.new(f"M{s['m']}")
+            b.to_mesh(heads[s["m"]])
+    b, slot = bmesh.new(), len(o.data.materials)
+    b.from_mesh(o.data)
+    for s in screws:
+        had = len(b.faces)
+        new = heads[s["m"]].copy()
+        new.transform(o.matrix_world.inverted() @ Matrix.Translation(Vector(s["at"]) * 0.001) @ Vector(s["out"]).to_track_quat("Z", "Y").to_matrix().to_4x4())
+        b.from_mesh(new)
+        b.faces.ensure_lookup_table()
+        for f in b.faces[had:]:
+            f.material_index = slot
+        bpy.data.meshes.remove(new)
+    b.to_mesh(o.data)
+    b.free()
+    o.data.materials.append(M.real("stainless") if LOOK != "grey" else o.data.materials[0])
+
+
+def wires(leads, empties, drawn, on, above, there):
+    """The design's own wires along its own routes: each runs out once both its ends are in place, bends with the joint it
+    crosses, and where that joint is torn off only a stub stays."""
+    def piece(b):                                                  # the torn-off piece a body is in
+        while b in above and b not in torn:
+            b = above[b]
+        return b if b in torn else None
+
+    torn, grey = [int(x) for x in A["torn"]], R.material("wire", (0.05, 0.05, 0.055), 0.0, 0.5, 0.0)
+    for w in leads:
+        a, b = (w[k].split(".")[0] for k in ("from", "to"))
+        if a not in on or b not in on or len(w.get("pts") or []) < 2:
+            continue
+        ends, c = (on[a], on[b]), bpy.data.curves.new(w["id"], "CURVE")
+        c.dimensions, c.bevel_depth, c.bevel_resolution, c.resolution_u, c.use_fill_caps = "3D", w["r"] / 1000, 2, 8, True
+        s, n = c.splines.new("NURBS"), len(w["pts"])
+        s.points.add(n - 1)
+        for q, x in zip(s.points, w["pts"]):
+            q.co = (*(v / 1000 for v in x), 1)
+        s.use_endpoint_u, s.order_u = True, min(3, n)
+        o = bpy.data.objects.new("wire " + w["id"], c)
+        bpy.context.collection.objects.link(o)
+        for body, pts in zip(ends, (range((n + 1) // 2), range((n + 1) // 2, n))):
+            h = o.modifiers.new("end", "HOOK")
+            h.object, h.matrix_inverse = empties[body], drawn[body].inverted()
+            h.vertex_indices_set(list(pts))
+        pin, kind = w["from"].split(".")[-1].upper(), w.get("wire", "").lower()
+        colour = "black" if "usb" in kind or "cable" in kind else {"+": "red", "-": "black", "H": "yellow", "L": "green"}.get(pin[-1], "black")
+        c.materials.append(M.real("wire " + colour) if LOOK != "grey" else grey)
+        c.bevel_factor_mapping_end = "SPLINE"
+        start = max(there[a], there[b])
+        for f, v in ((0, 0.0), (int(start * FPS), 0.0), (int((start + 0.4) * FPS), 1.0), *(((MARK["broke"] - 1, 1.0), (MARK["broke"], 0.3)) if piece(ends[0]) != piece(ends[1]) else ())):
+            c.bevel_factor_end = v
+            c.keyframe_insert("bevel_factor_end", frame=f)
 
 
 def lens(camera):
     """The camera's lenses: dark until it wakes, dark again in the yard."""
-    if LOOK != "paint":
+    if LOOK == "grey":
         for o in camera:
             o.data.materials.clear()
             o.data.materials.append(R.material("camera", (0.04, 0.04, 0.045), 0.0, 0.5, 0.0))
@@ -182,8 +265,7 @@ def magnet(grey):
         shell = iron = chain = R.material("magnet", (0.25, 0.25, 0.26), 0.0, 0.5, 0.0)
         coil = rubber = R.material("coil", (0.06, 0.06, 0.065), 0.0, 0.6, 0.0)
     else:
-        shell, iron, chain = P.coat("crane yellow", (0.55, 0.27, 0.02), 0.0, 0.45, 1.0), P.coat("magnet iron", (0.09, 0.08, 0.075), 0.8, 0.5, 0.6), P.coat("chain", (0.05, 0.045, 0.04), 0.8, 0.5, 0.0)
-        coil, rubber = P.coat("coil", (0.16, 0.05, 0.02), 0.6, 0.5, 0.4), P.coat("lead", (0.012, 0.012, 0.013), 0.0, 0.55, 0.2)
+        shell, iron, chain, coil, rubber = (M.real(k) for k in ("yellow steel", "rust", "worn steel", "worn steel", "rubber"))
 
     def again(o, name, at, turn=0.0):
         n = o.copy()                                               # the same mesh, somewhere else
@@ -201,6 +283,7 @@ def magnet(grey):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
     rib = bpy.context.object
     rib.name, rib.parent, rib.scale = "rib", e, (r * 0.54, 0.05, half * 0.55)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     rib.data.materials.append(shell)
     for k in range(12):
         a = 2 * math.pi * k / 12
@@ -302,7 +385,7 @@ def heap(parts, mats, grey):
     """The yard's scrap: copies of the robot's own parts, settled by the physics engine."""
     by = {i: made for i, made, _, _ in parts}
     rust = R.material("scrap", (0.2, 0.19, 0.18), 0.0, 0.6, 0.0) if grey else None
-    dull = [] if grey else [P.coat(f"scrap {k}", c, m, 0.6, 1.0) for k, (c, m) in enumerate((((0.10, 0.045, 0.02), 0.2), ((0.12, 0.11, 0.10), 0.7), ((0.05, 0.10, 0.13), 0.0), ((0.22, 0.19, 0.13), 0.0)))]
+    dull = [] if grey else [M.real(f"scrap {k}") for k in range(1, 9)]
     for i, (name, c) in enumerate(json.loads(str(A["scrap"]))):
         rows = [Matrix.Translation(YARD) @ mat4(p[i], q[i]) for p, q in zip(A["scrap_pos"], A["scrap_rot"])]
         for o in by.get(name, []) if name != "head" else []:        # one face in the yard, its own
@@ -312,15 +395,15 @@ def heap(parts, mats, grey):
             for k in n.material_slots:
                 k.link, k.material = "OBJECT", rust or dull[i % len(dull)]
             bake(n, [m @ Matrix.Translation(Vector(o["c"]) - Vector(c)) for m in rows], MARK["yard"])
-    rng, big = random.Random(9), [x for x in parts if 0.09 < x[3].length < 0.5 and x[0] != "head"]
+    rng, big, small = random.Random(9), *([x for x in parts if lo < x[3].length < hi and x[0] != "head"] for lo, hi in ((0.09, 0.5), (0.02, 0.10)))
     face, _, eye = last_look()
-    for i in range(2400):                                           # more of it, half buried in the mound, out of the physics
-        _, made, c, size = rng.choice(big)
+    for i in range(7400):                                           # more of it, half buried in the mound, out of the physics; the small stuff fills the gaps
+        _, made, c, size = rng.choice(big if i < 2400 else small)
         a, r = rng.random() * 2 * math.pi, math.sqrt(rng.random())
         mx, my, mz = (float(x) for x in A["mound"])
         at = YARD + Vector((mx * r * math.cos(a), my * r * math.sin(a), mz * math.sqrt(1 - r * r) - 0.01))
         along = (eye - face).normalized()
-        if (at - face - along * min(max((at - face).dot(along), 0), 1)).length < 0.16 + size.length / 2:
+        if (at - face - along * min(max((at - face).dot(along), 0), 1)).length < (0.16 if i < 2400 else 0.06) + size.length / 2:
             continue                                               # nothing between the last camera and its face
         q = Quaternion(Vector([rng.gauss(0, 1) for _ in range(3)]).normalized(), rng.random() * 6.3).to_matrix().to_4x4()
         for o in made:
@@ -332,45 +415,9 @@ def heap(parts, mats, grey):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, location=YARD)
     o = bpy.context.object
     o.scale = [x * 0.97 for x in A["mound"]]
-    o.data.materials.append(R.material("mound", (0.02, 0.018, 0.016), 0.2, 0.9, 0.3, 40))
-
-
-def concrete():
-    """Dark power-floated concrete: cloudy, pitted, worn a little shiny in places."""
-    m = bpy.data.materials.new("concrete")
-    m.use_nodes = True
-    t = m.node_tree
-    b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
-    co = t.nodes.new("ShaderNodeTexCoord")
-
-    def noise(scale, detail, lo, hi, a, c):
-        n, k = t.nodes.new("ShaderNodeTexNoise"), t.nodes.new("ShaderNodeMapRange")
-        n.inputs["Scale"].default_value, n.inputs["Detail"].default_value = scale, detail
-        for s, v in zip(("From Min", "From Max", "To Min", "To Max"), (lo, hi, a, c)):
-            k.inputs[s].default_value = v
-        t.links.new(co.outputs["Object"], n.inputs["Vector"])
-        t.links.new(n.outputs[0], k.inputs["Value"])
-        return k.outputs[0]
-
-    def mix(f, a, c):
-        n = t.nodes.new("ShaderNodeMix")
-        n.data_type = "RGBA"
-        t.links.new(f, n.inputs[0])
-        for i, v in ((6, a), (7, c)):
-            if isinstance(v, tuple):
-                n.inputs[i].default_value = (*v, 1)
-            else:
-                t.links.new(v, n.inputs[i])
-        return n.outputs[2]
-
-    cloud = mix(noise(0.9, 8, 0.3, 0.7, 0, 1), (0.075, 0.073, 0.070), (0.16, 0.155, 0.148))
-    t.links.new(mix(noise(45, 6, 0.55, 0.75, 0, 0.6), cloud, (0.04, 0.038, 0.036)), b.inputs["Base Color"])
-    t.links.new(noise(1.7, 6, 0.3, 0.7, 0.38, 0.72), b.inputs["Roughness"])
-    bump = t.nodes.new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.35, 0.002
-    t.links.new(noise(120, 8, 0.3, 0.7, 0, 1), bump.inputs["Height"])
-    t.links.new(bump.outputs["Normal"], b.inputs["Normal"])
-    return m
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    bpy.ops.object.shade_smooth()
+    o.data.materials.append(M.real("debris"))
 
 
 def spot(name, at, aim, watts, angle, size, colour=(1, 0.95, 0.86), blend=0.18):
@@ -391,16 +438,18 @@ def smooth(x, secs):
 
 def stage_and_camera(sc):
     bpy.ops.mesh.primitive_plane_add(size=90, location=(0, YARD.y / 2, 0))
-    bpy.context.object.data.materials.append(concrete())
+    bpy.context.object.data.materials.append(M.real("concrete"))
     sc.world = bpy.data.worlds.new("black")
     sc.world.use_nodes = True
     bg = next(n for n in sc.world.node_tree.nodes if n.type == "BACKGROUND")
     bg.inputs["Color"].default_value, bg.inputs["Strength"].default_value = (0, 0, 0, 1), 0.0
+    if LOOK != "grey":
+        M.studio(sc.world, 0.12)
     taken, yard, end = MARK["taken"], MARK["yard"], MARK["end"]
     walk = [smooth(np.concatenate((A["pos"][:taken, 1, i], A["magnet"][taken:yard, i], np.full(end - yard, A["magnet"][yard - 1, i]))), 0.35) for i in (0, 1)]
-    for name, at, watts, angle, size, colour in (("key", (2.3, 1.3, 6.8), 2600, 34, 0.10, (1, 0.94, 0.84)), ("rim", (-3.4, -1.6, 4.2), 700, 50, 0.25, (0.62, 0.78, 1.0)),
+    for name, at, watts, angle, size, colour in (("key", (2.3, 1.3, 6.8), 2600, 34, 0.10, (1, 0.94, 0.84)), ("rim", (-3.4, -1.6, 4.2), 1500, 50, 0.25, (0.62, 0.78, 1.0)),
                                                  ("fill", (4.5, -2.4, 1.6), 50, 70, 0.8, (0.8, 0.88, 1.0)),
-                                                 ("under", (4.4, -2.4, 0.5), 620, 70, 0.5, (1.0, 0.80, 0.55))):           # lights it and the magnet's face from below
+                                                 ("under", (4.4, -2.4, 0.5), 1100, 70, 0.5, (1.0, 0.80, 0.55))):           # lights it and the magnet's face from below
         o = spot(name, at, (0, 0, 2.6 if name == "under" else 0.7), watts, angle, size, colour)
         if name == "under":
             for f, w in ((0, 0), (MARK["doom"] - 4, 0), (MARK["doom"] + int(0.8 * FPS), 1.3 * watts), (taken, watts)):
@@ -412,14 +461,14 @@ def stage_and_camera(sc):
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     bpy.context.collection.objects.link(cam)
     sc.camera, cam.data.lens = cam, 45
-    M = {k: v / FPS for k, v in MARK.items()}
+    T = {k: v / FPS for k, v in MARK.items()}
     # seconds: round it (0 is in front), metres away, lens height, height looked at
-    shots = [(0.0, 26, 4.8, 1.2, 1.80), (M["land"] - 0.4, 30, 4.4, 1.2, 1.80), (M["hit"] - 0.2, 34, 4.3, 0.9, 1.45), (M["hit"] + 0.3, 36, 3.5, 0.75, 0.90), (M["hit"] + 1.0, 34, 3.3, 0.85, 1.0), (M["shake"] + 0.2, 14, 2.9, 1.2, 1.18),
-             (M["shake"] + 1.5, 2, 2.6, 1.4, 1.30), (M["see"] + 0.8, 0, 2.2, 1.5, 1.42), (M["see"] + 2.6, 5, 1.7, 1.58, 1.50), (M["joy"] + 0.5, 8, 3.6, 0.9, 1.22), (M["joy"] + 2.0, 6, 3.6, 0.9, 1.18), (M["walk"] + 0.9, 8, 3.4, 1.0, 1.05),
-             (M["wave"] + 0.6, 12, 3.1, 1.30, 1.18), (M["wave"] + 2.2, 12, 3.0, 1.30, 1.18), (M["heart"] + 1.0, -2, 2.5, 1.35, 1.24), (M["heart"] + 2.2, -4, 2.5, 1.35, 1.24),
-             (M["waltz"] + 1.2, -6, 4.3, 0.65, 1.02), (M["waltz"] + 5.0, -22, 4.2, 0.65, 1.02), (M["proud"] + 0.9, 8, 3.2, 0.8, 1.14), (M["proud"] + 2.4, 10, 3.1, 0.8, 1.16),
-             (M["doom"] + 1.0, 6, 5.2, 0.5, 1.85), (M["doom"] + 1.8, 4, 6.0, 0.5, 2.10), (M["taken"], -4, 6.4, 0.6, 2.15), (M["taken"] + 1.4, -8, 6.4, 0.6, 2.25),
-             (M["taken"] + 3.4, -12, 7.0, 0.6, 2.35), (M["taken"] + 9, -12, 7.1, 0.6, 2.35)]
+    shots = [(0.0, 26, 4.8, 1.2, 1.80), (T["land"] - 0.4, 30, 4.4, 1.2, 1.80), (T["hit"] - 0.2, 34, 4.3, 0.9, 1.45), (T["hit"] + 0.3, 36, 3.5, 0.75, 0.90), (T["hit"] + 1.0, 34, 3.3, 0.85, 1.0), (T["shake"] + 0.2, 14, 2.9, 1.2, 1.18),
+             (T["shake"] + 1.5, 2, 2.6, 1.4, 1.30), (T["see"] + 0.8, 0, 2.2, 1.5, 1.42), (T["see"] + 2.6, 5, 1.7, 1.58, 1.50), (T["joy"] + 0.5, 8, 3.6, 0.9, 1.22), (T["joy"] + 2.0, 6, 3.6, 0.9, 1.18), (T["walk"] + 0.9, 8, 3.4, 1.0, 1.05),
+             (T["wave"] + 0.6, 12, 3.1, 1.30, 1.18), (T["wave"] + 2.2, 12, 3.0, 1.30, 1.18), (T["heart"] + 1.0, -2, 2.5, 1.35, 1.24), (T["heart"] + 2.2, -4, 2.5, 1.35, 1.24),
+             (T["waltz"] + 1.2, -6, 4.3, 0.65, 1.02), (T["waltz"] + 5.0, -22, 4.2, 0.65, 1.02), (T["proud"] + 0.9, 8, 3.2, 0.8, 1.14), (T["proud"] + 2.4, 10, 3.1, 0.8, 1.16),
+             (T["doom"] + 1.0, 6, 5.2, 0.5, 1.85), (T["doom"] + 1.8, 4, 6.0, 0.5, 2.10), (T["taken"], -4, 6.4, 0.6, 2.15), (T["taken"] + 1.4, -8, 6.4, 0.6, 2.25),
+             (T["taken"] + 3.4, -12, 7.0, 0.6, 2.35), (T["taken"] + 9, -12, 7.1, 0.6, 2.35)]
     ts, vals = np.array([s[0] for s in shots]), np.array([s[1:] for s in shots], float)
     grid = np.arange(end) / FPS
     stage = []
@@ -432,7 +481,7 @@ def stage_and_camera(sc):
     broke, there = MARK["broke"], MARK["there"]
     over = [smooth(A["magnet"][:, i] + np.where(np.arange(end) < yard, 0, YARD[i]), 0.12) for i in (0, 1)]
     for name, at, aim, watts, angle, size, colour in (("yard key", (4.6, 3.6, 6.5), (0, 0, 0.6), 4200, 52, 0.12, (0.80, 0.88, 1.0)), ("yard rim", (-4.0, -2.0, 4.0), (0, 0, 0.7), 1300, 60, 0.15, (1.0, 0.66, 0.36)),
-                                                     ("magnet", (6.5, -4.0, 2.2), (0, -0.6, 4.6), 2800, 66, 0.2, (1.0, 0.84, 0.62)), ("magnet rim", (-4.6, 4.0, 8.0), (0, -0.5, 4.9), 2000, 60, 0.2, (0.62, 0.78, 1.0))):
+                                                     ("magnet", (6.5, -4.0, 2.2), (0, -0.6, 4.6), 4600, 66, 0.2, (1.0, 0.84, 0.62)), ("magnet rim", (-4.6, 4.0, 8.0), (0, -0.5, 4.9), 2000, 60, 0.2, (0.62, 0.78, 1.0))):
         o = spot(name, YARD + Vector(at), YARD + Vector(aim), watts, angle, size, colour, 0.6 if "magnet" in name else 0.5)
         goes = "magnet" in name                                    # two go along with the magnet, two wait at the heap
         for f, w in ((yard, 0), (yard + (there - yard) // 3, watts if goes else 0), (there - 20, watts)):
@@ -465,7 +514,7 @@ def stage_and_camera(sc):
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    sc, grey = bpy.context.scene, LOOK != "paint"
+    sc, grey = bpy.context.scene, LOOK == "grey"
     clay = R.material("clay", (0.42, 0.42, 0.43), 0.0, 0.5, 0.0)
     mats = {k: clay for k in R.LOOKS} if grey else {k: R.material(k, *v[1:]) for k, v in R.LOOKS.items()}
     stage_and_camera(sc)
