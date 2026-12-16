@@ -72,7 +72,7 @@ def settings(closed):
                 permissions=dict(deny=[f"Read(/{c}/**)" for c in closed] + [f"Edit(/{c}/**)" for c in closed]))
 
 
-def claude(prompt, cwd, log, minutes, usd, closed, scotty=None, model=MODEL, effort=EFFORT):
+def claude(prompt, cwd, log, minutes, usd, closed, scotty=None, model=MODEL, effort=EFFORT, web=False):
     """One headless run, its events in `log`; stopped at the clock or the spend. Its exit code (None: the clock)."""
     cfg = log.with_suffix(".settings.json")
     cfg.write_text(json.dumps(settings(closed)))
@@ -80,7 +80,7 @@ def claude(prompt, cwd, log, minutes, usd, closed, scotty=None, model=MODEL, eff
                                            env=dict(SCOTTY_USAGE="off"))) if scotty else {})
     cmd = [shutil.which("claude"), "-p", prompt, "--model", model, "--effort", effort, "--output-format", "stream-json", "--verbose",
            "--setting-sources", "", "--settings", str(cfg), "--strict-mcp-config", "--mcp-config", json.dumps(mcp), "--max-budget-usd", str(usd),
-           "--allowedTools", ",".join(["Bash", "Read", "Glob", "Grep", f"Edit(/{cwd}/**)", f"Write(/{cwd}/**)"] + (["Skill", "WebSearch", "WebFetch", "mcp__scotty"] if scotty else [])),
+           "--allowedTools", ",".join(["Bash", "Read", "Glob", "Grep", f"Edit(/{cwd}/**)", f"Write(/{cwd}/**)"] + (["Skill", "WebSearch", "WebFetch", "mcp__scotty"] if scotty else ["WebSearch", "WebFetch"] if web else [])),
            "--disallowedTools", ",".join(OFF)] + (["--plugin-dir", str(scotty)] if scotty else [])
     env = dict(os.environ, SCOTTY_USAGE="off", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1")
     for k in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT"):            # started from inside a Claude session: not a part of it

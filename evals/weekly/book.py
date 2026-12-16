@@ -40,8 +40,8 @@ def tables(s=SPEC):
             ["Joint driver board", f"{p['volts']} V in, {p['amps_continuous']} A continuous and {p['amps_peak']} A peak a phase, {size(p['size_max_mm'])} mm or less, {p['layers_max']} layers or less"]]))
 
 
-def brief(**more):
-    t = (HERE / "brief.md").read_text()
+def brief(text=None, **more):
+    t = text or (HERE / "brief.md").read_text()
     for k, v in {**tables(), **more}.items():
         t = t.replace("{" + k + "}", str(v))
     return t
