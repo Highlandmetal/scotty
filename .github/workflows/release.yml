@@ -29,6 +29,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+      - name: gmsh's libraries (test_remote meshes a part)
+        run: sudo apt-get update && sudo apt-get install -y libglu1-mesa libxcursor1 libxft2 libxinerama1 libgl1
       - run: uv run --frozen pytest -q evals/test_server.py evals/test_hosted.py evals/test_login.py evals/test_highland.py evals/test_remote.py evals/test_usage.py evals/test_view.py evals/test_plugin_safety.py
   bundle:
     runs-on: ubuntu-latest

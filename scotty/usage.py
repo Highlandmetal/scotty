@@ -26,7 +26,7 @@ SKIP = {"highland_sign_in", "highland_sign_out", "highland_account", "highland_u
 _lock = threading.Lock()
 _counts: Counter = Counter()
 _failed: Counter = Counter()                            # (tool, the error's type): n
-_last = 0.0
+_last = float("-inf")                                  # never yet: monotonic() starts near 0 when the computer does
 
 
 def on() -> bool:

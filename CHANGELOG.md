@@ -11,6 +11,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - Releases wait for the tests on the tag, then update PyPI (`highland-scotty`, as `scotty` there is someone else's) and hosted Scotty by themselves ([docs/releasing.md](docs/releasing.md)); hosted Scotty's `/health` says its version
 - flight_sim and plane_sim on Linux: ArduPilot replaced its 4.7.3 files with another build of the same commit on 14 Dec, and Scotty stopped there; it now takes that build, still refuses a file it wasn't checked on, and then builds the pinned commit from source (git is needed, and it takes longer); a build that fails says why
 - Claude Desktop: the extension's description no longer offers a machining price
+- Signed in, the first tool count of a session goes out at once on a computer started less than two minutes ago too
 - run_spice: a netlist or a downloaded model can no longer run a command on your computer (a `.spiceinit` beside it, an include with a space in its name and a `*ng_script` first line each could); ngspice now runs fenced, as build_cad's scripts do
 - build_cad refuses the home folder and its settings folders as out_dir; a plot in vibration_check and rotor_dynamics is an .svg, and never overwrites another kind of file; assemble clears only a folder it made
 - The sign-in never follows a redirect to another site

@@ -4,11 +4,14 @@ import contextlib
 import http.server
 import json
 import threading
+from types import SimpleNamespace
 
 import pytest
 from mcp.server.elicitation import AcceptedElicitation, DeclinedElicitation
 
 from scotty import highland, server, usage
+
+NEVER = usage._last                                       # as a new session has it, before any test counts
 
 
 class FakeSite(http.server.BaseHTTPRequestHandler):
@@ -45,7 +48,7 @@ def site(tmp_path, monkeypatch):
     monkeypatch.delenv("SCOTTY_OFFLINE", raising=False)
     monkeypatch.delenv("SCOTTY_USAGE", raising=False)     # on, as a user has it
     monkeypatch.setattr(usage, "_counts", usage.Counter())
-    monkeypatch.setattr(usage, "_last", 0.0)
+    monkeypatch.setattr(usage, "_last", NEVER)
     yield FakeSite.calls
     s.shutdown()
 
@@ -70,7 +73,8 @@ def test_a_tool_call_sends_its_name_and_count_and_nothing_else(site, tmp_path):
     assert "secret-bracket" not in json.dumps(site)       # no argument, file name or path ever goes
 
 
-def test_one_send_then_the_rest_wait_their_turn(site):
+def test_one_send_then_the_rest_wait_their_turn(site, monkeypatch):
+    monkeypatch.setattr(usage, "time", SimpleNamespace(monotonic=lambda: 5.0))   # a computer just started
     for _ in range(5):
         usage.count("airflow")
     for t in threading.enumerate():
