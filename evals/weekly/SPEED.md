@@ -15,6 +15,18 @@ in `history.json`), next to the whole run's minutes and where they went (`timing
 | the same, coarse first and fine only where it is close | | 95 s | **6x** |
 | one thigh, mesh twice as coarse | 86 s | 20 s | 4.4x; first mode 0.5 % off, stress 11 % |
 
+Threads for one solve, CalculiX only, best time in seconds (the Mac was never idle, so read them to about 20 %):
+
+| Elements | 1 thread | 2 | 4 | 8 | 10, as it was |
+|---|---|---|---|---|---|
+| 5,830 | 2.8 | 2.2 | 1.9 | 3.4 | 7.1 |
+| 19,441 | 13.2 | 10.5 | 8.7 | 8.6 | 31.6 |
+| 46,976 | 55.7 | 40.4 | 34.3 | 30.8 | 83.2 |
+| 97,154 | 212 | 151 | 122 | 230 | 167 |
+
+Every core was the slowest choice or close to it at every size. Two solves asked for together through Scotty's own tools
+do run together: 3.1 s for both, 5.8 s one after the other.
+
 So running side by side was nearly worthless until each solver kept to one core, and small radii, not big parts, are
 what makes a mesh slow. Scotty's time predictions were within 6 % for heat, 3 % for motors and 33 to 37 % off for stress.
 Of Scotty's 81 logged airflow runs the mean was 27 minutes, nearly all of it in the solver.
@@ -30,7 +42,7 @@ Of Scotty's 81 logged airflow runs the mean was 27 minutes, nearly all of it in 
 
 | | What | Why it should pay | Counts when |
 |---|---|---|---|
-| A | Scotty picks a solver's cores by the size of its mesh | 3.2x on any batch of small parts | the 14-part batch is under 30 s through Scotty's own tools |
+| A | Scotty picks a solver's cores by the size of its mesh (written: 1 under 15,000 elements, 4 above; branch `solver-cores-corners`, counts once it is in Scotty's main) | 3.2x on any batch of small parts | the 14-part batch is under 30 s through Scotty's own tools |
 | B | `stress_and_modes` takes a list of parts and cases in one call | 14 asks and 14 answers become one | one call, every limb's answer |
 | C | Screen, then confirm, inside `stress_and_modes` | 6x on filleted parts | same pass or fail as the fine mesh on all 14 |
 | D | Models in place of fresh scripts: an actuator (motor, gearbox, bearings, housing), a limb, a hand | the same shape of part is written 37 times over; a model is a spec and an answer | actuators for all 37 joints in under 5 minutes |
@@ -46,7 +58,8 @@ Claude thinking and writing, E comes first; if they are in solvers, A to C do.
   and cut. A density method on the same mesh and solver would be the biggest gain for the frame.
 - **No heat in solid parts.** `heat_check` joins whole parts in a network; it can't show a hot spot in a housing or size fins.
 - **`corner_radius` fails good parts**: it takes the radius round a pocket's floor for a corner as deep as the part is
-  long. The grader leaves the rule out until it is fixed.
+  long. Fixed on the same branch (13 of 14 sound frame parts pass, one warns); the grader leaves the rule out until that
+  is in Scotty's main.
 
 ## Not in the plan
 
