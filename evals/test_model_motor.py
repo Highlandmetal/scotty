@@ -28,10 +28,10 @@ def test_the_motor_is_listed_with_its_spec():
     m = [x for x in server.list_models()["models"] if x["model"] == "motor"][0]
     fields = {f["name"]: f for f in m["spec"]}
     assert list(fields) == ["power_w", "rpm", "volts", "throttle", "max_diameter_mm", "max_length_mm", "magnet_grade",
-                            "magnet_max_c", "airflow_m_s"]
+                            "magnet_max_c", "peak_nm", "airflow_m_s"]
     assert all(f["about"] and f["min"] < f["max"] for f in fields.values())
     assert (fields["power_w"]["min"], fields["power_w"]["max"], fields["volts"]["max"]) == (10, 5000, 50.4)
-    assert len(m["checks"]) == 6 and {"kv", "resistance_ohm", "efficiency", "mass_g", "winding_c"} <= set(m["numbers"])
+    assert len(m["checks"]) == 7 and {"kv", "resistance_ohm", "efficiency", "mass_g", "winding_c"} <= set(m["numbers"])
 
 
 @pytest.mark.parametrize("spec, says", [
@@ -43,6 +43,7 @@ def test_the_motor_is_listed_with_its_spec():
     (dict(max_diameter_mm=14), "no motor for 0.239 N m fits inside the limits: the smallest this model draws is 22.1 mm "
                                "across and 17.0 mm long"),
     (dict(max_length_mm=8), "fits inside the limits"),
+    (dict(peak_nm=0.2), "peak_nm = 0.2 N m is outside the allowed range: the continuous torque is already 0.2387 N m"),
 ])
 def test_a_bad_spec_is_refused_with_the_range_and_nothing_is_built(tmp_path, spec, says):
     r = server.run_model("motor", spec, str(tmp_path / "out"))
@@ -88,6 +89,8 @@ def test_a_fast_motor_takes_fewer_poles():
     (dict(max_diameter_mm=30, max_length_mm=19, magnet_max_c=80), "magnet_temperature", "function"),
     (dict(power_w=3500, rpm=40000, volts=50.4), "bell_stress", "safety"),                    # no bell that stays cool holds
     (dict(power_w=10, rpm=500), "efficiency", "improve"),
+    (dict(peak_nm=2.4, max_diameter_mm=40, max_length_mm=30), "peak_torque", "function"),
+    (dict(power_w=3000, rpm=20000, volts=3, peak_nm=4), "peak_speed", "function"),
 ])
 def test_each_check_can_fail(spec, code, level):
     _, _, c = sized(**spec)
@@ -138,6 +141,21 @@ def test_the_answer_says_what_sets_the_size():
     assert by(**KNEE, max_diameter_mm=80) == ["winding temperature", "max_diameter_mm"]
     assert by(**KNEE, max_diameter_mm=120) == ["winding temperature"]                        # room to spare
     assert "max_length_mm" in by(**KNEE, max_length_mm=32)
+    assert by(**KNEE, peak_nm=3 * 3.59) == ["peak torque"]
+
+
+def test_a_peak_torque_is_held_for_a_second_at_full_speed():
+    """The knee's 3 x: by arithmetic that is not the model's. Without peak_nm the lightest motor's winding has 0.7 s, so a joint has to ask for it; asking costs little mass, as a little more copper is enough."""
+    _, plain, _ = sized(**KNEE)
+    spec, s, c = sized(**KNEE, peak_nm=3 * 3.59)
+    q, p, d = c["checks"], c["checks"]["peak"], s["design"]
+    kg = d["mass"]["parts"]["winding"] / 1000
+    hot = q["resistance_ohm"] * (1 + 0.00393 * 135)                                  # the copper at 155 C
+    rise = (p["current_A"] ** 2 * hot - q["copper_W"]) * p["seconds"] / (kg * 385)
+    assert q["winding_C"] + rise == pytest.approx(155, abs=1.5) and p["seconds"] >= 1
+    assert p["rpm_reached"] >= 2866 and p["current_A"] == pytest.approx(3 * 3.59 / q["kt_Nm_A"], rel=0.06)
+    assert S.peak(*(plain["design"][k] for k in ("g", "wd", "op")), spec)["seconds"] < 0.75
+    assert plain["design"]["mass"]["total"] < d["mass"]["total"] < 1.1 * plain["design"]["mass"]["total"]
 
 
 @pytest.mark.parametrize("spec", [
@@ -145,6 +163,7 @@ def test_the_answer_says_what_sets_the_size():
     dict(),
     dict(power_w=250, rpm=25000, volts=22.2, throttle=0.6, max_length_mm=30),              # iron loss, bell stress
     dict(power_w=60, rpm=5000, volts=11.1, airflow_m_s=0, max_diameter_mm=45, max_length_mm=24),
+    dict(power_w=410, rpm=2750, volts=44.4, airflow_m_s=0, max_diameter_mm=70, peak_nm=4.3),                         # a hip's peak torque
 ])
 def test_nothing_lighter_passes(spec):
     """The search leaves ranges of stacks unsolved: here every lighter motor on the grid is solved, and fails."""

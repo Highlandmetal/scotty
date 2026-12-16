@@ -12,9 +12,9 @@
    count and module that goes together is tried at once (numpy); its face width is the least that carries bending and
    contact, at the continuous torque for life and at the peak torque; its planets' bearing is the lightest that lasts.
 2. Trains are built from the joint back to the motor, the lightest kept for each ratio reached so far.
-3. The motor model gives a motor for each of a few diameters; every motor is laid out with every kept train, part by
-   part. The lightest inside the length limit is the actuator: the lightest whose winding stands the peak torque for
-   PEAK_S, where one is inside the mass limit. A further stage has to earn its parts (FEWER).
+3. The motor model gives the lightest motor that holds the continuous torque for good and the peak for a second at full
+   speed, then the lightest in each narrower limit; each is laid out with every kept train, part by part. The lightest
+   inside the length limit is the actuator. A further stage has to earn its parts (FEWER).
 """
 from __future__ import annotations
 
@@ -72,8 +72,8 @@ GRIP, SF_GRIP = 0.15, 1.5                           # friction at a mounting fac
 D_AL7, D_AL6, D_PIN, D_BALL, D_CAGE, D_BOARD = 2810.0, 2700.0, 7850.0, 5100.0, 2700.0, 1900.0     # kg/m3; a ball bearing and
 #                              a needle cage are lighter than solid rings ([SKF]'s masses); the board: FR4 and its parts (est)
 RATIO_TOL = 0.01                                    # teeth are whole: the ratio asked for is met this closely
-PEAK_S = 1.0                                        # s of peak torque a joint's motor should stand (est)
-CU_HEAT = 385.0                                     # J/kg K
+RATIOS = 3                                          # with the ratio left open, so many of the ladder's are worked out in full
+NARROWER, HEAVIEST = 0.93, 1.3                      # each motor tried is this much narrower than the last, up to this much heavier
 FEWER = 1.1                                         # a further stage has to save this much mass: it is ten more parts
 POWER_MIN = 10.0                                    # W, the motor model's smallest
 pi = math.pi
@@ -255,40 +255,35 @@ def trains(spec, d_max, ratio, counts=(1, 2, 3, 4), keep=5) -> list[dict]:
 
 # ------------------------------------------------------------------------------------------------ the motor
 @lru_cache(maxsize=256)
-def motor_at(power, rpm, volts, airflow, d):
+def motor_at(power, rpm, volts, airflow, d, peak):
     """The motor model's own motor inside d mm, checked by it: (spec, sized, its check), or its reason."""
     from .. import declaration, motor, validate
-    clean, bad = validate(declaration("motor"), dict(power_w=power, rpm=rpm, volts=volts, airflow_m_s=airflow, max_diameter_mm=d))
+    clean, bad = validate(declaration("motor"), dict(power_w=power, rpm=rpm, volts=volts, airflow_m_s=airflow, max_diameter_mm=d, peak_nm=peak))
     if bad:
         return bad
     s = motor.size(clean, "")
     return s["error"] if "error" in s else (clean, s, motor.check(clean, s))
 
 
-def at_peak(m, share) -> tuple[dict, float]:
-    """A motor at share x its continuous torque, at its working temperatures, and the seconds until its winding reaches the
-    motor model's limit from there with no heat leaving the copper."""
-    from ..motor import WINDING_MAX
-    mspec, ms, _ = m
-    g, wd, op, parts = ms["design"]["g"], ms["design"]["wd"], ms["design"]["op"], ms["design"]["mass"]["parts"]
-    hot = motor_size().operate(g, wd, mspec, ms["design"]["torque"] * share, mspec["rpm"], op["winding_c"], op["magnet_c"])
-    return hot, max(0.0, WINDING_MAX - op["winding_c"]) * parts["winding"] / 1000 * CU_HEAT / max(hot["copper"] - op["copper"], 1e-6)
-
-
-def motors(spec, ratio, eta, d) -> tuple[list, str]:
-    """The motors that pass the motor model's own checks at a few diameters up to d mm, lightest first, and why not."""
+def motors(spec, ratio, eta, d, most) -> tuple[list, str]:
+    """The lightest motor inside d mm that passes the motor model's checks, the peak torque's with them, then the lightest
+    inside each narrower limit in turn: a heavier motor may save more on its housing. And why there is none."""
     power = round(max(POWER_MIN, spec["continuous_nm"] * spec["speed_rad_s"] / eta), 1)
-    got, why = {}, ""
-    for share in (1.0, 0.95, 0.9, 0.85, 0.8, 0.7, 0.6, 0.5):
-        m = motor_at(power, round(spec["speed_rad_s"] * ratio * 30 / pi, 1), spec["volts"], spec["airflow_m_s"], round(max(12.0, share * d), 1))
+    rpm = round(spec["speed_rad_s"] * ratio * 30 / pi, 1)
+    peak = float(f"{max(power / (rpm * pi / 30), spec['peak_nm'] / (ratio * eta)):.6g}")
+    got, why = [], ""
+    while True:
+        m = motor_at(power, rpm, spec["volts"], spec["airflow_m_s"], round(max(12.0, d), 1), peak)
         if isinstance(m, str):
-            why = why or m
-        elif bad := [f for f in m[2]["findings"] if f["level"] != "improve"]:
-            why = why or bad[0]["msg"]
+            why = m
         else:
-            g = m[1]["design"]["g"]
-            got[g["ds"], g["stack"], g["slots"], g["poles"]] = m
-    return list(got.values()), why
+            why = next((f["msg"] for f in m[2]["findings"] if f["level"] != "improve"), "")
+        if why:
+            return got, why
+        got.append(m)
+        if len(got) == most or d <= 12 or m[2]["checks"]["mass_g"] > HEAVIEST * got[0][2]["checks"]["mass_g"]:
+            return got, why
+        d = NARROWER * m[1]["summary"]["outer_diameter_mm"]
 
 
 # ------------------------------------------------------------------------------------------------ the layout
@@ -326,10 +321,10 @@ def layout(spec, train, mot, d_max) -> dict | str:
     here is worked out from. A string says why it does not go together."""
     g, t_w, c = mot[1]["design"]["g"], round(wall_mm(d_max), 2), round(clearance(d_max), 2)
     steel = STEELS[spec["gear_material"]][3]
-    turned, holes, cages, gear, pins, held, weld = {}, {}, {}, [], {}, {}, {}
+    turned, holes, cages, gear, pins, weld = {}, {}, {}, [], {}, {}
     big = d_max > 40
     L, d_sh, bo, bw = g["stack"], g["d_sh"], g["bear_od"] / 2, g["bear_w"]
-    Tp, Tm = spec["peak_nm"], mot[1]["design"]["torque"] * spec["peak_nm"] / spec["continuous_nm"]
+    Tp, Tm = spec["peak_nm"], mot[0]["peak_nm"]
     # the bell keeps the motor model's cap; its boss, a propeller's mount there, is only as long as its bond to the shaft needs
     boss = round(max(0.5 * d_sh, 2000 * Tm / (pi * d_sh ** 2 * BOND / SF_GRIP) - g["cap"]), 2)
     r_boss = d_sh / 2 + max(1.0, 0.2 * d_sh)
@@ -536,17 +531,18 @@ def ratios(spec) -> list[float]:
     return [float(i) for i in np.geomspace(max(4.0, 1000 / rpm), min(300.0, 12000 / rpm), 8)] if rpm * 4 < 12000 else [4.0]
 
 
-def attempt(spec, d_max) -> tuple[list, dict]:
-    """Every actuator laid out inside d_max mm (no length or mass limit), and what stopped the rest."""
+def attempt(spec, d_max, tried, most=99) -> tuple[list, dict]:
+    """Every actuator of the ratios tried laid out inside d_max mm (no length or mass limit), with at most so many motors
+    each, and what stopped the rest."""
     got, why = [], {}
     counts = (spec["stages"],) if spec["stages"] else (1, 2, 3, 4)
     inside = d_max - 2 * wall_mm(d_max)
-    for i in ratios(spec):
+    for i in tried:
         tr = trains(spec, inside, i, counts)
         if not tr:
             why["gears"] = i
             continue
-        ms, no = motors(spec, i, min(t["eta"] for t in tr), inside - 4 * clearance(d_max) - 0.6)
+        ms, no = motors(spec, i, min(t["eta"] for t in tr), inside - 4 * clearance(d_max) - 0.6, most)
         if not ms:
             why["motor"] = no
             continue
@@ -556,25 +552,30 @@ def attempt(spec, d_max) -> tuple[list, dict]:
                 if isinstance(lay, str) or lay["diameter"] > d_max + 1e-6:
                     why["layout"] = lay if isinstance(lay, str) else "its housing is wider than the limit"
                 else:
-                    hot, secs = at_peak(m, spec["peak_nm"] / spec["continuous_nm"])
-                    got.append(dict(lay, train=t, motor=m, hot=hot, seconds=secs))
+                    got.append(dict(lay, train=t, motor=m, asked=i))
     return got, why
 
 
 def design(spec) -> dict:
     d_max, l_max = spec["max_diameter_mm"], spec["max_length_mm"]
-    got, why = attempt(spec, d_max)
+    better = lambda x: (max(0.0, x["length"] - (l_max or math.inf)), x["mass"] * FEWER ** len(x["train"]["stages"]))
+    tried = ratios(spec)
+    if len(tried) > RATIOS:                               # each with the lightest motor only, then the best of them with every motor
+        tried = list(dict.fromkeys(x["asked"] for x in sorted(attempt(spec, d_max, tried, 1)[0], key=better)))[:RATIOS] or tried
+    got, why = attempt(spec, d_max, tried)
     if not got:                                           # which of them needs more room, and how much
         inside = d_max - 2 * wall_mm(d_max)
         what = (f"gears: no planetary train in {spec['gear_material']} near {why['gears']:.4g}:1 carries {spec['continuous_nm']:g} N m "
                 f"({spec['peak_nm']:g} peak) inside {inside:.1f} mm" if set(why) == {"gears"} else
                 f"motor: {why['motor']}" if "motor" in why else f"layout: {why['layout']}")
-        more = next((x for x in (1.1, 1.25, 1.5, 2.0, 3.0) if attempt(spec, x * d_max)[0]), None)
+        more = next((x for x in (1.1, 1.25, 1.5, 2.0, 3.0) if attempt(spec, x * d_max, tried, 1)[0]), None)
         return {"error": f"no actuator fits: what stops it is the {what}. " + (
             f"One fits at max_diameter_mm = {more * d_max:.0f}" if more else "Three times the diameter does not help: change the "
             "ratio, the torque, the speed or the voltage")}
-    fits = [x for x in got if not l_max or x["length"] <= l_max]
-    if not fits:
-        return min(got, key=lambda x: x["length"])
-    lasts = [x for x in fits if x["seconds"] >= PEAK_S and x["mass"] <= spec["max_mass_g"]]      # else the lightest, and a finding
-    return min(lasts or fits, key=lambda x: x["mass"] * FEWER ** len(x["train"]["stages"]))
+    best, d = min(got, key=better), d_max
+    while True:                                           # walls and clearances go with the envelope: a closer one may be lighter
+        d = min(best["diameter"], NARROWER * d)
+        less = min(attempt(spec, d, [best["asked"]])[0], key=better, default=None)
+        if less is None or better(less) >= better(best):
+            return best
+        best = less

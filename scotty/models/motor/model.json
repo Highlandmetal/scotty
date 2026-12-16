@@ -17,6 +17,8 @@
      "about": "NdFeB grade number (N42 is 42): its energy product in MGOe, which sets the remanence"},
     {"name": "magnet_max_c", "unit": "C", "default": 150, "min": 80, "max": 200,
      "about": "The grade's working limit: 80 plain, 120 H, 150 SH, 180 UH"},
+    {"name": "peak_nm", "unit": "N m", "default": null, "min": 0.001, "max": 200,
+     "about": "Torque at the shaft held for 1 s at the design speed, from the working temperature: a robot joint's peak. No less than power / speed. Left out: no peak"},
     {"name": "airflow_m_s", "unit": "m/s", "default": 5, "min": 0, "max": 40,
      "about": "Air speed over the motor: 0 for still air, a propeller's wash is 5 to 12"}
   ],
@@ -26,7 +28,8 @@
     {"name": "magnet temperature", "passes": "the bell and magnets are at least 20 K under magnet_max_c (function)"},
     {"name": "current density", "passes": "RMS phase current over the wire's copper is at most 40 A/mm2, under the median of makers' 10-minute full-throttle points (function)"},
     {"name": "slot fill", "passes": "the turns fit at no more than 40 % copper in the slot, inside the stator's coat, with wire no thinner than AWG 38 (function)"},
-    {"name": "bell", "passes": "hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa (function; under 1, safety); the bell's rim speed is reported"}
+    {"name": "bell", "passes": "hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa (function; under 1, safety); the bell's rim speed is reported"},
+    {"name": "peak torque", "passes": "with peak_nm: the winding takes 1 s of it from its working temperature to 155 C with no more heat leaving it, and the design speed is still reached on 95 % of the supply (function)"}
   ],
   "numbers": {"kv": "checks.kv", "resistance_ohm": "checks.resistance_ohm", "efficiency": "checks.efficiency",
               "loss_w": "checks.loss_W", "current_a": "checks.current_A", "winding_c": "checks.winding_C",

@@ -33,8 +33,8 @@ Structure
 Motor and heat
 - The motor is sized by the motor model as it stands, in open 25 C air at airflow_m_s. Inside a closed housing it runs
   hotter; that is not solved. What is worked out is the housing's own temperature with no frame to carry heat away, and
-  the heat the frame has to take. Peak torque: the time from the working temperature to the winding's limit with no
-  heat leaving, and the speed the supply still reaches. The motor model has no saturation, so the current at peak is low.
+  the heat the frame has to take. The motor holds the peak torque for a second at the joint's full speed, by the motor
+  model's check. It has no saturation, so the current at peak is low.
 - The bell's propeller mount is replaced by a plain boss, as long as its bond needs.
 
 Geometry
@@ -48,11 +48,10 @@ import math
 import numpy as np
 
 from . import gears as G
-from .size import (AL_SHEAR, BOND, D_BOARD, HOUSING_SHEAR, MU, NEEDLES, PEAK_S, P_PLAIN, PIN_OK, PV_PLAIN, SF_BEND, SF_CONTACT, SF_GRIP,
+from .size import (AL_SHEAR, BOND, D_BOARD, HOUSING_SHEAR, MU, NEEDLES, P_PLAIN, PIN_OK, PV_PLAIN, SF_BEND, SF_CONTACT, SF_GRIP,
                    design, web_stress)
 
 HOT = 80.0                # C: a housing over this burns a hand and cooks the grease
-SUPPLY = 0.95             # of it, what the motor model lets the motor use
 STEEL_NAME = {"8620 carburised": "8620 steel, case carburised HRC 58-62", "17-4 PH H900": "17-4 PH H900"}
 MADE = dict(stator=("0.2 mm electrical steel laminations", "stamped, stacked, coated"), winding=("copper winding", "wound"),
             magnets=("NdFeB magnets", "sintered, cut"), flux_ring=("low-carbon steel", "turned"), bell=("7075-T6", "CNC"),
@@ -137,7 +136,7 @@ def size(spec: dict, out_dir: str) -> dict:
         ratio=round(tr["i"], 4), diameter_mm=round(lay["diameter"], 2), length_mm=round(lay["length"], 2),
         gears=[dict(sun=s["s"], planet=s["p"], ring=s["r"], planets=s["n"], module_mm=s["m"], face_mm=s["b"], material=spec["gear_material"])
                for s in stages],
-        motor=dict({q: mspec[q] for q in ("power_w", "rpm", "volts", "max_diameter_mm", "airflow_m_s")},
+        motor=dict({q: mspec[q] for q in ("power_w", "rpm", "volts", "max_diameter_mm", "peak_nm", "airflow_m_s")},
                    **{q: k[q] for q in ("outer_diameter_mm", "stack_mm", "stator_diameter_mm", "slots", "poles", "turns", "kv", "shaft_mm")}),
         output_bearing=f"2 x {ob['name']}", mount=dict(zip(("screw", "count", "radius_mm"), (f"M{lay['bolt_back'][0]:g}", lay["bolt_back"][1], round(lay["bolt_back"][2], 2)))),
         output_mount=dict(zip(("screw", "count", "radius_mm"), (f"M{lay['bolt_out'][0]:g}", lay["bolt_out"][1], round(lay["bolt_out"][2], 2)))),
@@ -166,8 +165,7 @@ def check(spec: dict, sized: dict) -> dict:
     gear_loss = out_w * (1 / tr["eta"] - 1)
     loss = mc["checks"]["loss_W"] + gear_loss
     alone, sheds = housing_heat(spec, d, loss)
-    hot = d["hot"]                                       # the motor at peak torque, and the joint speed the supply reaches there
-    reach = max(0.0, (SUPPLY * mspec["volts"] - hot["amps"] * hot["r"]) / hot["ke"] / tr["i"])
+    hot = mc["checks"]["peak"]
     ob, hub, info = d["output_bearing"], d["hub"], d["info"]
     rows = []
     for st, x in zip(tr["stages"], info):
@@ -195,7 +193,7 @@ def check(spec: dict, sized: dict) -> dict:
                   stages=rows, bending_sf=bend, contact_sf=cont, gear_efficiency=round(tr["eta"], 4),
                   efficiency=round(out_w / (out_w + loss), 4), gear_loss_W=round(gear_loss, 1), loss_W=round(loss, 1),
                   motor={q: mc["checks"][q] for q in ("mass_g", "loss_W", "winding_C", "magnet_C", "current_A", "efficiency", "supply_share")},
-                  peak_current_A=round(hot["amps"], 1), peak_seconds=round(d["seconds"], 2), speed_at_peak_rad_s=round(reach, 2),
+                  peak_current_A=hot["current_A"], peak_seconds=hot["seconds"], speed_at_peak_rad_s=round(hot["rpm_reached"] * math.pi / 30 / tr["i"], 2),
                   hub_torsion_sf=round(AL_SHEAR / tau_hub, 1), housing_torsion_sf=round(HOUSING_SHEAR / tau_shell, 1),
                   bond=dict(weakest=bond, shear_MPa=round(d["weld"][bond], 1), safety_factor=round(BOND / d["weld"][bond], 2), needed=SF_GRIP),
                   output_bearing=dict(name=ob["name"], static_N=round(ob["C0"] * 1000), moment_at_rest_nm=round(ob["C0"] * ob["width"], 1)),
@@ -223,15 +221,9 @@ def check(spec: dict, sized: dict) -> dict:
         f.append(finding("heat", "improve", "housing", f"{loss:.0f} W of loss at the continuous point, and the housing sheds {sheds:.0f} W at "
                          f"{HOT:g} C in this air (on its own it would settle at {alone:.0f} C): the limb it is bolted to has to take the "
                          f"other {loss - sheds:.0f} W, or the continuous torque holds only for part of the time"))
-    if d["seconds"] < PEAK_S:
-        f.append(finding("peak_time", "improve", "winding", f"the winding reaches its limit after {d['seconds']:.2f} s at peak torque from the "
-                         "continuous point's temperature: a larger motor or a higher ratio lasts longer"))
-    if reach < spec["speed_rad_s"]:
-        f.append(finding("peak_speed", "improve", "motor", f"at peak torque the {spec['volts']:g} V supply turns the joint at {reach:.1f} rad/s, not "
-                         f"{spec['speed_rad_s']:g}: a higher voltage or a lower ratio keeps the speed"))
     f += [dict(x, where="motor") for x in mc["findings"] if x["code"] != "few_turns"]
     notes = ["est: no actuator from this model has been built. docs/models.md shows it against an AGMA worked example, AGMA's tables and "
-             "three makers' actuators on sale",
+             "four makers' actuators on sale: those weigh 1.2 to 1.5 times what it says",
              f"est: 1e5 tooth loads at peak torque, friction {MU:g}, bonds at {BOND:g} MPa, plain pins at {P_PLAIN:g} MPa and {PV_PLAIN:g} MPa m/s, "
              "the drive board's mass",
              "not checked: side load and bending moment at the output (not in the spec), shock, scuffing, wear, stiffness, output backlash, "

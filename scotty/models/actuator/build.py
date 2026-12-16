@@ -37,7 +37,7 @@ def turned(name, extra=()):
 
 def outline(g):
     """The gear's toothed outline as a face, its teeth from the two sides in params, turned into mesh."""
-    z, inside, edges, first = g["z"], g.get("inside"), [], None
+    z, edges, first = g["z"], [], None
     runs = p["teeth"][g["teeth"]]                                    # the side's curves, root to tip (a ring's: tip to root)
     pt = lambda r, a: Vector(r * cos(a), r * sin(a))
     last = None

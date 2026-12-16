@@ -30,6 +30,10 @@ Losses
   magnets and the bell, punching damage, PWM ripple): the median of seven makers' idle currents over this iron loss.
   Five motors held out read 0.76 to 2.3 x their idle current, median 1.37 (docs/validation.md).
 - Bearing friction (the rotor's weight only) and windage are computed: milliwatts, a few percent of the idle loss.
+- Peak torque, when asked for: the copper heats alone from the working temperature, with no more heat leaving it than
+  before, for 1 s to 155 C (both est). The steady limit, 130 C, is not used here: the 25 K it keeps for the hot spot is
+  for a lifetime, and seconds at 25 K over class F take under 1 % of it. Nothing saturates in this model, so the current
+  at the peak is low and 3 x the continuous torque may ask more iron than it draws.
 - Not counted: the ESC, and stray loss that grows with load. At makers' full-throttle points the model's loss is 0.45
   to 1.03 x the measured (median 0.73 on the fit motors), which has the ESC's loss in it: the efficiency reads high.
 
@@ -65,14 +69,17 @@ from __future__ import annotations
 
 import math
 
-from .size import AWG_THIN, BELL_SF, BELL_YIELD, FILL, J_MAX, MAGNET_MARGIN, SHARE_MAX, STACK_REAL, T_TARGET, bell, design, \
-    kv_cold
+from .size import AWG_THIN, BELL_SF, BELL_YIELD, FILL, J_MAX, MAGNET_MARGIN, PEAK_C, PEAK_S, SHARE_MAX, STACK_REAL, T_TARGET, bell, design, \
+    kv_cold, peak
 
 WINDING_MAX, WINDING_RATED = 130.0, 155.0    # C: the lumped node's limit, and class F (IEC 60085)
 LOW_EFFICIENCY = 0.75
 
 
 def size(spec: dict, out_dir: str) -> dict:
+    torque = spec["power_w"] / (spec["rpm"] * math.pi / 30)
+    if spec["peak_nm"] and spec["peak_nm"] < torque * (1 - 1e-5):
+        return {"error": f"peak_nm = {spec['peak_nm']:g} N m is outside the allowed range: the continuous torque is already {torque:.4g} N m"}
     d = design(spec)
     if "error" in d:
         return d
@@ -112,6 +119,11 @@ def check(spec: dict, sized: dict) -> dict:
                   no_load_rpm=round(free_rpm), rim_m_s=round(rim, 1),
                   bell=dict(hoop_MPa=round(hoop / 1e6, 2), strength_MPa=BELL_YIELD / 1e6, safety_factor=round(sf, 1), needed=BELL_SF),
                   mass_g=round(d["mass"]["total"], 1))
+    if spec["peak_nm"]:
+        pk = peak(g, wd, op, spec)
+        reach = max(0.0, (SHARE_MAX * spec["volts"] - pk["amps"] * pk["r"]) / pk["ke"]) * 30 / math.pi
+        checks["peak"] = dict(seconds=round(pk["seconds"], 2), current_A=round(pk["amps"], 1), current_density_A_mm2=round(pk["j"], 1),
+                              rpm_reached=round(reach, 1))
     f = []
     limit = " The envelope is the limit: raise max_diameter_mm or max_length_mm, or lower the power." if d["capped"] else \
         " This is the largest motor the model draws: lower the power."
@@ -144,6 +156,14 @@ def check(spec: dict, sized: dict) -> dict:
                          f"the flux ring's hoop stress is {hoop / 1e6:.0f} MPa at {free_rpm:,.0f} rpm (no load, full "
                          f"supply; rim {rim:.0f} m/s) against {BELL_YIELD / 1e6:g} MPa: safety factor {sf:.1f}, {BELL_SF:g} "
                          "needed. " + ("It bursts. " if sf < 1 else "") + "Lower the rpm or the diameter"))
+    if spec["peak_nm"] and pk["seconds"] < PEAK_S:
+        f.append(finding("peak_torque", "function", where,
+                         f"the winding is at {PEAK_C:g} C after {pk['seconds']:.2f} s of {spec['peak_nm']:g} N m, {PEAK_S:g} s needed: "
+                         "a joint that steps or catches a fall needs longer." + limit))
+    if spec["peak_nm"] and pk["share"] > SHARE_MAX:
+        f.append(finding("peak_speed", "function", where,
+                         f"at {spec['peak_nm']:g} N m the {spec['volts']:g} V supply turns it at {reach:,.0f} rpm, not {spec['rpm']:,.0f}: raise the "
+                         "voltage, or lower the rpm or the peak torque"))
     eff = checks["efficiency"]
     if eff < LOW_EFFICIENCY:
         f.append(finding("efficiency", "improve", where, f"efficiency {eff * 100:.0f} % is low: "

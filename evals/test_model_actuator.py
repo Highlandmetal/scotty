@@ -114,8 +114,9 @@ def test_the_knee(knee):
     assert total == pytest.approx(c["ratio"], abs=1e-3) and abs(total / 25 - 1) <= S.RATIO_TOL
     m = z["motor"]
     assert m["power_w"] == pytest.approx(960 / c["gear_efficiency"], rel=0.02) and m["rpm"] == pytest.approx(12 * 25 * 30 / math.pi, rel=1e-3)
-    own = models.size("motor", {k: m[k] for k in ("power_w", "rpm", "volts", "max_diameter_mm", "airflow_m_s")}, "unused")
+    own = models.size("motor", {k: m[k] for k in ("power_w", "rpm", "volts", "max_diameter_mm", "peak_nm", "airflow_m_s")}, "unused")
     assert own["sizing"]["stack_mm"] == m["stack_mm"] and own["checks"]["loss_W"] == c["motor"]["loss_W"]     # its motor, not a copy
+    assert c["peak_seconds"] >= 1 and c["speed_at_peak_rad_s"] >= 12                       # 240 N m is there when it is asked for
     assert sized(**KNEE)["params"] == knee["params"]                                       # the same spec, the same actuator
 
 
@@ -157,8 +158,6 @@ def test_the_hip_the_finger_and_a_ratio_left_open():
     (dict(KNEE, max_mass_g=1000), "mass", "function"),
     (dict(KNEE, max_length_mm=60), "length", "function"),
     (KNEE, "heat", "improve"),
-    (FINGER, "peak_time", "improve"),
-    (HIP, "peak_speed", "improve"),
     (FINGER, "efficiency", "improve"),                                                          # the motor model's own
 ])
 def test_each_check_can_fail(spec, code, level):
@@ -179,9 +178,25 @@ def test_each_sun_goes_in_between_the_pins_of_the_carrier_that_turns_it():
             assert cage["a"] - pin > tip + 0.3, (spec, cage["spline"])
 
 
+def test_room_air_and_a_better_motor_never_make_it_heavier(monkeypatch):
+    """The hip got 14 % heavier when the motor model got better: its light motors all failed the actuator's own rule for the
+    peak torque, which the motor had not been asked for. And its walls were as thick as the widest housing allowed needs."""
+    hip = dict(HIP, max_diameter_mm=90)
+    grams = lambda **k: sized(**dict(hip, **k))["checks"]["mass_g"]
+    base = grams()
+    assert base < 800
+    for wide in (80, 100, 125, 150):
+        assert grams(max_diameter_mm=wide) == pytest.approx(base, rel=0.01), wide
+    assert base > grams(airflow_m_s=2) > grams(airflow_m_s=10)
+    assert grams(peak_nm=60) < base < grams(peak_nm=160)
+    monkeypatch.setattr(S, "NARROWER", 0.98)             # every motor between the ones it tries, and far heavier ones
+    monkeypatch.setattr(S, "HEAVIEST", 2.5)
+    assert grams() > 0.99 * base
+
+
 def test_a_length_limit_is_met_when_it_can_be():
-    short = sized(**KNEE, max_length_mm=110)["checks"]
-    assert short["length_mm"] <= 110 and short["mass_g"] >= sized(**KNEE)["checks"]["mass_g"] - 0.1
+    short = sized(**KNEE, max_length_mm=91)["checks"]
+    assert short["length_mm"] <= 91 and short["mass_g"] >= sized(**KNEE)["checks"]["mass_g"] - 0.1
 
 
 def test_weak_teeth_and_bonds_are_flagged(monkeypatch):
@@ -197,8 +212,8 @@ def test_weak_teeth_and_bonds_are_flagged(monkeypatch):
 
 # CubeMars' page for the AK80-64 (cubemars.com/goods.php?id=1143, read 2026-12-15), its comparison table at 48 V: rated
 # and peak torque (N m), rated speed (rpm), ratio, diameter x length (mm), mass (g). Geared motors with their drive boards.
-MAKERS = [("AK80-64", 48, 120, 48, 64, 98, 61.9, 850, 0.91), ("AK60-39 V3", 24, 72, 70, 39, 79, 67, 750, 0.76),
-          ("AK80-9 V3", 9, 22, 390, 9, 98, 38.5, 490, 0.97), ("AK10-9 V3", 18, 53, 235, 9, 98, 61.7, 940, 1.30)]
+MAKERS = [("AK80-64", 48, 120, 48, 64, 98, 61.9, 850, 0.77), ("AK60-39 V3", 24, 72, 70, 39, 79, 67, 750, 0.67),
+          ("AK80-9 V3", 9, 22, 390, 9, 98, 38.5, 490, 0.81), ("AK10-9 V3", 18, 53, 235, 9, 98, 61.7, 940, 0.74)]
 
 
 @pytest.mark.parametrize("name, cont, peak, rpm, ratio, dia, length, grams, share", MAKERS)

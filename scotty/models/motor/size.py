@@ -33,11 +33,12 @@ Method (each step's simplification is listed in __init__.py's docstring and docs
    the coil sides along the open channel each slot keeps between its two coils) and across the gap [BK], solved with
    the losses, which move with them.
 6. The lightest candidate inside the envelope that passes every limit (limits(): T_TARGET, J_MAX, voltage, magnets,
-   wire, bell) is the motor. Ranges of stacks that cannot pass or cannot be lighter are left out unsolved (hopeless()).
+   wire, bell; with a peak torque, PEAK_S of it and its voltage too) is the motor. Ranges of stacks that cannot pass or cannot be lighter are left out unsolved (hopeless()).
 """
 from __future__ import annotations
 
 import math
+from functools import lru_cache
 
 MU0 = 4e-7 * math.pi
 MGOE = 7957.7             # J/m3 in 1 MGOe: an N42's energy product is 42 MGOe
@@ -102,6 +103,10 @@ MAGNET_MARGIN = 20.0      # K under the grade's working limit
 BELL_SF = 2.0
 GAUGE = 0.79              # the least of the slot's copper a whole AWG gauge leaves: one gauge is 1.26 x the next's area
 SHED_SLACK = 1.05         # on the heat a range of stacks can shed: a taller motor's natural film is a little thinner
+PEAK_S = 1.0              # s the peak torque is held from the working temperature: a step, a stumble, a lift (est)
+PEAK_C = 155.0            # C, the winding node at the end of it: class F. The 25 K check() keeps under that for the hot spot
+                          # is for a lifetime; 1e5 such seconds, 25 K hotter, take under 1 % of a class F winding's 20,000 h
+CU_HEAT = 385.0           # J/kg K
 BELL_YIELD = 250e6        # Pa, low-carbon steel (est: 1010-1018, between hot-rolled and cold-drawn)
 
 
@@ -191,17 +196,22 @@ def volumes(g: dict) -> dict:
 
 def wind(g: dict, spec: dict, torque: float, turns: int | None = None) -> dict:
     """Turns a coil and the wire: the most turns that reach the design point inside throttle x supply, or the turns
-    given (a real motor's, to compare its wire and resistance)."""
+    given (a real motor's, to compare its wire and resistance). With a peak torque, no more than still reach the speed
+    on the supply then (cold magnets, the winding at PEAK_C)."""
     w = spec["rpm"] * math.pi / 30
     ke1 = flux_turn(g, spec["magnet_grade"], REF_MAGNET_C)
     hot = RHO_CU * (1 + CU_TC * (REF_WINDING_C - 20))
     r1 = 2 * hot * g["slots"] / 3 * g["mlt"] * 1e-3 / (FILL * g["room"] / 2 * 1e-6)   # ohm line to line, x turns^2
     n = turns or max(1, int(spec["throttle"] * spec["volts"] / (ke1 * w + torque * r1 / ke1)))
-    room = FILL * g["room"] / 2 / n                                                 # mm2 of copper a turn
-    strands = max(1, math.ceil(room / STRAND_MM2))
-    gauge = next((a for a in range(18, 41) if awg_mm2(a) <= room / strands), 40)
-    return dict(turns=n, strands=strands, awg=gauge, wire_mm=round(0.127 * 92 ** ((36 - gauge) / 39), 3),
-                copper_mm2=strands * awg_mm2(gauge))
+    while True:
+        room = FILL * g["room"] / 2 / n                                             # mm2 of copper a turn
+        strands = max(1, math.ceil(room / STRAND_MM2))
+        gauge = next((a for a in range(18, 41) if awg_mm2(a) <= room / strands), 40)
+        wd = dict(turns=n, strands=strands, awg=gauge, wire_mm=round(0.127 * 92 ** ((36 - gauge) / 39), 3), copper_mm2=strands * awg_mm2(gauge))
+        if turns or n == 1 or not spec.get("peak_nm") or flux_turn(g, spec["magnet_grade"], 20) * n * w + spec["peak_nm"] / ke1 / n \
+                * resistance(g, wd, PEAK_C) <= SHARE_MAX * spec["volts"]:
+            return wd
+        n -= 1
 
 
 def flux_turn(g: dict, grade: float, magnet_c: float) -> float:
@@ -294,6 +304,7 @@ def settle(g: dict, wd: dict, spec: dict, torque: float) -> dict:
     """The design point with its own temperatures: losses heat the two nodes, and the nodes move the losses."""
     ts, tr = 80.0, 40.0
     for _ in range(40):
+        was = ts, tr
         op = operate(g, wd, spec, torque, spec["rpm"], ts, tr)
         gs, gr, gg = links(g, spec["rpm"], spec["airflow_m_s"], ts, tr)
         q = op["copper"] + op["iron"] + op["friction"]
@@ -301,6 +312,8 @@ def settle(g: dict, wd: dict, spec: dict, torque: float) -> dict:
         rise = q / (gs + gg * gr / (gg + gr))
         ts = min(0.5 * ts + 0.5 * (AMBIENT_C + rise), 600.0)                        # 600 C: a runaway is reported, not followed
         tr = 0.5 * tr + 0.5 * (AMBIENT_C + (ts - AMBIENT_C) * gg / (gg + gr))
+        if abs(ts - was[0]) + abs(tr - was[1]) < 1e-4:
+            break
     return dict(op, winding_c=ts, magnet_c=tr, to_air_W_K=gs + gg * gr / (gg + gr))
 
 
@@ -327,13 +340,23 @@ def kv_cold(g: dict, wd: dict, grade: float) -> float:
     return 60 / (2 * math.pi * flux_turn(g, grade, 20) * wd["turns"])
 
 
+def peak(g: dict, wd: dict, op: dict, spec: dict) -> dict:
+    """The motor at peak_nm and the design speed, its copper at PEAK_C: the seconds it takes to get there from its working
+    temperature with no more heat leaving it than before."""
+    hot = operate(g, wd, spec, spec["peak_nm"], spec["rpm"], PEAK_C, op["magnet_c"])
+    copper = D_CU * wd["turns"] * wd["copper_mm2"] * g["mlt"] * g["slots"] * 1e-9              # kg
+    return dict(hot, seconds=max(0.0, PEAK_C - op["winding_c"]) * copper * CU_HEAT / max(hot["copper"] - op["copper"], 1e-9))
+
+
 def limits(g: dict, wd: dict, op: dict, spec: dict) -> dict:
     """What check() fails a motor on, each as used / allowed: over 1 is over the limit."""
+    pk = peak(g, wd, op, spec) if spec.get("peak_nm") else None
     return {"winding temperature": op["winding_c"] / T_TARGET, "current density": op["j"] / J_MAX,
             "voltage": op["share"] / SHARE_MAX,
             "magnet temperature": op["magnet_c"] / (spec["magnet_max_c"] - MAGNET_MARGIN),
             "wire": awg_mm2(AWG_THIN) / wd["copper_mm2"],
-            "bell stress": BELL_SF / bell(g, kv_cold(g, wd, spec["magnet_grade"]) * spec["volts"])[1]}
+            "bell stress": BELL_SF / bell(g, kv_cold(g, wd, spec["magnet_grade"]) * spec["volts"])[1]} | (
+                {"peak torque": PEAK_S / max(pk["seconds"], 1e-9), "voltage at the peak": pk["share"] / SHARE_MAX} if pk else {})
 
 
 def hopeless(lo: dict, hi: dict, spec: dict, torque: float, heeded: tuple) -> bool:
@@ -351,12 +374,33 @@ def hopeless(lo: dict, hi: dict, spec: dict, torque: float, heeded: tuple) -> bo
         tr = AMBIENT_C + (T_TARGET - AMBIENT_C) * gg / (gg + gr)
     a, b = (operate(g, full_slot(g), spec, torque, rpm, T_TARGET, tr) for g in (lo, hi))
     shed = (gs + gg * gr / (gg + gr)) * (T_TARGET - AMBIENT_C)
-    return b["copper"] - b["i0"] ** 2 * b["r"] + a["iron"] > SHED_SLACK * shed or torque / b["ke"] * b["j"] / b["amps"] > J_MAX
+    cu = b["copper"] - b["i0"] ** 2 * b["r"]
+    if cu + a["iron"] > SHED_SLACK * shed or torque / b["ke"] * b["j"] / b["amps"] > J_MAX:
+        return True
+    if "peak torque" not in heeded:
+        return False
+    # the coolest it can work at (copper loss falls with its own temperature and with cold magnets), and the least its
+    # copper heats from there: the turns' length falls out of loss / mass, so hi's current density is the least
+    cu *= (remanence(grade, tr) / remanence(grade, AMBIENT_C)) ** 2
+    per_k, cu0 = cu * CU_TC / (1 + CU_TC * (T_TARGET - 20)), cu * (1 - 20 * CU_TC) / (1 + CU_TC * (T_TARGET - 20))
+    cool = SHED_SLACK * shed / (T_TARGET - AMBIENT_C)
+    start = (cool * AMBIENT_C + cu0 + a["iron"]) / (cool - per_k) if cool > per_k else PEAK_C
+    k = (1 + CU_TC * (PEAK_C - 20)) / (1 + CU_TC * (T_TARGET - 20))
+    grams = D_CU * full_slot(hi)["copper_mm2"] * hi["mlt"] * hi["slots"] * 1e-9
+    return cu * (k * (spec["peak_nm"] / torque) ** 2 - 1) * PEAK_S > max(0.0, PEAK_C - start) * grams * CU_HEAT
 
 
 def full_slot(g: dict, share: float = 1.0) -> dict:
     """One turn a coil of a share of FILL: the loss and the copper's mass are the same for any number of turns."""
     return dict(turns=1, copper_mm2=share * FILL * g["room"] / 2)
+
+
+@lru_cache(maxsize=20000)
+def least(d_sh: float, ds: float, stack: float, grade: float, fam: tuple) -> tuple:
+    """A stator's drawing and the least its motor can weigh (g). Nothing else in the spec moves them, and one search after
+    another asks for the same ones."""
+    g = geometry(math.pi * SHAFT_TAU * (0.999 * d_sh / 1000) ** 3 / 16, ds, stack, grade, fam)
+    return g, math.inf if isinstance(g, str) else mass(g, full_slot(g, GAUGE))["total"]
 
 
 def design(spec: dict) -> dict:
@@ -367,17 +411,20 @@ def design(spec: dict) -> dict:
     torque = spec["power_w"] / (spec["rpm"] * math.pi / 30)
     grade, box = spec["magnet_grade"], {k: spec[k] for k in ("max_diameter_mm", "max_length_mm") if spec.get(k)}
     pairs = [(i * STEP, fam) for i in range(round(DS_MIN / STEP), round(DS_MAX / STEP) + 1) for fam in families(i * STEP)]
-    first = round(STACK_MIN / STEP)
+    first, d_sh = round(STACK_MIN / STEP), shaft(torque)[0]
 
     def draw(ds, fam, n):
-        return geometry(torque, ds, n * STEP, grade, fam)
+        return least(d_sh, ds, n * STEP, grade, fam)[0]
 
     def fits(g, box=box):
         return not isinstance(g, str) and all(g[dict(max_diameter_mm="outer_diameter", max_length_mm="length")[k]] <= v
                                               for k, v in box.items())
 
-    def run(g):
+    def run(g, under=math.inf):
+        """The motor on that stator, or None when it weighs `under` or more: that much is known before its temperatures."""
         wd = wind(g, spec, torque)
+        if mass(g, wd)["total"] >= under:
+            return None
         op = settle(g, wd, spec, torque)
         return g, wd, op, mass(g, wd), limits(g, wd, op, spec)
 
@@ -385,9 +432,11 @@ def design(spec: dict) -> dict:
         def look(ds, fam, a, b):
             """Every stack from a to b steps, halving the range and leaving out what can't win."""
             nonlocal best
-            lo = draw(ds, fam, a)
-            if not fits(lo, box) or best and mass(lo, full_slot(lo, GAUGE))["total"] >= best[3]["total"]:
+            lo, grams = least(d_sh, ds, a * STEP, grade, fam)
+            if not fits(lo, box) or best and grams >= best[3]["total"]:
                 return                                   # longer is heavier, and no narrower
+            while best and a < b and least(d_sh, ds, (a + b + 1) // 2 * STEP, grade, fam)[1] >= best[3]["total"]:
+                b = (a + b + 1) // 2 - 1                 # the taller half is heavier than the best so far
             hi = draw(ds, fam, b)
             if not isinstance(hi, str) and hopeless(lo, hi, spec, torque, heeded):
                 return
@@ -395,8 +444,8 @@ def design(spec: dict) -> dict:
                 look(ds, fam, a, (a + b) // 2)
                 look(ds, fam, (a + b) // 2 + 1, b)
                 return
-            m = run(lo)
-            if all(m[4][k] <= 1 for k in heeded) and (not best or m[3]["total"] < best[3]["total"]):
+            m = run(lo, best[3]["total"] if best else math.inf)
+            if m and all(m[4][k] <= 1 for k in heeded):
                 best = m
 
         for ds, fam in pairs[::16] + pairs:              # a coarse pass first: a light motor early rules out most of the rest
@@ -413,7 +462,8 @@ def design(spec: dict) -> dict:
         return min(got.values(), key=lambda m: max(m[4].values()), default=None)
 
     cool = ("winding temperature", "current density")
-    every = cool + ("voltage", "magnet temperature", "wire", "bell stress")
+    every = cool + ("voltage", "magnet temperature", "wire", "bell stress") + (
+        ("peak torque", "voltage at the peak") if spec.get("peak_nm") else ())
     passing = lightest(every)
     best = passing or lightest(cool) or largest()
     if best is None:
