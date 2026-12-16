@@ -5,10 +5,12 @@
 For each case: time against elements fitted on the three coarser meshes as seconds = a + b x elements^c, the finest
 mesh's time predicted from it before it runs, and how far off that was. And the smallest mesh that is good enough: the
 first whose answer is within 1 % of the exact one and moves under 1 % on the next mesh. Nothing is read from Scotty's
-saved answers.
+saved answers. Each size is timed twice, the faster kept. On a computer busy with something else the times say nothing:
+that is told (`busy`), and no time is predicted from them.
 """
 import json
 import math
+import os
 import resource
 import subprocess
 import sys
@@ -17,8 +19,9 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = Path(__import__("os").environ.get("SCOTTY_UNDER_TEST", HERE.parents[1]))
+ROOT = Path(os.environ.get("SCOTTY_UNDER_TEST", HERE.parents[1]))
 sys.path.insert(0, str(ROOT))
+BUSY = 0.35                       # of the cores: an idle Mac with its editor and sync running sits under this
 SIZES = (4.0, 3.2, 2.6, 2.0)      # under about 3,000 elements the programs' start-up is most of the time, and predicts nothing
 
 
@@ -78,10 +81,13 @@ def fit(xs, ys):
     return best[1:]
 
 
-def summary(rows):
+def summary(rows, load=0.0):
+    """`load`: the share of the computer's cores in use before the first run."""
     good = [r for r in rows if "error" not in r]
     out = dict(rows=rows)
-    if len(good) == 4:
+    if load > BUSY or len(good) == 4 and good[3]["seconds"] < 0.9 * good[0]["seconds"]:
+        out["busy"] = f"the computer was busy with something else ({100 * load:.0f} % of its cores before the first run): these times say nothing about the solver"
+    elif len(good) == 4:
         a, b, c = fit([r["size"] for r in good[:3]], [r["seconds"] for r in good[:3]])
         p = a + b * good[3]["size"] ** c
         out["predicted"] = dict(size=good[3]["size"], seconds=round(p, 2), took=good[3]["seconds"], off_pct=round(100 * (p / good[3]["seconds"] - 1), 1),
@@ -108,18 +114,23 @@ def one(case, x):
 
 def main(out):
     res = {}
+    for _ in range(40):                                  # the design just ended: up to ten minutes for the computer to settle
+        load = os.getloadavg()[0] / os.cpu_count()
+        if load <= BUSY:
+            break
+        time.sleep(15)
     for case, (_, xs) in CASES.items():
         rows = []
-        for x in (xs[0], *xs):                           # the first one wakes the programs up, and isn't kept
+        for x in (xs[0], *xs, *xs):                           # the first one wakes the programs up, and isn't kept
             with tempfile.TemporaryDirectory() as tmp:
                 p = subprocess.run([sys.executable, __file__, "--one", case, str(x)], capture_output=True, text=True, timeout=3600,
-                                   env=dict(__import__("os").environ, SCOTTY_RECORDS=tmp), stdin=subprocess.DEVNULL)
+                                   env=dict(os.environ, SCOTTY_RECORDS=tmp), stdin=subprocess.DEVNULL)
             line = next((ln for ln in reversed(p.stdout.splitlines()) if ln.startswith("{")), None)
             rows.append(json.loads(line) if line else dict(asked=x, error=p.stderr[-300:]))
-        rows = rows[1:]
-        res[case] = summary(rows)
+        rows = [min(two, key=lambda r: r.get("seconds", math.inf)) for two in zip(rows[1:len(xs) + 1], rows[len(xs) + 1:])]
+        res[case] = summary(rows, load)
         s = res[case]
-        print(case, f"{s['seconds']} s;", f"predicted {s['predicted']['seconds']} s, took {s['predicted']['took']}" if "predicted" in s else "no prediction", flush=True)
+        print(case, f"{s['seconds']} s;", f"predicted {s['predicted']['seconds']} s, took {s['predicted']['took']}" if "predicted" in s else s.get("busy") or "no prediction", flush=True)
     Path(out).write_text(json.dumps(res, indent=1))
     return res
 

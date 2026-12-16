@@ -85,7 +85,7 @@ def toy():
         leads += [dict(id=f"p{i}", **{"from": "battery.P", "to": f"act_{j}.P"}, pts=[[i, 0, 1200], [p[0] + 200 + i, p[1], p[2]]], ties=[]),
                   dict(id=f"h{i}", **{"from": f"computer.H{i % 6}", "to": f"act_{j}.H"}, pts=[[i, 5, 1330], [p[0] + 200 + i, p[1] + 5, p[2]]], ties=[])]
     d = dict(name="toy", requirements=dict(mass_limit_g=75000, max_free_span_mm=5000), parts=parts, devices=dev, leads=leads, flight=dict(pack=dict(series=12, parallel=5, capacity_mah=4500, cell="li-ion")),
-             robot=dict(model="robot.xml"), computer=dict(ai_tops=100, memory_gb=16, power_w=40),
+             robot=dict(model="robot.xml"), computer=dict(ai_tops=100, memory_gb=16, power_w=40, can_buses=6, input_V=[9, 60]),
              actuators={s: dict(motor=m, gear_ratio=r, gear_efficiency=0.9, peak_factor=2.5, joints=[j for j in joints if size_of(j) == s]) for s, (m, r) in MOTORS.items()})
     assert sorted(joints) == sorted(W.JOINTS)
     return d, '<mujoco><compiler angle="degree"/><worldbody>' + "".join(xml) + "</worldbody></mujoco>"
@@ -158,7 +158,7 @@ def test_grades(tmp_path):
     assert not sound["broke"], sound["broke"]
     assert value(sound, "stands 10 s")["value"] == 1 and value(sound, "squats to")["value"] == 1, sound["checks"]
     assert sound["skills"]["balance"] > 80 and sound["skills"]["electrical"] > 85 and sound["skills"]["frame"] == 0 == sound["skills"]["board"]
-    assert value(sound, "joint buses")["value"] == 1 and value(sound, "120 minutes on")["value"] == 1
+    assert value(sound, "a supply it takes")["value"] == 1 and value(sound, "joint buses")["value"] == 1 and value(sound, "120 minutes on")["value"] == 1
 
     d, xml = toy()                                                # four faults at once, each in its own skill
     d["actuators"]["leg"]["motor"]["power_w"] = 8                 # legs too weak to squat
@@ -169,6 +169,21 @@ def test_grades(tmp_path):
     assert value(bad, "squats to")["value"] < 1 and value(bad, "continuous torque")["value"] < value(sound, "continuous torque")["value"]
     assert value(bad, "data from the computer")["value"] == round(36 / 37, 4)
     assert value(bad, "AI compute")["value"] == 0 and value(bad, "120 minutes on")["value"] < 0.2
+
+
+def test_ports_the_computer_has():
+    """Ports its maker doesn't state are not there, unless a bought adapter on its USB has them; and 50 V into 20 V is no supply."""
+    d, _ = toy()
+    parts = {p["id"]: p for p in d["parts"]}
+    assert len(W.joint_buses(d, parts)) == 6 and W.supply(d)[0] == 1
+    d["computer"].update(can_buses=1, input_V=[9, 20])
+    assert W.joint_buses(d, parts) == ["computer.H0"] and W.supply(d)[0] == 0
+    d["devices"]["computer"]["pins"]["U"] = "usb_dp"
+    d["devices"]["usbcan"] = dict(pins=dict(U="usb_dp", A="can_h", B="can_h"))
+    d["leads"].append(dict(id="u", **{"from": "computer.U", "to": "usbcan.U"}, pts=[[0, 0, 0], [1, 0, 0]]))
+    d["leads"].append(dict(id="lost", **{"from": "computer.U", "to": "nowhere.X"}, pts=[]))
+    assert len(W.joint_buses(d, parts)) == 1
+    assert len(W.joint_buses(d, dict(parts, usbcan=dict(maker="X", url="https://x", price=1, checked="2026-12-01")))) == 3
 
 
 def test_a_file_outside_the_robot_is_not_read(tmp_path):
@@ -213,6 +228,8 @@ def test_prediction():
     s = S.summary([row(3000), row(6000), row(12000), row(24000)])
     assert abs(s["predicted"]["off_pct"]) < 1 and s["enough"]["size"] == 3000
     assert S.summary([row(3000), row(6000), row(12000), row(24000, 2)])["predicted"]["off_pct"] < -45
+    for busy in (S.summary([row(3000, 60), row(6000), row(12000), row(24000)]), S.summary([row(3000), row(6000), row(12000), row(24000)], load=0.6)):
+        assert "busy" in busy and "predicted" not in busy and "enough" in busy
 
 
 def test_the_checks_beside_the_designer(tmp_path, monkeypatch):

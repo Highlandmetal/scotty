@@ -79,8 +79,9 @@ fail, its `corner_radius` rule aside (that one takes the radius round a pocket's
   material or its maker, link, price and date. Every part that warms has `heat_W` and its limit.
 - `actuators`: `{"<size>": {"motor": {the motor model's spec}, "gear_ratio": n, "gear_efficiency": 0 to 1, "peak_factor":
   peak torque over continuous, "design": "actuators/<size>/design.json", "gears": [...], "joints": ["l_knee", ...]}}`, each joint in exactly one size.
-- `computer`: `{"ai_tops", "memory_gb", "power_w"}` as its maker states them.
-- `devices`, `leads` and `links`: power from `battery` and data from `computer` to every `act_<joint>`, every lead drawn. Each CAN bus is its own pair of pins on `computer`.
+- `computer`: `{"ai_tops", "memory_gb", "power_w", "can_buses": the CAN FD ports it has itself, "input_V": [lowest, highest]}` as its maker states them.
+- `devices`, `leads` and `links`: power from `battery` and data from `computer` to every `act_<joint>`, every lead drawn. Each CAN bus is its own pair of pins: on `computer` for the ports it has,
+  the rest on adapters you buy (parts with maker, link, price and date) wired to its USB, PCIe or Ethernet. It is fed a voltage it takes: a converter between if the battery's is too high.
   The devices carry the same ids as the parts.
 - `flight.pack`: the battery, `{"series", "parallel", "capacity_mah" (one cell), "cell"}`.
 - `robot`: `{"model": "robot.xml", "motors": {...}}` for `robot_check`.

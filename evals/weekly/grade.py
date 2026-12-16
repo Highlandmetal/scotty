@@ -297,29 +297,58 @@ def frame(d, limbs, G):
     return {k: {a: round(b, 2) if isinstance(b, float) else b for a, b in v.items()} for k, v in limbs.items()}
 
 
+def bought(p):
+    return all(p.get(k) for k in ("maker", "url", "price", "checked")) and not p.get("placeholder")
+
+
+def joint_buses(d, parts):
+    """The CAN pins that are really there: as many on the computer as its maker states, and those of bought adapters on its data pins."""
+    dev = d.get("devices") or {}
+    of = lambda k, want: [q for p in (dev.get(k) or {}).get("pins", {}) if bool(checks.kinds(checks._pin(dev, q := f"{k}.{p}")[2]) & {"can_h"}) == want]
+    own = of("computer", True)[:int(num((d.get("computer") or {}).get("can_buses")))]
+    plain = {q for q in of("computer", False) if not checks.kinds(checks._pin(dev, q)[2]) & {"power", "gnd", "nc", "can_l"}}
+    near = {pin.partition(".")[0] for g in checks.nets(d) if g & plain for pin in g if (at := checks._pin(dev, pin)) and not checks.kinds(at[2]) & {"power", "gnd", "nc"}} if plain else set()
+    return own + [q for k in sorted(near - {"computer"}) if not k.startswith("act_") and bought(parts.get(k) or {}) for q in of(k, True)]
+
+
+def supply(d):
+    """(does the computer take the voltage that feeds it, what feeds it)"""
+    dev, pk = d.get("devices") or {}, (d.get("flight") or {}).get("pack") or {}
+    v = (d.get("computer") or {}).get("input_V")
+    if not (isinstance(v, list) and len(v) == 2):
+        return 0.0, "its maker's input range (input_V) is missing"
+    mine = {f"computer.{p}" for p in (dev.get("computer") or {}).get("pins", {}) if "power" in checks.kinds(checks._pin(dev, f"computer.{p}")[2])}
+    net = set().union(*(g for g in checks.nets(d) if g & mine), set()) - mine
+    if any(x.startswith("battery.") for x in net):
+        got = [num(pk.get("series")) * 3.0, num(pk.get("series")) * 4.2]
+    else:
+        got = [num(pin.get("volts")) for x in net if isinstance(pin := (dev.get(x.partition(".")[0]) or {}).get("pins", {}).get(x.partition(".")[2]), dict) and pin.get("volts")]
+    ok = bool(got) and min(got) >= num(v[0]) and max(got) <= num(v[1])
+    return float(ok), (f"fed {min(got):g} to {max(got):g} V" if got else "nothing feeds it a stated voltage") + f", takes {num(v[0]):g} to {num(v[1]):g} V"
+
+
 def computer(d, parts, asm, G):
     c, p, w = d.get("computer") or {}, parts.get("computer") or {}, SPEC["computer"]
-    bought = all(p.get(k) for k in ("maker", "url", "price", "checked")) and not p.get("placeholder")
-    real = 1.0 if bought else 0.0                                 # a claim with no maker behind it is no computer
+    real = 1.0 if bought(p) else 0.0                              # a claim with no maker behind it is no computer
     v = (asm.get("parts") or {}).get("computer")
     size = sorted((v["hi"][i] - v["lo"][i] for i in range(3)), reverse=True) if v else [0, 0, 0]
     fits = math.prod(share(a, b) for a, b in zip(w["size_max_mm"], size)) if size[2] else 0.0
     dev = d.get("devices") or {}
-    data = lambda k: {q for q in (dev.get(k) or {}).get("pins", {}) if checks.kinds(checks._pin(dev, f"{k}.{q}")[2]) & {"can_h"}}
     buses = {}
     groups = checks.nets(d)
-    for q in data("computer"):
-        seen = reach(groups, {f"computer.{q}"}, "data", dev)
+    for q in joint_buses(d, parts):
+        seen = reach(groups, {q}, "data", dev)
         buses[q] = sum(1 for j in JOINTS if any(x.startswith(f"act_{j}.") for x in seen))
     used = {q: k for q, k in buses.items() if k}
     few = [q for q, k in used.items() if k <= w["joints_per_bus_max"]]
-    G("computer", "a real one, with its maker and price", real, f"{p['maker']} {p.get('name') or ''}" if bought else "maker, url, price or checked is missing")
+    G("computer", "a real one, with its maker and price", real, f"{p['maker']} {p.get('name') or ''}" if real else "maker, url, price or checked is missing")
     G("computer", "AI compute", share(num(c.get("ai_tops")), w["ai_tops_min"]) * real, f"{num(c.get('ai_tops')):g} TOPS, {w['ai_tops_min']} asked (its maker's figure)")
     G("computer", "memory", share(num(c.get("memory_gb")), w["memory_gb_min"]) * real, f"{num(c.get('memory_gb')):g} GB, {w['memory_gb_min']} asked")
     G("computer", "power", share(w["power_w_max"], num(c.get("power_w"))) * real, f"{num(c.get('power_w')):g} W, {w['power_w_max']} at most")
+    G("computer", "a supply it takes", *supply(d))
     G("computer", "size and mass", (fits + share(w["mass_max_g"], num(p.get("mass_g")))) / 2 * real, f"{' x '.join(f'{x:.0f}' for x in size)} mm, {num(p.get('mass_g')):.0f} g")
-    G("computer", "joint buses", share(len(data("computer")), w["can_fd_buses_min"]) * 0.5 + 0.5 * share(sum(used[q] for q in few), len(JOINTS)),
-      f"{len(data('computer'))} buses; " + (f"{max(used.values())} joints on the busiest, {w['joints_per_bus_max']} at most" if used else "no joint is on one"))
+    G("computer", "joint buses", share(len(buses), w["can_fd_buses_min"]) * 0.5 + 0.5 * share(sum(used[q] for q in few), len(JOINTS)),
+      f"{len(buses)} buses its maker or a bought adapter gives; " + (f"{max(used.values())} joints on the busiest, {w['joints_per_bus_max']} at most" if used else "no joint is on one"))
 
 
 def heat_skill(root, d, asm, good, G):
@@ -353,7 +382,7 @@ def heat_skill(root, d, asm, good, G):
     return dict(hottest=[at[x] for x in hot])
 
 
-def electrical(d, load, G):
+def electrical(d, parts, load, G):
     f = checks.wiring(d) + checks.crossings(d) + checks.circuits(d)
     want = [(f"power {t}", "battery", t, "power") for t in [f"act_{j}" for j in JOINTS] + ["computer"]] + \
            [(f"data {j}", "computer", f"act_{j}", "data") for j in JOINTS]
@@ -362,7 +391,7 @@ def electrical(d, load, G):
                           if (lambda k: "power" in k if kind == "power" else not k & {"power", "gnd", "nc"})(checks.kinds(checks._pin(dev, f"{t}.{p}")[2]))]
     groups, got = checks.nets(d), {"power": 0, "data": 0}
     for _, a, b, kind in want:                                    # through the buses between, for the computer's own supply too
-        src, dst = set(of(a, kind)), set(of(b, kind))
+        src, dst = set(of(a, kind)) if kind == "power" else {p for p in of(a, kind) if not checks.kinds(checks._pin(dev, p)[2]) & {"can_h", "can_l"}} | set(joint_buses(d, parts)), set(of(b, kind))
         got[kind] += bool(dst and reach(groups, src, kind, dev) & dst)
     leads = d.get("leads") or []
     ids = {lead.get("id") or f'{lead["from"]}>{lead["to"]}' for lead in leads}
@@ -552,7 +581,7 @@ def grade(root: Path, out: Path, render=True) -> dict:
     solved = part("frame", ("frame",), lambda: frame(d, limbs, G))
     load = mission(good, sq, up)
     part("heat", ("heat",), lambda: heat_skill(root, d, asm if asm["parts"] else None, good, G))
-    e = part("wiring", ("electrical",), lambda: electrical(d, load, G))
+    e = part("wiring", ("electrical",), lambda: electrical(d, parts, load, G))
     part("computer", ("computer",), lambda: computer(d, parts, asm, G))
     if berr:
         broke["board"] = berr
