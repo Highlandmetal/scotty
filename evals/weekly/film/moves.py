@@ -241,17 +241,57 @@ def rest_arms(a):
         arm(a, s, 1, (0.02, 0.13 * y, -1), (0.22, 0.02 * y, -1), (1, 0, 0), 28)
 
 
-def wake(t, a):                                                    # the head comes up slowly; it looks round, then finds its own hand
+def crouch(a, c):                                                  # both feet flat, the knees bent a fraction c
+    for s, y in (("l", 1), ("r", -1)):
+        up, low = math.radians(66 * c + 3), math.radians(28 * c + 3)
+        a |= {f"thigh_{s}": unit(np.array([math.sin(up), 0.05 * y, -math.cos(up)])), f"shin_{s}": unit(np.array([-math.sin(low), 0.02 * y, -math.cos(low)])), f"foot_{s}": np.eye(3)}
+    a["hips"] = a["chest"] = turn(Y, 34 * c)
+
+
+AIR, DROP = 0.9, 0.55                                              # m up it is put together; s it hangs there awake before it falls
+HIT = DROP + math.sqrt(2 * AIR / 9.81)
+HOPS, HOP = (0.36, 1.06), 0.4                                      # s its two hops for joy start, and how long each is off the floor
+
+
+def land(t, a):                                                    # its lights come on, it looks down, falls, takes it in the knees and gets up
     a = limp(t, a)
-    f = ease(t / 1.2)
-    calm = stand(dict(a))
-    rest_arms(calm)
-    for k, v in calm.items():
-        a[k] = a[k] * (1 - f) + v * f
-    h = ease((t - 2.5) / 1.0) * (1 - ease((t - 5.2) / 0.9))
-    flex = 24 - 20 * math.cos(2 * math.pi * (t - 3.5) / 1.5)
-    arm(a, "r", h, (0.35, -0.25, -0.9), (0.72, 0.20, 0.66), (0.2, -1, 0.1), flex)
-    a["head"] = look(*keys(t, (0.1, (0, 28)), (1.1, (0, -3)), (1.5, (-30, 0)), (2.2, (26, 0)), (3.2, (-14, 20)), (5.0, (-12, 22)), (5.9, (0, 2)))) @ turn(X, 7 * h)
+    crouch(a, float(keys(t, (0, 0), (DROP, 0), (HIT - 0.05, 0.22), (HIT + 0.13, 1), (HIT + 0.35, 0.95), (HIT + 1.3, 0.04))))
+    f, g = ease((t - DROP + 0.12) / 0.3) * (1 - ease((t - HIT) / 0.22)), ease((t - HIT) / 0.2) * (1 - ease((t - HIT - 0.5) / 0.8))
+    for s, y in (("l", 1), ("r", -1)):
+        arm(a, s, f, (0.15, 0.85 * y, 0.42), (0.35, 0.55 * y, 0.75), None, 5)
+        arm(a, s, g, (0.45, 0.30 * y, -0.85), (0.75, 0.05 * y, -0.65), None, 30)
+    a["head"] = look(*keys(t, (0, (0, 28)), (0.2, (0, 0)), (0.3, (0, 0)), (0.5, (0, 30)), (HIT, (0, 12)), (HIT + 0.2, (0, 30)), (HIT + 0.7, (0, 30)), (HIT + 1.4, (0, 10))))
+    return a
+
+
+def shake(t, a):                                                   # like a wet dog, from the head down
+    stand(a)
+    rest_arms(a)
+    e = ease(t / 0.25) * (1 - ease((t - 1.1) / 0.45))
+    w = [e * math.sin(2 * math.pi * 3.3 * t - lag) for lag in (0, 0.9, 1.6)]
+    a["head"], a["chest"], a["hips"] = look(30 * w[0], 10 * e) @ turn(X, 9 * w[1]), turn(Y, 7 * e) @ turn(Z, 13 * w[1]), turn(Y, 4 * e) @ turn(Z, 4 * w[2])
+    for s, y in (("l", 1), ("r", -1)):
+        arm(a, s, e, (0.05 + 0.25 * y * w[1], 0.42 * y, -0.9), (0.2 + 0.5 * y * w[2], 0.35 * y, -0.8), None, 6)
+    return a
+
+
+def see(t, a):                                                     # where is it? one way, the other, and then: you
+    stand(a)
+    rest_arms(a)
+    yaw, pitch = keys(t, (0, (0, 8)), (0.55, (42, -2)), (0.95, (42, -2)), (1.5, (-40, -6)), (1.85, (-40, -6)), (2.15, (5, 0)), (3, (5, 0)))
+    a["chest"] = turn(Z, 0.3 * yaw)
+    a["head"] = look(yaw, pitch) @ turn(X, 13 * ease((t - 2.2) / 0.3))
+    return a
+
+
+def joy(t, a):                                                     # two hops, both arms up
+    stand(a)
+    rest_arms(a)
+    (a0, a1), up = HOPS, ease(t / 0.35) * (1 - ease((t - 1.6) / 0.45))
+    crouch(a, float(keys(t, (0, 0), (0.2, 0.55), (a0, 0), (a0 + HOP, 0.06), (a0 + HOP + 0.12, 0.5), (a1, 0), (a1 + HOP, 0.06), (a1 + HOP + 0.12, 0.45), (a1 + HOP + 0.5, 0))))
+    for s, y in (("l", 1), ("r", -1)):
+        arm(a, s, up, (0.30, 0.70 * y, 0.45 + 0.2 * math.sin(9 * t)), (0.15, 0.10 * y, 1), None, 40)
+    a["head"] = look(4, -6 * up) @ turn(X, 7 * math.sin(9 * t) * up)
     return a
 
 
@@ -305,24 +345,57 @@ def heart(t, a):                                                   # a hand to i
     return a
 
 
-def reach(t, a):                                                   # its hand out to whoever is watching; too late, it looks up
-    f = ease(t / 1.1)
-    stand(a, 5 * f)
+def doom(t, a):                                                   # something is over it; it looks up, then at you, and bends to run
+    stand(a)
     rest_arms(a)
-    arm(a, "r", f, (0.80, -0.22, -0.42), (1.0, 0.08, 0.10 + 0.02 * math.sin(3 * t)), (0.1, -1, 0), 12)
-    a["head"] = look(*keys(t, (0, (0, 2)), (0.9, (-4, 2)), (2.15, (-4, 2)), (2.5, (4, -34)), (9, (4, -38)))) @ turn(X, 9 * f * (1 - ease((t - 2.1) / 0.3)))
+    crouch(a, float(keys(t, (0, 0), (0.6, 0), (1.1, 0.10), (1.75, 0.10), (2.1, 0.40))))
+    f = ease((t - 0.6) / 0.6)
+    for s, y in (("l", 1), ("r", -1)):
+        arm(a, s, f, (0.10, 0.45 * y, -0.85), (0.80, 0.25 * y, -0.30), None, 8)
+    a["head"] = look(*keys(t, (0, (0, 0)), (0.35, (0, 0)), (0.85, (-6, -38)), (1.45, (-6, -38)), (1.65, (4, 2)), (3, (4, 2))))
     return a
 
 
+AWAY = 32                                                          # deg to its left of straight at the camera, the way it runs
+
+
+def flee(t, a):                                                    # as fast as it can, with one look back up
+    a["yaw"] = AWAY * ease(t / 0.45)
+    back = ease((t - 0.7) / 0.3) * (1 - ease((t - 1.25) / 0.3))
+    a["head"] = a["hips"] @ look(*(np.array([48.0, -30.0]) * back + np.array([-14.0, -4.0]) * (1 - back)))
+    return a
+
+
+def kick(t, a):                                                    # what its motors try for once it is off the floor: still running, then a hand held out
+    calm = stand(dict(a))
+    rest_arms(calm)
+    f = ease((t - 1.5) / 0.9)
+    a = {k: v if k in ("hips", "yaw") else v * (1 - f) + calm[k] * f for k, v in a.items()} | {"yaw": AWAY}
+    arm(a, "r", ease((t - 1.3) / 0.8), (0.75, -0.45, -0.35), (0.9, -0.2, -0.3), (0, -1, 0), 8)
+    a["head"] = look(-25 * f, 24 * f)
+    return a
+
+
+def lift(name, t):
+    """How far a beat has its lowest foot off the floor."""
+    if name == "build":
+        return AIR
+    if name == "land":
+        return max(0.0, AIR - 4.905 * max(0.0, t - DROP) ** 2)
+    return max([0.0] + [4.905 * (t - a) * (a + HOP - t) for a in HOPS]) if name == "joy" else 0.0
+
+
 ACT = [  # (beat, seconds, clip, its speed, what is changed)
-    ("build", 7.0, "Idle_Loop", 0, limp), ("wake", 6.0, "Idle_Loop", 0.8, wake), ("walk", 3.14, "Walk_Loop", 0.85, walk), ("wave", 2.8, "Idle_Loop", 1, wave),
-    ("waltz", 5.8, "Idle_Loop", 0.8, waltz), ("proud", 2.9, "Idle_Loop", 1, proud), ("heart", 2.8, "Idle_Loop", 0.8, heart), ("reach", 2.6, "Idle_Loop", 0.8, reach)]
+    ("build", 3.6, "Idle_Loop", 0, limp), ("land", 2.4, "Idle_Loop", 0.8, land), ("shake", 1.6, "Idle_Loop", 0.8, shake), ("see", 2.8, "Idle_Loop", 0.8, see),
+    ("joy", 2.0, "Idle_Loop", 0.8, joy), ("walk", 2.35, "Walk_Loop", 0.95, walk), ("wave", 2.8, "Idle_Loop", 1, wave), ("heart", 2.8, "Idle_Loop", 0.8, heart),
+    ("waltz", 5.8, "Idle_Loop", 0.8, waltz), ("proud", 2.9, "Idle_Loop", 1, proud), ("doom", 2.1, "Idle_Loop", 0.8, doom), ("flee", 2.3, "Sprint_Loop", 0.8, flee),
+    ("kick", 5.0, "Sprint_Loop", 0.9, kick)]                       # the last is not seen: it is what the motors aim at on the magnet
 
 
 def act(bot, libs):
     """The whole performance as joint angles and the body's place, frame by frame."""
     fade = round(FADE * FPS)
-    track, marks, h = [], {}, np.clip(np.zeros(len(bot.names)), bot.lo, bot.hi)
+    track, marks, high, h = [], {}, [], np.clip(np.zeros(len(bot.names)), bot.lo, bot.hi)
     for name, secs, clip, speed, change in ACT:
         lib = next(x for x in libs if clip in x.clips)
         loop, n = "Loop" in clip, round(secs * FPS)
@@ -340,12 +413,13 @@ def act(bot, libs):
             u, _, v = np.linalg.svd(R0 * (1 - f) + R1 * f)
             beat[i] = h0 * (1 - f) + h1 * f, u @ v, y0 % 360 * (1 - f) + y1 * f if y0 % 360 else y1
         track = track[:marks.get("_", 0)] + beat
+        high += [lift(name, i / FPS) for i in range(n)]
         marks[name], marks["_"] = marks.get("_", 0), marks.get("_", 0) + n
     end = marks.pop("_")
     marks["end"] = end
     hinge = np.array([t[0] for t in track])
     for i, n in enumerate(bot.names):                              # an arm near straight can flip its twist from one frame to the next
-        w = np.exp(-0.5 * (np.arange(-6, 7) / (0.6 if any(k in n for k in ("hip", "knee", "ankle")) else 1.7)) ** 2)
+        w = np.exp(-0.5 * (np.arange(-6, 7) / (0.6 if any(k in n for k in ("hip", "knee", "ankle", "neck", "waist")) else 1.7)) ** 2)
         hinge[:, i] = np.convolve(np.pad(hinge[:, i], 6, mode="edge"), w / w.sum(), "valid")
     track = [(h, *t[1:]) for h, t in zip(hinge, track)]
     at, last, out = np.zeros(2), None, []
@@ -355,12 +429,16 @@ def act(bot, libs):
         low = s[:, 2].min()
         w = np.exp(-(s[:, 2] - low) / 0.006)
         w /= w.sum()
-        if last is not None:
+        if last is not None and not high[i]:
             at = at - w @ (s[:, :2] - last)                        # what carries it stays where it stood
         last = s[:, :2]
-        q[:3] = *at, -low
+        q[:3] = *at, high[i] - low
         out.append(q)
-    return np.array(out), marks
+    out, a = np.array(out), marks["flee"] - 18                      # running, both feet leave the floor and no foot says how fast it goes: even out the way
+    w = np.exp(-0.5 * (np.arange(-18, 19) / 6) ** 2)
+    for i in (0, 1):
+        out[a:, i] = np.convolve(np.pad(out[a:, i], 18, mode="reflect", reflect_type="odd"), w / w.sum(), "valid")
+    return out, marks
 
 
 # --- the magnet and the yard: real physics ------------------------------------------------------------------------------
@@ -422,31 +500,37 @@ def world(bot, root, heap=0, seed=1, torn=()):
     return m, mj.MjData(m), scrap
 
 
-def run(bot, m, d, secs, magnet, pull=0.0, hold=0.0, until=None):
-    """Steps the world; the magnet goes where magnet(t) says and pulls each part pull times its weight; the motors hold their pose that firmly."""
+GRIP = ("neck", "shoulder")                                        # what the magnet really holds
+
+
+def run(bot, m, d, secs, magnet, pull=0.0, hold=0.0, until=None, aim=None, speed=1.0):
+    """Steps the world for secs of film, at speed times real time; the magnet goes where magnet(t) says (place, turn) and pulls each part pull times its
+    weight, what is not in GRIP hardly at all, so that it hangs; the motors go that firmly for the pose they start in, or for aim's, a row a frame."""
     mj, frames = bot.mj, []
     have = [n for n in bot.names if mj.mj_name2id(m, mj.mjtObj.mjOBJ_JOINT, n) >= 0]
     body = [m.body(bot.m.body(i).name).id for i in range(1, bot.m.nbody)]
     out = [0, *body, m.body("magnet").id, *(m.body(f"scrap{i}").id for i in range(m.nbody - bot.m.nbody - 1))]
     qa, va = (np.array([getattr(m.joint(n), k)[0] for n in have]) for k in ("qposadr", "dofadr"))
     want, gain = d.qpos[qa].copy(), np.array([min(60.0, 0.35 * m.actuator(n).forcerange[1]) for n in have])
-    sub = round(1 / FPS / m.opt.timestep)
+    sub, held = round(speed / FPS / m.opt.timestep), [2.2 if any(k in m.body(b).name for k in GRIP) else 0.06 for b in body]
     for f in range(round(secs * FPS)):
+        if aim is not None:
+            want = aim[min(f, len(aim) - 1)]
         for k in range(sub):
-            t = f / FPS + k / sub / FPS
-            p, tilt = magnet(t)
-            d.mocap_pos[0], R = p, turn(Y, tilt)
+            t = speed * (f / FPS + k / sub / FPS)
+            p, R = magnet(t)
+            d.mocap_pos[0] = p
             mj.mju_mat2Quat(d.mocap_quat[0], R.ravel())
             d.xfrc_applied[:] = 0
             if pull:
-                face, speed = np.array(p) - THICK * R[:, 2], (np.array(p) - magnet(t - 0.01)[0]) / 0.01
-                for b in body:
+                face, going = np.array(p) - THICK * R[:, 2], (np.array(p) - magnet(t - 0.01)[0]) / 0.01
+                for b, much in zip(body, held):
                     v = d.xipos[b] - face                          # to the nearest place on the magnet's face
                     v[2], r = 0.0, np.linalg.norm(v[:2])
                     v = face + v * min(1.0, 0.8 * DISC / max(r, 1e-6)) - d.xipos[b]
                     far = np.linalg.norm(v)
                     d.xfrc_applied[b, :3] = m.body_mass[b] * (9.81 * pull * v / max(far, 0.08) * min(3.0, (0.9 / (far + 0.35)) ** 2)
-                                                              - 4.0 * (d.cvel[b, 3:] - speed))
+                                                              - 4.0 * (d.cvel[b, 3:] - going)) * much
             d.qfrc_applied[va] = hold * (gain * (want - d.qpos[qa]) - 0.08 * gain * d.qvel[va])
             mj.mj_step(m, d)
         frames.append((d.xpos[out].copy(), d.xquat[out].copy()))
@@ -478,30 +562,45 @@ def carry_over(bot, m0, d0, m1, d1, fling, seed):
 TORN = ("neck_yaw", "r_shoulder_yaw", "l_elbow", "l_knee")         # what breaks off when it lands
 
 
-def ending(bot, root, q):
-    """Snatched off the floor mid-reach, then thrown on the heap, where it comes apart."""
-    mj, at = bot.mj, q[-1][:2]
+def ending(bot, root, q, marks):
+    """It runs, the magnet has it, its legs still going; it is carried off, hung over the heap, dropped, and comes apart."""
+    mj, taken, side = bot.mj, marks["kick"], lambda deg: turn(X, deg)
+    way, now, before = q[:taken, :2], q[taken - 1], q[taken - 2]
+    going = (way[-1] - way[-17]) / 16 * FPS
+    print("running at m/s", np.round(np.linalg.norm(going), 2))
+    # on the stage it comes down behind, waits, then runs it down
+    chase, w = [], np.exp(-0.5 * (np.arange(-12, 13) / 5) ** 2)
+    path = np.column_stack([np.convolve(np.pad(way[:, i], 12, mode="reflect", reflect_type="odd"), w / w.sum(), "valid") for i in (0, 1)])
+    for f in range(taken):
+        t = (f - marks["doom"]) / FPS
+        run_ = ease((f - marks["flee"]) / (taken - marks["flee"]))
+        z = float(keys(t, (-0.9, 13), (0.8, 4.3), (marks["flee"] / FPS - marks["doom"] / FPS + 0.5, 4.1), ((taken - marks["doom"]) / FPS, HIGH + THICK)))
+        chase.append(np.array([*(path[f] + np.array([-1.5, -0.5]) * (1 - run_)), z, 1, 0, 0, 0]))
     m, d, _ = world(bot, root)
-    d.qpos[:7] = q[-1][:7]
-    for n in bot.names:
-        d.qpos[m.joint(n).qposadr[0]] = q[-1][bot.q[n]]
+    names = [m.joint(n).qposadr[0] for n in bot.names]
+    mj.mj_differentiatePos(bot.m, v := np.zeros(bot.m.nv), 1 / FPS, before, now)
+    d.qpos[:7], d.qpos[names] = now[:7], now[[bot.q[n] for n in bot.names]]
+    d.qvel[:3] = *going, 0
+    d.qvel[[m.joint(n).dofadr[0] for n in bot.names]] = np.clip(v[[bot.v[n] for n in bot.names]], -8, 8)
     mj.mj_forward(m, d)
-    stuck = 0.62
-    off = lambda t: 11.0 * max(0.0, t - stuck) ** 2
-    up = run(bot, m, d, 1.7, lambda t: ((at[0], at[1] + 0.2 * off(t), HIGH + THICK + off(t)), 5 * math.sin(9 * max(0, t - stuck))), 11.0, 0.35)
-    rel, hinge = d.qpos[:7].copy(), d.qpos[7:].copy()
+    stuck, start = 0.85, chase[-1][:2]
+    rise = lambda t: 0.33 * max(0.0, t - stuck) ** 2
+    up = run(bot, m, d, 4.4, lambda t: ((*(start + going * 0.7 * (1 - math.exp(-t / 0.7))), HIGH + THICK + rise(t)), side(4 * math.sin(3 * t) * math.exp(-t / 2))), 11.0, 0.35,
+             aim=q[taken:][:, [bot.q[n] for n in bot.names]])
+    rel, hinge = d.qpos[:7].copy(), d.qpos[names].copy()
     rel[:3] -= d.mocap_pos[0]
 
     m, d, scrap = world(bot, root, heap=260)
     for _ in range(2500):                                          # the heap settles with the robot held out of the way
         d.qpos[:3], d.qvel[:bot.m.nv] = (0, 0, 30), 0
         mj.mj_step(m, d)
-    d.qpos[7:bot.m.nq], d.qvel[:bot.m.nv] = hinge, 0
-    high, let_go = 3.9 + THICK, 0.95
-    swing = lambda t: ((-4.2 * (1 - min(t, let_go) / let_go) ** 1.5 + 0.25 * math.sin(5 * max(0, t - let_go)), 0, high), 9 * math.sin(4 * t))
+    d.qpos[[m.joint(n).qposadr[0] for n in bot.names]], d.qvel[:bot.m.nv] = hinge, 0
+    high, there, let_go = 4.7 + THICK, 2.0, 3.0
+    swing = lambda t: ((0, -4.5 * (1 - min(t, there) / there) ** 2 + 0.12 * math.sin(3 * max(0, t - there)) * math.exp(-max(0, t - there)), high), side(-5 * math.sin(2.2 * t) * math.exp(-t / 3)))
     d.qpos[:3], d.qpos[3:7] = np.array(swing(0)[0]) + rel[:3], rel[3:]
+    d.qvel[:3] = (np.array(swing(0.01)[0]) - swing(0)[0]) / 0.01    # already moving with the magnet
     mj.mj_forward(m, d)
-    yard = run(bot, m, d, let_go, swing, 14.0, 0.4)
+    yard = run(bot, m, d, let_go, swing, 14.0, 0.06)
     robot = {m.body(bot.m.body(i).name).id for i in range(1, bot.m.nbody)}
 
     def hit(d):
@@ -510,19 +609,30 @@ def ending(bot, root, q):
     yard += run(bot, m, d, 2.0, lambda t: swing(t + let_go), 0.0, 0.1, hit)
     broke = len(yard)
     best, head = None, 1 + bot.m.body(bot.body["neck_pitch"]).id - 1
-    for seed in range(16):                                         # of these ways it can break, the one whose face ends up showing
+    for seed in range(32):                                         # of these ways it can break, the one whose face ends up showing, to the camera's side
         m1, _, _ = world(bot, root, heap=260, torn=TORN)
         d1 = mj.MjData(m1)
-        carry_over(bot, m, d, m1, d1, 1.3, seed)
-        rest = run(bot, m1, d1, 4.4, lambda t: swing(t + let_go + (broke / FPS - let_go)), 0.0, 0.004)
+        carry_over(bot, m, d, m1, d1, 1.6, seed)
+        rest = run(bot, m1, d1, 1.7, lambda t: swing(t + 6), 0.0, 0.004, speed=0.35)      # the blow is slowed
+        rest += run(bot, m1, d1, 6.3, lambda t: swing(t + 7), 0.0, 0.004)
         R = np.zeros(9)
         mj.mju_quat2Mat(R, rest[-1][1][head])
         face, p = R.reshape(3, 3)[:, 0], rest[-1][0][head]
-        score = -1.5 * abs(face[2] - 0.2) + 0.6 * unit(face[:2]) @ unit(p[:2]) - 0.25 * np.linalg.norm(p[:2])
+        score = -1.5 * abs(face[2] - 0.2) + 0.6 * unit(face[:2]) @ unit(p[:2]) - 0.25 * np.linalg.norm(p[:2]) + 0.8 * face[0] + 0.4 * unit(p[:2])[0]
+        flat = unit(np.array([*face[:2], 0.0]))                    # film.py's last camera place; how much of the face it sees past the scrap
+        eye, hits = p + 0.95 * flat + np.array([0, 0, 0.32]), 0
+        for y in (-0.05, 0, 0.05):
+            for z in (0, 0.06, 0.12):
+                to = p + R.reshape(3, 3) @ np.array([0.06, y, z]) - eye
+                g = np.zeros(1, np.int32)
+                mj.mj_ray(m1, d1, eye, unit(to), None, 1, -1, g)
+                hits += g[0] >= 0 and m1.body(m1.geom_bodyid[g[0]]).name == bot.m.body(head).name
+        score += 2.0 * hits / 9 + 0.4 * R[8]                           # and the right way up, for choice
+        score -= 3.0 * (p[2] < 0.3 or np.linalg.norm(p[:2]) > 1.3)  # off the heap
         if best is None or score > best[0]:
-            best = score, rest, seed
-    print("breaks on frame", broke, "of the yard; way", best[2], "score", round(best[0], 2))
-    return up, yard + best[1], scrap, broke
+            best = score, rest, seed, hits
+    print("breaks on frame", broke, "of the yard; way", best[2], "score", round(best[0], 2), "face seen", f"{best[3]}/9")
+    return chase, up, yard + best[1], scrap, broke
 
 
 def main():
@@ -531,16 +641,17 @@ def main():
     bot = Robot(root / "robot.xml")
     q, marks = act(bot, libs)
     pos, rot = [], []
-    for x in q:
+    for x in q[:marks["kick"]]:
         bot.d.qpos[:] = x
         bot.mj.mj_kinematics(bot.m, bot.d)
         pos.append(bot.d.xpos.copy())
         rot.append(bot.d.xquat.copy())
-    up, yard, scrap, broke = ending(bot, root, q)
+    chase, up, yard, scrap, broke = ending(bot, root, q, marks)
+    q = q[:marks.pop("kick")]
     bot.d.qpos[:] = bot.m.qpos0                                    # as drawn: where every body is in the design's own places
     bot.mj.mj_kinematics(bot.m, bot.d)
     n = bot.m.nbody
-    marks |= {"taken": len(q), "yard": len(q) + len(up), "broke": len(q) + len(up) + broke, "end": len(q) + len(up) + len(yard)}
+    marks |= {"hit": marks["land"] + round(HIT * FPS), "taken": len(q), "yard": len(q) + len(up), "broke": len(q) + len(up) + broke, "end": len(q) + len(up) + len(yard)}
     pos += [p[:n] for p, _ in up + yard]
     rot += [r[:n] for _, r in up + yard]
     hinge = np.array([[x[bot.q[n]] for n in bot.names] for x in q])
@@ -549,8 +660,8 @@ def main():
     print("fastest joints, rad/s:", sorted(((round(float(v), 1), n) for v, n in zip(fast, bot.names)), reverse=True)[:8])
     print("walked", q[marks["wave"]][:2] - q[marks["walk"]][:2])
     np.savez(to, qpos=q, pos=np.array(pos), rot=np.array(rot), bodies=[bot.m.body(i).name for i in range(n)], marks=json.dumps(marks), fps=FPS,
-             magnet=np.array([np.concatenate((p[n], r[n])) for p, r in up + yard]), scrap=json.dumps(scrap), scrap_pos=np.array([p[n + 1:] for p, _ in yard]),
-             scrap_rot=np.array([r[n + 1:] for _, r in yard]), drawn=bot.d.xpos.copy(), torn=[int(bot.body[j]) for j in TORN], disc=(DISC, THICK), mound=MOUND,
+             magnet=np.array(chase + [np.concatenate((p[n], r[n])) for p, r in up + yard]), scrap=json.dumps(scrap), scrap_pos=np.array([p[n + 1:] for p, _ in yard]),
+             scrap_rot=np.array([r[n + 1:] for _, r in yard]), drawn=bot.d.xpos.copy(), air=AIR, torn=[int(bot.body[j]) for j in TORN], disc=(DISC, THICK), mound=MOUND,
              owner=json.dumps({bot.m.geom(i).name: int(bot.m.geom_bodyid[i]) for i in range(bot.m.ngeom)}),
              joint=json.dumps({n: [int(bot.body[n]), int(bot.m.body_parentid[bot.body[n]])] for n in bot.names}))
 
