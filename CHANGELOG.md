@@ -5,6 +5,8 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- run_model's motor: it picks the lightest motor that passes every limit, where it took the first that stayed cool on one path of sizes and could take a thick low-pole one (a 1,077 W robot knee came out at 1,539 g; 577 g now), so a wider envelope never gives a heavier motor, and `set_by` says which limit set the size. With no envelope the lightest is wide and thin: set `max_diameter_mm`. A motor takes 0.1 to 1 s to size, up to 3 s for several kilowatts at low rpm (was 0.05 s)
+
 ## 0.45.0 (2026-12-15)
 
 - Install with `uvx highland-scotty@latest`, which gets the newest release each time it starts; an older command with a version in it stays on that version until you change it once ([docs/install.md](docs/install.md))

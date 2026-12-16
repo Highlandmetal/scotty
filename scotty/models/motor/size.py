@@ -20,10 +20,9 @@ Method (each step's simplification is listed in __init__.py's docstring and docs
   Twelve makers' motors (evals/test_model_motor.py, docs/validation.md): seven set K_NOLOAD and J_MAX, five held out
 
 1. Torque = power / speed. The shaft and its bearings come from the torque (SHAFTS).
-2. A stator diameter and stack are tried from small to large (0.5 mm steps): slots and poles from the diameter
-   (FAMILIES), stepping down to fewer poles while the iron loss is over the copper loss (the two are equal where a
-   machine is most efficient); gap, magnet, shoe, tooth and yoke from the flux the magnet drives [H] and the permitted
-   flux densities [P], the slot from what is left.
+2. Every stator diameter and stack (0.5 mm steps) is a candidate, with every slot and pole combination of that diameter
+   (FAMILIES); gap, magnet, shoe, tooth and yoke from the flux the magnet drives [H] and the permitted flux densities
+   [P], the slot from what is left.
 3. Turns: the most that reach the design point inside throttle x supply (back EMF + resistance drop) with the slot,
    inside the stator's coat, filled to FILL copper; each turn goes round the coated tooth with rounded corners; the
    wire is the thickest whole AWG gauge (in parallel strands of AWG 18 or thinner) that fits.
@@ -33,7 +32,8 @@ Method (each step's simplification is listed in __init__.py's docstring and docs
 5. Temperatures: two nodes (winding + stator + base; bell + magnets) to the air through heat.film (the end turns, and
    the coil sides along the open channel each slot keeps between its two coils) and across the gap [BK], solved with
    the losses, which move with them.
-6. The first size whose winding stays at or under T_TARGET (and whose current density is under J_MAX) is the motor.
+6. The lightest candidate inside the envelope that passes every limit (limits(): T_TARGET, J_MAX, voltage, magnets,
+   wire, bell) is the motor. Ranges of stacks that cannot pass or cannot be lighter are left out unsolved (hopeless()).
 """
 from __future__ import annotations
 
@@ -53,8 +53,8 @@ COAT = 0.2                # mm, the epoxy powder coat on the stator that insulat
                           # stators 0.1-0.3 mm); the slot loses it on every edge and the coil turns round a tooth that
                           # much bigger on every side
 TOOTH_ASPECT = 2.0        # tooth length / width (est from hobby stators)
-ASPECT = 0.3              # stack / stator diameter when no envelope is given (hobby motors: 0.2 to 0.6)
 STACK_MIN, STACK_MAX = 2.0, 2.0           # mm; and x the stator diameter
+STACK_REAL = 0.07         # stack / stator diameter of the thinnest real motor compared (MN7005, docs/validation.md)
 DS_MIN, DS_MAX, STEP = 8.0, 200.0, 0.5    # mm: the stator diameters tried
 FAMILIES = [(36, 42, 0.933), (24, 28, 0.933), (12, 14, 0.933), (12, 10, 0.933), (9, 6, 0.866), (6, 4, 0.866)]
 SMALL = [(9, 12, 0.866), (9, 6, 0.866), (6, 4, 0.866)]
@@ -97,6 +97,11 @@ BOLT_TINY = 2.0           # mm: M2 mount bolts where four M3 bosses would reach 
                           # mounts on stators under about 20 mm)
 THREAD = 2.0              # tapped depth / bolt diameter in aluminium [MH: Machinery's Handbook, length of engagement]
 EPS_IN = 0.0              # no radiation counted from the winding to the inside of the bell (safe side)
+SHARE_MAX = 0.95          # of the supply, at the solved temperatures
+MAGNET_MARGIN = 20.0      # K under the grade's working limit
+BELL_SF = 2.0
+GAUGE = 0.79              # the least of the slot's copper a whole AWG gauge leaves: one gauge is 1.26 x the next's area
+SHED_SLACK = 1.05         # on the heat a range of stacks can shed: a taller motor's natural film is a little thinner
 BELL_YIELD = 250e6        # Pa, low-carbon steel (est: 1010-1018, between hot-rolled and cold-drawn)
 
 
@@ -311,61 +316,117 @@ def mass(g: dict, wd: dict) -> dict:
                 materials={k: d if isinstance(d, str) else round(d, 1) for k, d in dens.items()})
 
 
-def stack_fit(g: dict, cap_l) -> float:
-    """The longest stack (0.5 mm steps) that keeps g's motor inside the length limit."""
-    return g["stack"] if not cap_l or g["length"] <= cap_l else g["stack"] - math.ceil((g["length"] - cap_l) * 2) / 2
+def bell(g: dict, rpm: float) -> tuple[float, float]:
+    """The flux ring's hoop stress at a speed, carrying the magnets' mass (Pa), and its safety factor."""
+    hoop = (rpm * math.pi / 30 * (g["rm"] + g["ring"] / 2) / 1000) ** 2 * (D_STEEL * g["ring"] + D_MAG * g["lm"]) / g["ring"]
+    return hoop, BELL_YIELD / hoop
+
+
+def kv_cold(g: dict, wd: dict, grade: float) -> float:
+    """rpm a volt with the magnets at 20 C."""
+    return 60 / (2 * math.pi * flux_turn(g, grade, 20) * wd["turns"])
+
+
+def limits(g: dict, wd: dict, op: dict, spec: dict) -> dict:
+    """What check() fails a motor on, each as used / allowed: over 1 is over the limit."""
+    return {"winding temperature": op["winding_c"] / T_TARGET, "current density": op["j"] / J_MAX,
+            "voltage": op["share"] / SHARE_MAX,
+            "magnet temperature": op["magnet_c"] / (spec["magnet_max_c"] - MAGNET_MARGIN),
+            "wire": awg_mm2(AWG_THIN) / wd["copper_mm2"],
+            "bell stress": BELL_SF / bell(g, kv_cold(g, wd, spec["magnet_grade"]) * spec["volts"])[1]}
+
+
+def hopeless(lo: dict, hi: dict, spec: dict, torque: float, heeded: tuple) -> bool:
+    """No stack from lo's to hi's can pass the heeded limits. With the slot filled to FILL exactly (a whole gauge holds
+    less) the copper loss only falls along the stack and the iron loss only rises, so hi's copper and lo's iron are the
+    least loss in the range; hi sheds the most heat at T_TARGET. Back EMF rises along the stack, so lo's one turn is
+    the least voltage; the bell turns at least at the design speed."""
+    rpm, grade = spec["rpm"], spec["magnet_grade"]
+    if "voltage" in heeded and flux_turn(lo, grade, T_TARGET) * rpm * math.pi / 30 > SHARE_MAX * spec["volts"] \
+            or "bell stress" in heeded and bell(lo, rpm)[1] < BELL_SF:
+        return True
+    tr = 40.0
+    for _ in range(2):
+        gs, gr, gg = links(hi, rpm, spec["airflow_m_s"], T_TARGET, tr)
+        tr = AMBIENT_C + (T_TARGET - AMBIENT_C) * gg / (gg + gr)
+    a, b = (operate(g, full_slot(g), spec, torque, rpm, T_TARGET, tr) for g in (lo, hi))
+    shed = (gs + gg * gr / (gg + gr)) * (T_TARGET - AMBIENT_C)
+    return b["copper"] - b["i0"] ** 2 * b["r"] + a["iron"] > SHED_SLACK * shed or torque / b["ke"] * b["j"] / b["amps"] > J_MAX
+
+
+def full_slot(g: dict, share: float = 1.0) -> dict:
+    """One turn a coil of a share of FILL: the loss and the copper's mass are the same for any number of turns."""
+    return dict(turns=1, copper_mm2=share * FILL * g["room"] / 2)
 
 
 def design(spec: dict) -> dict:
-    """The smallest motor on the ladder of stator sizes that carries the design point at or under T_TARGET, inside the
-    envelope; when none does, the largest that fits, for the checks to fail."""
+    """The lightest motor on the grid of stators (diameter and stack in 0.5 mm steps, every slot and pole combination of
+    that diameter) that passes every limit inside the envelope. The grid never moves with the spec, so a wider envelope
+    only adds motors to choose from. When none passes, the lightest that stays cool; when none does, the largest that
+    fits, for the checks to fail."""
     torque = spec["power_w"] / (spec["rpm"] * math.pi / 30)
-    cap_d, cap_l, grade = spec.get("max_diameter_mm"), spec.get("max_length_mm"), spec["magnet_grade"]
+    grade, box = spec["magnet_grade"], {k: spec[k] for k in ("max_diameter_mm", "max_length_mm") if spec.get(k)}
+    pairs = [(i * STEP, fam) for i in range(round(DS_MIN / STEP), round(DS_MAX / STEP) + 1) for fam in families(i * STEP)]
+    first = round(STACK_MIN / STEP)
 
-    def trial(ds, stack):
-        """(geometry, winding, design point) on this stator, in the first family whose iron loss is under its copper
-        loss (else the fewest poles), with the stack cut to the length limit; None when nothing draws or fits."""
-        got = None
-        for fam in families(ds):
-            g = geometry(torque, ds, stack, grade, fam)
-            if not isinstance(g, str) and cap_l and g["length"] > cap_l:
-                short = stack_fit(g, cap_l)
-                g = geometry(torque, ds, short, grade, fam) if short >= STACK_MIN else "too long"
-            if isinstance(g, str) or (cap_d and g["outer_diameter"] > cap_d):
-                continue
-            wd = wind(g, spec, torque)
-            got = (g, wd, settle(g, wd, spec, torque))
-            if got[2]["iron"] <= got[2]["copper"]:
-                break
-        return got
+    def draw(ds, fam, n):
+        return geometry(torque, ds, n * STEP, grade, fam)
 
-    def ladder():
-        last, ds = None, DS_MIN
-        while ds <= DS_MAX:
-            t = trial(ds, max(STACK_MIN, round(ASPECT * ds * 2) / 2))
-            if t:
-                last = t
-                yield t
-            elif last:                                   # past the diameter limit
-                break
-            ds += STEP
-        if last:                                         # the widest that fits: now longer
-            ds, stack = last[0]["ds"], last[0]["stack"] + STEP
-            while stack <= STACK_MAX * ds and (t := trial(ds, stack)) and t[0]["stack"] == stack:
-                yield t
-                stack += STEP
+    def fits(g, box=box):
+        return not isinstance(g, str) and all(g[dict(max_diameter_mm="outer_diameter", max_length_mm="length")[k]] <= v
+                                              for k, v in box.items())
 
-    best = None
-    for best in ladder():
-        if best[2]["winding_c"] <= T_TARGET and best[2]["j"] <= J_MAX:
-            break
+    def run(g):
+        wd = wind(g, spec, torque)
+        op = settle(g, wd, spec, torque)
+        return g, wd, op, mass(g, wd), limits(g, wd, op, spec)
+
+    def lightest(heeded, box=box, best=None):
+        def look(ds, fam, a, b):
+            """Every stack from a to b steps, halving the range and leaving out what can't win."""
+            nonlocal best
+            lo = draw(ds, fam, a)
+            if not fits(lo, box) or best and mass(lo, full_slot(lo, GAUGE))["total"] >= best[3]["total"]:
+                return                                   # longer is heavier, and no narrower
+            hi = draw(ds, fam, b)
+            if not isinstance(hi, str) and hopeless(lo, hi, spec, torque, heeded):
+                return
+            if a < b:
+                look(ds, fam, a, (a + b) // 2)
+                look(ds, fam, (a + b) // 2 + 1, b)
+                return
+            m = run(lo)
+            if all(m[4][k] <= 1 for k in heeded) and (not best or m[3]["total"] < best[3]["total"]):
+                best = m
+
+        for ds, fam in pairs[::16] + pairs:              # a coarse pass first: a light motor early rules out most of the rest
+            look(ds, fam, first, round(STACK_MAX * ds / STEP))
+        return best
+
+    def largest():
+        """Each combination's widest stator that fits, as long as fits; of those, the one least far over a limit."""
+        got = {}
+        for ds, fam in reversed(pairs):
+            if fam not in got and fits(draw(ds, fam, first)):
+                got[fam] = run(draw(ds, fam, max(n for n in range(first, round(STACK_MAX * ds / STEP) + 1)
+                                                 if fits(draw(ds, fam, n)))))
+        return min(got.values(), key=lambda m: max(m[4].values()), default=None)
+
+    cool = ("winding temperature", "current density")
+    every = cool + ("voltage", "magnet temperature", "wire", "bell stress")
+    passing = lightest(every)
+    best = passing or lightest(cool) or largest()
     if best is None:
-        small = next((g for d in range(int(DS_MIN / STEP), int(DS_MAX / STEP) + 1)
-                      if not isinstance(g := geometry(torque, d * STEP, STACK_MIN, grade), str)), None)
+        small = next((g for ds, fam in pairs if not isinstance(g := draw(ds, fam, first), str)), None)
         if small is None:
             return {"error": f"no motor this model draws carries {torque:.3g} N m: lower the power or raise the rpm"}
         return {"error": f"no motor for {torque:.3g} N m fits inside the limits: the smallest this model draws is "
                          f"{small['outer_diameter']:.1f} mm across and {small['length']:.1f} mm long"}
-    g, wd, op = best
-    return dict(torque=torque, g=g, wd=wd, op=op, mass=mass(g, wd), fits=op["winding_c"] <= T_TARGET and op["j"] <= J_MAX,
-                capped=bool(cap_d or cap_l))
+    g, wd, op, grams, used = best
+    # what stops a smaller motor: the limit a stack one step shorter breaks, and an envelope limit a lighter one is outside
+    if passing and g["stack"] > STACK_MIN:
+        used = run(draw(g["ds"], (g["slots"], g["poles"], g["kw"]), round(g["stack"] / STEP) - 1))[4]
+    set_by = [max(used, key=used.get)] + [k for k in box if lightest(every, {j: v for j, v in box.items() if j != k}, passing)
+                                          is not passing]
+    return dict(torque=torque, g=g, wd=wd, op=op, mass=grams, fits=all(best[4][k] <= 1 for k in cool),
+                capped=bool(box), set_by=set_by)

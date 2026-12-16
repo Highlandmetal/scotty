@@ -10,7 +10,7 @@
     {"name": "throttle", "unit": "", "default": 0.85, "min": 0.3, "max": 0.95,
      "about": "Share of the supply the design point uses (back EMF + resistance drop): 0.85 leaves battery sag, the ESC and the leads; a multirotor's hover point sits at 0.5 to 0.6"},
     {"name": "max_diameter_mm", "unit": "mm", "default": null, "min": 12, "max": 250,
-     "about": "Outer diameter limit over the bell. Left out: no limit, the stack is 0.3 x the stator's diameter"},
+     "about": "Outer diameter limit over the bell. Left out: no limit, and the lightest motor is wide and thin"},
     {"name": "max_length_mm", "unit": "mm", "default": null, "min": 8, "max": 250,
      "about": "Length limit, the base's mount bosses to the top of the prop mount (no shaft stub). Left out: no limit"},
     {"name": "magnet_grade", "unit": "", "default": 42, "min": 35, "max": 52, "integer": true,

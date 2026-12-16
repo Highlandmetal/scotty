@@ -932,6 +932,13 @@ Model / real, before (main, 5777655) → after:
 Outside diameter was and is within 5 % on all twelve. Mass is the makers' with cables but for the MN3508 and the
 KDE7215, and the model draws no cables. Length is for the body types; the AT types' long shafts are not compared.
 
+A thirteenth motor, added 15 Dec 2026 when the model was made to pick the lightest motor (often a wide, thin one) and
+used to set nothing: T-Motor's MN7005 KV115 (store.tmotor.com/product/mn7005-kv115-motor-antigravity-type.html), a
+70 x 5 mm stator, where the thinnest of the twelve is 50 x 8. Model / real: R x Kv² 1.40, idle current 0.95, mass 1.16,
+outside diameter 1.01, length 1.35, current at full throttle 1.20, loss 1.42. The model is pessimistic there. The
+figures above are on given stators, so that change moves none of them; the MN3508 sized freely inside its own envelope
+went from 33 x 9 mm and 91.4 g to 34 x 8 mm and 89.3 g (the real one: 35 x 8 mm, 82 g).
+
 What changed and why, one fix a bias:
 
 - **Resistance** (0.74 of the makers' figures): the slot's copper is now counted inside the stator's epoxy coat

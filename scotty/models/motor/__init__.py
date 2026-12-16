@@ -9,9 +9,10 @@ Electromagnetics (formulas, no field solution)
   enough to sit at 1.7, 1.4 and 1.6 T with cold magnets and are taken as ideal iron. No armature reaction, no
   demagnetisation check, no cogging or torque ripple, no inductance, so no field weakening and no current-rise limit.
 - Slots and poles come from the stator's diameter: 9N12P under 16 mm, 12N14P under 45, 24N28P under 75, 36N42P
-  above; where that leaves the iron loss over the copper loss (a fast motor), the next combination with fewer poles is
-  taken (12N10P, 9N6P, 6N4P). Gap, magnet thickness, shoe, tooth length (twice its width, less where the slots would
-  close) and the stack (0.3 x the diameter when no envelope is given) are rules read off hobby motors, not optimised.
+  above, or any of the combinations with fewer poles, whichever makes the lightest motor (12N10P, 9N6P, 6N4P for
+  a fast one). Gap, magnet thickness, shoe and tooth length (twice its width, less where the slots would close) are
+  rules read off hobby motors, not optimised. Diameter and stack are free: with no envelope the lightest is wide and
+  thin, and a stack under 0.07 x the diameter is thinner than any real motor this was compared with.
 - The winding is concentrated, one coil a tooth, the phase's coils in series, in star. Kv, Kt and the resistance are
   the hobby convention's (line to line, Kt = 60 / (2 pi Kv), copper loss = current^2 x resistance), which is a six-step
   drive's; a sine drive differs by a few percent. A delta winding, which many hobby motors use, has 1.73 x the Kv for
@@ -64,12 +65,10 @@ from __future__ import annotations
 
 import math
 
-from .size import AWG_THIN, BELL_YIELD, D_MAG, D_STEEL, FILL, J_MAX, T_TARGET, design
+from .size import AWG_THIN, BELL_SF, BELL_YIELD, FILL, J_MAX, MAGNET_MARGIN, SHARE_MAX, STACK_REAL, T_TARGET, bell, design, \
+    kv_cold
 
-SHARE_MAX = 0.95          # of the supply, at the solved temperatures
 WINDING_MAX, WINDING_RATED = 130.0, 155.0    # C: the lumped node's limit, and class F (IEC 60085)
-MAGNET_MARGIN = 20.0      # K under the grade's working limit
-BELL_SF = 2.0
 LOW_EFFICIENCY = 0.75
 
 
@@ -77,24 +76,19 @@ def size(spec: dict, out_dir: str) -> dict:
     d = design(spec)
     if "error" in d:
         return d
-    g, wd, op, m = d["g"], d["wd"], d["op"], d["mass"]
-    kv20 = 60 / (2 * math.pi * op["ke"]) * _flux(spec, op["magnet_c"])
+    g, wd, m = d["g"], d["wd"], d["mass"]
+    kv20 = kv_cold(g, wd, spec["magnet_grade"])
     summary = dict(torque_nm=round(d["torque"], 4), stator_diameter_mm=g["ds"], stack_mm=g["stack"], slots=g["slots"],
                    poles=g["poles"], turns=wd["turns"], strands=wd["strands"], awg=wd["awg"], wire_mm=wd["wire_mm"],
                    kv=round(kv20, 1), outer_diameter_mm=round(g["outer_diameter"], 2), length_mm=round(g["length"], 2),
                    shaft_mm=g["d_sh"], gap_mm=round(g["gap"], 2), magnet_mm=round(g["lm"], 2),
-                   tooth_mm=round(g["wt"], 2), gap_flux_T=round(g["bg20"], 3), parts_g=m["parts"])
+                   tooth_mm=round(g["wt"], 2), gap_flux_T=round(g["bg20"], 3), parts_g=m["parts"],
+                   set_by=d["set_by"])
     keys = ("slots", "poles", "stack", "ro", "ra", "rb", "ri", "wt", "ht", "shoe", "open", "coil", "rg", "rm", "rbo", "lm",
             "gap_w", "ring_h", "d_sh", "bear_od", "bear_w", "cap", "boss", "base", "wall", "zb", "zc", "r_boss", "vent",
             "vent_r", "bolt", "mount", "mount_r", "length")
     params = {k: round(g[k], 4) for k in keys} | {"materials": m["materials"]}
     return dict(params=params, summary=summary, design=d, kv20=kv20)
-
-
-def _flux(spec: dict, magnet_c: float) -> float:
-    """Flux at the magnets' temperature / flux at 20 C."""
-    from .size import remanence
-    return remanence(spec["magnet_grade"], magnet_c) / remanence(spec["magnet_grade"], 20)
 
 
 def check(spec: dict, sized: dict) -> dict:
@@ -105,10 +99,8 @@ def check(spec: dict, sized: dict) -> dict:
     loss = op["copper"] + op["iron"] + op["friction"]
     fill = wd["turns"] * wd["copper_mm2"] / (g["room"] / 2)
     free_rpm = sized["kv20"] * spec["volts"]             # no load, full supply, cold magnets: the fastest it turns
-    w0 = free_rpm * math.pi / 30
-    rim = w0 * g["rbo"] / 1000
-    hoop = w0 ** 2 * ((g["rm"] + g["ring"] / 2) / 1000) ** 2 * (D_STEEL * g["ring"] + D_MAG * g["lm"]) / g["ring"]
-    sf = BELL_YIELD / hoop
+    rim = free_rpm * math.pi / 30 * g["rbo"] / 1000
+    hoop, sf = bell(g, free_rpm)
     checks = dict(kv=sized["summary"]["kv"], kt_Nm_A=round(op["ke"], 5),
                   resistance_ohm=round(resistance(g, wd, 20), 5), resistance_hot_ohm=round(op["r"], 5),
                   current_A=round(op["amps"], 2), no_load_A=round(op["i0"], 3), back_emf_V=round(op["back_emf"], 2),
@@ -164,10 +156,14 @@ def check(spec: dict, sized: dict) -> dict:
     notes = ["est: no motor from this model has been built. Kv and the resistance come from formulas (no field solution), "
              "checked against twelve makers' motors; the temperatures are two lumped nodes with estimated films, not "
              "checked against a measured winding (docs/validation.md)",
-             f"sized for a winding at or under {T_TARGET:g} C in 25 C air with {spec['airflow_m_s']:g} m/s over the motor",
+             f"the lightest the model draws with a winding at or under {T_TARGET:g} C in 25 C air with "
+             f"{spec['airflow_m_s']:g} m/s over the motor; what stops a smaller one: {', '.join(d['set_by'])}",
              "not counted: the ESC, stray loss that grows with load, demagnetisation, cogging; magnet and bell eddy loss "
              "only as makers' idle currents show it",
              "the turns are a star winding's, the phase's coils in series: " + f"{wd['turns']} turns of "
              + (f"{wd['strands']} x " if wd["strands"] > 1 else "") + f"AWG {wd['awg']} ({wd['wire_mm']:g} mm) on each of "
              f"{g['slots']} teeth"]
+    if g["stack"] < STACK_REAL * g["ds"]:
+        notes.append(f"a {g['stack']:g} mm stack on a {g['ds']:g} mm stator is thinner than any real motor the model was "
+                     "compared with: set max_diameter_mm for a narrower, longer one")
     return dict(checks=checks, findings=f, notes=notes)
