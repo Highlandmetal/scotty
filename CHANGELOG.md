@@ -5,6 +5,8 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- "Is Scotty connected?" finds Scotty: the app is told what Scotty is when it connects, and highland_account answers that question (Claude could say no while Scotty was connected, as it looks tools up only when it thinks it needs them)
+
 ## 0.45.0 (2026-12-15)
 
 - Install with `uvx highland-scotty@latest`, which gets the newest release each time it starts; an older command with a version in it stays on that version until you change it once ([docs/install.md](docs/install.md))

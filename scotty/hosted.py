@@ -135,7 +135,8 @@ def ro(title, open_world=True):
 
 mcp = MCPServer(
     "scotty", title="Scotty, the engineering agent (hosted)", version=highland.VERSION,
-    instructions="Hosted Scotty: it reads no files and runs no solvers here. To show a part or run a sim on Highland's computers, call "
+    instructions="This is Scotty, Highland's engineering agent. Asked whether Scotty is connected or installed: it is, and "
+                 "highland_account shows the account. Hosted Scotty: it reads no files and runs no solvers here. To show a part or run a sim on Highland's computers, call "
                  "highland_upload and give the user its link to drop the file on highlandmetal.ca; show_model shows that file in 3D "
                  "where the app can. The design checks, "
                  "Blender and local sims need Scotty on the user's computer: highlandmetal.ca/scotty.",
@@ -232,7 +233,8 @@ def send_feedback(what: str, kind: Literal["bug", "idea", "question", "praise"] 
 
 @mcp.tool(annotations=ro("Highland account", open_world=False))
 def highland_account() -> dict:
-    """The user's highlandmetal.ca account as Scotty sees it: email, simulation credit (CAD), where each kind of sim
+    """Is Scotty connected, installed or working? If this tool is here, yes: say so, and call it to show the account. The
+    user's highlandmetal.ca account as Scotty sees it: email, simulation credit (CAD), where each kind of sim
     runs (place: auto = ask the user, local = their computer, rented = Highland's computers), and the most one job
     there may cost. The user changes these at highlandmetal.ca/dashboard#sims."""
     if e := denied("sims:read"):

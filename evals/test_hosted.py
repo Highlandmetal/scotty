@@ -289,3 +289,11 @@ def test_the_hosted_image_is_pinned():
     df = (Path(__file__).parents[1] / "deploy" / "Dockerfile").read_text()
     images = re.findall(r"^FROM (\S+)|--from=(\S+)", df, re.M)
     assert images and all("@sha256:" in (a or b) for a, b in images)
+
+
+def test_asked_if_scotty_is_connected_both_servers_say_so():
+    """Claude finds tools by searching their descriptions: the question's own words have to be in one."""
+    from scotty import server
+    for mcp in (hosted.mcp, server.mcp):
+        doc = next(t.description for t in asyncio.run(mcp.list_tools()) if t.name == "highland_account")
+        assert "Is Scotty connected, installed" in doc and "Scotty is connected" in mcp.instructions

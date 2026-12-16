@@ -8,6 +8,9 @@ highlandmetal.ca account: the same emailed 6-digit code, then a screen that says
 
 **claude.ai** (Pro, Max, Team or Enterprise): Settings → Connectors → Add custom connector. Use name **Scotty** and
 URL `https://scotty.highlandmetal.ca/mcp`. Then choose Connect, sign in with your email code, and choose Allow.
+Start a new chat and send "Use the Scotty connector to show my Highland account". If Claude says Scotty isn't connected,
+it may not have looked: in the chat choose +, then Connectors, check that Scotty is on, and ask Claude to search its tools
+for Scotty.
 
 **ChatGPT** (a plan with apps): in Settings, turn on developer mode for apps and create an app (the menu names
 change; OpenAI's Apps SDK docs have the current path).

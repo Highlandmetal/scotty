@@ -21,7 +21,9 @@ from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea,
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
-mcp = MCPServer("scotty", title="Scotty, the engineering agent", version=highland.VERSION, extensions=[view.extension(view.BUILDERS)])
+mcp = MCPServer("scotty", title="Scotty, the engineering agent", version=highland.VERSION, extensions=[view.extension(view.BUILDERS)],
+                instructions="This is Scotty, Highland's engineering agent. Asked whether Scotty is connected or installed: it is, "
+                             "and highland_account shows the account.")
 usage.counting(mcp)                                     # signed in, each tool's name and count go to Highland (usage.py)
 
 
@@ -1020,7 +1022,8 @@ def highland_sign_out() -> dict:
 
 @mcp.tool(annotations=ToolAnnotations(title="Highland account", read_only_hint=True, open_world_hint=True))
 def highland_account() -> dict:
-    """Who Scotty is signed in to highlandmetal.ca as, the simulation credit (CAD), where each kind of sim runs (place:
+    """Is Scotty connected, installed or working? If this tool is here, yes, signed in or not: say so, and call it for
+    the account. Who Scotty is signed in to highlandmetal.ca as, the simulation credit (CAD), where each kind of sim runs (place:
     auto = ask the user, local = this computer, rented = Highland's computers), the most one job there may cost,
     the CPU limit for local runs, and when the saved session ends. The user changes these at
     highlandmetal.ca/dashboard#sims."""
