@@ -1,0 +1,660 @@
+{
+ "edition": 1,
+ "robot": {
+  "height_mm": [
+   1650,
+   1800
+  ],
+  "mass_max_g": 70000,
+  "payload_kg_each_hand": 5.0,
+  "room_c": 35,
+  "work_min": 120
+ },
+ "balance": {
+  "stand_s": 10,
+  "squat_knee_deg": 60,
+  "com_inside_feet_mm": 40,
+  "push": {
+   "N": 60,
+   "s": 0.3
+  }
+ },
+ "joints": {
+  "l_hip_yaw": {
+   "continuous_Nm": 40,
+   "peak_Nm": 120,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -45,
+    45
+   ],
+   "gear_max": 36,
+   "mass_max_g": 1000,
+   "diameter_max_mm": 90
+  },
+  "l_hip_roll": {
+   "continuous_Nm": 70,
+   "peak_Nm": 200,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -25,
+    40
+   ],
+   "gear_max": 25,
+   "mass_max_g": 1800,
+   "diameter_max_mm": 110
+  },
+  "l_hip_pitch": {
+   "continuous_Nm": 80,
+   "peak_Nm": 240,
+   "speed_rad_s": 12,
+   "range_deg": [
+    -30,
+    110
+   ],
+   "gear_max": 25,
+   "mass_max_g": 2000,
+   "diameter_max_mm": 115
+  },
+  "l_knee": {
+   "continuous_Nm": 80,
+   "peak_Nm": 240,
+   "speed_rad_s": 12,
+   "range_deg": [
+    0,
+    130
+   ],
+   "gear_max": 25,
+   "mass_max_g": 2000,
+   "diameter_max_mm": 115
+  },
+  "l_ankle_pitch": {
+   "continuous_Nm": 40,
+   "peak_Nm": 120,
+   "speed_rad_s": 10,
+   "range_deg": [
+    -50,
+    30
+   ],
+   "gear_max": 36,
+   "mass_max_g": 1000,
+   "diameter_max_mm": 90
+  },
+  "l_ankle_roll": {
+   "continuous_Nm": 25,
+   "peak_Nm": 70,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -20,
+    20
+   ],
+   "gear_max": 36,
+   "mass_max_g": 750,
+   "diameter_max_mm": 80
+  },
+  "l_shoulder_pitch": {
+   "continuous_Nm": 50,
+   "peak_Nm": 120,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -60,
+    170
+   ],
+   "gear_max": 50,
+   "mass_max_g": 950,
+   "diameter_max_mm": 90
+  },
+  "l_shoulder_roll": {
+   "continuous_Nm": 50,
+   "peak_Nm": 120,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -10,
+    120
+   ],
+   "gear_max": 50,
+   "mass_max_g": 950,
+   "diameter_max_mm": 90
+  },
+  "l_shoulder_yaw": {
+   "continuous_Nm": 25,
+   "peak_Nm": 65,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -90,
+    90
+   ],
+   "gear_max": 50,
+   "mass_max_g": 650,
+   "diameter_max_mm": 75
+  },
+  "l_elbow": {
+   "continuous_Nm": 25,
+   "peak_Nm": 65,
+   "speed_rad_s": 8,
+   "range_deg": [
+    0,
+    135
+   ],
+   "gear_max": 50,
+   "mass_max_g": 650,
+   "diameter_max_mm": 75
+  },
+  "l_wrist_roll": {
+   "continuous_Nm": 10,
+   "peak_Nm": 25,
+   "speed_rad_s": 10,
+   "range_deg": [
+    -90,
+    90
+   ],
+   "gear_max": 50,
+   "mass_max_g": 350,
+   "diameter_max_mm": 60
+  },
+  "l_thumb_turn": {
+   "continuous_Nm": 1.0,
+   "peak_Nm": 2.5,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "l_thumb": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "l_index": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "l_middle": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "l_ring": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "l_little": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "r_hip_yaw": {
+   "continuous_Nm": 40,
+   "peak_Nm": 120,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -45,
+    45
+   ],
+   "gear_max": 36,
+   "mass_max_g": 1000,
+   "diameter_max_mm": 90
+  },
+  "r_hip_roll": {
+   "continuous_Nm": 70,
+   "peak_Nm": 200,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -25,
+    40
+   ],
+   "gear_max": 25,
+   "mass_max_g": 1800,
+   "diameter_max_mm": 110
+  },
+  "r_hip_pitch": {
+   "continuous_Nm": 80,
+   "peak_Nm": 240,
+   "speed_rad_s": 12,
+   "range_deg": [
+    -30,
+    110
+   ],
+   "gear_max": 25,
+   "mass_max_g": 2000,
+   "diameter_max_mm": 115
+  },
+  "r_knee": {
+   "continuous_Nm": 80,
+   "peak_Nm": 240,
+   "speed_rad_s": 12,
+   "range_deg": [
+    0,
+    130
+   ],
+   "gear_max": 25,
+   "mass_max_g": 2000,
+   "diameter_max_mm": 115
+  },
+  "r_ankle_pitch": {
+   "continuous_Nm": 40,
+   "peak_Nm": 120,
+   "speed_rad_s": 10,
+   "range_deg": [
+    -50,
+    30
+   ],
+   "gear_max": 36,
+   "mass_max_g": 1000,
+   "diameter_max_mm": 90
+  },
+  "r_ankle_roll": {
+   "continuous_Nm": 25,
+   "peak_Nm": 70,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -20,
+    20
+   ],
+   "gear_max": 36,
+   "mass_max_g": 750,
+   "diameter_max_mm": 80
+  },
+  "r_shoulder_pitch": {
+   "continuous_Nm": 50,
+   "peak_Nm": 120,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -60,
+    170
+   ],
+   "gear_max": 50,
+   "mass_max_g": 950,
+   "diameter_max_mm": 90
+  },
+  "r_shoulder_roll": {
+   "continuous_Nm": 50,
+   "peak_Nm": 120,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -10,
+    120
+   ],
+   "gear_max": 50,
+   "mass_max_g": 950,
+   "diameter_max_mm": 90
+  },
+  "r_shoulder_yaw": {
+   "continuous_Nm": 25,
+   "peak_Nm": 65,
+   "speed_rad_s": 8,
+   "range_deg": [
+    -90,
+    90
+   ],
+   "gear_max": 50,
+   "mass_max_g": 650,
+   "diameter_max_mm": 75
+  },
+  "r_elbow": {
+   "continuous_Nm": 25,
+   "peak_Nm": 65,
+   "speed_rad_s": 8,
+   "range_deg": [
+    0,
+    135
+   ],
+   "gear_max": 50,
+   "mass_max_g": 650,
+   "diameter_max_mm": 75
+  },
+  "r_wrist_roll": {
+   "continuous_Nm": 10,
+   "peak_Nm": 25,
+   "speed_rad_s": 10,
+   "range_deg": [
+    -90,
+    90
+   ],
+   "gear_max": 50,
+   "mass_max_g": 350,
+   "diameter_max_mm": 60
+  },
+  "r_thumb_turn": {
+   "continuous_Nm": 1.0,
+   "peak_Nm": 2.5,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "r_thumb": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "r_index": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "r_middle": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "r_ring": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "r_little": {
+   "continuous_Nm": 1.5,
+   "peak_Nm": 4.0,
+   "speed_rad_s": 6,
+   "range_deg": [
+    0,
+    90
+   ],
+   "gear_max": 150,
+   "mass_max_g": 70,
+   "diameter_max_mm": 26
+  },
+  "waist_yaw": {
+   "continuous_Nm": 50,
+   "peak_Nm": 150,
+   "speed_rad_s": 6,
+   "range_deg": [
+    -60,
+    60
+   ],
+   "gear_max": 36,
+   "mass_max_g": 1500,
+   "diameter_max_mm": 115
+  },
+  "neck_yaw": {
+   "continuous_Nm": 6,
+   "peak_Nm": 15,
+   "speed_rad_s": 6,
+   "range_deg": [
+    -80,
+    80
+   ],
+   "gear_max": 50,
+   "mass_max_g": 300,
+   "diameter_max_mm": 55
+  },
+  "neck_pitch": {
+   "continuous_Nm": 6,
+   "peak_Nm": 15,
+   "speed_rad_s": 6,
+   "range_deg": [
+    -40,
+    30
+   ],
+   "gear_max": 50,
+   "mass_max_g": 300,
+   "diameter_max_mm": 55
+  }
+ },
+ "actuator": {
+  "margin_over_holding": 1.2,
+  "peak_over_continuous_max": 3.0,
+  "volts_max": 50.4,
+  "temp_left_c": 10
+ },
+ "frame": {
+  "safety_factor": 2.0,
+  "first_mode_hz": 150,
+  "parts": {
+   "frame_pelvis": {
+    "mass_max_g": 900,
+    "hold": "top",
+    "load_N": [
+     300,
+     0,
+     1717
+    ],
+    "what": "the waist above, the two hips below"
+   },
+   "frame_torso": {
+    "mass_max_g": 2200,
+    "hold": "bottom",
+    "load_N": [
+     333,
+     0,
+     -600
+    ],
+    "what": "the waist below, shoulders and neck above; the battery and computer inside"
+   },
+   "frame_l_thigh": {
+    "mass_max_g": 420,
+    "hold": "top",
+    "load_N": [
+     570,
+     0,
+     1717
+    ],
+    "length_mm": 420,
+    "what": "hip to knee"
+   },
+   "frame_r_thigh": {
+    "mass_max_g": 420,
+    "hold": "top",
+    "load_N": [
+     570,
+     0,
+     1717
+    ],
+    "length_mm": 420,
+    "what": "hip to knee"
+   },
+   "frame_l_shin": {
+    "mass_max_g": 340,
+    "hold": "top",
+    "load_N": [
+     285,
+     0,
+     1717
+    ],
+    "length_mm": 420,
+    "what": "knee to ankle"
+   },
+   "frame_r_shin": {
+    "mass_max_g": 340,
+    "hold": "top",
+    "load_N": [
+     285,
+     0,
+     1717
+    ],
+    "length_mm": 420,
+    "what": "knee to ankle"
+   },
+   "frame_l_foot": {
+    "mass_max_g": 320,
+    "hold": "top",
+    "load_N": [
+     0,
+     0,
+     1717
+    ],
+    "what": "the ankle above, the ground below: 250 x 100 mm at most"
+   },
+   "frame_r_foot": {
+    "mass_max_g": 320,
+    "hold": "top",
+    "load_N": [
+     0,
+     0,
+     1717
+    ],
+    "what": "the ankle above, the ground below: 250 x 100 mm at most"
+   },
+   "frame_l_upper_arm": {
+    "mass_max_g": 200,
+    "hold": "top",
+    "load_N": [
+     230,
+     0,
+     -150
+    ],
+    "length_mm": 290,
+    "what": "shoulder to elbow"
+   },
+   "frame_r_upper_arm": {
+    "mass_max_g": 200,
+    "hold": "top",
+    "load_N": [
+     230,
+     0,
+     -150
+    ],
+    "length_mm": 290,
+    "what": "shoulder to elbow"
+   },
+   "frame_l_forearm": {
+    "mass_max_g": 150,
+    "hold": "top",
+    "load_N": [
+     100,
+     0,
+     -150
+    ],
+    "length_mm": 250,
+    "what": "elbow to wrist"
+   },
+   "frame_r_forearm": {
+    "mass_max_g": 150,
+    "hold": "top",
+    "load_N": [
+     100,
+     0,
+     -150
+    ],
+    "length_mm": 250,
+    "what": "elbow to wrist"
+   },
+   "frame_l_palm": {
+    "mass_max_g": 110,
+    "hold": "top",
+    "load_N": [
+     50,
+     0,
+     -150
+    ],
+    "what": "the wrist above, five fingers below"
+   },
+   "frame_r_palm": {
+    "mass_max_g": 110,
+    "hold": "top",
+    "load_N": [
+     50,
+     0,
+     -150
+    ],
+    "what": "the wrist above, five fingers below"
+   }
+  }
+ },
+ "computer": {
+  "ai_tops_min": 100,
+  "memory_gb_min": 16,
+  "power_w_max": 60,
+  "mass_max_g": 1200,
+  "size_max_mm": [
+   170,
+   130,
+   65
+  ],
+  "temp_max_c": 85,
+  "can_fd_buses_min": 6,
+  "joints_per_bus_max": 8
+ },
+ "battery": {
+  "volts": [
+   36,
+   50.4
+  ],
+  "mass_max_g": 5000,
+  "temp_max_c": 60
+ },
+ "board": {
+  "volts": 50.4,
+  "amps_continuous": 20,
+  "amps_peak": 60,
+  "size_max_mm": [
+   60,
+   60
+  ],
+  "layers_max": 6
+ }
+}
