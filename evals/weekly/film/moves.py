@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 
-FPS, FADE = 24, 0.5
+FPS, FADE = 30, 0.6
 X, Y, Z = np.eye(3)
 AXES = np.array([[0, 0, 1], [1, 0, 0], [0, 1, 0]], float)         # the library is y up and faces z; the robot is z up and faces x
 RIGS = [dict(hips="DEF-hips", chest="DEF-spine.003", head="DEF-head", upper="DEF-upper_arm.{S}", fore="DEF-forearm.{S}", hand="DEF-hand.{S}",
@@ -40,7 +40,7 @@ def turn(axis, deg):
 
 def ease(t):
     t = np.clip(t, 0, 1)
-    return t * t * (3 - 2 * t)
+    return t * t * t * (10 - 15 * t + 6 * t * t)                   # starts and stops with no jerk
 
 
 class Library:
@@ -160,23 +160,36 @@ class Robot:
     def sole(self):
         return np.array([self.d.xpos[b] + self.d.xmat[b].reshape(3, 3) @ p for b, p in self.soles])
 
+    def toe(self, s):
+        return self.sole()["lr".index(s) * 4:][:2].mean(0)
+
     def match(self, aims, start):
         """The joint angles inside their ranges whose limbs point nearest the way the aims do; the last frame's break ties."""
         h, root, dofs = start.copy(), aims["hips"], [self.v[n] for n in self.names]
+        sink, plant = aims.get("sink", 0.0), {}
+        if sink > 1e-4:                                           # bending its knees: both feet stay exactly where they are when it stands
+            self.fk(self.match({k: v for k, v in aims.items() if k != "sink"} | aims["legs"] | {"hips": aims["level"]}, start), aims["level"])
+            plant = {s: self.toe(s) + np.array([0.3 * sink, 0, sink]) for s in "lr"}           # held by the toes: a heel may lift
         J = np.zeros((2, 3, self.m.nv))
+        home = np.array([0.02 if any(k in n for k in ("shoulder", "elbow", "wrist")) else 0.0 for n in self.names])     # or an arm winds up against its stops and stays there
         for _ in range(25):
             self.fk(h, root)
             rows, errs = [], []
             for s in "lr":
                 for k, (a, b, w) in LIMBS.items():
-                    a, b = self.body[f"{s}_{a}"], self.body[f"{s}_{b}"]
+                    a, b, w = self.body[f"{s}_{a}"], self.body[f"{s}_{b}"], 0.1 if plant and k in ("thigh", "shin") else w
                     d = self.d.xpos[b] - self.d.xpos[a]
                     n = np.linalg.norm(d)
                     for i, x in enumerate((a, b)):
                         self.mj.mj_jac(self.m, self.d, J[i], None, self.d.xpos[x], x)
                     rows.append(w * (J[1] - J[0])[:, dofs] / n)
                     errs.append(w * (aims[f"{k}_{s}"] - d / n))
-            for k, (b, w) in (SOLID | {f"foot_{s}": (f"{s}_ankle_roll", 0.6) for s in "lr"}).items():
+                if plant:
+                    b = self.body[f"{s}_ankle_roll"]
+                    self.mj.mj_jac(self.m, self.d, J[0], None, self.toe(s), b)
+                    rows.append(15 * J[0][:, dofs])
+                    errs.append(15 * (plant[s] - self.toe(s)))
+            for k, (b, w) in (SOLID | {f"foot_{s}": (f"{s}_ankle_roll", 0.15 if plant else 0.6) for s in "lr"}).items():
                 R = self.d.xmat[self.body[b]].reshape(3, 3)
                 self.mj.mj_jac(self.m, self.d, None, J[0], self.d.xpos[self.body[b]], self.body[b])
                 for c in (0, 2):
@@ -185,7 +198,7 @@ class Robot:
                     errs.append(w * (aims[k][:, c] - v))
             A, e = np.vstack(rows), np.concatenate(errs)
             hold = 0.04
-            step = np.linalg.solve(A.T @ A + (hold + 0.01) * np.eye(len(h)), A.T @ e + hold * (start - h) * 0.3)
+            step = np.linalg.solve(A.T @ A + (hold + 0.01) * np.eye(len(h)) + np.diag(home), A.T @ e + hold * (start - h) * 0.3 - home * h)
             new = np.clip(h + np.clip(step, -0.3, 0.3), self.lo, self.hi)
             if np.abs(new - h).max() < 1e-3:
                 break
@@ -220,12 +233,19 @@ def limp(t, a):                                                    # standing st
     return a | dict(hips=np.eye(3), chest=np.eye(3), head=look(0, 28))
 
 
-def stand(a, lean=0.0):                                            # at ease: one foot a little ahead, the weight on the other
+def stand(a, lean=0.0):                                            # the library's easy stance, its legs left alone so that no foot slides from beat to beat
     tilt = turn(Y, lean)
-    for s, y, x in (("l", 1, 0.07), ("r", -1, -0.03)):
-        a |= {f"thigh_{s}": unit(np.array([x + 0.05, 0.05 * y, -1])), f"shin_{s}": unit(np.array([x - 0.07, 0.03 * y, -1])), f"foot_{s}": turn(Z, 9 * y)}
-    a["hips"], a["chest"] = tilt, tilt @ turn(Z, 2 * lean / 10)
+    a["hips"], a["chest"] = tilt @ a["hips"], tilt @ a["chest"]
     return a
+
+
+def swoop(t, *marks):
+    """A path through (time, value, speed) marks."""
+    for (a, u, p), (b, v, q) in zip(marks, marks[1:]):
+        if t < b:
+            x, h = max(0.0, (t - a) / (b - a)), b - a
+            return (1 + 2 * x) * (1 - x) ** 2 * u + x * (1 - x) ** 2 * h * p + x * x * (3 - 2 * x) * v + x * x * (x - 1) * h * q
+    return marks[-1][1]
 
 
 def arm(a, s, f, upper, fore, across=None, curl=18):
@@ -241,57 +261,68 @@ def rest_arms(a):
         arm(a, s, 1, (0.02, 0.13 * y, -1), (0.22, 0.02 * y, -1), (1, 0, 0), 28)
 
 
-def crouch(a, c):                                                  # both feet flat, the knees bent a fraction c
-    for s, y in (("l", 1), ("r", -1)):
-        up, low = math.radians(66 * c + 3), math.radians(28 * c + 3)
-        a |= {f"thigh_{s}": unit(np.array([math.sin(up), 0.05 * y, -math.cos(up)])), f"shin_{s}": unit(np.array([-math.sin(low), 0.02 * y, -math.cos(low)])), f"foot_{s}": np.eye(3)}
-    a["hips"] = a["chest"] = turn(Y, 34 * c)
+LEG = [0.42, 0.42]                                                 # m, thigh and shin; main sets the robot's own
+BEND = np.linspace(0, 78, 79)
+
+
+def crouch(a, drop):                                               # lowers the hips this many metres, the feet where they were
+    down = LEG[0] * (1 - np.cos(np.radians(BEND))) + LEG[1] * (1 - np.cos(np.radians(0.40 * BEND)))
+    b = float(np.interp(drop, down, BEND))
+    a["sink"], a["level"], a["legs"] = float(drop), a["hips"], {f"{k}_{s}": a[f"{k}_{s}"] for k in ("thigh", "shin") for s in "lr"}
+    for s in "lr":
+        a[f"thigh_{s}"], a[f"shin_{s}"] = turn(Y, -b) @ a[f"thigh_{s}"], turn(Y, 0.40 * b) @ a[f"shin_{s}"]
+    return stand(a, 0.5 * b)
 
 
 AIR, DROP = 0.9, 0.55                                              # m up it is put together; s it hangs there awake before it falls
 HIT = DROP + math.sqrt(2 * AIR / 9.81)
-HOPS, HOP = (0.36, 1.06), 0.4                                      # s its two hops for joy start, and how long each is off the floor
+HOPS, HOP = (0.80, 1.55), 0.4                                      # s its two hops for joy start, and how long each is off the floor
 
 
-def land(t, a):                                                    # its lights come on, it looks down, falls, takes it in the knees and gets up
-    a = limp(t, a)
-    crouch(a, float(keys(t, (0, 0), (DROP, 0), (HIT - 0.05, 0.22), (HIT + 0.13, 1), (HIT + 0.35, 0.95), (HIT + 1.3, 0.04))))
-    f, g = ease((t - DROP + 0.12) / 0.3) * (1 - ease((t - HIT) / 0.22)), ease((t - HIT) / 0.2) * (1 - ease((t - HIT - 0.5) / 0.8))
+def land(t, a):                                                    # its lights come on, it looks down, falls, sinks deep into its knees and comes up slowly
+    hung, f = limp(t, dict(a)), ease((t - 0.1) / 0.7)
+    rest_arms(a)
+    for k, v in hung.items():                                      # its feet find their stance in the air
+        a[k] = v * (1 - f) + a[k] * f
+    v = 9.81 * (HIT - DROP)
+    crouch(a, 0.05 * ease((t - DROP) / 0.35) if t < HIT else swoop(t, (HIT, 0.05, v), (HIT + 0.19, 0.30, 0), (HIT + 0.42, 0.285, -0.05), (HIT + 1.35, 0.0, 0)))
+    f, g = ease((t - DROP + 0.15) / 0.45) * (1 - ease((t - HIT + 0.05) / 0.4)), ease((t - HIT + 0.1) / 0.4) * (1 - ease((t - HIT - 0.5) / 0.9))
     for s, y in (("l", 1), ("r", -1)):
-        arm(a, s, f, (0.15, 0.85 * y, 0.42), (0.35, 0.55 * y, 0.75), None, 5)
-        arm(a, s, g, (0.45, 0.30 * y, -0.85), (0.75, 0.05 * y, -0.65), None, 30)
-    a["head"] = look(*keys(t, (0, (0, 28)), (0.2, (0, 0)), (0.3, (0, 0)), (0.5, (0, 30)), (HIT, (0, 12)), (HIT + 0.2, (0, 30)), (HIT + 0.7, (0, 30)), (HIT + 1.4, (0, 10))))
+        arm(a, s, f, (0.15, 0.85 * y, 0.30), (0.35, 0.60 * y, 0.60), None, 5)
+        arm(a, s, g, (0.55, 0.28 * y, -0.75), (0.85, 0.0, -0.45), None, 30)
+    a["head"] = look(*keys(t, (0, (0, 28)), (0.25, (0, 0)), (0.6, (0, 26)), (HIT, (0, 16)), (HIT + 0.3, (0, 34)), (HIT + 0.7, (0, 34)), (HIT + 1.5, (0, 8))))
     return a
 
 
 def shake(t, a):                                                   # like a wet dog, from the head down
     stand(a)
     rest_arms(a)
-    e = ease(t / 0.25) * (1 - ease((t - 1.1) / 0.45))
-    w = [e * math.sin(2 * math.pi * 3.3 * t - lag) for lag in (0, 0.9, 1.6)]
-    a["head"], a["chest"], a["hips"] = look(30 * w[0], 10 * e) @ turn(X, 9 * w[1]), turn(Y, 7 * e) @ turn(Z, 13 * w[1]), turn(Y, 4 * e) @ turn(Z, 4 * w[2])
+    e = ease((t - 0.15) / 0.45) * (1 - ease((t - 1.15) / 0.7))
+    w = [e * math.sin(2 * math.pi * 2.3 * t - lag) for lag in (0, 0.8, 1.5)]
+    a["head"], a["chest"] = look(26 * w[0], 8 * e) @ turn(X, 8 * w[1]), turn(Y, 6 * e) @ turn(Z, 11 * w[1]) @ a["chest"]
     for s, y in (("l", 1), ("r", -1)):
-        arm(a, s, e, (0.05 + 0.25 * y * w[1], 0.42 * y, -0.9), (0.2 + 0.5 * y * w[2], 0.35 * y, -0.8), None, 6)
+        arm(a, s, e, (0.05 + 0.16 * y * w[1], 0.36 * y, -0.9), (0.2 + 0.3 * y * w[2], 0.30 * y, -0.8), None, 6)
     return a
 
 
 def see(t, a):                                                     # where is it? one way, the other, and then: you
     stand(a)
     rest_arms(a)
-    yaw, pitch = keys(t, (0, (0, 8)), (0.55, (42, -2)), (0.95, (42, -2)), (1.5, (-40, -6)), (1.85, (-40, -6)), (2.15, (5, 0)), (3, (5, 0)))
-    a["chest"] = turn(Z, 0.3 * yaw)
-    a["head"] = look(yaw, pitch) @ turn(X, 13 * ease((t - 2.2) / 0.3))
+    yaw, pitch = keys(t, (0, (0, 8)), (0.8, (38, -2)), (0.95, (38, -2)), (1.75, (-36, -5)), (1.9, (-36, -5)), (2.5, (5, 0)), (4, (5, 0)))
+    a["chest"] = turn(Z, 0.3 * yaw) @ a["chest"]
+    a["head"] = look(yaw, pitch) @ turn(X, 13 * ease((t - 2.4) / 0.5))
     return a
 
 
 def joy(t, a):                                                     # two hops, both arms up
     stand(a)
     rest_arms(a)
-    (a0, a1), up = HOPS, ease(t / 0.35) * (1 - ease((t - 1.6) / 0.45))
-    crouch(a, float(keys(t, (0, 0), (0.2, 0.55), (a0, 0), (a0 + HOP, 0.06), (a0 + HOP + 0.12, 0.5), (a1, 0), (a1 + HOP, 0.06), (a1 + HOP + 0.12, 0.45), (a1 + HOP + 0.5, 0))))
+    (a0, a1), up, v = HOPS, ease((t - 0.2) / 0.6) * (1 - ease((t - 2.0) / 0.7)), 4.905 * HOP
+    crouch(a, swoop(t, (0.1, 0, 0), (a0 - 0.22, 0.15, 0), (a0, 0, -v), (a0 + 0.1, 0.03, 0), (a0 + HOP - 0.02, 0.03, 0), (a0 + HOP, 0.03, v), (a0 + HOP + 0.15, 0.16, 0), (a1, 0, -v), (a1 + 0.1, 0.03, 0),
+                    (a1 + HOP - 0.02, 0.03, 0), (a1 + HOP, 0.03, v), (a1 + HOP + 0.17, 0.17, 0), (a1 + HOP + 0.85, 0, 0)))
     for s, y in (("l", 1), ("r", -1)):
-        arm(a, s, up, (0.30, 0.70 * y, 0.45 + 0.2 * math.sin(9 * t)), (0.15, 0.10 * y, 1), None, 40)
-    a["head"] = look(4, -6 * up) @ turn(X, 7 * math.sin(9 * t) * up)
+        arm(a, s, up, (0.30, 0.70 * y, 0.45 + 0.12 * math.sin(7 * t)), (0.15, 0.10 * y, 1), None, 40)
+    a["head"] = look(4, -6 * up) @ turn(X, 6 * math.sin(7 * t) * up)
     return a
 
 
@@ -326,8 +357,8 @@ def waltz(t, a):                                                   # one slow tu
         arm(a, s, f, low_u * (1 - up) + np.array(high_u) * up, low_f * (1 - up) + np.array(high_f) * up, (0.3, 0, 1) if s == "l" else (0.9, 0.3, 0.2), 14)
     leg = ease((t - 1.2) / 0.9) * (1 - ease((t - 4.1) / 0.8))
     back = turn(Y, 9 * leg)
-    a["hips"], a["chest"] = back, back @ turn(Z, 16 * math.sin(math.pi * (t - 0.6) / 2.6) * f)
-    a |= {"thigh_l": unit(np.array([0.05 + 0.05 * (1 - leg), 0.03, -1])), "shin_l": unit(np.array([-0.05, 0, -1]))}
+    a["hips"], a["chest"] = back @ a["hips"], back @ a["chest"] @ turn(Z, 16 * math.sin(math.pi * (t - 0.6) / 2.6) * f)
+    a["thigh_l"], a["shin_l"] = unit(a["thigh_l"] * (1 - leg) + leg * np.array([0.05, 0.03, -1])), unit(a["shin_l"] * (1 - leg) + leg * np.array([-0.05, 0, -1]))
     a["thigh_r"] = unit(a["thigh_r"] * (1 - leg) + leg * np.array([-0.52, -0.16, -0.84]))
     a["shin_r"] = unit(a["shin_r"] * (1 - leg) + leg * np.array([-0.80, -0.06, -0.58]))
     a["foot_r"] = turn(Y, 62 * leg) @ a["foot_r"]
@@ -348,28 +379,26 @@ def heart(t, a):                                                   # a hand to i
 def doom(t, a):                                                   # something is over it; it looks up, then at you, and bends to run
     stand(a)
     rest_arms(a)
-    crouch(a, float(keys(t, (0, 0), (0.6, 0), (1.1, 0.10), (1.75, 0.10), (2.1, 0.40))))
-    f = ease((t - 0.6) / 0.6)
+    crouch(a, float(keys(t, (0, 0), (0.6, 0), (1.3, 0.03), (1.8, 0.03), (2.4, 0.12))))
+    f = ease((t - 0.6) / 0.8)
     for s, y in (("l", 1), ("r", -1)):
         arm(a, s, f, (0.10, 0.45 * y, -0.85), (0.80, 0.25 * y, -0.30), None, 8)
-    a["head"] = look(*keys(t, (0, (0, 0)), (0.35, (0, 0)), (0.85, (-6, -38)), (1.45, (-6, -38)), (1.65, (4, 2)), (3, (4, 2))))
+    a["head"] = look(*keys(t, (0, (0, 0)), (0.3, (0, 0)), (1.0, (-6, -38)), (1.5, (-6, -38)), (2.0, (4, 2)), (3, (4, 2))))
     return a
 
 
 AWAY = 32                                                          # deg to its left of straight at the camera, the way it runs
 
 
-def flee(t, a):                                                    # as fast as it can, with one look back up
-    a["yaw"] = AWAY * ease(t / 0.45)
-    back = ease((t - 0.7) / 0.3) * (1 - ease((t - 1.25) / 0.3))
-    a["head"] = a["hips"] @ look(*(np.array([48.0, -30.0]) * back + np.array([-14.0, -4.0]) * (1 - back)))
+def flee(t, a):                                                    # one quick step, looking back up; it is already over it
+    a["yaw"] = AWAY * ease(t / 0.9)
+    a["head"] = a["hips"] @ look(*keys(t, (0, (-4, 2)), (0.35, (-4, 2)), (1.0, (30, -30)), (9, (30, -30))))
     return a
 
 
 def kick(t, a):                                                    # what its motors try for once it is off the floor: still running, then a hand held out
-    calm = stand(dict(a))
-    rest_arms(calm)
-    f = ease((t - 1.5) / 0.9)
+    calm = limp(t, dict(a))
+    f = ease((t - 1.4) / 1.4)
     a = {k: v if k in ("hips", "yaw") else v * (1 - f) + calm[k] * f for k, v in a.items()} | {"yaw": AWAY}
     arm(a, "r", ease((t - 1.3) / 0.8), (0.75, -0.45, -0.35), (0.9, -0.2, -0.3), (0, -1, 0), 8)
     a["head"] = look(-25 * f, 24 * f)
@@ -385,11 +414,20 @@ def lift(name, t):
     return max([0.0] + [4.905 * (t - a) * (a + HOP - t) for a in HOPS]) if name == "joy" else 0.0
 
 
-ACT = [  # (beat, seconds, clip, its speed, what is changed)
-    ("build", 3.6, "Idle_Loop", 0, limp), ("land", 2.4, "Idle_Loop", 0.8, land), ("shake", 1.6, "Idle_Loop", 0.8, shake), ("see", 2.8, "Idle_Loop", 0.8, see),
-    ("joy", 2.0, "Idle_Loop", 0.8, joy), ("walk", 2.35, "Walk_Loop", 0.95, walk), ("wave", 2.8, "Idle_Loop", 1, wave), ("heart", 2.8, "Idle_Loop", 0.8, heart),
-    ("waltz", 5.8, "Idle_Loop", 0.8, waltz), ("proud", 2.9, "Idle_Loop", 1, proud), ("doom", 2.1, "Idle_Loop", 0.8, doom), ("flee", 2.3, "Sprint_Loop", 0.8, flee),
-    ("kick", 5.0, "Sprint_Loop", 0.9, kick)]                       # the last is not seen: it is what the motors aim at on the magnet
+def two_steps(t):                                                  # the walk's time 1.2 s is the easy stance's feet: from there round to there again, so it starts and stops standing
+    x = min(t / 2.0, 1.0)
+    return 1.2 + 1.333 * x * x * (3 - 2 * x)
+
+
+def quick_step(t):
+    return 1.2 + 1.7 * (t - 0.3 * (1 - math.exp(-t / 0.3)))
+
+
+ACT = [  # (beat, seconds, clip, its speed or its time at a time, what is changed)
+    ("build", 3.4, "Idle_Loop", 0, limp), ("land", 2.6, "Idle_Loop", 0.8, land), ("shake", 1.7, "Idle_Loop", 0.8, shake), ("see", 3.0, "Idle_Loop", 0.8, see),
+    ("joy", 2.6, "Idle_Loop", 0.8, joy), ("walk", 1.9, "Walk_Loop", two_steps, walk), ("wave", 3.0, "Idle_Loop", 0.8, wave), ("heart", 3.0, "Idle_Loop", 0.8, heart),
+    ("waltz", 6.0, "Idle_Loop", 0.8, waltz), ("proud", 3.1, "Idle_Loop", 0.8, proud), ("doom", 2.4, "Idle_Loop", 0.8, doom), ("flee", 1.0, "Walk_Loop", quick_step, flee),
+    ("kick", 5.0, "Jog_Fwd_Loop", 0.8, kick)]                       # the last is not seen: it is what the motors aim at on the magnet
 
 
 def act(bot, libs):
@@ -402,7 +440,7 @@ def act(bot, libs):
         beat = []
         for i in range(n + fade):
             t = i / FPS
-            a = lib.aims(clip, t * speed, loop)
+            a = lib.aims(clip, speed(t) if callable(speed) else t * speed, loop)
             a = change(t, a)
             h = bot.match(a, h)
             beat.append((h, a["hips"], a.get("yaw", 0.0)))
@@ -419,8 +457,8 @@ def act(bot, libs):
     marks["end"] = end
     hinge = np.array([t[0] for t in track])
     for i, n in enumerate(bot.names):                              # an arm near straight can flip its twist from one frame to the next
-        w = np.exp(-0.5 * (np.arange(-6, 7) / (0.6 if any(k in n for k in ("hip", "knee", "ankle", "neck", "waist")) else 1.7)) ** 2)
-        hinge[:, i] = np.convolve(np.pad(hinge[:, i], 6, mode="edge"), w / w.sum(), "valid")
+        w = np.exp(-0.5 * (np.arange(-9, 10) / (FPS * (0.025 if any(k in n for k in ("hip", "knee", "ankle")) else 0.04 if "neck" in n or "waist" in n else 0.08))) ** 2)
+        hinge[:, i] = np.convolve(np.pad(hinge[:, i], 9, mode="edge"), w / w.sum(), "valid")
     track = [(h, *t[1:]) for h, t in zip(hinge, track)]
     at, last, out = np.zeros(2), None, []
     for i, (h, R, yaw) in enumerate(track[:end]):
@@ -434,15 +472,15 @@ def act(bot, libs):
         last = s[:, :2]
         q[:3] = *at, high[i] - low
         out.append(q)
-    out, a = np.array(out), marks["flee"] - 18                      # running, both feet leave the floor and no foot says how fast it goes: even out the way
-    w = np.exp(-0.5 * (np.arange(-18, 19) / 6) ** 2)
+    out, a = np.array(out), marks["flee"] - 24                      # hurrying, the weight jumps from foot to foot: even out the way
+    w = np.exp(-0.5 * (np.arange(-24, 25) / 4) ** 2)
     for i in (0, 1):
-        out[a:, i] = np.convolve(np.pad(out[a:, i], 18, mode="reflect", reflect_type="odd"), w / w.sum(), "valid")
+        out[a:, i] = np.convolve(np.pad(out[a:, i], 24, mode="reflect", reflect_type="odd"), w / w.sum(), "valid")
     return out, marks
 
 
 # --- the magnet and the yard: real physics ------------------------------------------------------------------------------
-DISC, THICK, HIGH, MOUND = 0.55, 0.13, 2.55, [1.5, 1.5, 0.5]                               # m: the magnet's radius and half thickness; its face above the floor when it takes hold
+DISC, THICK, HIGH, MOUND = 1.4, 0.32, 2.35, [2.4, 2.4, 0.7]                                # m: the magnet's radius and half thickness; its face above the floor when it takes hold
 
 
 def stl_box(path):
@@ -488,9 +526,9 @@ def world(bot, root, heap=0, seed=1, torn=()):
                     parts.append((p["id"], (lo + hi) / 2, (hi - lo) / 2))
         for i in range(heap):
             name, c, h = parts[rng.integers(len(parts))]
-            r = 1.2 * math.sqrt(rng.random())
+            r = 1.6 * math.sqrt(rng.random())
             a = rng.random() * 2 * math.pi
-            b = s.worldbody.add_body(name=f"scrap{i}", pos=[r * math.cos(a), r * math.sin(a), 0.6 + 0.03 * i])
+            b = s.worldbody.add_body(name=f"scrap{i}", pos=[r * math.cos(a), r * math.sin(a), 0.9 + 0.03 * i])
             b.add_freejoint(name=f"scrap{i}")
             b.quat = unit(rng.normal(size=4))
             b.add_geom(type=mj.mjtGeom.mjGEOM_BOX, size=np.maximum(h * 0.92, 0.004), contype=3, conaffinity=3, density=900, friction=[0.8, 0.01, 0.001])
@@ -512,7 +550,7 @@ def run(bot, m, d, secs, magnet, pull=0.0, hold=0.0, until=None, aim=None, speed
     out = [0, *body, m.body("magnet").id, *(m.body(f"scrap{i}").id for i in range(m.nbody - bot.m.nbody - 1))]
     qa, va = (np.array([getattr(m.joint(n), k)[0] for n in have]) for k in ("qposadr", "dofadr"))
     want, gain = d.qpos[qa].copy(), np.array([min(60.0, 0.35 * m.actuator(n).forcerange[1]) for n in have])
-    sub, held = round(speed / FPS / m.opt.timestep), [2.2 if any(k in m.body(b).name for k in GRIP) else 0.06 for b in body]
+    sub, held = round(speed / FPS / m.opt.timestep), [2.2 if any(k in m.body(b).name for k in GRIP) else 0.02 for b in body]
     for f in range(round(secs * FPS)):
         if aim is not None:
             want = aim[min(f, len(aim) - 1)]
@@ -529,7 +567,7 @@ def run(bot, m, d, secs, magnet, pull=0.0, hold=0.0, until=None, aim=None, speed
                     v[2], r = 0.0, np.linalg.norm(v[:2])
                     v = face + v * min(1.0, 0.8 * DISC / max(r, 1e-6)) - d.xipos[b]
                     far = np.linalg.norm(v)
-                    d.xfrc_applied[b, :3] = m.body_mass[b] * (9.81 * pull * v / max(far, 0.08) * min(3.0, (0.9 / (far + 0.35)) ** 2)
+                    d.xfrc_applied[b, :3] = m.body_mass[b] * (9.81 * pull * min(1.0, 0.25 + t / 0.5) * v / max(far, 0.08) * min(3.0, (0.9 / (far + 0.35)) ** 2)
                                                               - 4.0 * (d.cvel[b, 3:] - going)) * much
             d.qfrc_applied[va] = hold * (gain * (want - d.qpos[qa]) - 0.08 * gain * d.qvel[va])
             mj.mj_step(m, d)
@@ -574,8 +612,8 @@ def ending(bot, root, q, marks):
     for f in range(taken):
         t = (f - marks["doom"]) / FPS
         run_ = ease((f - marks["flee"]) / (taken - marks["flee"]))
-        z = float(keys(t, (-0.9, 13), (0.8, 4.3), (marks["flee"] / FPS - marks["doom"] / FPS + 0.5, 4.1), ((taken - marks["doom"]) / FPS, HIGH + THICK)))
-        chase.append(np.array([*(path[f] + np.array([-1.5, -0.5]) * (1 - run_)), z, 1, 0, 0, 0]))
+        z = float(keys(t, (-1.4, 14), (1.1, 4.5), ((marks["flee"] - marks["doom"]) / FPS - 0.2, 4.35), ((taken - marks["doom"]) / FPS, HIGH + THICK)))
+        chase.append(np.array([*(path[f] + np.array([-1.0, -0.4]) * (1 - run_)), z, 1, 0, 0, 0]))
     m, d, _ = world(bot, root)
     names = [m.joint(n).qposadr[0] for n in bot.names]
     mj.mj_differentiatePos(bot.m, v := np.zeros(bot.m.nv), 1 / FPS, before, now)
@@ -595,8 +633,8 @@ def ending(bot, root, q, marks):
         d.qpos[:3], d.qvel[:bot.m.nv] = (0, 0, 30), 0
         mj.mj_step(m, d)
     d.qpos[[m.joint(n).qposadr[0] for n in bot.names]], d.qvel[:bot.m.nv] = hinge, 0
-    high, there, let_go = 4.7 + THICK, 2.0, 3.0
-    swing = lambda t: ((0, -4.5 * (1 - min(t, there) / there) ** 2 + 0.12 * math.sin(3 * max(0, t - there)) * math.exp(-max(0, t - there)), high), side(-5 * math.sin(2.2 * t) * math.exp(-t / 3)))
+    high, there, let_go = 5.0 + THICK, 2.6, 3.6
+    swing = lambda t: ((0, -6.0 * (1 - min(t, there) / there) ** 2 + 0.12 * math.sin(3 * max(0, t - there)) * math.exp(-max(0, t - there)), high), side(-5 * math.sin(2.2 * t) * math.exp(-t / 3)))
     d.qpos[:3], d.qpos[3:7] = np.array(swing(0)[0]) + rel[:3], rel[3:]
     d.qvel[:3] = (np.array(swing(0.01)[0]) - swing(0)[0]) / 0.01    # already moving with the magnet
     mj.mj_forward(m, d)
@@ -628,7 +666,7 @@ def ending(bot, root, q, marks):
                 mj.mj_ray(m1, d1, eye, unit(to), None, 1, -1, g)
                 hits += g[0] >= 0 and m1.body(m1.geom_bodyid[g[0]]).name == bot.m.body(head).name
         score += 2.0 * hits / 9 + 0.4 * R[8]                           # and the right way up, for choice
-        score -= 3.0 * (p[2] < 0.3 or np.linalg.norm(p[:2]) > 1.3)  # off the heap
+        score -= 3.0 * (p[2] < 0.3 or np.linalg.norm(p[:2]) > 1.7)  # off the heap
         if best is None or score > best[0]:
             best = score, rest, seed, hits
     print("breaks on frame", broke, "of the yard; way", best[2], "score", round(best[0], 2), "face seen", f"{best[3]}/9")
@@ -639,6 +677,9 @@ def main():
     root, moves, to = map(Path, sys.argv[1:4])
     libs = [Library(p) for p in sorted(moves.rglob("*.glb")) if b'"animations"' in p.read_bytes()[:4_000_000]]
     bot = Robot(root / "robot.xml")
+    hip, knee, ankle = (bot.m.body(bot.body[f"l_{k}"]).id for k in ("hip_pitch", "knee", "ankle_pitch"))
+    bot.fk(np.zeros(len(bot.names)))
+    LEG[:] = [float(np.linalg.norm(bot.d.xpos[b] - bot.d.xpos[a])) for a, b in ((hip, knee), (knee, ankle))]
     q, marks = act(bot, libs)
     pos, rot = [], []
     for x in q[:marks["kick"]]:
