@@ -59,8 +59,8 @@ can have two (`["shaft", "sun"]`); every planet and every stage's gears are part
 
 Machined aluminium or titanium. Find the shape from the loads: put metal where the stress runs
 and take it out where it doesn't, then check it and go round again. `compute_frame` does that (style `side` for limbs,
-pelvis and torso, `plate` for feet and palms): give it every load the table lists, the cables that pass, and the heat
-each actuator puts in. It is for the parts you have to make anyway; change what it gives where the robot needs it. Each part is one solid, its STEP in the assembled
+pelvis and torso, `plate` for feet and palms): give it every load the table lists, a knock from the side, the cables
+that pass, and the heat each actuator puts in. It is for the parts you have to make anyway; change what it gives where the robot needs it. Each part is one solid, its STEP in the assembled
 robot's own place (millimetres, z up), with a flat face at its top and its bottom end to hold it and load it by. Held at
 one end and loaded at the other as listed, it has a safety factor of {sf} on yield; held at that end, its first natural
 frequency is {hz} Hz or more. It passes `check_machining` without a

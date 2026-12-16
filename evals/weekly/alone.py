@@ -30,8 +30,8 @@ CHANGES = [
     ("stator and rotor match Scotty's\n  motor model (`outer_diameter_mm`, `stack_mm`)", "stator and rotor match\n  the motor you worked out"),
     ("It passes `check_machining` without a\nfail, its `corner_radius` rule aside (that one takes the radius round a pocket's floor for a deep corner).",
      "It can be machined as drawn: no walls\ntoo thin, holes too deep or pockets a cutter can't reach."),
-    (" `compute_frame` does that (style `side` for limbs,\npelvis and torso, `plate` for feet and palms): give it every load the table lists, the cables that pass, and the heat\n"
-     "each actuator puts in. It is for the parts you have to make anyway; change what it gives where the robot needs it.", ""),
+    (" `compute_frame` does that (style `side` for limbs,\npelvis and torso, `plate` for feet and palms): give it every load the table lists, a knock from the side, the cables\n"
+     "that pass, and the heat each actuator puts in. It is for the parts you have to make anyway; change what it gives where the robot needs it.", ""),
     ("has its `needs` and `options` in `design.json`, the nearest parts on sale among them, and `make_or_buy` says which. Buy what\ndoes",
      "is set against the nearest parts on sale, in `REPORT.md`. Buy what\ndoes"),
     ("`design.json` (Scotty's format), with:", "`design.json` (in the format of `FORMAT.md`), with:"),
