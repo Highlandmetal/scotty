@@ -5,6 +5,9 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+## 0.45.0 (2026-12-15)
+
+- Install with `uvx highland-scotty@latest`, which gets the newest release each time it starts; an older command with a version in it stays on that version until you change it once ([docs/install.md](docs/install.md))
 - Releases wait for the tests on the tag, then update PyPI (`highland-scotty`, as `scotty` there is someone else's) and hosted Scotty by themselves ([docs/releasing.md](docs/releasing.md)); hosted Scotty's `/health` says its version
 - flight_sim and plane_sim on Linux: ArduPilot replaced its 4.7.3 files with another build of the same commit on 14 Dec, and Scotty stopped there; it now takes that build, still refuses a file it wasn't checked on, and then builds the pinned commit from source (git is needed, and it takes longer); a build that fails says why
 - Claude Desktop: the extension's description no longer offers a machining price
