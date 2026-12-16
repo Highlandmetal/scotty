@@ -59,7 +59,11 @@ rails, and `screen_makers` before anything is ordered.
 A machined part gets its STEP or IGES as `cad`; run `check_machining` after every change to one. A fail is a part a
 shop would send back: fix the model, not the limit.
 
-To make a part, write a build123d script and run it with `build_cad` (it sets `cad`, `mesh`, volume and mass in
+Before drawing anything, run `make_or_buy`: each part's needs, and the nearest parts on sale. What has to be made for this
+machine anyway (limbs, links, brackets, feet, plates) is frame: compute it from its loads with `compute_frame` instead of
+drawing it, with its cables and the heat it must carry in the same spec.
+
+To make any other part, write a build123d script and run it with `build_cad` (it sets `cad`, `mesh`, volume and mass in
 design.json); change sizes by calling it again with `params`, not by rewriting the script. Then `make_drawing` and look
 at the PNG. See [docs/cad.md](../../docs/cad.md).
 

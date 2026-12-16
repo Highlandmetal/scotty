@@ -869,6 +869,20 @@ a tube 40 mm outside, 30 mm bore, 60 mm above it, the bore through both. Volume 
 - The rest is exact: these tools read OpenCascade's own solid. The drawing's GD&T is a starting point an engineer
   checks (its description says so); the tolerance values themselves follow ISO 2768.
 
+## compute_frame (shape grown from loads, solved by stress_and_modes)
+
+The shape is only a proposal: what decides is stress_and_modes' 3D solve of the built STEP, whose own checks apply. The
+search's parts are checked by `uv run python evals/test_frame.py`:
+
+| Case | Reference | Expected | Got |
+|---|---|---|---|
+| Its plate element as a cantilever strip, Poisson's ratio 0 | P L³ / 3 E I | 1 | within 0.5 % |
+| Heat into one end of a solid bar, its two faces in air | the fin with a closed tip, Q / (√(h P k A) tanh mL) | 1 | within 2 % |
+| A cable led past a bolt, and one whose end sits on a bolt | clear; not clear | as said | as said |
+
+Not validated: no part it has drawn has been cut, loaded or run warm. The temperatures take a film of 10 W/m²K (est) and
+heat spreading along the frame only.
+
 ## toolpaths (3-axis CAM and a z-map cut of its own G-code)
 
 New 11 Dec 2026, on `evals/test_toolpaths.py`'s block (70 x 50 x 20 mm, R3 fillets on the top edges, a pocket with R4
@@ -1113,7 +1127,7 @@ numbers). The one still-air case (1.3 %) stands.
 | run_model's heat sink in ducted air, and its pressure drop | No measured plate-fin sink with its full geometry and numbers could be read (13 Dec 2026) | Teertstra 1999 or Jonsson & Moshfegh 2001's data from a library copy; or a bought extrusion in a duct with a fan and a manometer |
 | run_model's pack: the nickel strip; resistance against temperature | No credible measured strip; no measured R(T) for the P45B | A thermocouple on a welded link at 10-40 A; the P45B's DC resistance at 25, 45 and 60 °C |
 | run_model's propeller (list_models lists it, sweep_model runs it over a grid of specs; [models.md](models.md)) | Its thrust and power are rotor_hover's on the stations it built, within 3 % of the spec by its own check, so rotor_hover's error above is the propeller's; its volume and mass are build_cad's. Its blade stress is a hand formula not yet set against a finite-element run or a broken blade, and no propeller from it has been printed and spun | stress_and_modes on the built STEP at the hover loads; a printed propeller on a thrust stand, logged with log_test |
-| check_design, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
+| check_design, make_or_buy, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
 
 ## Tools that do not calculate
 

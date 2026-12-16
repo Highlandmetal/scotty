@@ -804,6 +804,47 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
                         modes=modes, mesh_mm=mesh_mm, mesh_check=mesh_check, probes=probes, bolts=bolts, joints=joints))
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Compute a frame part from its loads", read_only_hint=False, destructive_hint=False,
+                                      open_world_hint=True))
+@recorded
+def compute_frame(spec: dict, out_dir: str) -> dict:
+    """Grow a frame part (limb, link, bracket, foot, palm, mounting plate) from its loads instead of drawing it: the
+    lightest 3-axis machinable shape that holds them, as a STEP, checked in 3D. No shape to draw first. Use it for every
+    part that has to be made for this machine anyway. Minutes a part: every try is solved by CalculiX.
+    spec: id, material (materials.json), room_mm [u0, v0, u1, v1] (all the part may fill, in its view), width_mm (the most
+    across the view; thinner is tried too, down to width_min_mm), plane: XZ (u = x, v = z), YZ or XY, origin_mm: where
+    the view's (0, 0, 0) is in the assembly.
+    style: side (a limb or link: forces in the view; pockets from both sides, or cut through) or plate (a foot or palm:
+    forces across the view; ribs on its +w side, the other flat).
+    mounts: [{id, pad_mm [u0, v0, u1, v1], end: u-, u+, v- or v+ if it bolts on by the room's end face, holes: [{at: [u, v],
+    d, depth_mm}] (with an end: [along it, across the width]), rise_mm (a plate's seat over its ribs), spread: true for
+    a load over a plate's flat underside (a sole)}]. A plate's mount is solid only round its bolts.
+    cases: [{name, fixed: [mount ids], loads: {mount id: [Fu, Fv, Fw] in N}}]. Give every direction it is loaded in: the
+    shape is grown for these and no others. Hold: safety_factor (2), first_mode_hz, mass_max_g.
+    cables: [{id, from: [u, v], to: [u, v], d_mm}]: each bundle gets a groove flush under the +w face, led where the metal
+    works least and past the bolts, with bends over 4 diameters; the ribs grow round it.
+    heat: [{mount, W}] (what a motor puts into the frame), temp_max_C, air_C (25), h_W_m2K (10, still air): the frame grows
+    to carry it to its own skin too, and the answer says when no amount of metal would do.
+    Also keep_out [[u0, v0, u1, v1]], floor_mm (2), rib_mm (3), cutter_mm (6).
+    Answers the part's STEP, mass, safety factor, first mode, cables, temperatures, findings and every try."""
+    from . import frame
+    return frame.compute(spec, out_dir)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Make or buy each part", read_only_hint=True, open_world_hint=False))
+@recorded
+def make_or_buy(design_path: str) -> dict:
+    """For each part of a design.json: buy it, make it, or still open, and why. Run it before drawing anything. Give each
+    part needs: {name: [least, most]} (null for no limit: {"torque_Nm": [34, null], "mass_g": [null, 700]}) and options:
+    [{id, how: buy or make, has: {the same names: value}, price, currency, url, checked}] with the nearest parts on sale,
+    even those that fall short; role: "frame" (or bracket, link, mount) for what must be made anyway.
+    Rules: a bought part that meets every need wins unless making it is shown to be cheaper at two real prices (within
+    10 %, the lighter); nothing on sale meets them: make it; a maker hasn't said: open, with what to ask. Never fill in a
+    price or a value you have not read: leave it out. It reads only what design.json says."""
+    from . import make_buy
+    return make_buy.run(design_path)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Vibration against the rotors", read_only_hint=False, open_world_hint=False))
 @recorded
 def vibration_check(modes: list[float | dict], hover_rpm: float, full_rpm: float | None = None, blades: int = 2,

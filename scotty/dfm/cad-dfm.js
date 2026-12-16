@@ -427,6 +427,8 @@ var RNKDFM = (function () {
       var side = function (d) { var h = G.cast(up, d, 1e6, p.t[0]); return h ? h.s : Infinity; };
       var axes = [0, 1, 2].filter(function (i) { return i !== k; }), widths = axes.map(function (i) { var d = [0, 0, 0]; d[i] = 1; var e = [0, 0, 0]; e[i] = -1; return side(d) + side(e); });
       var width = Math.min(widths[0], widths[1]);
+      // Open at a side, as the end of a channel milled from its flank is: the cutter comes in there, and only that far.
+      axes.forEach(function (i) { [1, -1].forEach(function (s) { var d = [0, 0, 0]; d[i] = s; if (!isFinite(side(d))) depth = Math.min(depth, 2 * (s > 0 ? box.hi[i] - c[i] : c[i] - box.lo[i])); }); });
       if (isFinite(width) && width > 0.1 && depth / width > 4) floors.push({ face: faceIx[p.t[0]], depth: f2(depth), width: f2(width) });
     });
     var vol = 0;

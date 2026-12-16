@@ -176,6 +176,9 @@ It runs on your own machine. Your design files never leave it.
   [DuctAPE](https://github.com/byuflowlab/DuctAPE.jl) (BYU FLOW Lab, MIT): rpm, power, how the thrust splits between
   the blades, the duct and the hub, and what the duct saves against the same blades in the open. The first run fetches
   Julia and DuctAPE through uv (about 1 GB, 10–20 minutes). The tip gap is taken as zero.
+- **Frame from its loads** (`compute_frame`): the room a part may fill, what bolts to it and the forces in; the lightest
+  machinable shape that holds them out, as a STEP, solved in 3D. Cable grooves and motor heat are part of the same search.
+- **Make or buy** (`make_or_buy`): each part's needs against what is on sale, with no price guessed.
 - **Stress and vibration** (`part_faces`, `stress_and_modes`): one part's stress, deflection, safety factor and natural
   frequencies from its STEP file, held and loaded on the faces you pick, with [gmsh](https://gmsh.info) and
   [CalculiX](http://www.calculix.de) (both GPL, fetched by uv and conda-forge on the first run, about 100 MB, never

@@ -46,6 +46,18 @@ def test_a_radius_cut_from_the_side_is_judged_by_its_depth_there():
     assert corner["deep-corner"]["level"] == "fail" and "at 60 mm deep" in corner["deep-corner"]["title"], corner
 
 
+def test_a_channel_is_milled_from_its_open_side(tmp_path):
+    """A 300 mm channel, 14 wide and 13 deep, closed by a block at each end: not a pocket 290 mm deep. Closed all round, it is."""
+    from scotty import cad
+    for name, open_ in (("channel", True), ("well", False)):
+        (tmp_path / f"{name}.py").write_text("from build123d import *\nb = Box(34, 33, 300)\n"
+                                             + ("b = b - Pos(0, 10.5, 0) * Box(14, 13, 280) - Pos(0, -10.5, 0) * Box(14, 13, 280)" if open_ else "b = b - Pos(0, 0, 10) * Box(14, 13, 300)")
+                                             + "\nparts = {'p': b}\n")
+        b = cad.build(str(tmp_path / f"{name}.py"), str(tmp_path / name), {}, "7075-T6")
+        rules = {f["rule"]: f["level"] for f in machining.check_model(tmp_path / name / b["parts"][0]["step"], "7075-T6")["findings"]}
+        assert ("pocket_depth" in rules) is not open_, (name, rules)
+
+
 def test_on_a_design(tmp_path):
     for f in ("thin-wall.step", "angled-hole.step"):
         shutil.copy(CASES / f, tmp_path)

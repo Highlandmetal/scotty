@@ -44,6 +44,7 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `cad` | made parts: the STEP or IGES file `check_machining` reads (a mesh has no faces or holes to measure) |
 | `script`, `params` | made parts `build_cad` wrote: the build123d script and the params it was last run with |
 | `tolerance_class` | the general tolerance `make_drawing` puts in the title block (else `requirements.tolerance_class`, else `ISO 2768-mK`) |
+| `role`, `needs`, `options` | for `make_or_buy`: `frame` (or bracket, link, mount) for what must be made anyway; what the part has to do, `{name: [least, most]}`; the parts on sale and the made ones looked at, `[{id, how: buy or make, has: {name: value}, price, currency, url, checked}]` |
 | `quotes`, `price_from` | made parts: machine shops' quotes (`add_shop_quote`: shop, city, region, country, quoted_on, currency, qty, unit_price, lead_days, material, process, finish), and which one set `price` |
 | `maker`, `url`, `checked` | bought parts: who makes it, where to buy it, the date the price and stock were checked |
 | `maker_group` | the maker's parent and brands, for `screen_makers`: `["Wingtech"]` for Nexperia. Write full names ("Maxim Integrated", not "Maxim"): a bare first name matches every listed Maxim |

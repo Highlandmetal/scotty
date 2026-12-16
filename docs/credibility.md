@@ -94,6 +94,7 @@ Levels 0 to 3 as above; a dash where the question does not apply (no mesh, or th
 | antenna_check | 2 | 2 | 0 | 1 | 1 |
 | run_spice | 3 | - | 0 | 1 | 0 |
 | robot_check | 3 | - | 0 | 1 | 0 |
+| compute_frame | 2 | - | 0 | 1 | 0 |
 | check_board, check_machining, the geometry tools, toolpaths | 2 | - | 0 | 2 | 0 |
 | run_model: propeller | 1 | 0 | 0 (rotor_hover's 3 for thrust and power) | 1 | 0 |
 | run_model: pack | 1 | - | 1 | 1 | 0 |
