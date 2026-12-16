@@ -36,6 +36,16 @@ def test_angled_hole_found():
     assert r["summary"]["fail"] == 0
 
 
+def test_a_radius_cut_from_the_side_is_judged_by_its_depth_there():
+    """An open I section, 50 x 50 x 300 with R2.5 along its web, and a slot 8 wide and 60 deep with R1 along its floor: a
+    cutter comes down the web's or the floor's normal. A closed pocket's upright R2 corners, 60 deep, have no such way in."""
+    corner = {c: next(f for f in machining.check_model(CASES / f"{c}.step", "Aluminum 6061 T6")["findings"] if f["rule"] == "corner_radius")
+              for c in ("i-section", "i-section-turned", "deep-slot", "deep-corner")}
+    assert corner["i-section"]["level"] == corner["i-section-turned"]["level"] == "pass", corner     # 22.5 deep, not 300
+    assert corner["deep-slot"]["level"] == "warn" and "at 60 mm deep" in corner["deep-slot"]["title"], corner  # 60 / 8, not 200
+    assert corner["deep-corner"]["level"] == "fail" and "at 60 mm deep" in corner["deep-corner"]["title"], corner
+
+
 def test_on_a_design(tmp_path):
     for f in ("thin-wall.step", "angled-hole.step"):
         shutil.copy(CASES / f, tmp_path)

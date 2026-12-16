@@ -235,6 +235,14 @@ def ccx_program() -> str:
     return find() or done({"error": f"CalculiX was fetched but no ccx program is in {CCX_ENV}"})
 
 
+def threads(elements, nonlinear=False) -> str:
+    """CalculiX's threads for a mesh: SCOTTY_CORES, or 1 under 15,000 elements and 4 above or with bolts or contact (the
+    mesh solved over and over). Measured on a 10-core M1 Max: 4 save a second or two on 9,000 elements, a third of the time
+    on 20,000 to 50,000 and 75 s of a bolted joint's 190; 8 do no better reliably, all 10 are slower than 4 throughout; and
+    small runs side by side want a core each."""
+    return os.environ.get("SCOTTY_CORES") or str(min(1 if elements < 15_000 and not nonlinear else 4, os.cpu_count() or 1))
+
+
 def done(out):
     print(json.dumps(out))
     sys.exit(0)
@@ -701,7 +709,8 @@ def main():
         d = tempfile.mkdtemp(prefix="scotty-fea-")
         Path(d, "job.inp").write_text("\n".join(lines) + "\n")
         r = subprocess.run([ccx, "-i", "job"], cwd=d, capture_output=True, text=True,
-                           env=dict(os.environ, OMP_NUM_THREADS=os.environ.get("SCOTTY_CORES") or str(os.cpu_count() or 1),   # Windows: ccx's DLLs
+                           env=dict(os.environ, OMP_NUM_THREADS=threads(len(tets), nonlinear),
+                                    # Windows: ccx's DLLs
                                     PATH=os.pathsep.join([str(CCX_ENV / sub) for sub in ("Library/bin", "Library/mingw-w64/bin", ".")]
                                                         + [os.environ["PATH"]])))
         if r.returncode or "*ERROR" in r.stdout:
