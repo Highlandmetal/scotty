@@ -1,5 +1,5 @@
 // The weekly film's second page, a stat sheet whose numbers count up: PUPPETEER=.../puppeteer-core node stats.mjs RUN_DIR OUT.mp4
-// Every number is read from the run's own files; Tesla's are the figures published in 2021 and 2022.
+// Every number but OPTIMUS is read from the run's own files.
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
@@ -10,21 +10,14 @@ import { pathToFileURL } from 'node:url'
 
 const [run, out] = process.argv.slice(2), FPS = 30, SECS = 8
 const read = f => JSON.parse(readFileSync(join(run, f)))
-const design = read('robot/design.json'), timing = read('timing.json'), grade = read('grade/grade.json'), hist = read('history.json').at(-1)
-const motors = Object.keys(design.robot.motors), hand = motors.filter(m => /^l_(thumb|index|middle|ring|little)/.test(m)).length
-const { series, parallel, capacity_mah } = design.flight.pack
-const kg = design.parts.reduce((s, p) => s + p.mass_g, 0) / 1000
-const tall = parseFloat(grade.checks.find(c => c.what.endsWith('mm tall')).detail)
-const wh = series * 3.6 * parallel * capacity_mah / 1000
-// https://en.wikipedia.org/wiki/Optimus_(robot) 173 cm, 57 kg planned (a 2022 prototype was told at 73 kg) | https://www.notateslaapp.com/news/1000/everything-we-know-about-optimus-the-tesla-robot
-// 28 motors in the body, 6 a hand, 2.3 kWh | https://www.engadget.com/tesla-debuts-optimus-humanoid-service-robot-ai-day-2022-012054385 45 lb carried
-const tesla = [[tall, 1.73], [hand, 6], [motors.length - 2 * hand, 28], [kg, 57], [2 * design.requirements.payload_kg_each_hand, 20.4], [wh / 1000, 2.3]]
-const close = tesla.reduce((s, [a, b]) => s + Math.min(a, b) / Math.max(a, b), 0) / tesla.length
+const design = read('robot/design.json'), timing = read('timing.json'), hist = read('history.json').at(-1)
+// Out of ten, set by hand with the owner: Optimus is built, walks, and uses its hands; ours is sized about right and stands and squats in simulation only.
+const OPTIMUS = 0.5
 const data = {
   number: +hist.version.slice(1), model: hist.model.replace(/^claude-(\w+)-(\d+)-(\d+).*/, '$1 $2.$3'),
-  rows: [['Design time', Math.round(timing.minutes), 'time'], ['Tokens', Math.round(timing.tokens.written / 1000), 'k'], ['Parts', design.parts.length, 'n'], ['Motors', motors.length, 'n'],
-    ['Tesla Optimus match', Math.round(100 * close), 'pct']],
-  small: 'Match: against six published 2021-22 specs.<br>A design on paper, not built yet.',
+  rows: [['Design time', Math.round(timing.minutes), 'time'], ['Tokens written', Math.round(timing.tokens.written / 1000), 'k'], ['AI cost', Math.round(timing.cost_usd), 'usd'],
+    ['Parts', design.parts.length, 'n'], ['Motors', Object.keys(design.robot.motors).length, 'n'], ['vs Tesla Optimus', OPTIMUS, 'ten']],
+  small: 'Our own rating. A design on paper, not built yet.',
 }
 console.log(JSON.stringify(data))
 
