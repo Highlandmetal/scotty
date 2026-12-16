@@ -6,6 +6,9 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 ## Unreleased
 
 - run_model's motor: it picks the lightest motor that passes every limit, where it took the first that stayed cool on one path of sizes and could take a thick low-pole one (a 1,077 W robot knee came out at 1,539 g; 577 g now), so a wider envelope never gives a heavier motor, and `set_by` says which limit set the size. With no envelope the lightest is wide and thin: set `max_diameter_mm`. A motor takes 0.1 to 1 s to size, up to 3 s for several kilowatts at low rpm (was 0.05 s)
+- New model `actuator`: torque and speed at a robot's joint in, the lightest planetary-geared actuator out, every gear, pin, bearing and motor part its own solid, ready for `assemble_in_blender` ([docs/models.md](docs/models.md#the-actuator)); checked on AGMA's tables and by mass against four actuators on sale (-24 to +30 %), none built yet
+- check_machining: the radius along a pocket's floor or a rib is judged by its depth from the side a cutter comes in, not by its length (an open I section's R2.5 fillets failed as "412 mm deep"); a closed pocket's deep, tight upright corners still fail
+- stress_and_modes solves a mesh under 15,000 elements on one core and a bigger or bolted one on four, not on all of them: all ten of a laptop's were slower than four at every size, and slowed every other run beside them (`SCOTTY_CORES` still decides when set)
 
 ## 0.45.0 (2026-12-15)
 
@@ -18,8 +21,6 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - build_cad refuses the home folder and its settings folders as out_dir; a plot in vibration_check and rotor_dynamics is an .svg, and never overwrites another kind of file; assemble clears only a folder it made
 - The sign-in never follows a redirect to another site
 - Models: every propeller is a closed solid (3-blade ones had open edges at the tips); small motors get M2 mount bolts where M3 bosses would reach the bearing, and one with no room for them is refused. Every model is now tested across its whole range (`evals/test_design_space.py`)
-- check_machining: the radius along a pocket's floor or a rib is judged by its depth from the side a cutter comes in, not by its length (an open I section's R2.5 fillets failed as "412 mm deep"); a closed pocket's deep, tight upright corners still fail
-- stress_and_modes solves a mesh under 15,000 elements on one core and a bigger or bolted one on four, not on all of them: all ten of a laptop's were slower than four at every size, and slowed every other run beside them (`SCOTTY_CORES` still decides when set)
 - airflow with SU2 settles the same on any number of cores (a NACA 0012 never settled on 64 threads), and Scotty counts the cores a container may use, not the whole host's
 
 ## 0.44.0 (2026-12-14)

@@ -196,7 +196,8 @@ A model is a folder, `scotty/models/<name>/`, with three files. `scotty/models/p
   in `run_model`'s answer, `checks.shaft_W`: the columns `sweep_model` tabulates and ranks by).
 - `__init__.py`: `size(spec, out_dir)` returns `params` for the build script and a short `summary`, or an `error`.
   `check(spec, sized)` returns `checks` (numbers) and `findings`. Both are plain Python: no network, no randomness,
-  no language model. A calculation that needs a package Scotty does not depend on runs as its own program under uv,
+  no language model. A model of an assembly also returns `held` ({part id: its `held_by`, `role`, `kind` and the like}),
+  which goes into `design.json`. A calculation that needs a package Scotty does not depend on runs as its own program under uv,
   as the propeller's `size.py` does.
 - `build.py`: a `build_cad` script ([cad.md](cad.md)). It reads `params` and sets `parts = {id: shape}`. It runs in
   the same fenced CAD Python as any other script.
@@ -618,3 +619,111 @@ How to read it:
 
 A model of several materials, as this one, puts `materials` ({part id: a material's name or a density in kg/m3}) in the
 `params` its `size()` returns; `run_model` weighs each part by it.
+
+## The actuator
+
+A robot joint's actuator with every part its own solid: the motor model's outrunner, one to four planetary gear stages,
+carriers, pins, bearings, housing, output flange and a drive board's envelope, 30 to 80 parts on one axis. From the
+torque and speed at the joint it returns the lightest that fits the diameter, or says what stops it.
+**No actuator from this model has been built or run.**
+
+| Field | Unit | Default | Range | |
+|---|---|---|---|---|
+| `continuous_nm` | N m | 20 | 0.3 to 500 | Torque at the joint, held for good |
+| `peak_nm` | N m | 60 | 0.3 to 1,500 | Torque for a moment; no less than `continuous_nm` |
+| `speed_rad_s` | rad/s | 10 | 0.5 to 60 | Joint speed at the continuous torque; 4,000 W at most |
+| `volts` | V | 44.4 | 6 to 50.4 | Supply, as the motor model takes it |
+| `max_diameter_mm` | mm | 100 | 18 to 250 | Limit over the housing |
+| `max_mass_g` | g | 1,500 | 10 to 30,000 | Limit, all parts |
+| `ratio` | | chosen | 4 to 300 | Met within 1 %, as teeth are whole |
+| `stages` | | chosen | 1 to 4 | Planetary stages |
+| `max_length_mm` | mm | none | 10 to 400 | Back face to output face |
+| `gear_material` | | 8620 carburised | or 17-4 PH H900 | The stainless is easier to have made; its gears come out wider and heavier |
+| `airflow_m_s` | m/s | 0 | 0 to 40 | Over the motor and the housing; 0 is still air |
+
+Its numbers for `sweep_model`: `mass_g`, `diameter_mm`, `length_mm`, `gear_ratio`, `bending_sf`, `contact_sf`,
+`efficiency`, `loss_w`, `peak_seconds`, `housing_alone_c`. All come from the sizing, so a sweep ranks without building.
+
+`design.json` is ready for `assemble_in_blender`: every part has its place on the axis (mm, z up to the output, x = y = 0),
+what holds it (`held_by`), its material and a `role`: housing, stator, rotor, shaft, sun, planet, ring, carrier, pin,
+output, bearing or board. Bought bearings carry their standard size's name; no maker, link or price is made up.
+
+### Method
+
+`scotty/models/actuator/size.py` and `gears.py`, plain Python and numpy, 0.1 to 3 s.
+
+1. **Stages.** The ring is held, the sun driven, the carrier is the output: ratio 1 + ring / sun. Every sun from 18 to
+   42 teeth, planet, planet count from 3 to 6 and module from 0.12 to 3 mm is tried at once. Only sets that go together
+   are: ring = sun + 2 x planet, (sun + ring) divisible by the planets, neighbours clear of each other, no tooth undercut
+   (18 or more, no profile shift), no tip in a fillet.
+2. **Teeth.** 20° full-depth (ISO 53 A), drawn with the fillet the cutter leaves. Bending and contact by AGMA's method
+   (*Shigley's Mechanical Engineering Design*, 10th ed., ch. 14), J worked out from the drawn outline, contact at the
+   worst point with one pair in mesh, the heaviest planet's share from IEC 61400-4. The face width is the least that
+   gives 1.5 in bending and 1.1 in contact, at the continuous torque for 10⁷ tooth loads and the peak for 10⁵.
+3. **Planets' bearings.** The lightest needle cage (SKF's K sizes) that lasts 5,000 h and stands the peak, or a plain
+   greased pin. Then the pin's bending, the carrier's plates and webs.
+4. **Trains.** Built from the joint back to the motor, the lightest kept for each ratio reached.
+5. **Motor.** The [motor model](#the-motor) itself, called at eight diameters.
+6. **Layout.** Every motor with every kept train, part by part, with the output's two thin ball bearings (618 series),
+   mounting screws and bonds. The lightest wins, if its winding stands the peak for 1 s; a further stage has to save 10 %.
+
+### Checks
+
+| Check | Passes when | Else |
+|---|---|---|
+| Fits | Gears, motor and output bearing go inside `max_diameter_mm` | refused, with what stops it and a diameter that does |
+| Mass, length | At most `max_mass_g`, `max_length_mm` | function, with where the mass is |
+| Teeth | 1.5 in bending and 1.1 in contact, every gear | function; under 1, safety |
+| Bonds | 1.5 on 15 MPa at the peak torque | function |
+| Heat | The housing sheds the loss at 80 °C on its own | improve, with the watts the limb must take |
+| Peak time | The winding takes the peak torque for 1 s from its working temperature | improve |
+| Peak speed | The supply still turns the joint at full speed at the peak torque | improve |
+| Motor | The motor model's own | as it says |
+
+Bearings, pins, carriers and the output's hub are sized to pass, and their factors are in `checks`.
+
+Three joints, in still air:
+
+| Joint | Asked | Comes out as |
+|---|---|---|
+| Knee | 80 N m, 240 peak, 12 rad/s, 25:1, 115 mm, 2,000 g | 1,918 g, 98.7 x 112.8 mm, two stages, 25.2:1; bending 1.55, contact 1.11; 0.65 s at the peak; the limb must take 173 W |
+| Hip | 40 N m, 120 peak, 8 rad/s, 36:1, 100 mm | 860 g, 71.2 x 101.5 mm, three stages, 35.9:1; bending 1.52, contact 1.10; 1.0 s at the peak; 7.8 rad/s there |
+| Finger | 1.5 N m, 4 peak, 6 rad/s, 150:1, 22 mm, 60 g | 43 g, 21.9 x 49.9 mm, four stages, 151:1; bending 1.56, contact 1.16; 3.8 rad/s at the peak |
+
+The finger is refused at 20 mm: no train of these teeth carries 4 N m inside it.
+
+### Checked against
+
+- **AGMA's tables** (ANSI/AGMA 908-B89, 20° teeth, 15 pairs from 21 to 135 teeth): J within -1 and +3 %, I within 4 %.
+- **Shigley's example 14-4** (17 and 52 teeth, 2.5 mm): with the book's J, size factor and contact point the model's
+  stresses are the book's, 64.4 MPa in bending and 585 MPa in contact, within 0.2 %. On its own outline the model has J
+  **9 % over** the book's chart value of 0.30, so 9 % less stress on that 17-tooth pinion.
+- **Four actuators on sale.** CubeMars' comparison table at 48 V (cubemars.com/goods.php?id=1143, read 15 Dec 2026), each
+  asked for at its own torque, speed, ratio and diameter. The maker does not say how hot or how long its ratings are,
+  nor its gears' safety factors, so this shows the size is plausible, not that it is right:
+
+  | Actuator | Rated, peak, ratio | Maker | Model | Mass |
+  |---|---|---|---|---|
+  | AK80-64 | 48, 120 N m, 64:1 | 850 g, 98 x 61.9 mm | 775 g, 65 x 104 mm | -9 % |
+  | AK60-39 V3 | 24, 72 N m, 39:1 | 750 g, 79 x 67 mm | 568 g, 58 x 97 mm | **-24 %** |
+  | AK80-9 V3 | 9, 22 N m, 9:1 | 490 g, 98 x 38.5 mm | 475 g, 68 x 75 mm | -3 % |
+  | AK10-9 V3 | 18, 53 N m, 9:1 | 940 g, 98 x 61.7 mm | 1,226 g, 61 x 150 mm | **+30 %** |
+
+  All four come out thinner and longer than the maker's: least mass is what is looked for, and the maker's are flat.
+- **Its own solids.** Built masses are within 2 % of the sizing's for every part, and Blender finds no two parts in the
+  same place.
+
+### Limits
+
+- **No load on the output but torque.** A joint also carries the limb's weight and bending moment; the spec has neither.
+  The moment the two output bearings stand at rest is in `checks`; compare it with yours.
+- **No shock.** The peak is the peak: a fall or a hit stop loads the teeth harder, and 10⁵ peak tooth loads in a life
+  is an estimate.
+- **The motor is in open air.** In a closed housing it runs hotter than the motor model says, and that is not solved.
+  The housing alone rarely sheds the loss: what the limb must take is given, and without it the continuous torque holds
+  only for part of the time. The motor's own limits (no saturation, untested temperatures) carry over.
+- **Grade 1 steel at 99 % reliability, quality 8.** 17-4 PH is not in AGMA's table; its strengths are estimates.
+- **Not checked:** scuffing, wear, micropitting, noise, stiffness, backlash at the output (0.06 module a mesh is drawn),
+  resonance, the motor's bearings, screw threads, the housing under bending.
+- **Bonded with retaining compound**, so it does not come apart without heat.
+- **Not drawn:** seals, thrust washers, retaining rings, fillets, wires, encoder. The drive board is an envelope.

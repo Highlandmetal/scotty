@@ -67,7 +67,7 @@ def closed(out, r):
 def test_every_spec_in_the_declared_range_is_sized_or_refused_with_a_reason(model, tmp_path):
     decl, rng = models.declaration(model), random.Random(71)
     seen = Counter()
-    for _ in range(N if model != "propeller" else max(4, N // 15)):     # the propeller's sizing runs rotor_hover: 4 s
+    for _ in range(max(4, N // {"propeller": 15, "actuator": 3}.get(model, 1))):     # rotor_hover 4 s, a train search 1 s
         spec = draw(decl, rng)
         r = models.size(model, spec, str(tmp_path))                      # raising here is the failure
         if "error" in r:
