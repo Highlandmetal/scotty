@@ -16,7 +16,7 @@ import render as R  # noqa: E402
 PAINT = dict(blue=((0.085, 0.27, 0.40), 0.0, 0.36, 1.0), cream=((0.72, 0.66, 0.50), 0.0, 0.4, 0.8), red=((0.42, 0.035, 0.02), 0.0, 0.38, 0.8),
              bronze=((0.085, 0.05, 0.036), 0.75, 0.4, 0.7), brass=((0.60, 0.37, 0.11), 1.0, 0.3, 0.0), steel=((0.50, 0.49, 0.52), 1.0, 0.3, 0.0),
              dark=((0.03, 0.032, 0.036), 0.3, 0.45, 0.3))
-WEARS = ((r"^head$|_knee$|_hip_yaw$|_wrist_roll$|^battery$|proximal|middle$|distal", "cream"), (r"^act_neck_pitch|^battery_strap|^pdb$", "red"),
+WEARS = ((r"^head$|_knee$|_hip_yaw$|_wrist_roll$|^battery$|proximal|[a-z]_middle_middle$|_(index|ring|little)_middle$|distal", "cream"), (r"^act_neck_pitch|^battery_strap|^pdb$", "red"),
          (r"^frame_(torso|pelvis)|thigh$|foot$|shoulder_pitch$|hip_roll$|hip_pitch$|waist_yaw$|ankle_pitch$", "blue"),
          (r"upper_arm$|forearm$|shoulder_(roll|yaw)$|elbow$|ankle_roll$|^act_neck_yaw|^act_._(thumb|index|middle|ring|little)", "bronze"),
          (r"link$|yoke$|seat$|knuckle|pin\d?$|pinion$|thumb_base$|tray$", "brass"), (r"shin$|palm$", "steel"), (r"^camera$|^computer$|^can_|^pdb", "dark"))
@@ -100,17 +100,19 @@ def lenses(camera):
         print("lit faces", lit, flush=True)
 
 
-def main():
-    coats = {}
+def dress(p, made, coats={}):  # noqa: B006  the coats are made once a file
+    if not coats:
+        coats.update({k: coat(k, *v) for k, v in PAINT.items()})
+    wear = next((c for want, c in WEARS if re.search(want, p["id"])), "steel")
+    for o in made:
+        o.data.materials.clear()
+        o.data.materials.append(coats["brass" if o.name.split(".")[0].endswith("_output") else wear])
 
+
+def main():
     def part(p, mats):
-        if not coats:
-            coats.update({k: coat(k, *v) for k, v in PAINT.items()})
         made = plainly(p, mats)
-        wear = next((c for want, c in WEARS if re.search(want, p["id"])), "steel")
-        for o in made:
-            o.data.materials.clear()
-            o.data.materials.append(coats["brass" if o.name.split(".")[0].endswith("_output") else wear])
+        dress(p, made)
         if p["id"] == "camera":
             lenses(made)
         if p["id"] == "head":
@@ -139,4 +141,5 @@ def main():
     R.main()
 
 
-main()
+if __name__ == "__main__":
+    main()
