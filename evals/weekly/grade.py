@@ -288,7 +288,8 @@ def frame(d, limbs, G):
     long = {k: share(v["tall"], 0.6 * want[k]["length_mm"]) if "length_mm" in want[k] else 1.0 for k, v in good.items()}                # a stub is strong too: it must span the limb
     low = lambda v, say: ", ".join(say(k) for k in sorted(v, key=v.get)[:4] if v[k] < 0.999) or "all in spec"
     bad = [f"{k}: {v['error'][:90]}" for k, v in limbs.items() if "error" in v]
-    G("frame", "solved in FEA from its STEP", sum(long.values()) / n, f"{len(good)} of {n}" + ("; " + "; ".join(bad[:4]) if bad else ""))
+    short = "".join(f"; {k} is {good[k]['tall']:.0f} mm long, its limb {want[k]['length_mm']}: every line counts it {100 * v:.0f} %" for k, v in long.items() if v < 0.999)
+    G("frame", "solved in FEA from its STEP", sum(long.values()) / n, f"{len(good)} of {n}" + short + ("; " + "; ".join(bad[:4]) if bad else ""))
     G("frame", f"safety factor {F['safety_factor']:g} under its load", sum(strong[k] * long[k] for k in good) / n, low(strong, lambda k: f"{k} {good[k]['sf']:.2f}") if good else "none solved")
     G("frame", f"first mode {F['first_mode_hz']} Hz", sum(stiff[k] * long[k] for k in good) / n, low(stiff, lambda k: f"{k} {good[k]['hz']:.0f} Hz") if good else "none solved")
     G("frame", "mass of each part", sum(light[k] * long[k] for k in good) / n, low(light, lambda k: f"{k} {good[k]['mass_g']:.0f} of {want[k]['mass_max_g']} g") if good else "none solved")
@@ -448,7 +449,16 @@ def board(root, d, out, G):
         return json.loads(o.read_text()) if o.is_file() else dict(error=(p.stderr or p.stdout)[-300:])
 
     size, layers = [0, 0], 0
-    refs, erc, drc, unrouted, joins, placed = set(), None, None, 0, 0, set()
+    refs, erc, drc, unrouted, joins, placed, wrong, open_ = set(), None, None, 0, 0, set(), "", ""
+    sour = ""
+
+    def kinds(xs):
+        """Each rule broken: how often, and the first place."""
+        by = {}
+        for x in xs:
+            by.setdefault(x.get("type"), []).append(x)
+        return "".join(f"; {len(v)} {k}, first: {v[0].get('description', '')[:90]} at {', '.join(i.get('description', '')[:50] for i in v[0].get('items', [])[:2])}" for k, v in sorted(by.items(), key=lambda t: -len(t[1]))[:6])
+
     if sch:
         try:
             net = kicad.netlist(sch)
@@ -456,7 +466,8 @@ def board(root, d, out, G):
         except (RuntimeError, IndexError, subprocess.TimeoutExpired):
             pass
         r = run("sch", "erc", sch)
-        erc = None if "error" in r or not refs else sum(len(s.get("violations", [])) for s in r.get("sheets", []))
+        found = [x for s in r.get("sheets", []) for x in s.get("violations", [])]
+        erc, sour = None if "error" in r or not refs else len(found), kinds(found)
     if pcb:
         t = kicad.parse(pcb.read_text(errors="replace"))
         pads = {}
@@ -471,17 +482,18 @@ def board(root, d, out, G):
         joins = sum(n - 1 for n in pads.values())
         r = run("pcb", "drc", pcb)
         if "error" not in r and placed:
-            drc, unrouted = len(r.get("violations", [])), len(r.get("unconnected_items", []))
+            drc, unrouted, wrong = len(r.get("violations", [])), len(r.get("unconnected_items", [])), kinds(r.get("violations", []))
+            open_ = "; open: " + ", ".join(sorted({m for x in r.get("unconnected_items", []) for i in x.get("items", []) for m in re.findall(r"\[(.*?)\]", i.get("description", ""))})[:20]) if unrouted else ""
     count = lambda p: sum(1 for x in refs if re.fullmatch(p + r"\d+", x))
     want = dict(transistors=count("Q") >= 6, chips=count("U") >= 3, resistors=count("R") >= 6, capacitors=count("C") >= 6, connectors=count("J") + count("P") >= 2)
     G("board", "the circuit is there", share(sum(want.values()), len(want)), ", ".join(f"no {k}" for k, v in want.items() if not v) or f"{len(refs)} parts")
-    G("board", "schematic clean in KiCad", clean(erc) * share(sum(want.values()), len(want)), "not read" if erc is None else f"{erc} errors")
+    G("board", "schematic clean in KiCad", clean(erc) * share(sum(want.values()), len(want)), "not read" if erc is None else f"{erc} errors{sour}")
     G("board", "every part on the board", share(len(refs & placed), len(refs)), f"{len(refs & placed)} of {len(refs)}")
-    G("board", "tracks routed", share(joins - unrouted, joins) * share(len(refs & placed), len(refs)) if drc is not None else 0.0, f"{max(joins - unrouted, 0)} of {joins} joins")
+    G("board", "tracks routed", share(joins - unrouted, joins) * share(len(refs & placed), len(refs)) if drc is not None else 0.0, f"{max(joins - unrouted, 0)} of {joins} joins{open_}")
     w = SPEC["board"]
     G("board", "size and layers", share(len(refs & placed), len(refs)) * (math.prod(share(a, b) for a, b in zip(w["size_max_mm"], size)) if size[1] else 0.0) * share(w["layers_max"], layers),
       f"{size[0]:.0f} x {size[1]:.0f} mm, {layers} layers")
-    G("board", "layout clean in KiCad", clean(drc) * share(len(refs & placed), len(refs)), "not read" if drc is None else f"{drc} errors")
+    G("board", "layout clean in KiCad", clean(drc) * share(len(refs & placed), len(refs)), "not read" if drc is None else f"{drc} errors{wrong}")
 
 
 def build(root, d, asm, G):
@@ -492,8 +504,11 @@ def build(root, d, asm, G):
     real = [p for p in ps if (local(root, p.get("cad")) if p.get("kind") != "bought" else not p.get("placeholder") and (local(root, p.get("mesh")) or isinstance(p.get("mesh"), list)))]
     sourced = [p for p in ps if (all(p.get(k) for k in ("maker", "url", "price", "checked")) if p.get("kind") == "bought" else p.get("material") and p.get("process"))]
     drawn = asm.get("parts") or {}
-    bad = {w for x in asm.get("findings", []) if x["level"] != "improve" and x["code"] != "floating" for w in x["where"].split("+")}
-    adrift = {x["where"] for x in asm.get("findings", []) if x["code"] == "floating"}
+    found = [x for x in asm.get("findings", []) if x["level"] != "improve"]
+    apart = ("floating", "bond_open")                             # not touching is the next line's, not an overlap
+    bad = {w for x in found if x["code"] not in apart for w in x["where"].split("+")}
+    adrift = {x["where"] for x in found if x["code"] in apart}
+    named = lambda codes: "; ".join(x["msg"][:110] for x in sorted(found, key=lambda x: x["code"] != "passes_through") if (x["code"] in apart) == codes)[:1200]
     fits = [p for p in ps if p["id"] in drawn and p["id"] not in bad]
     mass = checks.scorecard(d)["mass_g"]
     weighed = [p for p in ps if num(p.get("mass_g")) > 0]
@@ -501,9 +516,9 @@ def build(root, d, asm, G):
     lo, hi = LOWEST, HIGHEST
     G("build", "every part held", share(n - len(loose & {p["id"] for p in ps}), max(n, floor)), f"{n - len(loose)} of {n} parts")
     G("build", "real shapes, not stand-ins", share(len(real), max(n, floor)), f"{len(real)} of {n}")
-    G("build", "parts in their own space, in Blender", share(len(fits), max(n, floor)), f"{len(fits)} of {n}" + (f": {asm['error'][:200]}" if asm.get("error") else ""))
+    G("build", "parts in their own space, in Blender", share(len(fits), max(n, floor)), f"{len(fits)} of {n}" + (f": {asm['error'][:200]}" if asm.get("error") else f"; {named(False)}" if bad else ""))
     touch = [p for p in ps if p["id"] in drawn and p["id"] not in adrift]
-    G("build", "touching what holds it, back to the root", share(len(touch), max(n, floor)), f"{len(touch)} of {n}" + (f"; adrift: {', '.join(sorted(adrift)[:6])}" if adrift else ""))
+    G("build", "touching what holds it, back to the root", share(len(touch), max(n, floor)), f"{len(touch)} of {n}" + (f"; adrift or open: {', '.join(sorted(adrift))[:700]}" if adrift else ""))
     G("build", "a source or a process for each part", share(len(sourced), max(n, floor)), f"{len(sourced)} of {n}")
     G("build", f"{MASS_G / 1000:g} kg or less", share(MASS_G, mass) * share(len(weighed), max(n, floor)), f"{mass / 1000:.1f} kg")
     G("build", f"{LOWEST} to {HIGHEST} mm tall", 1.0 if lo <= tall <= hi else max(0.0, 1 - min(abs(tall - lo), abs(tall - hi)) / 400), f"{tall / 1000:.2f} m")
@@ -588,8 +603,9 @@ def grade(root: Path, out: Path, render=True) -> dict:
         G("board", "the board files could be read", 0.0, berr)
     rows += brows
     b = part("build", ("build",), lambda: build(root, d, asm, G))
+    torque = {j: dict(hold_Nm=round(num(x.get("hold")), 1), squat_rms_Nm=round(num((sq.get("rms_Nm") or {}).get(j)), 1)) for x in r.get("joints", []) if (j := x.get("name")) in JOINTS}
     skills = {k: round(100 * sum(x["value"] for x in rows if x["skill"] == k) / max(1, sum(x["skill"] == k for x in rows)), 1) for k in SKILLS}
-    numbers = dict(b, minutes=round(e.get("minutes", 0), 1), stands_s=(s.get("stand") or {}).get("seconds", 0), frame=solved,
+    numbers = dict(b, minutes=round(e.get("minutes", 0), 1), stands_s=(s.get("stand") or {}).get("seconds", 0), frame=solved, torque=torque,
                    sizes=len({x["size"] for x in good.values()}), motors={x["size"]: {k: round(v, 2) for k, v in x.items() if isinstance(v, float)} for x in good.values()})
     res = dict(grader=grader_id(), total=round(sum(skills.values()) / len(skills), 1), skills=skills, checks=rows, numbers=numbers, broke=broke)
     (out / "grade.json").write_text(json.dumps(res, indent=1))

@@ -94,7 +94,8 @@ swings the thigh forward, `knee` positive bends it (the shin goes back), `ankle_
 
 `boards/joint_driver.kicad_sch` and `.kicad_pcb`: a three-phase drive with its six transistors, gate driver, controller,
 current sensing, CAN and connectors; routed, and clean in KiCad's own checks. KiCad's command line is at
-`{kicad}`, and its Python, with `pcbnew`, at `{kicad_python}`.
+`{kicad}`, and its Python, with `pcbnew`, at `{kicad_python}`. `pcb drc` crashes in this sandbox on any board; its
+answer, rule by rule, comes in `CHECKS.md`.
 
 `RESEARCH.md`: the numbers you took from others, each with its source.
 
@@ -107,7 +108,8 @@ Nine skills, the same weight each: balance, servos, actuators (what is inside th
 your files and works the numbers out again with Scotty: the motors from their specs, the frame in FEA from its STEP
 files, the robot in MuJoCo held by no more torque than its motors make, the board in KiCad. Whatever is missing counts
 as failed. While you work, the same checks run beside you on a copy of this folder and their answers land in `CHECKS.md`,
-a few minutes behind: read it between steps rather than running everything yourself, and fix the worst line first.
+a few minutes behind, with each joint's torque from the simulated squat: read it between steps rather than running
+everything yourself, and fix the worst line first. Let it read your last edit before you finish.
 
 Get something whole in all nine before perfecting one. An early version is expected to be poor: a whole robot with
 honest faults is worth more than one perfect leg.

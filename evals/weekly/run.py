@@ -181,7 +181,9 @@ def told(g, minute) -> str:
     return "\n".join([f"# Checks at minute {minute}: {g['total']} of 100", "", " | ".join(f"{k} {x:g}" for k, x in g["skills"].items()), "",
                       "From a copy of this folder as it was then. Points are what each line still has to give.", "",
                       *(f"- {p:.1f} points, {c['skill']}, {c['what']}: {c['detail']}" for p, c in left),
-                      *(f"- BROKEN, {k}: {x}" for k, x in g["broke"].items())]) + "\n"
+                      *(f"- BROKEN, {k}: {x}" for k, x in g["broke"].items()),
+                      *(["", "Torque at each joint in the simulation, N m (holding its worst pose with the load; RMS over the squat):", "",
+                         ", ".join(f"{j} {x['hold_Nm']:g} / {x['squat_rms_Nm']:g}" for j, x in t.items())] if (t := (g.get("numbers") or {}).get("torque")) else [])]) + "\n"
 
 
 def watch(v: Path, stop: threading.Event, every=240):
