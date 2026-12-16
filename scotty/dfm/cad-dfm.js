@@ -194,21 +194,57 @@ var RNKDFM = (function () {
         var z = dot(p, a); if (z < lo) lo = z; if (z > hi) hi = z;
       });
       var det = sxx * syy - sxy * sxy; if (Math.abs(det) < 1e-9) return;
-      var cx = (bx * syy - by * sxy) / det, cy = (by * sxx - bx * sxy) / det, rs = 0, concave = 0, angs = [];
+      var cx = (bx * syy - by * sxy) / det, cy = (by * sxx - bx * sxy) / det, rs = 0, concave = 0, angs = [], arc = [];
       V.forEach(function (v) {
         var p = P(v), n = N(v), dx = dot(p, u) - cx, dy = dot(p, w) - cy, r = Math.hypot(dx, dy); rs += r;
-        concave += (dot(n, u) * dx + dot(n, w) * dy) < 0 ? 1 : -1; angs.push(Math.atan2(dy, dx));
+        concave += (dot(n, u) * dx + dot(n, w) * dy) < 0 ? 1 : -1; angs.push(Math.atan2(dy, dx)); arc.push([angs[angs.length - 1], dot(p, u), dot(p, w)]);
       });
       var r = rs / V.length; if (!(r > 0.05) || r > 200) return;
       // How far round it goes: 2π less the largest gap between its points, seen down the axis.
-      angs.sort(function (p, q) { return p - q; }); var gap = angs[0] + Math.PI * 2 - angs[angs.length - 1];
-      for (var j = 1; j < angs.length; j++) gap = Math.max(gap, angs[j] - angs[j - 1]);
+      angs.sort(function (p, q) { return p - q; }); var gap = angs[0] + Math.PI * 2 - angs[angs.length - 1], from = angs[0];
+      for (var j = 1; j < angs.length; j++) if (angs[j] - angs[j - 1] > gap) { gap = angs[j] - angs[j - 1]; from = angs[j]; }
       var sweep = Math.PI * 2 - gap;
       if ((outside ? concave >= 0 || r > 12 : concave <= 0) || sweep > Math.PI * 1.05) return;
       var mid = [0, 0, 0]; V.forEach(function (v) { var p = P(v); mid[0] += p[0]; mid[1] += p[1]; mid[2] += p[2]; });
-      out.push({ face: fi, r: r, len: hi - lo, axis: a, at: [mid[0] / V.length, mid[1] / V.length, mid[2] / V.length], sweep: sweep });
+      out.push({ face: fi, r: r, len: hi - lo, axis: a, at: [mid[0] / V.length, mid[1] / V.length, mid[2] / V.length], sweep: sweep,
+        tri: f.t0, u: u, w: w, lo: lo, hi: hi, arc: arc.map(function (q) { return [(q[0] - from + Math.PI * 4) % (Math.PI * 2), q[1], q[2]]; }).sort(function (p, q) { return p[0] - q[0]; }) });
     });
     return out;
+  }
+
+  // ---------- a floor radius: the fillet along a pocket's floor or a rib, cut from the side ----------
+  // A bull nose or ball cutter coming square to the fillet's axis, down the normal of one of the two faces it joins (or
+  // down the middle of a round-bottomed groove), leaves the radius as it moves along, however long the fillet is. What
+  // limits it is how deep it works and how wide a cutter the space takes. { deep, d } in mm for the easier way in, or
+  // null when both are shut: a pocket's upright corner, cut along its axis.
+  var CUTTER = 20, HOLDER = 25; // the widest end mill a shop stocks, and half a holder: metal nearer than that makes the cutter longer
+  function fromSide(G, x) {
+    // The circle through the arc's ends and middle: the vertices lie on it, where their normals lean with the facets.
+    var A = x.arc[0], B = x.arc[x.arc.length >> 1], C = x.arc[x.arc.length - 1];
+    var bx = B[1] - A[1], by = B[2] - A[2], cx = C[1] - A[1], cy = C[2] - A[2], D = 2 * (bx * cy - by * cx); if (Math.abs(D) < 1e-9) return null;
+    var b2 = bx * bx + by * by, c2 = cx * cx + cy * cy, ox = (cy * b2 - by * c2) / D, oy = (bx * c2 - cx * b2) / D, r = Math.hypot(ox, oy);
+    var add = function (p, d, s) { return [p[0] + d[0] * s, p[1] + d[1] * s, p[2] + d[2] * s]; };
+    var flat = function (a, b) { return add([x.u[0] * a, x.u[1] * a, x.u[2] * a], x.w, b); }, o = flat(A[1] + ox, A[2] + oy);
+    var nA = flat(ox / r, oy / r), nC = flat((ox - cx) / r, (oy - cy) / r), nM = unit(flat(-cy, cx)); // out of the metal at each end, and square to the chord
+    if (dot(nM, flat(bx, by)) > 0) nM = [-nM[0], -nM[1], -nM[2]];
+    var Z = [0.07, 0.21, 0.36, 0.5, 0.64, 0.79, 0.93].map(function (k) { return add(o, x.axis, x.lo + (x.hi - x.lo) * k); }), best = null;
+    (x.sweep > 1.75 ? [nM] : [nA, nC]).forEach(function (d) { // past 100° the faces lean over each other: in between them
+      if (Z.some(function (c) { return [nA, nM, nC].some(function (n) { return G.cast(add(c, n, Math.min(REACH_OFF, r / 2) - r), d, 1e6, x.tri, GRAZE); }); })) return;
+      var across = unit(cross(x.axis, d)), top = 0, i;
+      for (i = 0; i < 3; i++) top += d[i] * ((d[i] > 0 ? G.hi[i] : G.lo[i]) - Z[3][i]);
+      var way = null;
+      Z.forEach(function (c) {
+        var deep = r, wide = Math.max(CUTTER, 2 * r), n = 24;
+        for (i = 0; i < n; i++) [across, x.axis].forEach(function (s) {
+          var p = add(c, d, top * i / n), a = G.cast(p, s, HOLDER, x.tri), b = G.cast(p, [-s[0], -s[1], -s[2]], HOLDER, x.tri);
+          if (a && b) wide = Math.min(wide, a.s + b.s);
+          if (a || b) deep = r + top * (i + 1) / n;
+        });
+        if (!way || deep / wide > way.deep / way.d) way = { deep: deep, d: wide };
+      });
+      if (!best || way.deep / way.d < best.deep / best.d) best = way;
+    });
+    return best;
   }
 
   // Welding: vertices at the same point (to a millionth of the part's size) share one id.
@@ -345,7 +381,11 @@ var RNKDFM = (function () {
     thin.sort(function (a, b) { return a[1] - b[1]; }); thin = thin.slice(0, 3000);
     allT.sort(function (a, b) { return a - b; });
     var holes = (m.holes || []).filter(function (h) { return !h.cut; }).map(function (h) { var tap = tapOf(h.d); return { id: h.id, d: h.d, len: h.len, cbore: !!h.cbore, wall: h.wall ? h.wall[0] : null, tap: tap }; });
-    var fl = fillets(pos, m.nor, idx, faces, m.holes).map(function (x) { return { face: x.face, r: f2(x.r), len: f2(x.len) }; });
+    var fl = fillets(pos, m.nor, idx, faces, m.holes).map(function (x) {
+      var o = { face: x.face, r: f2(x.r), len: f2(x.len) }, s = x.len > 8 * x.r && fromSide(G, x);
+      if (s && s.deep / s.d < x.len / (2 * x.r)) o.side = { deep: f2(s.deep), d: f2(s.d) };
+      return o;
+    });
     var rounds = fillets(pos, m.nor, idx, faces, m.holes, true).map(function (x) { return { face: x.face, r: f2(x.r), len: f2(x.len) }; });
     var edge = edgeLengths(pos, idx, faceIx, T);
     // Every valley matters to a casting; to a cutter only those it can't reach. A flat end mill coming in along either
@@ -443,11 +483,13 @@ var RNKDFM = (function () {
       why: 'Too close to an edge or another feature, the wall bulges when the hole is drilled or a screw is torqued.', fix: 'Move them in: at least 1.5× the hole’s diameter from its centre to the edge.' }));
     if (fam === 'ss' && M.holes.some(function (h) { return h.tap; })) findings.push(F('galling', 'info', 'Stainless screws in stainless threads gall', { why: 'Two stainless threads cold weld when tightened dry.', fix: 'Use anti-seize, or a screw of a different material or hardness.' }));
     // 6. Inside corners.
-    var tight = M.fillets.filter(function (x) { return x.len / (2 * x.r) > 4; }), impossible = tight.filter(function (x) { return x.len / (2 * x.r) > 10; });
+    var cuts = M.fillets.map(function (x) { var s = x.side; return { face: x.face, r: x.r, side: !!s, deep: s ? s.deep : x.len, d: s ? s.d : 2 * x.r }; });
+    var tight = cuts.filter(function (x) { return x.deep / x.d > 4; }), impossible = tight.filter(function (x) { return x.deep / x.d > 10; });
     if (tight.length) {
-      var wc = tight.reduce(function (a, x) { return x.len / x.r > a.len / a.r ? x : a; });
-      findings.push(F('corner_radius', impossible.length ? 'fail' : 'warn', 'Inside corners of R' + f2(wc.r) + ' at ' + f1(wc.len) + ' mm deep', { value: f2(wc.r), limit: f2(wc.len / 8), unit: 'mm', where: { faces: tight.map(function (x) { return x.face; }) },
-        why: 'A Ø' + f2(wc.r * 2) + ' mm cutter reaching ' + f1(wc.len) + ' mm is ' + f1(wc.len / (2 * wc.r)) + '× its diameter: slow, and past 10× it breaks.', fix: 'Open these corners to R' + f1(Math.max(wc.len / 8, wc.r * 1.5)) + ' or more, or make the pocket shallower.' }));
+      var wc = tight.reduce(function (a, x) { return x.deep / x.d > a.deep / a.d ? x : a; });
+      findings.push(F('corner_radius', impossible.length ? 'fail' : 'warn', 'Inside corners of R' + f2(wc.r) + ' at ' + f1(wc.deep) + ' mm deep', { value: f2(wc.r), limit: wc.side ? undefined : f2(wc.deep / 8), unit: 'mm', where: { faces: tight.map(function (x) { return x.face; }) },
+        why: 'A Ø' + f2(wc.d) + ' mm cutter reaching ' + f1(wc.deep) + ' mm is ' + f1(wc.deep / wc.d) + '× its diameter: slow, and past 10× it breaks.',
+        fix: wc.side ? 'Leave more room beside them for a wider cutter, or make the pocket shallower: 4× the cutter’s diameter cuts cleanly.' : 'Open these corners to R' + f1(Math.max(wc.deep / 8, wc.r * 1.5)) + ' or more, or make the pocket shallower.' }));
     } else if (M.fillets.length) findings.push(F('corner_radius', 'pass', 'Inside corners a cutter reaches', {}));
     if (M.sharp.length) findings.push(F('sharp_corner', 'warn', M.sharp.length + ' sharp inside ' + (M.sharp.length === 1 ? 'corner' : 'corners'), { value: M.sharp.length, where: { points: M.sharp.map(function (s) { return s.at; }) },
       why: 'A round cutter leaves its radius in an inside corner that runs along it; a sharp one needs EDM.', fix: 'Add a radius of 1 mm or more, or accept the cutter’s radius (we leave about R1.5 unless you say).' }));
