@@ -230,3 +230,13 @@ def test_part_ids_stay_file_names_and_the_users_tmp_is_kept(tmp_path):
     r = server.build_cad(script(tmp_path, "from build123d import Box\nparts = {'../../escape': Box(1, 1, 1)}\n"), str(out))
     assert "part id" in r["error"] and not list(tmp_path.rglob("escape*"))
     assert (out / ".tmp" / "mine.txt").read_text() == "keep" and not list(out.glob(".scotty-tmp-*"))
+
+
+def test_holes_facing_each_other_on_one_axis_are_each_called_out(tmp_path):
+    """Two blind holes from opposite ends share an axis and a size: they are two holes, not one with a gap."""
+    r = server.build_cad(script(tmp_path, "import build123d as bd\nparts = {'bar': bd.Box(60, 20, 20)"
+                                " - bd.Pos(25, 0, 0) * bd.Rot(0, 90, 0) * bd.Cylinder(3, 10)"
+                                " - bd.Pos(-25, 0, 0) * bd.Rot(0, 90, 0) * bd.Cylinder(3, 10)}\n", "bar.py"), str(tmp_path / "o"))
+    assert "error" not in r, r
+    d = server.make_drawing(str(tmp_path / "o" / "cad" / "bar.step"))
+    assert d["holes"] == ["2× Ø6 ↧ 10"], d

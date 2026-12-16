@@ -100,6 +100,7 @@ Levels 0 to 3 as above; a dash where the question does not apply (no mesh, or th
 | run_model: heatsink | 1 | - | 2 | 1 | 0 |
 | run_model: motor | 1 | - | 1 | 1 | 0 |
 | run_model: actuator | 2 | - | 1 | 1 | 0 |
+| run_model: heat_exchanger | 1 | - | 1 | 1 | 0 |
 
 Read across: the tools are strongest where a closed form exists (most reach 2 or 3 on code verification) and weakest
 on validation. Only two, flutter_check and rotor_hover, are set against several measurements. Most are at 0.
@@ -290,6 +291,7 @@ A model sizes a part by formula and builds it. Its credibility is its formulas' 
 | [heatsink](models.md#the-heat-sink) | Within 3 to 11 % of heat_check's films with the fins far apart; an energy cap | One measured sink at one power in still air: the rise 1.3 % high, with the surface's emissivity assumed. Forced air and pressure drop have no measured comparison | 1 / 2 |
 | [motor](models.md#the-motor) | Standard sizing equations, no field solution | One real motor's published figures: Kv within 2 % (close by construction), resistance **27 to 32 % low**, mass 9 to 17 % high. Its size rests on a thermal model with no measured winding temperature | 1 / 1 |
 | [actuator](models.md#the-actuator) | Teeth against AGMA 908-B89 (J within 3 %, I within 4 %) and Shigley's example 14-4 (stresses within 0.2 % on the book's factors, J **9 % over** its chart); drawn teeth mesh clear | Four makers' actuators by mass only: **19 to 33 % light**. No stress, temperature, efficiency or life is measured | 2 / 1 |
+| [heat_exchanger](models.md#the-heat-exchanger) | The lattice's area, open share and hydraulic diameter match a printed core's measured ones within 1 %. The built shape is measured after every build: closed, one piece, two hollows, wall thickness | The film matches one printed metal gyroid in air (3 % high) and reads **2 to 3 times high** against one plastic gyroid on water, below its range; a low estimate at 35 % of the films is reported beside it and sizes the block. Friction is fitted, not compared. No block has been printed or tested | 1 / 1 |
 
 `sweep_model` runs a model over a grid and ranks the table; it adds no physics. It is also the only place a
 sensitivity to the inputs is produced today.

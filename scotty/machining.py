@@ -67,7 +67,7 @@ def check_design(design_path):
     parts, findings = {}, []
     for p in d.get("parts", []):
         cad = p.get("cad")
-        if p.get("kind") == "bought" or not cad:
+        if p.get("kind") == "bought" or not cad or p.get("form") == "mesh":     # a field part's STEP is its outside only
             continue
         try:
             res = check_model(Path(design_path).parent / cad, p.get("material", ""))

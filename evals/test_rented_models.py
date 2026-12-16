@@ -142,6 +142,17 @@ def test_what_does_not_fit_stays_and_is_named_the_table_first(tmp_path, monkeypa
     assert not (run / "out" / "files" / "s0" / "propeller-001").exists()
 
 
+def test_the_print_file_comes_back_whatever_its_size_and_a_big_stl_stays(tmp_path):
+    """A field part's 3MF is what the run was for; 40 MB a file holds for the rest. (Sparse files: no bytes written.)"""
+    src, dst = tmp_path / "src", tmp_path / "dst"
+    src.mkdir()
+    for name in ("p.3mf", "p.stl"):
+        with open(src / name, "wb") as f:
+            f.truncate(41 * 10**6)
+    left, stayed = remote.collect(src, dst)
+    assert stayed == ["p.stl"] and (dst / "p.3mf").is_file() and left == remote.OUT_MAX - 41 * 10**6
+
+
 def test_a_windows_path_comes_back_as_files_with_forward_slashes(monkeypatch):
     # the machine half runs here in these tests, so on Windows its paths have backslashes; @files must not
     monkeypatch.setattr(remote.os, "sep", "\\")

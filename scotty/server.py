@@ -612,6 +612,9 @@ def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, m
     (id, cad, mesh, volume, material and mass_g from the volume; fields already there, like held_by, are kept).
     Each STEP names its part and states its material; several parts also go in one file, out_dir/<script name>.step.
     Edit: call again with params={"width": 100}: only those values change, the script stays as written.
+    A lattice or two fluids wound through each other: `import fields` and set the part to fields.mesh(grid, field), a
+    shape as a distance field (docs/models.md, Field parts); it is written as 3MF and STL, with a STEP only
+    if the mesh is given an outside solid.
     out_dir: the folder written (beside the script, named for it, if left out). material: 6061-T6, 7075-T6, Ti-6Al-4V,
     304 stainless, PLA, PETG, or a density in kg/m3, for every part; or {part id: one, "*": the rest}; else a part keeps
     the material design.json gives it. The script runs in a separate process, cwd out_dir, stopped after timeout_s;
@@ -686,7 +689,13 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     actuator: a robot joint's continuous_nm, peak_nm and speed_rad_s, with volts, max_diameter_mm and max_mass_g, give the
     lightest planetary-geared actuator that fits, 30 to 80 parts with what holds each, ready for assemble_in_blender: teeth
     by AGMA's bending and contact, the motor model's motor, bearings, carriers, housing, output. Use it for each joint of
-    a robot instead of a cylinder. When none fits it says which limit stops it. About 1 s to size and a minute to build."""
+    a robot instead of a cylinder. When none fits it says which limit stops it. About 1 s to size and a minute to build.
+
+    heat_exchanger: heat_w, two water flows with their inlet temperatures and a core size limit give a water-to-water
+    block for laser powder bed: a gyroid lattice core with the two waters a wall apart, four funnels and ports. It
+    takes the printed metals of the materials table (AlSi10Mg, 316L, Ti-6Al-4V, IN718, IN625, CuCrZr, each as "... printed"
+    but the first). Gives a 3MF to print (about 13 MB, 15 s) and a STEP of the outside only, for make_drawing and for
+    fitting it. The heat is given as a low and a formula estimate, two times apart: none has been built, and docs/models.md shows what the formula has and has not met."""
     return models.run(model, spec, out_dir)
 
 
