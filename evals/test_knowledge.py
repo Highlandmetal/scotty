@@ -12,7 +12,7 @@ from scotty import highland, knowledge, papers, server
 
 
 class FakeSite(http.server.BaseHTTPRequestHandler):
-    calls, signed_in = [], True
+    calls, signed_in, down = [], True, 0
 
     def reply(self, status, body):
         data = json.dumps(body).encode()
@@ -30,6 +30,9 @@ class FakeSite(http.server.BaseHTTPRequestHandler):
         FakeSite.calls.append((method, self.path, body))
         if not FakeSite.signed_in:
             return self.reply(401, dict(error="signin", message="Sign in to highlandmetal.ca to use the learning store."))
+        if FakeSite.down:
+            FakeSite.down -= 1
+            return self.reply(500, dict(error="server", message="Something went wrong on our side."))
         if self.path == "/api/learn/search":
             return self.reply(200, dict(results=[dict(type="paper passage", text="It endured 1e6 cycles at 50 MPa.",
                                                       source=dict(title="Made-up lattice fatigue", doi="10.5555/x.1"))]))
@@ -73,6 +76,14 @@ def test_search_asks_only_the_question(site):
     r = server.search_knowledge("printed titanium lattice fatigue", limit=50)
     assert r["results"][0]["source"]["doi"] == "10.5555/x.1"
     assert site == [("POST", "/api/learn/search", dict(q="printed titanium lattice fatigue", n=20))]
+
+
+def test_search_tries_twice_then_says_what_to_do(site, monkeypatch):
+    monkeypatch.setattr(knowledge, "AGAIN_S", 0)
+    FakeSite.down = 1
+    assert server.search_knowledge("bearing grease life")["results"] and len(site) == 2
+    FakeSite.down = 2
+    assert "failed twice" in server.search_knowledge("bearing grease life")["error"] and len(site) == 4
 
 
 def test_search_signed_out_says_so(site):

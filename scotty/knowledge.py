@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 
 from . import highland, offline, papers
 
@@ -20,6 +21,7 @@ OFFLINE = "Scotty is offline (SCOTTY_OFFLINE): the learning store is on highland
 KINDS = ("measurement", "material", "lesson", "cost")
 LOCAL_PATH = re.compile(r"(^|[\s\"'(=])(/Users/|/home/|/root/|~/|[A-Za-z]:\\)")
 MAX_TEXT = 600_000
+AGAIN_S = 3
 
 
 def call(method, path, body=None, ask=True):
@@ -39,7 +41,20 @@ def call(method, path, body=None, ask=True):
 def search(query, limit=8):
     if offline.on():
         return dict(error=OFFLINE)
-    return call("POST", "/api/learn/search", dict(q=query, n=max(1, min(int(limit), 20))))
+    asked = dict(q=query, n=max(1, min(int(limit), 20)))
+    try:
+        return call("POST", "/api/learn/search", asked)
+    except highland.SiteError as e:
+        if (e.status or 0) < 500:
+            raise
+    time.sleep(AGAIN_S)                             # a store that was asleep answers the second time
+    try:
+        return call("POST", "/api/learn/search", asked)
+    except highland.SiteError as e:
+        if (e.status or 0) < 500:
+            raise
+        raise highland.SiteError(f"The learning store failed twice ({e.status}): nothing came from it. Ask again later in other words, and say so "
+                                 "in what you write; until then search_papers and the web.", e.status) from None
 
 
 # ------------------------------------------------------------------------------------------------ the user's own data
