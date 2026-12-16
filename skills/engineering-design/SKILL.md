@@ -51,7 +51,10 @@ List the parts in build order: a part comes after the part it mounts on.
 
 ## 5. Check after every change
 
-Run `check_design` after every edit to the design, and `assemble_in_blender` after every change to a shape. Then look
+Run `check_design` after every edit to the design, and `check_clean` after every change to a shape or a place: it finds
+clashes, gaps under the design's own rule, joints that don't really meet, and parts that can't go in or come out. Write
+the rule down first (`clean`, in the design format). Fix the part, never the rule; a thing it lists as unknown is a
+question to answer, not a pass. Then run `assemble_in_blender` once the shapes are settled, and look
 at the pictures yourself before showing anyone. A check you wrote yourself and passed is weak evidence; the picture
 and the separate reviewer are stronger.
 
@@ -60,7 +63,11 @@ after layout changes. Run `drop_estimate` after the assembly when the design mus
 rails, and `screen_makers` before anything is ordered.
 
 A machined part gets its STEP or IGES as `cad`; run `check_machining` after every change to one. A fail is a part a
-shop would send back: fix the model, not the limit.
+shop would send back: fix the model, not the limit. It also names the simplest way to make the part (`make`): take it.
+
+When faults are a matter of sizes (a gap, a joint that falls short, a thin wall), write the part as a `build_cad` script
+and let `make_clean` find the sizes: name the ones it may change and their limits. When it stops with faults left, the
+layout has to change; that part is yours. It knows nothing of strength or heat: run those checks again on its answer.
 
 To make a part, write a build123d script and run it with `build_cad` (it sets `cad`, `mesh`, volume and mass in
 design.json); change sizes by calling it again with `params`, not by rewriting the script. Then `make_drawing` and look

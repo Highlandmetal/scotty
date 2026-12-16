@@ -33,6 +33,7 @@ var RNKDFM = (function () {
   // Reach rays start this far off the surface: past the facets a tessellated curved wall has tilted around holes
   // (their sag is under 0.2 mm at the reader's tolerance), and smaller than any cutter, so no real undercut hides.
   var REACH_OFF = 0.2;
+  var SPECK = 0.3; // mm2 of a face: less than this that is thin is an edge running out, not a wall
   var DIR_NAMES = ['+X', '−X', '+Y', '−Y', '+Z', '−Z'];
 
   // ---------- a grid of triangles, for casting rays through the part ----------
@@ -138,8 +139,9 @@ var RNKDFM = (function () {
     samples.forEach(function (t, i) {
       var n = [T.N[t * 3], T.N[t * 3 + 1], T.N[t * 3 + 2]], d = [-n[0], -n[1], -n[2]], o = [T.C[t * 3] + d[0] * 1e-4, T.C[t * 3 + 1] + d[1] * 1e-4, T.C[t * 3 + 2] + d[2] * 1e-4];
       var h = G.cast(o, d, 1e6, t);
-      // The far side of a wall faces out along the ray; anything else (a crack in the mesh) isn't a wall.
-      if (h && T.N[h.t * 3] * d[0] + T.N[h.t * 3 + 1] * d[1] + T.N[h.t * 3 + 2] * d[2] > 0.2) out[i] = h.s;
+      // The far side of a wall faces out along the ray, within 30 degrees: a chamfer or a round running into the face
+      // behind it is an edge, not a wall, and a crack in the mesh is neither.
+      if (h && T.N[h.t * 3] * d[0] + T.N[h.t * 3 + 1] * d[1] + T.N[h.t * 3 + 2] * d[2] > 0.866) out[i] = h.s;
     });
     return out;
   }
@@ -153,17 +155,17 @@ var RNKDFM = (function () {
     });
     return mask;
   }
-  // The fewest directions that reach (nearly) everything reachable: a greedy cover, by area.
+  // The fewest directions that reach (nearly) everything reachable, by area: every choice of one, of two, and on up; of
+  // as few, the one that sees the most. (Taking the widest view first asked for a third side a plate doesn't need.)
   function cover(mask, samples, T) {
-    var left = [], chosen = [], total = 0;
-    samples.forEach(function (t, i) { if (mask[i] & 63) { left.push(i); total += T.A[t]; } }); // bit 64: a hole wall reached along its own axis
-    while (left.length && chosen.length < 6) {
-      var best = -1, bestA = 0;
-      for (var k = 0; k < 6; k++) { if (chosen.indexOf(k) >= 0) continue; var a = 0; left.forEach(function (i) { if (mask[i] & (1 << k)) a += T.A[samples[i]]; }); if (a > bestA) { bestA = a; best = k; } }
-      if (best < 0 || bestA < total * 0.002) break;
-      chosen.push(best); left = left.filter(function (i) { return !(mask[i] & (1 << best)); });
-    }
-    return chosen;
+    var total = 0, by = {}, ways = [], k, c;
+    samples.forEach(function (t, i) { var m = mask[i] & 63; if (m) { total += T.A[t]; by[m] = (by[m] || 0) + T.A[t]; } }); // bit 64: a hole wall reached along its own axis
+    if (!total) return [];
+    for (c = 1; c < 64; c++) { var n = 0, got = 0; for (k = 0; k < 6; k++) n += c >> k & 1; for (var m in by) if (m & c) got += by[m]; ways.push({ c: c, n: n, got: got }); }
+    ways = ways.filter(function (w) { return w.got >= total * 0.9995; }).sort(function (a, b) { return a.n - b.n || b.got - a.got; });
+    var all = [0, 1, 2, 3, 4, 5].filter(function (k) { return ways[0].c >> k & 1; });
+    var sees = function (k) { var a = 0; for (var m in by) if (m >> k & 1) a += by[m]; return a; };
+    return all.sort(function (a, b) { return sees(b) - sees(a); });
   }
 
   // ---------- round faces that aren't holes: internal corners and slot ends ----------
@@ -336,16 +338,25 @@ var RNKDFM = (function () {
     if (m.bodyOf && (m.bodies || 1) > 1) G.bodyOf = m.bodyOf; // rays stay in their own body
     var box = { lo: G.lo, hi: G.hi }, sorted = [0, 1, 2].map(function (k) { return box.hi[k] - box.lo[k]; }).sort(function (a, b) { return b - a; });
     var voids = shells(pos, idx).filter(function (s) { return s.vol < -1e-3; }).map(function (s) { return { vol: -s.vol, at: s.at.map(f2) }; });
-    var th = thickness(G, T, smp), perFace = {}, allT = [], thin = [];
+    var th = thickness(G, T, smp), perFace = {}, allT = [], thin = [], spots = {}, size = {}, count = {};
+    for (var ft = 0; ft < T.nt; ft++) size[faceIx[ft]] = (size[faceIx[ft]] || 0) + T.A[ft];
+    smp.forEach(function (t) { count[faceIx[t]] = (count[faceIx[t]] || 0) + 1; });
+    smp.forEach(function (t, i) { var f = faceIx[t]; if (isFinite(th[i])) (spots[f] = spots[f] || []).push([th[i], smp.length < T.nt ? size[f] / count[f] : T.A[t]]); });
+    // A face's thinnest, less a speck: where a broken edge runs out beside a groove there is always a bit that thin.
+    Object.keys(spots).forEach(function (f) {
+      var l = spots[f].sort(function (a, b) { return a[0] - b[0]; }), a = 0, i = 0;
+      while (i < l.length && (a += l[i][1]) < SPECK) i++;
+      if (i < l.length) perFace[f] = f2(l[i][0]);
+    });
     smp.forEach(function (t, i) {
-      var v = th[i]; if (!isFinite(v)) return; allT.push(v); var f = faceIx[t]; if (!(f in perFace) || v < perFace[f]) perFace[f] = f2(v);
+      var v = th[i]; if (!isFinite(v)) return; allT.push(v); if (!(f2(v) >= perFace[faceIx[t]])) return;
       // Thin spots by triangle, so the model lights the spot, not the whole face (under 2 mm: casting's limit, the thickest).
       if (v < 2) thin.push([t, f2(v), f1(T.C[t * 3]), f1(T.C[t * 3 + 1]), f1(T.C[t * 3 + 2])]);
     });
     thin.sort(function (a, b) { return a[1] - b[1]; }); thin = thin.slice(0, 3000);
     allT.sort(function (a, b) { return a - b; });
     var holes = (m.holes || []).filter(function (h) { return !h.cut; }).map(function (h) { var tap = tapOf(h.d); return { id: h.id, d: h.d, len: h.len, cbore: !!h.cbore, wall: h.wall ? h.wall[0] : null, tap: tap }; });
-    var fl = fillets(pos, m.nor, idx, faces, m.holes).map(function (x) { return { face: x.face, r: f2(x.r), len: f2(x.len) }; });
+    var fl = fillets(pos, m.nor, idx, faces, m.holes).map(function (x) { return { face: x.face, r: f2(x.r), len: f2(x.len), axis: x.axis }; });
     var rounds = fillets(pos, m.nor, idx, faces, m.holes, true).map(function (x) { return { face: x.face, r: f2(x.r), len: f2(x.len) }; });
     var edge = edgeLengths(pos, idx, faceIx, T);
     // Every valley matters to a casting; to a cutter only those it can't reach. A flat end mill coming in along either
@@ -357,6 +368,10 @@ var RNKDFM = (function () {
     }).map(small);
     valleys = valleys.map(small);
     var mask = reach(G, T, smp), dirs = cover(mask, smp, T), blindA = 0, allA = 0, blindFaces = {};
+    // A round that lies across one of the part's tool directions and is seen whole from it is a floor's edge: a ball or
+    // bull nose runs along it, so its length is not a depth. Only a round the tool must reach down is a deep corner.
+    var seen = {}; smp.forEach(function (t, i) { var f = faceIx[t]; seen[f] = f in seen ? seen[f] & mask[i] : mask[i]; });
+    fl.forEach(function (x) { if (dirs.some(function (k) { return Math.abs(dot(x.axis, DIRS[k])) < 0.1 && seen[x.face] >> k & 1; })) x.floor = true; delete x.axis; });
     // A drill reaches a round hole's wall along the hole's own axis, which the six directions miss when the hole is
     // at an angle (radial holes round a tube, a hole drilled at 30 degrees): those walls count as reached, and the
     // holes at an angle are counted, because each needs the 5 axis (or a setup of its own on the 3 axis).
@@ -443,7 +458,7 @@ var RNKDFM = (function () {
       why: 'Too close to an edge or another feature, the wall bulges when the hole is drilled or a screw is torqued.', fix: 'Move them in: at least 1.5× the hole’s diameter from its centre to the edge.' }));
     if (fam === 'ss' && M.holes.some(function (h) { return h.tap; })) findings.push(F('galling', 'info', 'Stainless screws in stainless threads gall', { why: 'Two stainless threads cold weld when tightened dry.', fix: 'Use anti-seize, or a screw of a different material or hardness.' }));
     // 6. Inside corners.
-    var tight = M.fillets.filter(function (x) { return x.len / (2 * x.r) > 4; }), impossible = tight.filter(function (x) { return x.len / (2 * x.r) > 10; });
+    var tight = M.fillets.filter(function (x) { return !x.floor && x.len / (2 * x.r) > 4; }), impossible = tight.filter(function (x) { return x.len / (2 * x.r) > 10; });
     if (tight.length) {
       var wc = tight.reduce(function (a, x) { return x.len / x.r > a.len / a.r ? x : a; });
       findings.push(F('corner_radius', impossible.length ? 'fail' : 'warn', 'Inside corners of R' + f2(wc.r) + ' at ' + f1(wc.len) + ' mm deep', { value: f2(wc.r), limit: f2(wc.len / 8), unit: 'mm', where: { faces: tight.map(function (x) { return x.face; }) },

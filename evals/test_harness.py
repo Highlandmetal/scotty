@@ -96,3 +96,19 @@ def test_packing():
     assert H.pack([1.0])[1] == 1.0
     assert abs(H.pack([1.0] * 2)[1] - 2.0) < 0.03
     assert abs(H.pack([1.0] * 7)[1] - 3.0) < 0.12                # one in the middle, six round it
+
+
+def test_inside_counts_a_ball_with_a_hole_and_points_far_off():
+    """The points are sorted into cells first: the answer must not change where a triangle or the points span many."""
+    import numpy as np
+    from scotty import harness
+    u, v = np.meshgrid(np.linspace(0, np.pi, 41), np.linspace(0, 2 * np.pi, 81), indexing="ij")
+    p = np.stack([np.sin(u) * np.cos(v), np.sin(u) * np.sin(v), np.cos(u)], -1)
+    ball = np.concatenate([np.stack([p[:-1, :-1], p[1:, :-1], p[1:, 1:]], -2).reshape(-1, 3, 3), np.stack([p[:-1, :-1], p[1:, 1:], p[:-1, 1:]], -2).reshape(-1, 3, 3)])
+    tris = np.concatenate([ball * 10, ball * 4])
+    q = np.random.default_rng(0).uniform(-12, 12, (20000, 3))
+    r = np.linalg.norm(q, axis=1)
+    sure = (np.abs(r - 10) > 0.05) & (np.abs(r - 4) > 0.05)
+    assert (harness.inside(tris, q)[sure] == ((r < 10) & (r > 4))[sure]).all()
+    assert list(harness.inside(tris, np.array([[7.0, 0, 0], [1e5, 1e5, 0], [0, 0, 0]]))) == [True, False, False]
+    assert not harness.inside(tris, np.zeros((0, 3))).any()

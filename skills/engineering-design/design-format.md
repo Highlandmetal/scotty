@@ -33,6 +33,12 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 }
 ```
 
+## Clean
+
+What `check_clean` holds the shapes to: `"clean": {"gap_mm": 0.5, "gaps": [{"parts": ["esc", "camera"], "mm": 3, "why": "heat"}]}`.
+`gap_mm` is how near two parts that are not joined may come; `gaps` sets a pair's own. Take the numbers from how the parts
+are made and how they move, and say why.
+
 ## Parts
 
 | Field | Meaning |
@@ -42,6 +48,7 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `root` | the part everything else is held to (default: the first part) |
 | `qty`, `mass_g`, `price` | count, and mass and price of one |
 | `cad` | made parts: the STEP or IGES file `check_machining` reads (a mesh has no faces or holes to measure) |
+| `clear_holes_mm` | made parts: the diameters of holes a screw passes through, e.g. `[2.7]` for M2.5 (the shape can't say: 2.7 is also a 6-32's tap drill) |
 | `script`, `params` | made parts `build_cad` wrote: the build123d script and the params it was last run with |
 | `tolerance_class` | the general tolerance `make_drawing` puts in the title block (else `requirements.tolerance_class`, else `ISO 2768-mK`) |
 | `quotes`, `price_from` | made parts: machine shops' quotes (`add_shop_quote`: shop, city, region, country, quoted_on, currency, qty, unit_price, lead_days, material, process, finish), and which one set `price` |
@@ -53,7 +60,8 @@ One JSON file per design. Lengths in millimetres, mass in grams, in assembly coo
 | `features` | what the part provides, matched against `requirements.must_keep` |
 | `held_by` | list of `{to, how, count}`; `how` is screw, bond, press, clip, strap, solder, tape. A joint holds both its parts, so list it on either one; every part must join back to the `root` part. Add `clearance_mm` for a
 clip or sliding fit that is meant to have play. A bond may sit up to 0.5 mm off its surface (the paste fills it). Add
-`strength_n` for the drop estimate, `W_K` for the heat it carries (a thermal pad: its W/K) |
+`strength_n` for the drop estimate, `area_mm2` for the face the joint needs (`check_clean` measures what really meets), `W_K` for the heat it carries (a thermal pad: its W/K) |
+| `flexible` | true for a hose, a lead or a flexible board: `check_clean` doesn't ask that it slides in straight |
 | `fastener` | true for screws and the like, which need no `held_by` |
 | `into` | for a drawn fastener: the parts it must pass into |
 | `heat_W`, `thermal` | the heat a part makes (W: one number, or `{phase name: W}`), and for `heat_check`: `limit_c` (when `ratings.temp_c` has none), `cp_J_kgK`, `air_ms` (the air it sits in: a motor's prop wash), `absorptance` (0.9), and on an enclosure `fan` (stirred inside) or `vent_m2` |

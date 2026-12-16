@@ -291,7 +291,7 @@ function holeWalls(pos, idx, holes, bodyOf) {
     for (var cx = cellOf(blo[0], 0), cx1 = cellOf(bhi[0], 0); cx <= cx1; cx++) for (var cy = cellOf(blo[1], 1), cy1 = cellOf(bhi[1], 1); cy <= cy1; cy++) for (var cz = cellOf(blo[2], 2), cz1 = cellOf(bhi[2], 2); cz <= cz1; cz++) {
       var cl = grid.get((cx * 1024 + cy) * 1024 + cz); if (cl) cl.forEach(take);
     }
-    var hits = [], n = Math.max(2, Math.min(40, Math.ceil((len - 0.4) / 0.4) + 1)), open = 0, total = 0, dLo = Infinity, dHi = -Infinity, thin = Infinity, thinAt = 0;
+    var hits = [], n = Math.max(2, Math.min(40, Math.ceil((len - 0.4) / 0.4) + 1)), open = 0, total = 0, dLo = Infinity, dHi = -Infinity, thin = Infinity, thinAt = 0, above = [], fine = (len - 0.4) / (n - 1) <= 0.5;
     for (var i = 0; i < n; i++) {
       var s = 0.2 + (len - 0.4) * i / (n - 1), down = fromP0 ? s : len - s;
       var ox = H.p0[0] + ax[0] * s, oy = H.p0[1] + ax[1] * s, oz = H.p0[2] + ax[2] * s;
@@ -315,9 +315,14 @@ function holeWalls(pos, idx, holes, bodyOf) {
         hits.sort(function (p, q2) { return p - q2; });
         total++;
         var wx = hits[0];
-        if (wx == null || Math.abs(wx - r) > tol) { open++; if (down < dLo) dLo = down; if (down > dHi) dHi = down; continue; }
+        if (wx == null || Math.abs(wx - r) > tol) { open++; if (down < dLo) dLo = down; if (down > dHi) dHi = down; above[j] = null; continue; }
         for (var h = 1; h < hits.length; h++) if (hits[h] > wx + 0.01) break;
-        var mt = h < hits.length ? hits[h] - wx : Infinity;
+        var mt = h < hits.length ? hits[h] - wx : Infinity, at = mt, up = above[j];
+        // A hole through a sloped or round face tapers to nothing at its lip: thin there is thin two steps running (0.4 mm).
+        above[j] = at;
+        if (fine && up === undefined && i < n - 1) continue;
+        if (fine && up === null) continue;
+        if (fine && up !== undefined) mt = Math.max(mt, up);
         if (mt < thin - 1e-3 || (mt < thin + 1e-3 && down < thinAt)) { thin = mt; thinAt = down; } // the one nearest the opening, of equals
       }
     }

@@ -43,22 +43,53 @@ def reader():
     return dist / "occt-import-js.js", dist / "occt-import-js.wasm"
 
 
-def check_model(path, material=""):
+def check_model(path, material="", clear=()):
     """One STEP or IGES file: its size, holes, setups, stock and the findings (rule, level pass/warn/fail, title, value,
-    limit, why, fix, points in the file's mm)."""
+    limit, why, fix, points in the file's mm). clear: the diameters (mm) of holes a screw passes through, not threads."""
     node = shutil.which("node")
     if not node:
         raise FileNotFoundError("node was not found: install Node.js from nodejs.org")
     if Path(path).suffix.lower() not in READS:
         raise ValueError(f"{path}: the checks read STEP or IGES (a mesh has no faces or holes to measure)")
     js, wasm = reader()
-    r = subprocess.run([node, str(RUNNER), str(js), str(wasm), str(path), material or ""], capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
+    r = subprocess.run([node, str(RUNNER), str(js), str(wasm), str(path), material or "", ",".join(f"{c:g}" for c in clear)], capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     if r.returncode:
         raise RuntimeError(f"{path} was not read: {r.stderr.strip()[-500:]}")
     res = json.loads(r.stdout)
+    res["make"] = simplest(res)
     if k := fea.find(material):                         # the machinist's note from materials.json
         res["material_notes"] = dict(material=k, machinability=fea.TABLE[k]["machinability"])
     return res
+
+
+STOPS = ("closed", "voids", "thin_wall", "reach", "sharp_corner", "corner_radius", "hole_depth")      # what can rule a cutter out
+SHEET_MM = 25                                           # thicker is sawn plate and a mill's job at most shops
+PRINTS = ("print", "dmls", "slm", "lpbf", "sla", "sls", "fdm", "additive")
+
+
+def simplest(res):
+    """The simplest way to make a part by its shape, tried in order: cut flat from sheet, turned, milled (3 axis, then with
+    the part or the head tilted), and printed only where no cutter makes it. (way, sides, why, what stops the cutter)."""
+    stops = [f"{f['title']}" for f in res["findings"] if f["level"] == "fail" and f["rule"] in STOPS]
+    sides, tilted, turn = res["setups"]["count"], res["setups"]["angled"], res.get("turn")
+    if any(f["rule"] in ("closed", "bodies") and f["level"] != "pass" for f in res["findings"]):
+        return dict(way="unknown", why="the file isn't one closed solid")
+    if 0 < (res.get("sheet_mm") or 0) <= SHEET_MM and not tilted and not stops:
+        return dict(way="sheet", sides=1, why=f"a flat profile {res['sheet_mm']:g} mm thick: laser, waterjet or router, one side")
+    if turn and not stops:
+        return dict(way="lathe", sides=2, why=f"round about {turn['axis']}, {turn['dia']:g} mm: turned from bar")
+    if not stops:
+        return dict(way="mill, tilted" if tilted else "mill", sides=sides, why=f"every face reached from {sides} side{'s' * (sides != 1)}" + (f" and {tilted} hole{'s' * (tilted != 1)} at an angle" if tilted else ""))
+    return dict(way="print", why="a cutter can't make it as drawn", stopped_by=stops)
+
+
+def short(f):
+    """How far a finding is past its limit, as a share of the limit: 0 where either isn't a number."""
+    try:
+        v, lim = float(f["value"]), float(f["limit"])
+        return round(abs(v - lim) / abs(lim), 3) if lim else 0.0
+    except (KeyError, TypeError, ValueError):
+        return 0.0
 
 
 def check_design(design_path):
@@ -70,14 +101,20 @@ def check_design(design_path):
         if p.get("kind") == "bought" or not cad:
             continue
         try:
-            res = check_model(Path(design_path).parent / cad, p.get("material", ""))
+            res = check_model(Path(design_path).parent / cad, p.get("material", ""), p.get("clear_holes_mm", ()))
         except (OSError, ValueError, RuntimeError) as e:
             findings.append(dict(code="dfm_unread", level="improve", where=p["id"], msg=str(e)))
             continue
         parts[p["id"]] = res
+        m, said = res["make"], f"{p.get('process', '')}".lower()
+        metal = fea.find(p.get("material", "")) and fea.TABLE[fea.find(p["material"])].get("density", 0) > 1700      # kg/m3: carbon 1550, plastics under 1300
+        if metal and m["way"] in ("sheet", "lathe", "mill") and any(w in said for w in PRINTS):
+            findings.append(dict(code="simpler_way", level="improve", where=p["id"], msg=f"printed ({p['process']}), but {m['way']} makes it: {m['why']}"))
+        elif m["way"] == "print" and said and not any(w in said for w in PRINTS + ("cast", "mould", "mold", "edm", "lay", "bent", "form")):
+            findings.append(dict(code="cant_be_cut", level="function", where=p["id"], msg=f"said to be {p['process']}, but a cutter can't make it as drawn: " + "; ".join(m["stopped_by"])))
         for f in res["findings"]:
             if f["level"] in LEVEL:
                 lim = f" (limit {f['limit']} {f.get('unit') or ''})".rstrip() if f.get("limit") is not None else ""
                 findings.append(dict(code=f"dfm_{f['rule']}", level=LEVEL[f["level"]], where=p["id"],
-                                     msg=f"{f['title']}{lim}. {f.get('fix') or ''}".strip(), points=f.get("points", [])))
+                                     msg=f"{f['title']}{lim}. {f.get('fix') or ''}".strip(), points=f.get("points", []), size=short(f)))
     return dict(parts=parts, findings=findings)

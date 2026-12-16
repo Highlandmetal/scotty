@@ -322,7 +322,7 @@ def route(scene, p, others, gap):
         a = h0 + np.cross(nh, uh) * sh
         b = c0 + ac * sc
         m = bent(a - u * hot["length_mm"] / 2, a + u * (hot["length_mm"] / 2 + x), b - uc * (cold["length_mm"] / 2 + y), b + uc * cold["length_mm"] / 2, r)
-        if m:
+        if m and all(r * math.tan(math.radians(t) / 2) <= e + 1e-6 for t, e in zip(m[1], (x, y))):      # a bend starts past its end's flat
             made.append((m[2], sh, sc, m, math.degrees(g)))
     short = min((m[0] for m in made), default=0)
     made.sort(key=lambda m: m[0])

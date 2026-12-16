@@ -36,6 +36,28 @@ def test_angled_hole_found():
     assert r["summary"]["fail"] == 0
 
 
+def test_the_simplest_way_is_named():
+    cut = lambda f: machining.check_model(f, "Aluminum 6061 T6")["make"]
+    assert cut(CASES / "thin-wall.step")["way"] == "print" and "0.15" in cut(CASES / "thin-wall.step")["stopped_by"][0]
+    assert cut(CASES / "angled-hole.step")["way"] == "mill, tilted"
+    fix = SITE / "tests" / "fixtures"
+    if not fix.exists():
+        pytest.skip("the Highland site is not beside Scotty")
+    got = {f: cut(fix / f"{f}.step") for f in ("cover", "shaft", "plate")}
+    assert [(got[f]["way"], got[f]["sides"]) for f in got] == [("sheet", 1), ("lathe", 2), ("mill", 2)]
+
+
+def test_a_clearance_hole_is_not_a_thread():
+    part = SITE / "tests" / "fixtures" / "plate.step"
+    if not part.exists():
+        pytest.skip("the Highland site is not beside Scotty")
+    threads = lambda r: [f["title"] for f in r["findings"] if "tapped" in f["title"].lower()]
+    r = machining.check_model(part, "Aluminum 6061 T6")
+    d = {h["d"] for h in r["holes"]}
+    told = machining.check_model(part, "Aluminum 6061 T6", clear=d)
+    assert not threads(told) and {k: v for k, v in told["setups"].items()} == r["setups"]
+
+
 def test_on_a_design(tmp_path):
     for f in ("thin-wall.step", "angled-hole.step"):
         shutil.copy(CASES / f, tmp_path)
@@ -46,5 +68,7 @@ def test_on_a_design(tmp_path):
         dict(id="frame", kind="made", cad="frame.stl")])))
     r = machining.check_design(tmp_path / "design.json")
     assert set(r["parts"]) == {"cup", "block"}
+    assert any(f["code"] == "cant_be_cut" and f["where"] == "cup" for f in r["findings"])
+    assert next(f for f in r["findings"] if f["code"] == "dfm_thin_wall")["size"] > 0
     assert any(f["code"] == "dfm_thin_wall" and f["level"] == "function" and f["where"] == "cup" for f in r["findings"])
     assert any(f["code"] == "dfm_unread" and f["where"] == "frame" and "STEP or IGES" in f["msg"] for f in r["findings"])

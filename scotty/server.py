@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
+from . import antenna, assemble, cells, cfd, checks, clean, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, settle, spice, step_import, su2, supply, usage, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
@@ -961,10 +961,39 @@ def highland_run_status(run_dir: str) -> dict:
     return remote.status(run_dir)
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Is this design clean?", read_only_hint=True))
+@recorded
+def check_clean(design_path: str, gap_mm: float | None = None, way_out: bool = True) -> dict:
+    """Every part against every other, from the shapes alone (no Blender): run it after each change to the parts, before
+    you call a design done. It finds parts that run into each other, parts not joined that stand nearer than the design's
+    own rule, joints that don't touch or meet over less than they claim (held_by area_mm2), parts no chain of joints holds,
+    and parts that can't be put together or taken apart in straight lines (alone or in groups, 26 ways and each part's
+    `approach`). In the design: "clean": {"gap_mm": 0.5, "gaps": [{"parts": [a, b], "mm": 2, "why": ...}]}; "flexible":
+    true on a hose or a lead. gap_mm overrides the design's. What can't be known (no shape, an open mesh, a joint that
+    doesn't say how) is under `unknown` and the design is not `clean` until it is answered. Fix the parts, not the rule."""
+    return clean.run(dict(design=design_path, gap_mm=gap_mm, way_out=way_out))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Repeat until clean", read_only_hint=False, destructive_hint=False, open_world_hint=False))
+@recorded
+def make_clean(script_path: str, out_dir: str, vary: dict, params: dict | None = None, material: str | float | dict | None = None,
+               machining_too: bool = True, tries: int = 40, time_limit_s: float = 1800) -> dict:
+    """Let the computer fix what check_clean and check_machining find, instead of changing sizes one by one yourself: it
+    rebuilds a build_cad script with other sizes, checks, keeps what helps, and stops when nothing is wrong or nothing
+    helps. out_dir: the folder build_cad wrote, its design.json already holding the joints (held_by), the bought parts
+    round it and the rule (clean.gap_mm). vary: the sizes it may change, {"bar_y": {"start": 4, "min": 0, "max": 12,
+    "step": 0.5}}; everything else stays, and a script that touches a rule or a joint is stopped. Read the script first,
+    as for build_cad. Returns clean, why it stopped, sizes, changed, faults_first and faults_left, the findings still
+    there, and every try; the folder holds the best build. When it stops with faults left, say so and change the layout:
+    never the rule. It knows nothing of strength or heat: run those checks again on what it gives back."""
+    return settle.run(script_path, out_dir, vary, params, material, machining_too, tries, time_limit_s)
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Check machined parts", read_only_hint=True))
 @recorded
 def check_machining(path: str, material: str = "") -> dict:
-    """Check machined parts before cutting: thin walls, hole depth, faces a cutter can't reach and
+    """Check machined parts before cutting, and the simplest way to make each (make.way: cut from sheet, lathe, mill,
+    mill tilted, and print only where no cutter can make it; a part said to be printed that a cutter makes is named): thin walls, hole depth, faces a cutter can't reach and
     how many setups, sharp inside corners, tapped holes, the stock it's cut from. path: a design.json (every made part
     with a `cad` STEP or IGES file) or one STEP or IGES file, with its material ("Aluminum 6061 T6"). Highland's own
     design checks, run here; nothing is uploaded. Needs Node."""

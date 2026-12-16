@@ -63,6 +63,10 @@ def test_a_pipe_goes_round_the_post_and_its_contact_is_its_own(design, tmp_path)
     design.write_text(json.dumps(d))
     m = server.design_heat_pipes(str(design), measure=["heat_pipe"])["measured"][0]["touches"][0]
     assert m["along_mm"] == pytest.approx(20, abs=1) and m["touch_mm2"] == pytest.approx(20 * (heat_pipe.width(8, 4) - 4), rel=0.25)      # its flat, 20 mm of it
+    c = p["pts"]                                                       # its ends lie flat for all their length: no bend starts in them
+    for end, n in ((c, 12), (c[::-1], 12)):
+        a, b = ([end[k + 1][m] - end[k][m] for m in range(3)] for k in (0, n))
+        assert sum(x * y for x, y in zip(a, b)) / math.hypot(*a) / math.hypot(*b) > 0.99999
 
 
 @needs_uv

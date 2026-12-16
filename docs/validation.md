@@ -1102,7 +1102,7 @@ numbers). The one still-air case (1.3 %) stands.
 | run_model's heat sink in ducted air, and its pressure drop | No measured plate-fin sink with its full geometry and numbers could be read (13 Dec 2026) | Teertstra 1999 or Jonsson & Moshfegh 2001's data from a library copy; or a bought extrusion in a duct with a fan and a manometer |
 | run_model's pack: the nickel strip; resistance against temperature | No credible measured strip; no measured R(T) for the P45B | A thermocouple on a welded link at 10-40 A; the P45B's DC resistance at 25, 45 and 60 °C |
 | run_model's propeller (list_models lists it, sweep_model runs it over a grid of specs; [models.md](models.md)) | Its thrust and power are rotor_hover's on the stations it built, within 3 % of the spec by its own check, so rotor_hover's error above is the propeller's; its volume and mass are build_cad's. Its blade stress is a hand formula not yet set against a finite-element run or a broken blade, and no propeller from it has been printed and spun | stress_and_modes on the built STEP at the hover loads; a printed propeller on a thrust stand, logged with log_test |
-| check_design, assemble_in_blender, route_wires, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
+| check_design, check_clean, make_clean, assemble_in_blender, route_wires, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
 
 ## Tools that do not calculate
 

@@ -15,6 +15,12 @@ It runs on your own machine. Your design files never leave it.
   back to the root part (a joint holds both its parts);
   the parts list (real parts, prices, stand-ins, certified radios); and the requirements. Findings come in three levels
   (safety, function, improve) with a scorecard: parts, grams, cost, stand-ins, leads drawn.
+- **Is it clean?** (`check_clean`): every part against every other, from the shapes alone and without Blender: parts that
+  run into each other and how deep, parts nearer than the design's own rule, joints that don't meet or meet over less than
+  they claim, parts nothing holds, and parts that can't be put together or taken apart in straight lines, alone or in
+  groups. A turn or a bend on the way in is not tried.
+- **Repeat until clean** (`make_clean`): the computer changes the sizes you name, rebuilds, checks again and keeps what helps,
+  until nothing is wrong or it can say what it could not fix. It never touches a rule or a joint.
 - **Blender assembly** (`assemble_in_blender`): builds the design one part at a time in build order and reports parts
   that float, pass through each other, or do not meet the part that holds them; parts that cannot get in the way they
   come; leads drawn through parts or too near hot ones; screws that miss (one drawn without threads may sit a thread's
@@ -217,7 +223,8 @@ It runs on your own machine. Your design files never leave it.
 - **Supply** (`screen_makers`): every maker and its parent against the US, Canadian, EU and UK sanctions and export
   lists. It downloads the public lists; nothing about your design is sent.
 - **Machined parts** (`check_machining`): each made part's STEP or IGES checked before cutting:
-  thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock.
+  thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock,
+  and the simplest way to make it (sheet, lathe, mill, print only if it must be).
   These are Highland's own design checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.
 - **Tool paths** (`toolpaths`): G-code for a 3-axis mill from a part's STEP: facing, adaptive pocket clearing, wall

@@ -188,23 +188,53 @@ def surface(tris, size):
 
 def inside(tris, pts):
     """Which points lie in a closed mesh: rays along +z, counted (a slanted sheared ray, so it misses edges)."""
+    return above(tris, pts, (0.0137, 0.0071)) % 2 == 1
+
+
+def above(tris, pts, shear=(0.0, 0.0), clear=0.0):
+    """How many triangles stand over each point along +z, more than `clear` off. The points are sorted into square cells
+    first, so a triangle is tried on the points under it and no others."""
     import numpy as np
-    sh = np.array([0.0137, 0.0071])
-    xy = tris[:, :, :2] - tris[:, :, 2:] * sh
-    lo, hi = xy.min(1), xy.max(1)
+    tris, pts, out = np.asarray(tris), np.asarray(pts), np.zeros(len(pts), np.int64)
+    if not len(tris) or not len(pts):
+        return out
+    sh = np.array(shear)
+    xy, q = tris[:, :, :2] - tris[:, :, 2:] * sh, pts[:, :2] - pts[:, 2:] * sh
+    lo, hi, qlo, qhi = xy.min(1), xy.max(1), q.min(0), q.max(0)
     a, b, c = (xy[:, i] for i in range(3))
     den = (b[:, 0] - a[:, 0]) * (c[:, 1] - a[:, 1]) - (b[:, 1] - a[:, 1]) * (c[:, 0] - a[:, 0])
-    out = np.zeros(len(pts), bool)
-    for i, p in enumerate(pts):
-        q = p[:2] - p[2] * sh
-        t = np.flatnonzero((lo <= q).all(1) & (hi >= q).all(1) & (np.abs(den) > 1e-12))
-        if not len(t):
-            continue
-        v = ((q[0] - a[t, 0]) * (c[t, 1] - a[t, 1]) - (q[1] - a[t, 1]) * (c[t, 0] - a[t, 0])) / den[t]
-        w = ((b[t, 0] - a[t, 0]) * (q[1] - a[t, 1]) - (b[t, 1] - a[t, 1]) * (q[0] - a[t, 0])) / den[t]
-        on = (v >= 0) & (w >= 0) & (v + w <= 1)
-        z = tris[t, 0, 2] + v * (tris[t, 1, 2] - tris[t, 0, 2]) + w * (tris[t, 2, 2] - tris[t, 0, 2])
-        out[i] = (on & (z > p[2])).sum() % 2 == 1
+    t = np.flatnonzero((lo <= qhi).all(1) & (hi >= qlo).all(1) & (np.abs(den) > 1e-12))
+    if not len(t):
+        return out
+    n = np.clip(np.sqrt(len(pts)), 1, 512).astype(int)                # cells a side
+    size = np.maximum((qhi - qlo) / n, 1e-9)
+    cell = lambda p: np.clip(((p - qlo) / size).astype(np.int64), 0, n - 1)
+    at = cell(q) @ [n, 1]
+    order = np.argsort(at, kind="stable")
+    start = np.searchsorted(at[order], np.arange(n * n + 1))
+    c0 = cell(np.maximum(lo[t], qlo))
+    span = cell(np.minimum(hi[t], qhi)) - c0 + 1
+    many = lambda k: np.arange(k.sum()) - np.repeat(np.cumsum(k) - k, k)  # 0..k-1 for each k
+    work = span.prod(1)
+    cuts = np.r_[0, np.flatnonzero(np.diff(np.cumsum(work) // 2_000_000)) + 1, len(t)]
+    for i0, i1 in zip(cuts[:-1], cuts[1:]):
+        tt, w = t[i0:i1], work[i0:i1]
+        k, r = many(w), np.repeat(np.arange(len(tt)), w)
+        sy = span[i0:i1, 1][r]
+        cl = (c0[i0:i1, 0][r] + k // sy) * n + c0[i0:i1, 1][r] + k % sy
+        held = start[cl + 1] - start[cl]
+        r, cl, held = r[held > 0], cl[held > 0], held[held > 0]
+        part = np.r_[0, np.flatnonzero(np.diff(np.cumsum(held) // 4_000_000)) + 1, len(r)]
+        for j0, j1 in zip(part[:-1], part[1:]):
+            h = held[j0:j1]
+            p, f = order[np.repeat(start[cl[j0:j1]], h) + many(h)], tt[np.repeat(r[j0:j1], h)]
+            on = ((lo[f] <= q[p]) & (hi[f] >= q[p])).all(1)
+            p, f = p[on], f[on]
+            d = q[p] - a[f]
+            v = (d[:, 0] * (c[f, 1] - a[f, 1]) - d[:, 1] * (c[f, 0] - a[f, 0])) / den[f]
+            w_ = ((b[f, 0] - a[f, 0]) * d[:, 1] - (b[f, 1] - a[f, 1]) * d[:, 0]) / den[f]
+            z = tris[f, 0, 2] + v * (tris[f, 1, 2] - tris[f, 0, 2]) + w_ * (tris[f, 2, 2] - tris[f, 0, 2])
+            out += np.bincount(p[(v >= 0) & (w_ >= 0) & (v + w_ <= 1) & (z > pts[p, 2] + clear)], minlength=len(pts))
     return out
 
 

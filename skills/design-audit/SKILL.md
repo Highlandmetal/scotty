@@ -9,7 +9,7 @@ Run this after every revision without being asked. Change nothing during an audi
 
 ## What to check
 
-1. Run `check_design` and `assemble_in_blender`. Look at every picture.
+1. Run `check_design`, `check_clean` and `assemble_in_blender`. Look at every picture.
 2. **Wiring, system first, then pin by pin.** Write the `links` the system needs (pack to ESC, GPS to the flight
    computer, every antenna to its radio) from the requirements and the manuals before reading the leads, then let
    `check_design` trace each one through plugs and junctions. On the speed jet only 6 of 33 links turned out drawn.
