@@ -6,6 +6,7 @@ as a plain box shows as one.
 """
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -27,7 +28,7 @@ LOOKS = dict(soft=(("rubber", "tpu", "silicone", "elastomer", "urethane"), (0.03
 
 def finish(p):
     said = " ".join(str(p.get(k, "")) for k in ("finish", "material")).lower()
-    return next((k for k, v in LOOKS.items() if any(w in said for w in v[0])), "other")
+    return next((k for k, v in LOOKS.items() if any(re.search(r"(?<![a-z0-9])" + re.escape(w), said) for w in v[0])), "other")     # a word's start: "output" is not TPU
 
 
 def material(name, colour, metal, rough, grain, scale=900.0):
@@ -185,4 +186,5 @@ def main():
     shoot("parts.png", every, (1, 0.55, 0.12), (1600, 2000))
 
 
-main()
+if __name__ == "__main__":
+    main()
