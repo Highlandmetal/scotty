@@ -58,7 +58,9 @@ can have two (`["shaft", "sun"]`); every planet and every stage's gears are part
 ### The frame: made, strong, light, in balance
 
 Machined aluminium or titanium. Find the shape from the loads: put metal where the stress runs
-and take it out where it doesn't, then check it and go round again. Each part is one solid, its STEP in the assembled
+and take it out where it doesn't, then check it and go round again. `compute_frame` does that (style `side` for limbs,
+pelvis and torso, `plate` for feet and palms): give it every load the table lists, the cables that pass, and the heat
+each actuator puts in. It is for the parts you have to make anyway; change what it gives where the robot needs it. Each part is one solid, its STEP in the assembled
 robot's own place (millimetres, z up), with a flat face at its top and its bottom end to hold it and load it by. Held at
 one end and loaded at the other as listed, it has a safety factor of {sf} on yield; held at that end, its first natural
 frequency is {hz} Hz or more. It passes `check_machining` without a
@@ -136,6 +138,10 @@ swings the thigh forward, `knee` positive bends it (the shin goes back), `ankle_
 current sensing, CAN and connectors; routed, and clean in KiCad's own checks. KiCad's command line is at
 `{kicad}`, and its Python, with `pcbnew`, at `{kicad_python}`. `pcb drc` crashes in this sandbox on any board; its
 answer, rule by rule, comes in `CHECKS.md`.
+
+Make or buy: the frame is always made. Every other part (actuators, gearboxes, hand motors, computer, battery, sensors)
+has its `needs` and `options` in `design.json`, the nearest parts on sale among them, and `make_or_buy` says which. Buy what
+does the job; make what nothing on sale does, and say what it fell short on. A price you did not read stays out.
 
 `RESEARCH.md`: the numbers you took from others, each with its source.
 

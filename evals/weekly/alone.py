@@ -30,6 +30,10 @@ CHANGES = [
     ("stator and rotor match Scotty's\n  motor model (`outer_diameter_mm`, `stack_mm`)", "stator and rotor match\n  the motor you worked out"),
     ("It passes `check_machining` without a\nfail, its `corner_radius` rule aside (that one takes the radius round a pocket's floor for a deep corner).",
      "It can be machined as drawn: no walls\ntoo thin, holes too deep or pockets a cutter can't reach."),
+    (" `compute_frame` does that (style `side` for limbs,\npelvis and torso, `plate` for feet and palms): give it every load the table lists, the cables that pass, and the heat\n"
+     "each actuator puts in. It is for the parts you have to make anyway; change what it gives where the robot needs it.", ""),
+    ("has its `needs` and `options` in `design.json`, the nearest parts on sale among them, and `make_or_buy` says which. Buy what\ndoes",
+     "is set against the nearest parts on sale, in `REPORT.md`. Buy what\ndoes"),
     ("`design.json` (Scotty's format), with:", "`design.json` (in the format of `FORMAT.md`), with:"),
     ("{\"motor\": {the motor model's spec}", "{\"motor\": {its spec, see `FORMAT.md`}"),
     ("- `robot`: `{\"model\": \"robot.xml\", \"motors\": {...}}` for `robot_check`.", "- `robot`: `{\"model\": \"robot.xml\", \"motors\": {\"<joint>\": {\"continuous_Nm\", \"peak_Nm\", \"max_speed_rad_s\"}, ...}}`."),
@@ -59,7 +63,7 @@ def form() -> str:
     """The weekly design format, less the fields and sections only Scotty's own tools use."""
     t = (W.SCOTTY / "skills/engineering-design/design-format.md").read_text()
     t = t[:t.index("## Compass, tolerances, centre of mass")]
-    tools = r"check_machining|build_cad|make_drawing|add_shop_quote|screen_makers|compass|turbojet|antenna|radio|`rf`|magnet|quotes|maker_group|drop estimate"
+    tools = r"check_machining|build_cad|make_drawing|add_shop_quote|screen_makers|compass|turbojet|antenna|radio|`rf`|magnet|quotes|make_or_buy|maker_group|drop estimate"
     t = "\n".join(x for x in t.splitlines() if not (x.startswith("|") and re.search(tools, x)))
     t = t.replace("| `fastener`", "| `cad` | made parts: the STEP file, relative to this one |\n| `fastener`", 1)
     t = t.replace(" Scotty keeps it hollow", " it stays hollow").replace("for `heat_check`", "for the heat check")
@@ -74,7 +78,7 @@ def order(d: Path, minutes: int) -> str:
         t = t.replace(a, b)
     t = brief(t, version="1", minutes=minutes, library="", lessons="This is the first version: nothing has been learned yet.\n\n" + PREFACE.format(dir=d, blender=W.BLENDER),
               kicad=W.KICAD / "MacOS/kicad-cli", kicad_python=W.KPY)
-    if left := [x for x in t.splitlines() + form().splitlines() if re.search(r"scotty|highland|CHECKS\.md|robot_check|check_machining", x, re.I)]:
+    if left := [x for x in t.splitlines() + form().splitlines() if re.search(r"scotty|highland|CHECKS\.md|robot_check|check_machining|compute_frame|make_or_buy", x, re.I)]:
         raise SystemExit("still in the order: " + "\n".join(left))
     return t
 
