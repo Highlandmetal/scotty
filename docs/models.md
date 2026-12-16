@@ -475,7 +475,7 @@ by any of them without building.
 
 ### Method
 
-`scotty/models/motor/size.py` is plain Python: about 0.05 s a motor. Sources: Hanselman, *Brushless Permanent Magnet
+`scotty/models/motor/size.py` is plain Python: 0.1 to 1 s a motor, up to 3 s for several kilowatts at low rpm. Sources: Hanselman, *Brushless Permanent Magnet
 Motor Design* (2006); Hendershot & Miller, *Design of Brushless Permanent-Magnet Machines* (2010); Pyrhönen, Jokinen &
 Hrabovcová, *Design of Rotating Electrical Machines* (2014); IEC 60404-8-4 for the lamination's loss; Bertotti's loss
 separation; Saari (1998, as Pyrhönen quotes it) for windage; SKF's catalogue for bearing friction; Machinery's
@@ -484,11 +484,10 @@ Two constants come from twelve makers' motors (seven fit, five held out; see [Ag
 
 1. **Torque** = power / speed. The shaft is the smallest standard size that keeps torsion under 40 MPa, with a
    thin-section bearing for its bore.
-2. **Stator sizes** are tried from small to large in 0.5 mm steps, the stack 0.3 x the diameter. When the diameter
-   limit is reached the stack grows instead, up to twice the diameter.
-3. **Slots and poles** from the diameter: 9N12P under 16 mm, 12N14P under 45, 24N28P under 75, 36N42P above. Where
-   the iron loss comes out over the copper loss, the next combination with fewer poles is taken (12N10P, 9N6P, 6N4P):
-   a machine is most efficient where the two are equal.
+2. **Stator sizes**: every diameter from 8 to 200 mm and every stack from 2 mm to twice the diameter, both in 0.5 mm
+   steps, is a candidate.
+3. **Slots and poles** from the diameter: 9N12P under 16 mm, 12N14P under 45, 24N28P under 75, 36N42P above; every
+   combination with fewer poles (down to 12N10P, 9N6P, 6N4P) is a candidate too.
 4. **Magnetic circuit** (Hanselman). Remanence from the grade (an ideal magnet's energy product is Br² / 4μ₀μᵣ: N42
    gives 1.33 T), less 0.12 % a kelvin. Gap flux density = 0.9 x Br / (1 + μᵣ x 1.05 x gap / magnet thickness), flat
    over magnets that cover 85 % of the pole. Teeth, yoke and flux ring are made wide enough to sit at 1.7, 1.4 and
@@ -513,8 +512,12 @@ Two constants come from twelve makers' motors (seven fit, five held out; see [Ag
    the air inside moves at half the rotor's rim speed and half the outside airflow. The gap carries heat to the bell
    and magnets by conduction, or by Taylor vortices above their onset (Becker & Kaye: Nu = 0.128 Ta^0.367, then
    0.409 Ta^0.241), and the bell loses it to the air at its rim speed. Losses and temperatures are solved together.
-8. **The motor** is the first size whose winding is at or under 120 °C with at most 40 A/mm² in the wire. When none
-   is, the largest that fits comes back and the checks fail it.
+8. **The motor** is the lightest candidate inside the envelope that passes every check below, with the winding at or
+   under 120 °C. The candidates never move with the spec, so a wider envelope never gives a heavier motor.
+   `sizing.set_by` names what stops a smaller one: the limit a stack 0.5 mm shorter breaks, and `max_diameter_mm` or
+   `max_length_mm` when a lighter motor lies outside it. When none passes, the lightest that stays cool comes back, or
+   else the largest that fits, and the checks fail it. More volts can give up to 2 % more mass: the turns and the wire's
+   gauge are whole numbers.
 9. **Mounts.** The bell's boss is the prop mount and four bosses under the base take the frame's bolts: each as deep
    as twice its bolt's diameter (M3 under a 60 mm stator, M4 above), the thread a tapped hole in aluminium wants.
    Where four M3 bosses under the base would reach the bearing's bore (stators under about 20 mm) they are M2, and a
@@ -532,9 +535,9 @@ Two constants come from twelve makers' motors (seven fit, five held out; see [Ag
 | Bell | Hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa | function; under 1, safety |
 | | Efficiency over 75 %; more than 2 turns a coil | improve |
 
-The default spec (150 W at 6,000 rpm on 14.8 V, 5 m/s of air) comes out as a 31 x 9.5 mm stator, 12N14P, 8 turns of
-AWG 22 a tooth: Kv 550, 0.103 Ω, 14.8 A, 31.4 W copper + 6.4 W iron + 0.02 W friction and windage, 79.9 % efficient,
-winding 118 °C, magnets 47 °C, 37 A/mm²; 38.2 mm across, 26.5 mm long, 4 mm shaft, 85.2 g. The built parts weigh what
+The default spec (150 W at 6,000 rpm on 14.8 V, 5 m/s of air) comes out as a 45.5 x 4 mm stator, 24N28P, 6 turns of
+AWG 22 a tooth: Kv 586, 0.090 Ω, 15.9 A, 30.0 W copper + 9.4 W iron + 0.05 W friction and windage, 79.2 % efficient,
+winding 102 °C, magnets 36 °C, 40 A/mm² (which sets its size); 52.6 mm across, 21.3 mm long, 4 mm shaft, 74.0 g. The built parts weigh what
 the sizing says.
 
 ### Against real motors
@@ -561,15 +564,15 @@ The MN3508 alone, at its 22.2 V test point (190 W at the shaft, 6,500 rpm, 8.35 
 
 | | Real | Model on the real 35 x 8 stator | Model sized freely inside 41.8 x 26.5 mm |
 |---|---|---|---|
-| Stator | 35 x 8 mm | (given) | 33 x 9 mm |
+| Stator | 35 x 8 mm | (given) | 34 x 8 mm |
 | Kv | 380 | 384 (+1 %) | 396 (+4 %) |
-| Resistance | 0.205 Ω (25 mΩ of it leads) | 0.186 Ω (-9 %) | 0.178 Ω (-13 %) |
-| Mass | 82 g without cables | 93.7 g (+14 %) | 91.4 g (+11 %) |
-| Outside diameter | 41.8 mm | 42.9 mm (+3 %) | 40.6 mm |
-| Length | 26.5 mm | 25.4 mm (-4 %) | 26.2 mm |
+| Resistance | 0.205 Ω (25 mΩ of it leads) | 0.186 Ω (-9 %) | 0.183 Ω (-11 %) |
+| Mass | 82 g without cables | 93.7 g (+14 %) | 89.3 g (+9 %) |
+| Outside diameter | 41.8 mm | 42.9 mm (+3 %) | 41.7 mm |
+| Length | 26.5 mm | 25.4 mm (-4 %) | 25.3 mm |
 | Current at the test point | 11.5 A | 12.0 A (+4 %) | 12.4 A |
 | Idle current at 10 V | 0.4 A | 0.41 A (+2 %) | |
-| Temperature | 63 °C on the surface | winding 107 °C, bell 42 °C | winding 115 °C, bell 45 °C |
+| Temperature | 63 °C on the surface | winding 107 °C, bell 42 °C | winding 116 °C, bell 44 °C |
 
 How to read it:
 
@@ -587,6 +590,10 @@ How to read it:
   (a few percent of the input). Stray loss that grows with load is not modelled: the efficiency reads high.
 - **Length** was 0.66 of the body types; the prop mount and the frame's mount bosses bring it to 0.92 (fit) and
   0.80 (held out). Mass is a little under the makers' figures, which mostly include cables.
+- **Thin stacks**: with no envelope the lightest motor is wide and thin: a stack under 0.1 x the
+  diameter is common, and under 0.05 happens. The
+  thinnest real motor compared, T-Motor's MN7005 (70 x 5 mm, 0.07), reads 16 % heavy and 40 % high in resistance: the
+  model errs towards a larger motor there. `notes` says when a stack is thinner than that one's.
 - **Temperature is not validated.** See [docs/validation.md](validation.md#the-motor-against-twelve-real-motors): makers
   publish a surface temperature at full throttle, never the winding's.
 

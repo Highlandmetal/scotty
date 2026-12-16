@@ -54,7 +54,7 @@ def test_the_default_motor_carries_its_design_point():
     spec, s, c = sized()
     k, q = s["summary"], c["checks"]
     assert not c["findings"], c["findings"]
-    assert (k["slots"], k["poles"], k["stator_diameter_mm"], k["stack_mm"]) == (12, 14, 31.0, 9.5)
+    assert (k["slots"], k["poles"], k["stator_diameter_mm"], k["stack_mm"]) == (24, 28, 45.5, 4.0)
     torque = 150 / (6000 * math.pi / 30)
     assert q["kt_Nm_A"] * (q["current_A"] - q["no_load_A"]) == pytest.approx(torque, rel=2e-3)        # torque = Kt (I - I0)
     assert q["back_emf_V"] * q["current_A"] == pytest.approx(150 + q["iron_W"] + q["friction_W"], rel=2e-3)             # power in = out + losses
@@ -68,24 +68,25 @@ def test_the_default_motor_carries_its_design_point():
 
 def test_more_airflow_or_a_hotter_limit_makes_a_smaller_motor_and_still_air_a_larger_one():
     mass = lambda **kw: sized(**kw)[2]["checks"]["mass_g"]
-    assert mass(airflow_m_s=12) < mass() < mass(airflow_m_s=0)
+    assert mass(airflow_m_s=12) <= mass() < mass(airflow_m_s=0)      # the default is at the current density's limit
+    assert mass(power_w=600, airflow_m_s=12) < mass(power_w=600) < mass(power_w=600, airflow_m_s=0)
     assert sized(throttle=0.55)[1]["summary"]["kv"] > 1.3 * sized()[1]["summary"]["kv"]      # headroom for a hover point
     assert sized(volts=22.2)[1]["summary"]["turns"] > sized()[1]["summary"]["turns"]
 
 
 def test_a_fast_motor_takes_fewer_poles():
-    """5 kW at 8,000 rpm: 42 poles would turn 2.8 kHz in the iron, so the model steps down until copper leads."""
+    """5 kW at 8,000 rpm: 42 poles would turn 2.8 kHz in the iron, and the heat makes that motor the heavier one."""
     _, s, c = sized(power_w=5000, rpm=8000, volts=50.4)
-    assert s["summary"]["poles"] <= 14 and c["checks"]["iron_W"] <= c["checks"]["copper_W"]
+    assert S.families(s["summary"]["stator_diameter_mm"])[0][1] == 42 and s["summary"]["poles"] == 28
     assert not [f for f in c["findings"] if f["level"] != "improve"], c["findings"]
 
 
 @pytest.mark.parametrize("spec, code, level", [
-    (dict(power_w=600, volts=7.4), "voltage", "function"),                                   # one turn is still too many
+    (dict(power_w=3000, rpm=20000, volts=3), "voltage", "function"),                         # one turn is still too many
     (dict(max_diameter_mm=30, max_length_mm=19), "winding_temperature", "safety"),           # too small an envelope
     (dict(max_diameter_mm=30, max_length_mm=19), "current_density", "function"),
     (dict(max_diameter_mm=30, max_length_mm=19, magnet_max_c=80), "magnet_temperature", "function"),
-    (dict(power_w=2000, rpm=40000, volts=50.4), "bell_stress", "function"),                  # a 63 mm bell at 50,000 rpm
+    (dict(power_w=3500, rpm=40000, volts=50.4), "bell_stress", "safety"),                    # no bell that stays cool holds
     (dict(power_w=10, rpm=500), "efficiency", "improve"),
 ])
 def test_each_check_can_fail(spec, code, level):
@@ -102,7 +103,71 @@ def test_wire_too_thin_to_wind_is_flagged(monkeypatch):
     monkeypatch.setattr(motor, "AWG_THIN", 37)
     f = motor.check(spec, s)["findings"]
     assert [x["code"] for x in f] == ["slot_fill", "efficiency"]
-    assert "79 turns a coil need wire thinner than AWG 37" in f[0]["msg"]
+    assert "147 turns a coil need wire thinner than AWG 37" in f[0]["msg"]
+
+
+# A humanoid's joints on 12S in still air, 15 Dec: the knee (14 % more torque than the hip roll) came out 2.4 x its
+# mass, and lighter when it was allowed less room.
+KNEE = dict(power_w=1077.33, rpm=2866, volts=44.4, magnet_grade=50, magnet_max_c=180, airflow_m_s=0)
+
+
+@pytest.mark.parametrize("limit, values", [("max_diameter_mm", range(72, 126, 4)), ("max_length_mm", range(32, 56, 4))])
+def test_a_wider_envelope_never_gives_a_heavier_motor(limit, values):
+    runs = [sized(**KNEE, **{limit: v})[2] for v in values]
+    assert not [f for c in runs for f in c["findings"] if f["level"] != "improve"]
+    grams = [c["checks"]["mass_g"] for c in runs]
+    assert grams == sorted(grams, reverse=True), grams
+
+
+def test_mass_runs_smoothly_from_the_hip_roll_to_the_knee():
+    grams = [sized(**dict(KNEE, power_w=628.44 + k * 448.89, rpm=1911 + k * 955), max_diameter_mm=109)[2]["checks"]["mass_g"]
+             for k in (i / 10 for i in range(11))]
+    assert all(0.98 < b / a < 1.05 for a, b in zip(grams, grams[1:])) and grams[-1] < 1.2 * grams[0], grams
+
+
+def test_a_spec_no_motor_meets_gets_the_lightest_that_stays_cool():
+    """One turn is too many at 3 V and 20,000 rpm: the voltage fails, on a motor of a sane size."""
+    _, s, c = sized(power_w=5000, rpm=20000, volts=3)
+    assert s["summary"]["set_by"] == ["voltage"] and c["checks"]["mass_g"] < 800 and c["checks"]["winding_C"] <= 120
+    assert [f["code"] for f in c["findings"] if f["level"] != "improve"] == ["voltage"]
+
+
+def test_the_answer_says_what_sets_the_size():
+    by = lambda **kw: sized(**kw)[1]["summary"]["set_by"]
+    assert by(**KNEE) == ["winding temperature"] and by() == ["current density"]
+    assert by(**KNEE, max_diameter_mm=80) == ["winding temperature", "max_diameter_mm"]
+    assert by(**KNEE, max_diameter_mm=120) == ["winding temperature"]                        # room to spare
+    assert "max_length_mm" in by(**KNEE, max_length_mm=32)
+
+
+@pytest.mark.parametrize("spec", [
+    dict(power_w=15, rpm=9000, volts=44.4, airflow_m_s=0, max_diameter_mm=20),             # a finger
+    dict(),
+    dict(power_w=250, rpm=25000, volts=22.2, throttle=0.6, max_length_mm=30),              # iron loss, bell stress
+    dict(power_w=60, rpm=5000, volts=11.1, airflow_m_s=0, max_diameter_mm=45, max_length_mm=24),
+])
+def test_nothing_lighter_passes(spec):
+    """The search leaves ranges of stacks unsolved: here every lighter motor on the grid is solved, and fails."""
+    spec, s, c = sized(**spec)
+    torque, best = spec["power_w"] / (spec["rpm"] * math.pi / 30), s["design"]["mass"]["total"]
+    assert max(S.limits(s["design"]["g"], s["design"]["wd"], s["design"]["op"], spec).values()) <= 1
+    tried = 0
+    for ds in (i * S.STEP for i in range(16, 401)):
+        for fam in S.families(ds):
+            for n in range(4, round(S.STACK_MAX * ds / S.STEP) + 1):
+                g = S.geometry(torque, ds, n * S.STEP, spec["magnet_grade"], fam)
+                if isinstance(g, str) or g["outer_diameter"] > (spec["max_diameter_mm"] or 1e9) \
+                        or g["length"] > (spec["max_length_mm"] or 1e9):
+                    break
+                wd = S.wind(g, spec, torque)
+                grams = S.mass(g, wd)["total"]
+                if grams >= best:
+                    if grams > 1.15 * best:                  # past what a thinner whole gauge could bring back
+                        break
+                    continue
+                tried += 1
+                assert max(S.limits(g, wd, S.settle(g, wd, spec, torque), spec).values()) > 1, (ds, n, fam, grams)
+    assert tried > 20
 
 
 @needs_uv
@@ -118,8 +183,8 @@ def test_the_default_motor_builds_as_eight_parts_that_weigh_what_the_sizing_says
     assert r["mass_g"] == pytest.approx(r["checks"]["mass_g"], rel=0.01)
     assert parts["flux_ring"]["size_mm"][0] == pytest.approx(r["sizing"]["outer_diameter_mm"], abs=0.01)
     assert parts["shaft"]["size_mm"][2] == pytest.approx(r["sizing"]["length_mm"], abs=0.01)
-    assert parts["stator"]["size_mm"][:2] == [31.0, 31.0] and parts["stator"]["size_mm"][2] == pytest.approx(9.5)
-    assert any("'magnets' holds 14 separate solids" in n for n in r["notes"])
+    assert parts["stator"]["size_mm"][:2] == [45.5, 45.5] and parts["stator"]["size_mm"][2] == pytest.approx(4)
+    assert any("'magnets' holds 28 separate solids" in n for n in r["notes"])
     assert not any("'stator'" in n or "'winding'" in n for n in r["notes"])                 # each is one solid
     d = json.loads(Path(r["design"]).read_bytes())["parts"]
     assert {p["id"]: p.get("material") for p in d}["base"] == "6061-T6" and Path(r["record"]).is_file()
@@ -170,10 +235,10 @@ def test_against_a_real_motor_sized_freely_inside_its_envelope():
     k, q = s["summary"], c["checks"]
     assert not c["findings"], c["findings"]
     assert (k["slots"], k["poles"]) == (12, 14)
-    assert (k["stator_diameter_mm"], k["stack_mm"]) == (33.0, 9.0)                          # the real one: 35 x 8
+    assert (k["stator_diameter_mm"], k["stack_mm"]) == (34.0, 8.0)                          # the real one: 35 x 8
     assert k["kv"] / REAL["kv"] == pytest.approx(1.041, abs=0.02)                           # 396
-    assert q["resistance_ohm"] / REAL["ohm"] == pytest.approx(0.867, abs=0.03)              # 0.178 ohm
-    assert q["mass_g"] / REAL["grams"] == pytest.approx(1.115, abs=0.03)                    # 91.4 g
+    assert q["resistance_ohm"] / REAL["ohm"] == pytest.approx(0.894, abs=0.03)              # 0.183 ohm
+    assert q["mass_g"] / REAL["grams"] == pytest.approx(1.089, abs=0.03)                    # 89.3 g
 
 
 # Twelve outrunners from their makers' pages, read 2026-12-13 (T-Motor: store.tmotor.com/product/<name>.html; KDE:
@@ -265,3 +330,13 @@ def test_real_motors_at_full_throttle_current_density_and_heat(ratios, monkeypat
         op = S.settle(r["g"], r["wd"], dict(r["sp"], airflow_m_s=WASH), r["tq"])
         (runaway if op["winding_c"] >= 600 else under if op["winding_c"] < r["surface"] else []).append(n)
     assert under == ["MN4112 KV320"] and runaway == ["AT2312 KV1150"], (under, runaway)
+
+
+def test_against_a_thin_real_motor():
+    """T-Motor MN7005 KV115 (store.tmotor.com/product/mn7005-kv115-motor-antigravity-type.html, read 2026-12-15), a
+    70 x 5 mm stator: half the stack / diameter of the thinnest of the twelve, where the lightest motors now lie. Not
+    used to set anything. The model is the more pessimistic of the two: 40 % more resistance, 16 % more mass."""
+    r = on_own_stator(("MN7005 KV115", "held", 70, 5, 24, 28, .933, 115, .288, 0, 188, 79.0, 21.0, (0.4, 22),
+                       (48, 14.07, 4038, 1.32, 66, 20)))
+    got = {k: r[k] for k in ("rkv2", "i0", "mass", "od", "length", "amps", "loss")}
+    assert got == pytest.approx(dict(rkv2=1.40, i0=0.95, mass=1.16, od=1.01, length=1.35, amps=1.20, loss=1.42), abs=0.04), got
