@@ -255,7 +255,7 @@ Scotty doesn't read a `.env` file.
 |---|---|
 | `SCOTTY_OFFLINE=1` | Refuse the network; everything runs from what `scotty prefetch` fetched ([offline.md](offline.md)) |
 | `SCOTTY_RECORDS` | One folder for every run record, instead of beside each design |
-| `SCOTTY_CORES` | Cores a local solver may use (default: all, or the run's `cores`) |
+| `SCOTTY_CORES` | Cores a local solver may use (default: all, or the run's `cores`; stress_and_modes takes 1 for a small mesh, 4 from 15,000 elements or with bolts) |
 | `SCOTTY_CONFIG` | Where the sign-in and settings live (default `~/.config/scotty`; `%APPDATA%\scotty` on Windows) |
 | `SCOTTY_BLENDER` | Blender to use, when it isn't on the PATH |
 | `SCOTTY_KICAD_CLI`, `SCOTTY_NGSPICE` | kicad-cli and ngspice, when they aren't on the PATH |

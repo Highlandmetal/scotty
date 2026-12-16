@@ -13,6 +13,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - The sign-in never follows a redirect to another site
 - Models: every propeller is a closed solid (3-blade ones had open edges at the tips); small motors get M2 mount bolts where M3 bosses would reach the bearing, and one with no room for them is refused. Every model is now tested across its whole range (`evals/test_design_space.py`)
 - check_machining: the radius along a pocket's floor or a rib is judged by its depth from the side a cutter comes in, not by its length (an open I section's R2.5 fillets failed as "412 mm deep"); a closed pocket's deep, tight upright corners still fail
+- stress_and_modes solves a mesh under 15,000 elements on one core and a bigger or bolted one on four, not on all of them: all ten of a laptop's were slower than four at every size, and slowed every other run beside them (`SCOTTY_CORES` still decides when set)
 - airflow with SU2 settles the same on any number of cores (a NACA 0012 never settled on 64 threads), and Scotty counts the cores a container may use, not the whole host's
 
 ## 0.44.0 (2026-12-14)

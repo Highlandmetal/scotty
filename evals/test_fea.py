@@ -173,6 +173,18 @@ def test_vibration_check_finds_a_mode_on_an_order_in_hover(tmp_path):
     assert server.vibration_check([300], hover_rpm=6000, full_rpm=8000, blades=2)["findings"] == []   # 2P at 9000: clear
 
 
+def test_a_small_mesh_is_solved_on_one_core_and_a_big_one_on_a_few(monkeypatch):
+    from scotty import fea
+    monkeypatch.delenv("SCOTTY_CORES", raising=False)
+    monkeypatch.setattr(fea.os, "cpu_count", lambda: 10)
+    assert [fea.threads(n) for n in (5_000, 14_999, 15_000, 100_000)] == ["1", "1", "4", "4"]
+    assert fea.threads(5_000, nonlinear=True) == "4"                          # a bolted joint solves its mesh over and over
+    monkeypatch.setattr(fea.os, "cpu_count", lambda: 2)
+    assert fea.threads(100_000) == "2"
+    monkeypatch.setenv("SCOTTY_CORES", "6")
+    assert fea.threads(5_000) == fea.threads(100_000) == "6"
+
+
 def test_bad_inputs_are_refused_before_meshing():
     assert "fixed" in server.stress_and_modes(BEAM, "6061-T6", loads=[dict(TIP, force_N=[0, 0, -1])])["error"]
     assert "PETG" in server.stress_and_modes(BEAM, "unobtainium", HELD)["error"]
