@@ -71,3 +71,29 @@ H1 and H2; Wikipedia, Optimus (robot) and Kapandji score; hand size: PMC tables,
 
 ## Not tested
 Strength of the brackets between joints, fatigue, screws, gear wear, noise, software, cost. Nothing here has been built.
+
+## Changed after the first trial run (Fable's robot only had been scored; Scotty's had stopped on a file-reading error)
+Mistakes in the tests, each changed the same way for both:
+- Copper comes from the room between the drawn stator teeth, 40 % filled. One robot draws its winding as solid copper, the other as
+  wire and air, so the winding's own volume meant two things.
+- Kapandji counts the places reached, rather than stopping at the first one missed, with the thumb stepped twice as finely.
+- Breadth is across the four finger roots, as it is measured on a person, not over the thumb's mount.
+- The balance feedback in the squat no longer fights the lean forward the squat itself plans.
+- The cooling rule is checked against eight real motors' data sheets (printed at the top of each run).
+- The squat brings the arms forward: with them hanging and ankles that bend 28 degrees, no body can keep its weight over its feet.
+- Crash fixed, no rule changed: the collision library's callback failed silently, so body movement first scored 1.00 for both.
+
+## Final, 16 December 2026: Scotty v001 63.9, Fable 5.2 alone 65.8. Scoring frozen by the owner after the first full run
+| | hands | strength | walking | body | motors | wiring | senses | endurance | buildable |
+|---|---|---|---|---|---|---|---|---|---|
+| Scotty | 46.4 | 80.3 | 85.2 | 56.4 | 45.0 | 63.7 | 33.3 | 66.3 | 98.4 |
+| Fable | 55.8 | 87.4 | 66.5 | 55.3 | 75.8 | 65.3 | 8.3 | 92.2 | 85.9 |
+
+Read it as a tie. Marks known to be wrong and left as they are, with what each is worth on the total:
+- Scotty +1.7: flux ring and magnets "overlap" by 24 to 126 mm3, about the facets of two drawn cylinders.
+- Scotty +3.4: the test's own servo makes the light neck shake, and charges 503 W for standing.
+- Fable +0.7: its 64 "loose" parts are all sets of screws, which its file doesn't link to what they hold.
+- With those three put right it is Scotty 69.0, Fable 66.5: the lead changes hands, so neither has one.
+- The round board is read as 30 mm, its radius, for Scotty (it is 60): worth under 0.2 to it.
+- Fable's fall in the deep squat (worth 1.5) is one path and one controller; it has not been looked into.
+- The cooling rule is within 30 % of six real motors and about double two high-geared ones.
