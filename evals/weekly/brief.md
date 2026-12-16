@@ -11,10 +11,13 @@ the grader, which works everything out again from the files.
 {lessons}
 
 Then spend the first ten minutes on research: how the humanoids people have really built solve what is hard here
-(`search_knowledge`, `search_papers`, `read_paper`, web search). Actuator torque and gearing in the hips and knees,
-where the mass sits, how hands are driven, how the joints shed their heat. Use numbers you can name a source for, and
-write them down with the source in `RESEARCH.md`. Draw every part new: no shape is carried over from an earlier version,
-and no company's robot is copied.
+(`search_knowledge`, `search_papers`, `read_paper`, web search).{library} Actuator torque and gearing in the hips and knees,
+where the mass sits, how hands are driven, how the joints shed their heat. Use numbers you can name a source for.
+Before you draw a part of the robot, look it up: `RESEARCH.md` has a table with a line for each of fingers and their
+linkage, hand motors, touch, hips and knees, joint heat, output bearings, gears, feet, balance, frame, wires through
+joints, energy, and safety, and each line says what was found, its source, and what you changed in the design because of
+it. A line that changed nothing says so. Draw every part new: no shape is carried over from an earlier version, and no
+company's robot is copied.
 
 ## The spec book
 
@@ -29,7 +32,8 @@ traded. There are no pictures: the shape is yours to work out from the numbers, 
 
 Each is a brushless motor (Scotty's `motor` model, in still air: it sits in a closed housing), a gearbox, bearings and a
 driver board in one housing. The numbers are at the joint, after the gearbox. Joints with the same line can share a
-design; the fingers' other knuckles follow by linkage or tendon, drawn as parts but fixed in `robot.xml`.
+design; the fingers' other knuckles follow by linkage or tendon, each one drawn and able to drive its knuckle (see the
+next section), though `robot.xml` holds them fixed.
 
 {joints}
 
@@ -70,6 +74,42 @@ fail, its `corner_radius` rule aside (that one takes the radius round a pocket's
 
 {battery}
 
+## What the best real robots have
+
+Meeting the tables above is the least of it. The first robot met them and, set beside the best real robots, still came
+out at about two thirds: its fingers had no drive past the knuckle, and it couldn't feel, see behind itself or be charged. So
+design for this too, inside the limits above. P is a maker's published number, T a target nobody publishes.
+
+| Part | Aim for | Whose |
+| --- | --- | --- |
+| Hand movements | 22 in each hand; with one motor a finger, at least every middle and end joint driven by a drawn linkage, rod or tendon with its pins: 15 | P Optimus |
+| Thumb | its tip reaches the side of the index finger, all four fingertips and the little finger's root (Kapandji 10 of 10) | T |
+| Hand size | 188 mm from the palm's top to the longest fingertip, 86 mm across the finger roots | P a man's |
+| Touch, grip | a touch sensor in every fingertip and the palm, felt from 3 g; soft pads where it grips | P Figure 03 |
+| Carries | 30 kg in both hands held continuously with the elbows square, 50 kg for a moment, 20 kg in one hand | P Atlas |
+| Knee, arm | 360 N m and 120 N m peak, 189 N m for each kg of knee actuator | P Unitree |
+| Walks | 1.2 m/s | P Figure 03 |
+| Shoved | a 0.4 m/s change in speed from the front, back or either side, without a step | T |
+| Reach | 2.3 m overhead | P Atlas |
+| Moves | every joint through its range, and arms and legs together, with nothing touching | T |
+| Covers | over motors and wires, soft where people touch; rubber soles | P Figure 03 |
+| Each actuator | its output held in two bearings or one that takes the tilt, an absolute angle sensor on the output as well as the motor's, no parts overlapping, gear teeth under 1744 MPa contact pressure at peak, safety factor 1.5 at the root | T |
+| Driver boards | one that fits each size of actuator, small joints too, and carries its peak current: work the amps out for the knee | T |
+| Wires | through the middle of each joint they cross or under a cover, long enough at both ends of its range | T |
+| Senses, safety | cameras with depth and a view all round, a motion sensor, force at the feet, microphone and speaker, an emergency stop, a charging inlet or a pack that swaps, fuses, seals to a stated rating | P Atlas IP67, Figure 03 |
+| Lasts | 4 hours standing with 5 kg in each hand, and 4 hours walking | P Atlas |
+| Bolts together | the holes of every screwed joint line up on both sides, brackets and motor mounts too; no wall under 0.8 mm | T |
+
+Each is a real thing in the robot or it isn't there: a part with its shape, place, mass, `held_by`, wires and heat, and
+its maker, link, price and date if it is bought. A word in a name is worth nothing, and an honest "left out, because"
+in `REPORT.md` is better than one. Reaching for one of these never costs the robot a line of the tables above.
+
+So that others can measure it, use these ids: the palm `frame_l_palm`; each finger's bones `l_index_proximal`,
+`l_index_middle`, `l_index_distal` (the thumb has no middle), its hinge pins `l_index_pin1`, `l_index_pin2`, and what
+drives them `l_index_link1`, `l_index_link2` (or `_rod`, `_tendon`); `r_` for the right. In an actuator: `stator`,
+`winding`, `magnets` (its `material` names the grade, as N48SH), `bearing_out` and `bearing_out_2`, `encoder_output`.
+Harnesses start `harness`, sets of screws `screws`.
+
 ## The files
 
 `design.json` (Scotty's format), with:
@@ -104,7 +144,11 @@ differently in the next version.
 
 ## How it is graded
 
-Nine skills, the same weight each: balance, servos, actuators (what is inside them), frame, heat, electrical, computer, board, build. The grader reads
+Twice. The second exam is the section on the best real robots: it measures your drawn parts and `robot.xml` with code that
+doesn't use Scotty, once, after you finish, and nothing here shows you its answers. So test those lines yourself, and
+keep going when `CHECKS.md` is empty: that only means the tables are met.
+
+The first is nine skills, the same weight each: balance, servos, actuators (what is inside them), frame, heat, electrical, computer, board, build. The grader reads
 your files and works the numbers out again with Scotty: the motors from their specs, the frame in FEA from its STEP
 files, the robot in MuJoCo held by no more torque than its motors make, the board in KiCad. Whatever is missing counts
 as failed. While you work, the same checks run beside you on a copy of this folder and their answers land in `CHECKS.md`,

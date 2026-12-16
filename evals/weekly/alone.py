@@ -22,6 +22,8 @@ PREFACE = """Python with build123d, MuJoCo, gmsh, scipy, trimesh, scikit-fem and
 at `{dir}/calculix/bin/ccx`, and Blender 4.2 at `{blender}`. Your shell has no network, so nothing more can be installed."""
 # (what the weekly brief says, what it says here): only what needs Scotty, or its answers, changes
 CHANGES = [
+    ("with code that\ndoesn't use Scotty, once,", "with its own\ncode, once,"),
+    ("keep going when `CHECKS.md` is empty: that only means the tables are met.", "keep going when the tables are met."),
     ("(`search_knowledge`, `search_papers`, `read_paper`, web search)", "(web search)"),
     ("(Scotty's `motor` model, in still air: it sits in a closed housing)", "(in still air: it sits in a closed housing)"),
     ("in Scotty's format (each part held", "in the format of `FORMAT.md` (each part held"),
@@ -70,7 +72,7 @@ def order(d: Path, minutes: int) -> str:
         if t.count(a) != 1:
             raise SystemExit(f"brief.md has changed, {t.count(a)} of: {a}")
         t = t.replace(a, b)
-    t = brief(t, version="1", minutes=minutes, lessons="This is the first version: nothing has been learned yet.\n\n" + PREFACE.format(dir=d, blender=W.BLENDER),
+    t = brief(t, version="1", minutes=minutes, library="", lessons="This is the first version: nothing has been learned yet.\n\n" + PREFACE.format(dir=d, blender=W.BLENDER),
               kicad=W.KICAD / "MacOS/kicad-cli", kicad_python=W.KPY)
     if left := [x for x in t.splitlines() + form().splitlines() if re.search(r"scotty|highland|CHECKS\.md|robot_check|check_machining", x, re.I)]:
         raise SystemExit("still in the order: " + "\n".join(left))

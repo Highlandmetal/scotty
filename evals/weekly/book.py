@@ -6,6 +6,8 @@ from inside import ROLES, SF
 
 HERE = Path(__file__).resolve().parent
 SPEC = json.loads((HERE / "spec.json").read_bytes())
+EDITION = 2     # of the order: 2 (16 Dec 2026) adds what the best real robots have; spec.json and the grader are as they were in 1
+LIBRARY = (" `LIBRARY.md` already holds what Highland's library says about each part:\nread it first, then ask `search_knowledge` about what it leaves open, in full sentences.")
 
 
 def table(head, rows):
@@ -42,7 +44,7 @@ def tables(s=SPEC):
 
 def brief(text=None, **more):
     t = text or (HERE / "brief.md").read_text()
-    for k, v in {**tables(), **more}.items():
+    for k, v in {**tables(), "library": LIBRARY, **more}.items():
         t = t.replace("{" + k + "}", str(v))
     return t
 

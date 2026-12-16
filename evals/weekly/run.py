@@ -3,11 +3,13 @@
   python run.py week              the whole of it: design, speed cases, grade, learn, pictures, the Lab
   python run.py after vNNN        the same from the grading on (a design that was made already)
   python run.py sweep             clear away the versions deleted in the Lab
-  python run.py check             can it run here? nothing is designed or spent
+  python run.py check             can it run here, and does the library answer? nothing is designed
 
 Versions live in ~/scotty-weekly-runs/vNNN (SCOTTY_WEEKLY names another place). The design is made by Claude Code, on
 this computer's own sign-in, with Scotty and brief.md and no help. It starts from LESSONS.md, what the versions before
-it taught; their files, this folder and the grader are closed to it. A version's files go only when it was deleted in
+it taught, and LIBRARY.md, what Highland's library answers about each part (no answers, no start: library.py); earlier
+robots, this folder and both graders are closed to it. The second grader (../versus) measures it against the best real
+robots without Scotty, once, at the end. A version's files go only when it was deleted in
 the Lab; its scores and lessons stay.
 """
 from __future__ import annotations
@@ -24,7 +26,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from book import SPEC, brief
+from book import EDITION, brief
 
 HERE = Path(__file__).resolve().parent
 SCOTTY = HERE.parents[1]
@@ -45,6 +47,9 @@ STAGES = dict(research=("WebSearch", "WebFetch", "search_knowledge", "search_pap
                      "vibration_check", "rotor_dynamics", "compass_field", "airflow"),
               check=("check_design", "check_board", "board_from_kicad", "check_machining", "requirements_report", "fmea", "screen_makers"),
               files=("Read", "Write", "Edit", "Glob", "Grep"), scripts=("Bash", "Monitor", "TaskOutput"))
+
+
+LIB = ("search_knowledge", "search_papers", "read_paper")
 
 
 def load(p, default):
@@ -149,7 +154,7 @@ def timing(log: Path) -> dict:
     stages["thinking and writing"] = last - first - busy
     mins = lambda s: round(s / 60, 1)
     bad = [c for c in calls if c["error"]]
-    return dict(minutes=mins(last - first), calls=len(calls), failed=len(bad), turns=end.get("num_turns"), cost_usd=round(end["total_cost_usd"], 2) if end.get("total_cost_usd") else None, tokens=tokens(end, seen),
+    return dict(minutes=mins(last - first), calls=len(calls), failed=len(bad), library=[sum(c["tool"] in LIB for c in calls), sum(c["tool"] in LIB for c in bad)], turns=end.get("num_turns"), cost_usd=round(end["total_cost_usd"], 2) if end.get("total_cost_usd") else None, tokens=tokens(end, seen),
                 ended=end.get("subtype") or "stopped at the clock", stages={k: mins(v) for k, v in sorted(stages.items(), key=lambda x: -x[1])},
                 slowest=[dict(tool=c["tool"], minutes=mins(c["s"])) for c in sorted(calls, key=lambda c: -c["s"])[:10]],
                 errors=[dict(tool=c["tool"], error=c["error"]) for c in bad[:40]])
@@ -234,13 +239,20 @@ def watch(v: Path, stop: threading.Event, every=240):
             t.replace(robot / "CHECKS.md")
 
 
+def library(out: Path):
+    """What Highland's library says about each part of the robot, or no start at all."""
+    if uv(HERE / "library.py", out, timeout=3600):
+        raise SystemExit("not started: Highland's library has to answer first")
+
+
 def design(v: Path, scotty: Path, a):
     robot = v / "robot"
     robot.mkdir(parents=True)
+    shutil.move(RUNS / "LIBRARY.md", robot / "LIBRARY.md")
     lessons = (RUNS / "LESSONS.md").read_text() if (RUNS / "LESSONS.md").is_file() else "This is the first version: nothing has been learned yet."
     text = brief(version=v.name[1:].lstrip("0"), minutes=a.minutes, lessons=lessons, kicad=KICAD / "MacOS/kicad-cli", kicad_python=KPY)
     (v / "brief.md").write_text(text)
-    closed = [p for p in RUNS.iterdir() if p.is_dir() and p != v] + [HERE, scotty / "evals", v / "live", RUNS / "history.json"]
+    closed = [p for p in RUNS.iterdir() if p.is_dir() and p != v] + [HERE, HERE.parent / "versus", scotty / "evals", v / "live", RUNS / "history.json", Path.home() / "humanoid-fable"]
     say(f"{v.name}: designing, up to {a.minutes} minutes")
     stop = threading.Event()
     beside = threading.Thread(target=watch, args=(v, stop))
@@ -266,12 +278,26 @@ def graded(v: Path, render=True):
     return g
 
 
+def versus(v: Path):
+    """Against the best real robots, by the grader that uses none of Scotty. Its total, or None: it never stops the week."""
+    try:
+        subprocess.run(["bash", str(HERE.parent / "versus/run.sh"), v.name, str(v / "robot")], timeout=3 * 3600, stdin=subprocess.DEVNULL, capture_output=True)
+    except subprocess.TimeoutExpired:
+        pass
+    f = RUNS / "versus" / f"{v.name}.json"
+    if not f.is_file():
+        say(f"{v.name}: not measured against the best robots, see {f.with_suffix('.log')}")
+        return None
+    shutil.copy(f, v / "versus.json")
+    return load(f, {}).get("total")
+
+
 def learn(v: Path, a):
     """A second run reads the grades and writes what the next designer should know, and what Scotty should fix."""
     d = v / "learn"
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir()
-    for f, s in dict(grade=v / "grade/grade.json", timing=v / "timing.json", speed=v / "speed.json", progress=v / "progress.json").items():
+    for f, s in dict(grade=v / "grade/grade.json", timing=v / "timing.json", speed=v / "speed.json", progress=v / "progress.json", versus=v / "versus.json").items():
         if s.is_file():
             shutil.copy(s, d / f"{f}.json")
     save(d / "history.json", history())
@@ -334,16 +360,16 @@ def weekly(h, v: Path) -> str:
     s = lambda n, unit="": "-" if n is None else f"{n:g}{unit}"
     T = lambda x: x.get("tokens") or {}
     read = lambda x: (T(x).get("read_cached") or 0) + (T(x).get("read_new") or 0) or None
-    rows = [f"| {x['version']} | {x['date']} | {x['total']:g} | {s(x.get('edition'))} | {s(x.get('minutes'))} | {s(x.get('to_half'))} | {s(x.get('to_90'))} | {m(T(x).get('written'))} | {m(read(x))} | "
+    rows = [f"| {x['version']} | {x['date']} | {x['total']:g} | {s(x.get('versus'))} | {'-' if not x.get('library') else '%d, %d' % tuple(x['library'])} | {s(x.get('edition'))} | {s(x.get('minutes'))} | {s(x.get('to_half'))} | {s(x.get('to_90'))} | {m(T(x).get('written'))} | {m(read(x))} | "
             f"{'-' if x.get('cost_usd') is None else '$%.2f' % x['cost_usd']} | {s(x.get('calls'))} | {s(x.get('failed'))} |" for x in h]
-    out = ["# Weekly humanoid: better, faster, cheaper?", "", "| Version | Date | Score | Designed to edition | Minutes | to 50 points | to 90 points | Tokens written | Tokens read | Cost at API prices | Tool calls | Failed |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|", *rows, "", "Scores are all on today's grader. Minutes, tokens and cost are the design alone; minutes to 50 and to 90 points are on the grader of",
+    out = ["# Weekly humanoid: better, faster, cheaper?", "", "| Version | Date | Score | Against the best real robots | Library: asked, failed | Designed to edition | Minutes | to 50 points | to 90 points | Tokens written | Tokens read | Cost at API prices | Tool calls | Failed |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|", *rows, "", "Scores are on the grader of each version's own edition; against the best real robots, 100 is their best published numbers (../versus/BENCH.md). Minutes, tokens and cost are the design alone; minutes to 50 and to 90 points are on the grader of",
            "that week, so compare them only between versions of the same edition."]
     k = next((i for i, x in enumerate(h) if x["version"] == v.name), None)
     if k:
         a, b = h[k - 1], h[k]
         pair = lambda name, p, q: f"- {name}: {p:g} to {q:g} ({100 * (q / p - 1):+.0f} %)" if p and q is not None else None
-        out += ["", f"## {b['version']} against {a['version']}", "", *filter(None, [pair("Score", a["total"], b["total"]), pair("Minutes", a.get("minutes"), b.get("minutes")), pair("Minutes to 90 points", a.get("to_90"), b.get("to_90")),
+        out += ["", f"## {b['version']} against {a['version']}", "", *filter(None, [pair("Score", a["total"], b["total"]), pair("Against the best real robots", a.get("versus"), b.get("versus")), pair("Minutes", a.get("minutes"), b.get("minutes")), pair("Minutes to 90 points", a.get("to_90"), b.get("to_90")),
                 pair("Tokens written", T(a).get("written"), T(b).get("written")), pair("Tokens read", read(a), read(b)), pair("Cost, $", a.get("cost_usd"), b.get("cost_usd"))])]
     stages = load(v / "timing.json", {}).get("stages") or {}
     if stages:
@@ -360,9 +386,9 @@ def after(v: Path, a, scotty="unknown"):
     say(f"{v.name}: grading")
     g = graded(v)
     h = [x for x in history() if x["version"] != v.name]
-    for x in h:                                                   # a grader that changed grades the last one again: like with like
+    for x in h:                                                   # a grader that changed grades this edition's again; an older edition keeps the grade it was given
         w = RUNS / x["version"]
-        if x["grader"] != g["grader"] and (w / "robot/design.json").is_file():
+        if x["grader"] != g["grader"] and x.get("edition") == EDITION and (w / "robot/design.json").is_file():
             say(f"{w.name}: graded again, the grader has changed")
             again = graded(w, render=False)
             x.update(grader=again["grader"], total=again["total"], skills=again["skills"])
@@ -372,7 +398,7 @@ def after(v: Path, a, scotty="unknown"):
     to = lambda points: next((x["minute"] for x in load(v / "progress.json", []) if x["total"] >= points), None)
     was = next((x for x in h if x["version"] == v.name), {})
     h.append(dict(version=v.name, date=was.get("date") or time.strftime("%Y-%m-%d"), scotty=scotty, model=a.model, grader=g["grader"], total=g["total"], skills=g["skills"],
-                  minutes=t.get("minutes"), to_half=to(50), to_90=to(90), edition=was.get("edition") or SPEC["edition"], tokens=t.get("tokens"), calls=t.get("calls"), failed=t.get("failed"), cost_usd=t.get("cost_usd"),
+                  minutes=t.get("minutes"), to_half=to(50), to_90=to(90), edition=was.get("edition") or EDITION, versus=versus(v), library=t.get("library"), tokens=t.get("tokens"), calls=t.get("calls"), failed=t.get("failed"), cost_usd=t.get("cost_usd"),
                   solver_s={k: x.get("seconds") for k, x in s.items()}, predicted_off_pct={k: (x.get("predicted") or {}).get("off_pct") for k, x in s.items()}))
     save(RUNS / "history.json", sorted(h, key=lambda x: x["version"]))
     learn(v, a)
@@ -402,6 +428,7 @@ def main():
         raise SystemExit(f"not on this computer, or not on its PATH: {', '.join(missing)}")
     if a.what == "check":
         rent_off(SCOTTY)
+        library(RUNS / "LIBRARY.md")
         print("ready:", RUNS, "| Lab:", "answers" if lab("gone") is not None else "doesn't answer")
         return
     if a.what == "sweep":
@@ -415,6 +442,7 @@ def main():
         subprocess.Popen(["caffeinate", "-i", "-w", str(os.getpid())])
     if not a.no_lab:
         sweep()
+    library(RUNS / "LIBRARY.md")
     n = max([int(v.name[1:]) for v in versions()] + [int(x["version"][1:]) for x in history()], default=0) + 1
     v = RUNS / f"v{n:03d}"
     v.mkdir()

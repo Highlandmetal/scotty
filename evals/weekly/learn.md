@@ -3,7 +3,8 @@
 A robot was designed from the ground up by an agent with Scotty and graded. You did not design it. In this folder:
 `grade.json` (every check, its value from 0 to 1 and why), `timing.json` (where the minutes went, which tool calls
 failed), `progress.json` (the score against the clock while it was being designed), `speed.json` (solver times; a case marked `busy` was timed beside other work: learn nothing from its times), `history.json` (every version's scores), `robot/` (what it made, with its own
-REPORT.md) and `LESSONS.md` (what the next designer is told today).
+REPORT.md) and `LESSONS.md` (what the next designer is told today). `versus.json`, when it is there, is the second exam: the robot
+measured against the best real ones (1 is their best published number). Its open lines matter as much as `grade.json`'s.
 
 Write two files and nothing else.
 
