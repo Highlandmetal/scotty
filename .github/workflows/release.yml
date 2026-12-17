@@ -63,7 +63,7 @@ jobs:
       - name: The wheel starts by both its commands
         run: |
           for c in scotty highland-scotty; do test "$(uvx --from dist/*.whl $c --version)" = "scotty ${GITHUB_REF_NAME#v}"; done
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: mcpb
           path: dist
@@ -93,7 +93,7 @@ jobs:
       id-token: write
     steps:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093  # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           name: package
           path: dist
