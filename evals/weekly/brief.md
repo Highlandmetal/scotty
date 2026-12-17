@@ -68,6 +68,13 @@ fail, its `corner_radius` rule aside (that one takes the radius round a pocket's
 
 {frame}
 
+### The outside: frame, plate, cloth
+
+The sturdy frame inside carries the loads. Outside it, moulded cover plates, each wrapped in fabric, sit only where the
+body needs a hard face; fabric covers the rest between them; rubber makes the transition at each joint, so nothing
+pinches or catches as it bends. The covers are parts like any other, with their mass, material and what holds them, and
+they count in the robot's mass.
+
 ### The computer
 
 {computer}
