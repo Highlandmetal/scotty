@@ -7,12 +7,17 @@
 4. Way out: the design is taken apart along straight lines, parts and groups of parts. What never comes apart is locked:
    it can't be put together that way either. No build order is needed. A part's own "approach" (the way it comes from) is
    tried too. "flexible": true (a hose, a lead) or a rubbery material leaves a part out of this one; clips and straps give.
+   A part that goes in by a turn or a dogleg gives its "path": its legs from home outwards, each {"move": [x, y, z]} or
+   {"turn": degrees, "axis": [x, y, z], "about": [x, y, z]} (about: a point on the part, where it is at home; the right-hand
+   rule). Where the straight lines leave it locked in with others, it is moved along that path pose by pose (0.25 mm, 1
+   degree) and then on along its last move till clear of them all; if nothing is met it is out, and the rest is tried again.
+   "path_with": [ids] go along with it as one (a camera and the plate screwed to it).
 
 What can't be known (no shape, a mesh with holes in it, a joint that doesn't say how) is listed as unknown, not passed.
 
 Way out is worked out from height maps: seen along a line, a part leaves towards the eye unless another stands in front of
 it in some column. Where that is only at an edge, as a tab in its slot, rays settle it, the part drawn in by 0.2 mm first. A
-turn or a bend on the way is not tried, and a catch under 0.2 mm is not seen.
+turn or a bend on the way is tried only where the design gives the path, and a catch under 0.2 mm is not seen.
 
 run() starts this file under uv; JSON in on stdin, JSON out on the last line of stdout.
 """
@@ -381,6 +386,55 @@ def apart(ids, block, lines):
     return locked
 
 
+def poses(p, path, step=0.25, deg=1.0):
+    """The part's poses along its path, home first: (turn, shift), a point x going to turn @ x + shift. Its last move is
+    carried on as far again as the part is big, so it is seen to get clear."""
+    import numpy as np
+    R, s, out = np.eye(3), np.zeros(3), []
+    size = float(np.linalg.norm(p.hi - p.lo))
+    for n, leg in enumerate(path):
+        if "move" in leg:
+            m = np.asarray(leg["move"], float)
+            m = m * (1 + size / max(np.linalg.norm(m), 1e-9)) if n == len(path) - 1 else m
+            k = max(1, math.ceil(np.linalg.norm(m) / step))
+            out += [(R, s + m * i / k) for i in range(k + 1)]
+            s = s + m
+        else:
+            a = np.asarray(leg["axis"], float) / np.linalg.norm(leg["axis"])
+            c = R @ np.asarray(leg["about"], float) + s                  # the pivot, where the part has got to
+            t = math.radians(leg["turn"])
+            far = float(np.abs(p.tris.reshape(-1, 3) - np.asarray(leg["about"], float)).max()) * math.sqrt(3)
+            k = max(1, math.ceil(abs(math.degrees(t)) / deg), math.ceil(abs(t) * far / step))
+            for i in range(k + 1):
+                q = t * i / k
+                K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+                Q = np.eye(3) + math.sin(q) * K + (1 - math.cos(q)) * K @ K
+                out.append((Q @ R, Q @ s - Q @ c + c))
+            R, s = out[-1]
+    return out
+
+
+def along(movers, path, others):
+    """Moved along its path (with what goes with it), what does the part run into first? (the other, which pose of how
+    many) or None."""
+    import numpy as np
+    P_ = poses(movers[0], path)
+    for n, (R, s) in enumerate(P_):
+        for p in movers:
+            c = np.array([[x, y, z] for x in (p.lo[0], p.hi[0]) for y in (p.lo[1], p.hi[1]) for z in (p.lo[2], p.hi[2])]) @ R.T + s
+            lo, hi = c.min(0), c.max(0)
+            for q in others:
+                if not ((lo <= q.hi) & (q.lo <= hi)).all():
+                    continue
+                mine = (p.core[p.deep] @ R.T + s)
+                if q.within(mine[((mine > q.lo) & (mine < q.hi)).all(1)]).sum() > 3:
+                    return q, n, len(P_)
+                theirs = (q.core[q.deep] - s) @ R                          # (R is a turn: its inverse is its transpose)
+                if p.within(theirs[((theirs > p.lo) & (theirs < p.hi)).all(1)]).sum() > 3:
+                    return q, n, len(P_)
+    return None
+
+
 def check(d, base, gap_mm=None, way_out=True):
     import numpy as np
     t0, parts = time.time(), d.get("parts", [])
@@ -457,12 +511,31 @@ def check(d, base, gap_mm=None, way_out=True):
             p.look(cell)
         block = blockers(stiff, ok | bends | clashed, lines, cell)            # (a clash is named already)
         locked = apart(list(stiff), block, lines)
+        paths, met, by_path = {i: spec[i]["path"] for i in stiff if spec[i].get("path")}, {}, []
+        skip, more = ok | bends | clashed, True
+        while more:                                                     # a part with its own path, locked in: is that path clear?
+            more = False
+            for g, i in [(g, i) for g in locked for i in g if i in paths]:
+                go = [i] + [j for j in spec[i].get("path_with", []) if j in g]
+                met[i] = along([stiff[j] for j in go], paths[i], [stiff[j] for j in g if j not in go and not any(tuple(sorted((k, j))) in skip for k in go)])
+                if met[i] is None:                                      # out: the rest of its group tried again without it
+                    by_path += go
+                    del paths[i]
+                    locked.remove(g)
+                    locked += apart([j for j in g if j not in go], block, lines)
+                    more = True
+                    break
+        for i in paths:
+            if met.get(i):
+                q, n, of = met[i]
+                who = next(j for j in stiff if stiff[j] is q)
+                found.append(finding("path_blocked", "function", f"{i}+{who}", f"its own path meets {who} at pose {n} of {of}"))
         for g in locked:
             pair = [(i, j) for i, j in itertools.combinations(g, 2) if all(j in block.get((i, n, w), ()) for n in range(len(lines)) for w in (1, -1))]
             msg = f"can't be put together or taken apart in straight lines ({2 * len(lines)} ways tried, in groups too)"
             msg += "; each holds the other every way: " + ", ".join("+".join(q) for q in pair[:6]) if pair else ""
             found.append(finding("locked_in", "function", "+".join(g[:8]) + (f" and {len(g) - 8} more" if len(g) > 8 else ""), msg))
-        out |= dict(locked=locked, ways_tried=2 * len(lines))
+        out |= dict(locked=locked, ways_tried=2 * len(lines), out_by_path=by_path)
         print(f"way out, {time.time() - t0:.0f} s", file=sys.stderr, flush=True)
     if gap_mm is None:
         unknown.append(dict(where="design", what='no gap rule: give "clean": {"gap_mm": ...} (how near parts that are not joined may come)'))

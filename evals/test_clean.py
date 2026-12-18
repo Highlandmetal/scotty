@@ -110,3 +110,26 @@ def test_round_parts_that_only_touch_do_not_clash(tmp_path):
         r = clean.run(dict(design=str(f)))
         assert {x["code"] for x in r["findings"]} == codes and not r["unknown"], r
     assert abs(r["findings"][0]["size"] - 0.5) < 0.05
+
+
+def test_a_part_with_its_own_path(tmp_path):
+    """A block under a ledge comes out only by sliding right, then lifting: locked in straight lines, out along its path;
+    a path into the wall is named."""
+    case = dict(id="case", root=True, boxes=[((0, 0, 0), (30, 20, 2)), ((0, 0, 2), (2, 20, 20)), ((28, 0, 2), (30, 20, 20)),
+                                             ((2, 0, 2), (28, 2, 20)), ((2, 18, 2), (28, 18.01, 20)), ((2, 18.01, 2), (28, 20, 20)),
+                                             ((2, 2, 10), (14, 18, 12))])                        # the ledge over the block
+    block = lambda path: dict(id="block", boxes=[((3, 3, 2), (11, 17, 9.8))], held_by=[dict(to="case", how="screw")], path=path)
+    r, f = go(tmp_path, [dict(case), block(None)])
+    assert ("locked_in", "case+block") in f, r
+    r, f = go(tmp_path, [dict(case), block([dict(move=[14, 0, 0]), dict(move=[0, 0, 20])])])
+    assert not r["locked"] and r["out_by_path"] == ["block"], r
+    r, f = go(tmp_path, [dict(case), block([dict(move=[20, 0, 0])])])
+    assert ("path_blocked", "block+case") in f and r["locked"], r
+    r, f = go(tmp_path, [dict(case), block([dict(move=[12, 0, 0]), dict(turn=30, axis=[0, 1, 0], about=[11, 10, 2]), dict(move=[0, 0, 20])])])
+    assert r["out_by_path"] == ["block"], r
+    plate = dict(id="plate", boxes=[((11, 3, 2.5), (12, 17, 9.5))], held_by=[dict(to="block", how="screw")])
+    r, f = go(tmp_path, [dict(case), block([dict(move=[14, 0, 0]), dict(move=[0, 0, 20])]), dict(plate)])
+    assert ("path_blocked", "block+plate") in f, r                   # the plate in its way
+    b = block([dict(move=[14, 0, 0]), dict(move=[0, 0, 20])])
+    r, f = go(tmp_path, [dict(case), dict(b, path_with=["plate"]), dict(plate)])
+    assert not r["locked"] and r["out_by_path"] == ["block", "plate"], r
