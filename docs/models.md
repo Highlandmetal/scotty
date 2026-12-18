@@ -1,11 +1,36 @@
 # Models
 
-A model is fixed code that turns a spec into a part and its checks. The same spec always gives the same part: once a
-model is written, no language model takes part in sizing, building or checking. The agent's job shrinks to choosing the
-spec and reading the findings.
+A model is fixed code that turns a spec into a part and its checks. The same spec always gives the same part: no
+language model takes part in sizing, building or checking. The agent chooses the spec and reads the findings.
 
-Three tools: `list_models` names the models and their spec fields; `run_model` builds one; `sweep_model` runs one
-over a grid of specs and ranks the table. The first model is `propeller`.
+The models are Highland's own and are not in this repository. Signed in (`scotty login`), Scotty fetches them from
+highlandmetal.ca the first time you run one, keeps them in `~/.cache/scotty/highland-models` and runs them on your
+computer for free; they are yours to run, not to copy or share. On Highland's server (`where: rented`) a run is billed
+by the second from your Highland credit. What is here is their catalogue
+([catalog.json](../scotty/models/catalog.json)): each model's name, spec fields and checks. The rest of Scotty stays
+open source and runs on your computer. (Scotty 0.42 to 0.45 carried the propeller, pack, heat sink and motor models;
+those copies stay under the licence they came with.)
+
+Four tools: `list_models` names the models and their spec fields; `run_model` builds one; `sweep_model` runs one over a
+grid of specs and ranks the table; `compute_frame` grows a frame part from its loads.
+
+## On your computer
+
+Free, with nothing sent but the sign-in check: Scotty asks the site once a session for the newest copy (checked against
+its SHA-256 before it runs) and keeps the one it has when the site can't be reached. Offline (`SCOTTY_OFFLINE`), it runs
+the copy already here. The answer's paths point into `out_dir`.
+
+## On Highland's server: what it costs and what goes
+
+- **Scotty asks first.** Before a run, Scotty tells you the most it may cost and asks, unless you set **models** to Highland's
+  computers in your dashboard. It is never the AI's say alone.
+- **You pay for the time it takes**, by the second, as for every run on Highland's computers, and never more than the most
+  you let one run cost. A sweep is one run. A spec refused on your computer costs nothing.
+- **Checked here first.** The model's name, every spec value and the whole grid are checked on your computer; a call that
+  fails is refused here and nothing is sent. (`compute_frame`'s spec is checked on the server.)
+- **What goes** is the spec: numbers and names, no file and none of your computer's paths.
+- **What comes back.** The call returns a `run_dir` at once; `highland_run_status` gives progress, then the answer. The
+  part lands in `out_dir/highland-runs/<run>/files/s0/`: STEP, STL, `design.json`, and a sweep's `sweep.csv`.
 
 ## Running one
 
@@ -17,10 +42,8 @@ run_model("propeller", {"thrust_n": 8, "diameter_mm": 300, "blades": 3}, out_dir
 not have, or a value outside its range, is refused with the allowed range. Nothing is clamped: a model never builds a
 part for a spec you did not ask for.
 
-In `out_dir` it writes what `build_cad` writes: `cad/<id>.step`, `stl/<id>.stl` and `design.json`, whose `params` hold
-the sized numbers, so `build_cad` repeats the build from them. The run record goes in `out_dir/records`.
-
-It returns:
+It writes what `build_cad` writes: `cad/<id>.step`, `stl/<id>.stl` and `design.json`, whose `params` hold the sized
+numbers. Its answer holds:
 
 | | |
 |---|---|
@@ -53,13 +76,11 @@ answer also holds the Pareto set: the passing variants no other passing variant 
 
 What is built and what is not:
 
-- Every variant is sized and checked (for the propeller about 3 s each), in worker processes on this computer: as
-  many as keep it under your CPU limit (70 % unless you set another in your Highland account), counting what is busy.
-- Only the best `build` passing variants by the first objective (3 unless you say) are then built, each in
-  `out_dir/<model>-<n>` as `run_model` writes it, with a `run_model` record in `out_dir/records`.
+- Every variant is sized and checked.
+- Only the best `build` passing variants by the first objective (3 unless you say) are then built, each in its own folder
+  as `run_model` writes it.
 - Every other variant has its checks but no geometry, and no number that comes from the solid: `mass_g` is empty.
-  `run_model` with a row's values builds it. Ranking by such a number builds every passing variant instead (the
-  propeller: about 12 s each).
+  `run_model` with a row's values builds it. Ranking by such a number builds every passing variant instead.
 - `time_limit_s` (900 unless you say) is the wall clock for the whole sweep. Variants not reached by then are rows
   that say so; one already running finishes.
 
@@ -67,39 +88,10 @@ It returns `rows`, best first (passing, then failing, then errors), capped to `t
 model's numbers, `result`, `worst` (the worst finding, or the reason) and `built` (its folder). `result` is `pass`,
 `fail` (a safety or function finding) or `error`: a variant that a limit tying two fields together refused, or that
 broke, is a row with its reason and the sweep goes on. `best` is the first passing row. The whole table is
-`out_dir/sweep.csv`, whose sha256 is in the sweep's own record in `out_dir/records`. One sweep to a folder.
-
-Measured on a 10-core laptop with 4 cores free under the limit: 6 propellers (3 built) in 13 s, 60 (3 built) in 54 s.
+`sweep.csv`. One sweep to a folder.
 
 Limits: a full grid only (no optimiser, no sampling), one objective for the ranking, and a variant that was not built
 has no record of its own (its row is in the CSV).
-
-## On Highland's computers
-
-`run_model` and `sweep_model` take `where`, as the simulations do: left out, your setting for **models** at
-highlandmetal.ca/dashboard#sims; `local`, this computer; `rented`, one of Highland's computers, paid from your
-simulation credit under your job cap. A run goes there only on your setting or your own yes, never on the AI's say.
-It is for a sweep too big for the cores you have free: there every core of the machine works on it.
-
-- **Checked here first.** The model's name, every spec value and the whole grid are checked against `model.json` on
-  this computer, with the same limits (200 variants, the ranges, the objective). A call that fails is refused here:
-  nothing is sent and nothing is paid.
-- **What goes.** The tool's name, the model's name, the spec, the grid and the options. No file: `out_dir` is only
-  written, so nothing in it is sent, and its path goes as `@files/s0`, never as this computer's own.
-- **What runs.** The same Scotty (a fixed commit), the same model code, the same two passes, with `time_limit_s` as
-  here. The machine fetches the airfoil model and the CAD Python first, and that set-up time is billed as any run's is.
-- **What comes back.** The call returns a `run_dir` at once; `highland_run_status` gives progress and cost, then the
-  answer. The part, or the sweep's `sweep.csv` and its built variants, land in
-  `out_dir/highland-runs/<run>/files/s0/`, laid out as they are here, and the answer's paths point there. Nothing else
-  in `out_dir` is touched. The run record is the one `highland_run_status` writes here when the result arrives (in the
-  run folder's `records`); the records the machine wrote for each built variant stay on it. No picture comes with it:
-  `show_model` on the returned `design.json` draws one.
-- **Limits.** A result holds 150 MB, 40 MB a file, and a built propeller is 12 to 40 MB (STEP and STL). Small files
-  go first, so the table always comes back, then about 4 to 12 built variants; any file that stayed is named in
-  `left_on_machine`. Ranking by `mass_g` builds every passing variant, which will not fit: `run_model` with a row's
-  values builds that one here. The answer is marked `untrusted` and its text cut to 300 characters, as every rented
-  result's is, so a long finding is cut (the CSV has it whole). Not yet run on a real rented machine: see the
-  changelog.
 
 ## The propeller
 
@@ -114,27 +106,6 @@ A hover propeller as one solid: a hub with a bore and 2 to 4 blades.
 | `material` | | PA12 | a row of [materials.json](../scotty/materials.json) | Sets the mass and the strength the stress check uses |
 | `hub_diameter_mm` | mm | 14 | 8 to 60 | No more than 0.3 x the diameter |
 | `bore_mm` | mm | 5 | 1.5 to 20 | Leaves at least 2 mm of hub wall |
-
-### Method
-
-1. **rpm.** When left out: T = 0.11 ρ n² D⁴ gives n, capped where the tip reaches 120 m/s.
-2. **Twist.** The ideal hovering rotor has one induced velocity over the whole disc, v = √(T / 2ρA) (momentum theory's
-   least induced power). Each station's inflow angle is atan(v / Ωr), and its pitch is that angle plus one design angle
-   of attack: the best lift / drag on the polars at 75 % radius. Pitch is capped at 35° near the hub.
-3. **Chord.** Blade-element thrust set equal to momentum thrust at each station, with Prandtl's tip loss, gives the
-   ideal chord. It is held between a floor (the section stays 1.2 mm thick) and a cap (0.25 x radius, narrower at the
-   hub so the root fits in it). From 25 % radius out the cap is also 0.85 x the local radius, the widest blade
-   `rotor_hover` is validated for: measured blades wider there read 26 % high on thrust and 36 % on power
-   ([validation.md](validation.md#13-dec-2026-every-uiuc-prop-with-a-measured-geometry-96-and-the-one-limit-it-shows)).
-   It binds on the default blade at 24 % radius and costs nothing in thrust (the scale makes it up).
-4. **Thrust.** One scale on the ideal chord is iterated until `rotor.bemt()`, the function `rotor_hover` runs, gives
-   the thrust at that rpm on the same NeuralFoil polars. Where three or more tests logged with `log_test` in
-   `out_dir/records` have calibrated `rotor_hover`'s thrust in this regime (thrust at an rpm, or the rpm that hovers a
-   thrust), the blade is sized so the calibrated thrust meets the spec, and `checks` shows both.
-5. **Sections.** SD7037, `rotor_hover`'s default airfoil, its thickness scaled from 9 % of chord at the tip to 16 %
-   inboard, with a shank reaching 46 % at the hub where the bending is. The trailing edge is 0.5 mm thick.
-6. **Solid.** Each blade is lofted through 16 sections on a straight axis at 40 % chord, fused to a cylinder hub, and
-   the bore is cut through. It turns counter-clockwise seen from above.
 
 ### Checks
 
@@ -185,27 +156,6 @@ Read these before trusting a propeller from it. No propeller from this model has
 - **Geometry.** Square tip, no fillet at the root, no sweep or rake, a plain hub: no motor bolt pattern, keyway or
   spinner. The STL's 0.01 mm facets read the thin blades about 2 % under the solid's volume; the mass is the solid's.
 
-## Writing a model
-
-A model is a folder, `scotty/models/<name>/`, with three files. `scotty/models/propeller/` is the worked example.
-
-- `model.json`: `makes` (one line), `spec` (each field's `name`, `unit`, `default`, `min`, `max` and `about`;
-  `"integer": true` for a count; `"choices": "materials"` for a material; a `null` default for a field that may be
-  left out; `"choices": ["machined", "printed"]` for a field that is one of a few words), `checks` (each one's `name`
-  and what `passes`) and `numbers` (each key number's name and where it sits
-  in `run_model`'s answer, `checks.shaft_W`: the columns `sweep_model` tabulates and ranks by).
-- `__init__.py`: `size(spec, out_dir)` returns `params` for the build script and a short `summary`, or an `error`.
-  `check(spec, sized)` returns `checks` (numbers) and `findings`. Both are plain Python: no network, no randomness,
-  no language model. A model of an assembly also returns `held` ({part id: its `held_by`, `role`, `kind` and the like}),
-  which goes into `design.json`. A calculation that needs a package Scotty does not depend on runs as its own program under uv,
-  as the propeller's `size.py` does.
-- `build.py`: a `build_cad` script ([cad.md](cad.md)). It reads `params` and sets `parts = {id: shape}`. It runs in
-  the same fenced CAD Python as any other script.
-
-Rules: ranges are refused, never clamped. A limit that ties two fields together (the bore to the hub) is checked in
-`size()` and refused the same way. Every simplification goes in the model's docstring and in this file. A model leaves
-a test in `evals/` that builds its default and proves each check can fail.
-
 ## The battery pack
 
 `pack`: a battery pack sized for a current and a run time. Out come the series x parallel count, the pack as geometry,
@@ -243,33 +193,6 @@ Molicel INR-21700-P45B's.
 Its numbers for `sweep_model`: `series`, `parallel`, `capacity_ah`, `energy_wh`, `cells_mass_g`, `mass_g`,
 `sag_peak_v`, `heat_w`, `temp_peak_c`, `cell_a`. `mass_g` is the built parts' and is empty for a variant that was not
 built; `cells_mass_g` is there for every variant.
-
-### Method
-
-1. **Series.** `voltage_v` / the cell's label voltage, to the nearest cell; or `series`.
-2. **Parallel.** The fewest cells, 20 at most, that pass the capacity, cell-current, sag and temperature checks. When
-   none does, the spec is refused with the reason at 20 in parallel. `parallel`, when given, is checked and kept.
-3. **Sag, run time and heat.** `flight_sim`'s battery model (`Pack`) is stepped at 1 s through the run at
-   `continuous_a`: one RC equivalent circuit a cell (a Thevenin model: 62 % of the resistance at once, 38 % through an
-   RC pair of 15 s), open-circuit volts against charge from `flight_sim`'s curves, resistance rising in the cold
-   (Arrhenius, x4 at -20 °C) and under 20 % charge, and the heat, I²R in every cell, going into a lumped mass of
-   0.95 J/g K that loses heat to still air from the pack's outer box at 10 W/m² K (the still-air value
-   `battery_cells` uses, convection and radiation together). Until 13 Dec 2026 it lost a fixed 0.5 W/K whatever the
-   pack's size: ten times a lone cell's real loss, and too little for a big pack. The peak is judged at the end of the
-   run with the RC pair settled: the whole resistance times the peak current.
-4. **Strip (li-ion).** One link strip carries one cell's current between welds a cell pitch apart on two cans at the
-   cells' peak temperature. It is a fin with its own Joule heat, q = I²ρ / A² a cubic metre, losing heat to still air
-   on its outer face and edges (h = 10 W/m² K) and conducting the rest into the cans. Its middle runs
-   ΔT = I²ρ / (A h (w + 2t)) · (1 - 1 / cosh(mL / 2)) over the cans, m = √(h (w + 2t) / (k w t)), L the pitch
-   (Incropera's fin with uniform heat generation; for a short link it is q L² / 8k less a few percent). Nickel 200
-   from Special Metals' bulletin: ρ 0.096 µΩ m at 20 °C rising 0.44 % a kelvin (0.130 at 100 °C), k 70.3 W/m K, ρ taken
-   at the cells' limit. Until 13 Dec 2026 it was a long strip's balance with no conduction, on pure nickel's 6.99e-8 Ω m
-   (CRC): 40 times the rise of a 22 mm link.
-5. **Geometry.** li-ion: 21700 cells at the P45B data sheet's largest size (21.55 x 70.15 mm) standing in a square
-   grid, one series group a row; a holder slab at each end; nickel strips as a ladder (one along each row, and a link
-   a cell between rows on alternate ends). lipo and lihv: the pouches as slabs in one stack. Three parts at most:
-   `cells`, `holders`, `strips`, each with its own material, so the mass is the cells' + the holders' + the strips'
-   (Nickel 200, 8,890 kg/m³).
 
 ### Checks
 
@@ -368,37 +291,6 @@ allowed temperature rise in hand. When none does, it gives the one that sheds th
 Its numbers for `sweep_model`: `base_temp_c`, `thermal_resistance_k_w`, `margin_c`, `fins`, `fin_height_mm`,
 `pressure_drop_pa`, `mass_g`. The mass comes from the sizing, so a sweep ranks by it without building every variant.
 
-### Method
-
-All plain Python in `scotty/models/heatsink/size.py`, about 0.02 s a sink.
-
-1. **Still air between the fins.** Bar-Cohen & Rohsenow (1984) for vertical parallel plates at one temperature
-   (Incropera eq. 9.45): Nu = [576 / El² + 2.873 / √El]^-½ on the gap s, with El = g β ΔT s⁴ / (ν α L). The two end
-   fins' outer faces are lone vertical plates, Nu = 0.59 Ra^¼ (McAdams), the same formula's wide-gap limit.
-2. **Ducted air between the fins.** Teertstra, Yovanovich & Culham (1999): Nu = [(Re* Pr / 2)^-3 + (0.664 √Re* Pr^⅓
-   √(1 + 3.65 / √Re*))^-3]^-⅓ on the gap b, Re* = (V b / ν)(b / L), V the speed in the gap. It is on the inlet air's
-   temperature, so the air warming along the fins is in it; the heat is also capped at what the air can carry leaving
-   at the fins' temperature.
-3. **Fins.** Straight rectangular fin, adiabatic tip, corrected length H + t / 2 (Incropera eqs. 3.89, 3.94):
-   efficiency tanh(mHc) / (mHc), m = √(2h / kt). The base between the fins sheds at the same film coefficient.
-4. **Radiation**, still air only: the sink's outer envelope (top and four sides of the finned block) at the base's
-   temperature and the given emissivity.
-5. **Base.** One-dimensional conduction through its thickness, heat spread evenly.
-6. **Pressure drop**, ducted: developing laminar flow in the rectangular gap, f·Re = √((3.44 / √L⁺)² + (f·Re)fd²)
-   (Muzychka & Yovanovich) on Shah & London's fully developed f·Re, plus Kays & London's entry and exit losses, as
-   Culham & Muzychka (2001) assemble them. The flow is approach speed x width x fin height.
-7. **Air.** `heat_check`'s own fits for viscosity and conductivity at the film temperature, sea level.
-8. **Search.** Fin thickness at 1, 1.25, 1.5, 2, 3, 4 and 6 x the process's thinnest; every fin count the gap limit
-   allows; fin height in 1 mm steps (2 mm in an envelope over 60 mm). Lightest that sheds the heat at 80 % of the
-   allowed rise; ties go to fewer, shorter fins.
-
-Process limits, all estimates (a shop's or printer's own numbers override them):
-
-| | Thinnest fin | Narrowest gap | Fin height / gap | Fin height / thickness |
-|---|---|---|---|---|
-| machined (slitting saw or long end mill) | 1.0 mm | 2.0 mm | 8 | 20 |
-| printed (laser powder bed) | 0.6 mm | 1.0 mm | 30 | 40 |
-
 ### Checks
 
 | Check | Passes when | Else |
@@ -474,58 +366,6 @@ aluminium bell and base, the shaft and two bearings. It is sized by formula for 
 Its numbers for `sweep_model`: `kv`, `resistance_ohm`, `efficiency`, `loss_w`, `current_a`, `winding_c`, `mass_g`,
 `stator_diameter_mm`, `stack_mm`, `outer_diameter_mm`, `length_mm`. All of them come from the sizing, so a sweep ranks
 by any of them without building.
-
-### Method
-
-`scotty/models/motor/size.py` is plain Python: 0.1 to 1 s a motor, up to 3 s for several kilowatts at low rpm. Sources: Hanselman, *Brushless Permanent Magnet
-Motor Design* (2006); Hendershot & Miller, *Design of Brushless Permanent-Magnet Machines* (2010); Pyrhönen, Jokinen &
-Hrabovcová, *Design of Rotating Electrical Machines* (2014); IEC 60404-8-4 for the lamination's loss; Bertotti's loss
-separation; Saari (1998, as Pyrhönen quotes it) for windage; SKF's catalogue for bearing friction; Machinery's
-Handbook for tapped depth; Becker & Kaye (1962) for heat across the gap; Scotty's own `heat.film` for the air films.
-Two constants come from twelve makers' motors (seven fit, five held out; see [Against real motors](#against-real-motors)).
-
-1. **Torque** = power / speed. The shaft is the smallest standard size that keeps torsion under 40 MPa, with a
-   thin-section bearing for its bore.
-2. **Stator sizes**: every diameter from 8 to 200 mm and every stack from 2 mm to twice the diameter, both in 0.5 mm
-   steps, is a candidate.
-3. **Slots and poles** from the diameter: 9N12P under 16 mm, 12N14P under 45, 24N28P under 75, 36N42P above; every
-   combination with fewer poles (down to 12N10P, 9N6P, 6N4P) is a candidate too.
-4. **Magnetic circuit** (Hanselman). Remanence from the grade (an ideal magnet's energy product is Br² / 4μ₀μᵣ: N42
-   gives 1.33 T), less 0.12 % a kelvin. Gap flux density = 0.9 x Br / (1 + μᵣ x 1.05 x gap / magnet thickness), flat
-   over magnets that cover 85 % of the pole. Teeth, yoke and flux ring are made wide enough to sit at 1.7, 1.4 and
-   1.6 T with cold magnets (Pyrhönen's permitted ranges). The slot is what is left.
-5. **Winding.** Concentrated, one coil a tooth, a phase's coils in series, in star. The line-to-line back-EMF constant
-   of one turn is √3 x pole pairs x winding factor x coils a phase x the fundamental flux a pole. Kt = Ke and
-   Kv = 60 / (2π Ke), the hobby convention `vibration_check`'s motor already uses. Turns are the most that reach the
-   design point inside throttle x supply (back EMF + resistance drop) with 40 % copper in the slot inside the
-   stator's 0.2 mm epoxy coat. A turn runs round the coated tooth with rounded corners: 2 x (stack + tooth + 4 x coat)
-   + π x the coil's thickness. The wire is the thickest whole AWG gauge that fits, in parallel strands of AWG 18 or
-   thinner.
-6. **Losses.** Copper: current² x resistance at the winding's temperature. Iron: 12 W/kg at 1 T and 400 Hz (0.2 mm
-   lamination, NO20-1200), of which 2.6 W/kg is classical eddy loss (π² σ d² B² f² / 6ρ) and goes with frequency²,
-   the rest with frequency; x flux density², times 2.0 in the teeth and 1.6 in the yoke for a built stator
-   (Pyrhönen), times 1.8 for the no-load loss nothing here computes (eddy loss in the magnets and the solid bell,
-   punching damage, PWM ripple): 1.8 is the median of seven makers' idle currents over this iron loss. Bearing
-   friction (0.5 μ F d, the rotor's weight) and windage (the rotor as a cylinder in a sleeve, the cap as a disc) come
-   to milliwatts. The no-load loss over the back EMF is the no-load current.
-7. **Heat.** Two nodes at steady state in 25 °C air. The winding, stator and base lose heat through `heat.film` (a
-   laminar flat plate's forced film, natural convection, radiation) from the end turns and from the coil sides along
-   the channel each slot keeps open between its two coils (40 % copper in round wire fills about 57 % of the slot);
-   the air inside moves at half the rotor's rim speed and half the outside airflow. The gap carries heat to the bell
-   and magnets by conduction, or by Taylor vortices above their onset (Becker & Kaye: Nu = 0.128 Ta^0.367, then
-   0.409 Ta^0.241), and the bell loses it to the air at its rim speed. Losses and temperatures are solved together.
-8. **The motor** is the lightest candidate inside the envelope that passes every check below, with the winding at or
-   under 120 °C. The candidates never move with the spec, so a wider envelope never gives a heavier motor.
-   With `peak_nm` the motor is sized for that too: its copper heats alone, with no more heat leaving it than before, from
-   the working temperature to 155 °C (class F) in no less than 1 s, and the turns are few enough for the design speed at
-   that torque. `sizing.set_by` names what stops a smaller one: the limit a stack 0.5 mm shorter breaks, and `max_diameter_mm` or
-   `max_length_mm` when a lighter motor lies outside it. When none passes, the lightest that stays cool comes back, or
-   else the largest that fits, and the checks fail it. More volts can give up to 2 % more mass: the turns and the wire's
-   gauge are whole numbers.
-9. **Mounts.** The bell's boss is the prop mount and four bosses under the base take the frame's bolts: each as deep
-   as twice its bolt's diameter (M3 under a 60 mm stator, M4 above), the thread a tapped hole in aluminium wants.
-   Where four M3 bosses under the base would reach the bearing's bore (stators under about 20 mm) they are M2, and a
-   stator with no room for those is not drawn.
 
 ### Checks
 
@@ -655,32 +495,6 @@ Its numbers for `sweep_model`: `mass_g`, `diameter_mm`, `length_mm`, `gear_ratio
 what holds it (`held_by`), its material and a `role`: housing, stator, rotor, shaft, sun, planet, ring, carrier, pin,
 output, bearing or board. Bought bearings carry their standard size's name; no maker, link or price is made up.
 
-### Method
-
-`scotty/models/actuator/size.py` and `gears.py`, plain Python and numpy, 0.1 to 3 s, 4 to 6 s with the ratio left open.
-
-1. **Stages.** The ring is held, the sun driven, the carrier is the output: ratio 1 + ring / sun. Every sun from 18 to
-   42 teeth, planet, planet count from 3 to 6 and module from 0.12 to 3 mm is tried at once. Only sets that go together
-   are: ring = sun + 2 x planet, (sun + ring) divisible by the planets, neighbours clear of each other, no tooth undercut
-   (18 or more, no profile shift), no tip in a fillet.
-2. **Teeth.** 20° full-depth (ISO 53 A), drawn with the fillet the cutter leaves. Bending and contact by AGMA's method
-   (*Shigley's Mechanical Engineering Design*, 10th ed., ch. 14), J worked out from the drawn outline, contact at the
-   worst point with one pair in mesh, the heaviest planet's share from IEC 61400-4. The face width is the least that
-   gives 1.5 in bending and 1.1 in contact, at the continuous torque for 10⁷ tooth loads and the peak for 10⁵.
-3. **Planets' bearings.** The lightest needle cage (SKF's K sizes) that lasts 5,000 h and stands the peak, or a plain
-   greased pin. Then the pin's bending, the carrier's plates and webs.
-4. **Trains.** Built from the joint back to the motor, the lightest kept for each ratio reached.
-5. **Motor.** The [motor model](#the-motor) itself, asked for the continuous torque for good and the peak for 1 s at the
-   joint's full speed: both are hard limits, as a joint that fades in a stumble is not lighter but too small. The lightest
-   inside the housing is tried, then the lightest in each 7 % narrower limit up to 1.3 x its mass, as a narrower housing
-   may save more.
-6. **Layout.** Every motor with every kept train, part by part, with the output's two thin ball bearings (618 series),
-   mounting screws and bonds. The lightest wins; a further stage has to save 10 %. Walls and clearances go with the
-   envelope, so it is worked out again inside its own diameter until it stops getting lighter: more room allowed does not
-   make it heavier (within 1 %).
-7. **Ratio left open.** Eight ratios with one motor each, then the best three in full. It picks on mass alone, which
-   favours high ratios (110:1 for a hip roll): a leg that must give when it lands wants a low one, so ask for it.
-
 ### Checks
 
 | Check | Passes when | Else |
@@ -744,6 +558,56 @@ The finger is refused at 20 mm: no train of these teeth carries 4 N m inside it.
 - **Bonded with retaining compound**, so it does not come apart without heat.
 - **Not drawn:** seals, thrust washers, retaining rings, fillets, wires, encoder. The drive board is an envelope.
 
+## The thrust chamber
+
+`thrust_chamber`: a small rocket engine's chamber and nozzle as one printed copper part, cooled by its own fuel. The
+injector is a separate part and is not drawn. **None has been printed or fired. Pressure-test it with water, flow-test
+every channel, and fire it only at a proper test site, remotely, with people who do it for a living.**
+
+What each shape comes from:
+
+| Shape | Set by |
+|---|---|
+| Throat, exit, length | `rocket_combustion`'s chemistry for the thrust, pressure and mixture; `lstar_mm` |
+| Channels' depth, station by station | `rocket_cooling`'s wall temperature, steered to 78 % of the alloy's limit: shallow and fast where the heat is high |
+| Spiral | The pressure the fuel may lose, 45° at most so the roofs print |
+| Manifolds | The flow left at each angle: a scroll that shrinks as the channels take their share, square on its corner so it prints |
+| Outer skin | The fuel's pressure, wrapped round each channel: no metal between them that isn't needed |
+| Sensor ports | The rib between two channels; they part round a port by 0.6 of the rib at most, and a port with no room is refused and listed |
+
+The default (2 kN, 10 bar, ethanol with 25 % water, GRCop-42) gives a 46 mm throat, 58 channels, 271 mm long, 3.1 kg; the
+wall peaks at 826 K against 973 K and the fuel loses 3.3 bar.
+
+Not worked out: the hot wall's thermal strain and fatigue (how many firings it lasts), the injector's streaks, ignition,
+start and stop. The channels are taken as straight by the heat tool; the spiral's extra cooling is not credited and its
+pressure loss is. No fired chamber has been compared on ethanol.
+
+## The jet core
+
+`jet_core`: the still middle of a small turbojet as one printed nickel part, between the compressor wheel and the
+combustor. It takes the place of a vaned diffuser, its straightening vanes, the shaft tunnel, the fuel ring and the oil
+tube. **None has been printed or run. A rotor at this speed needs a burst shield and a remote stand.**
+
+| Shape | Set by |
+|---|---|
+| Throats: how many, how wide, at what angle | The air's speed and swirl off the wheel; a number that shares no factor with the blades |
+| Each passage's width on the way | A cone of about 10°, so the air can stay on the wall, within the room its neighbour leaves at the nearest point |
+| The sweep | The best of about 1,400 tried: wide bends, gentle widening, no flat ceiling while it lies down |
+| The fork and flat outlets | The ring of air the combustor wants |
+| Tunnel | The stiffness asked at the rear bearing, then solved on the part's own grid |
+
+The pressure lost in the throats, the fork and the turn is **not worked out**: run airflow on the passages, then a cold
+flow bench, before believing it beats the vanes it replaces. In IN718 the default is also heavier than the aluminium
+diffuser and steel tunnel it replaces. The front cover has to be redrawn to meet it, and a screwed ring (not drawn) has to
+hold the front bearing's cartridge. The wall behind the wheel prints on supports and is turned.
+
+## The cooled housing
+
+`cooled_housing`: the `actuator` model's back housing as one printed, water-cooled part. Several channels are solved in 3D
+and the coolest kept; the cup starts as a thin skin and is thickened, solve after solve, where the joint's load works it
+hardest. On the default joint it holds the load at a safety factor of 3, and the winding still settles over its 130 °C
+limit: nine tenths of the rise is between the winding and the post (estimates), where more water does nothing. None built.
+
 ## The heat exchanger
 
 `heat_exchanger`: a water-to-water heat exchanger as one printed metal block. A gyroid lattice fills a cube core; hot
@@ -786,30 +650,6 @@ source in the table; anything else is refused, because the same alloy as bar is 
 
 On water the films hold the heat back, not the metal: the default block moves 1,064 W in AlSi10Mg and 1,015 W in
 titanium, 5 % less. Choose by corrosion, strength, weight and price. Which alloys suit which water is not checked.
-
-### Method
-
-Sizing is plain Python in `scotty/models/heat_exchanger/size.py`; numbers marked W… are papers in Highland's learning
-store, read 15 Dec 2026.
-
-1. **Lattice.** A sheet gyroid of cell a and wall t has 3.0915 / a of surface per volume; each water gets
-   (1 − 3.0915 t / a) / 2 of the volume, and its hydraulic diameter is 4 × that share over the surface.
-2. **Film.** Nu = 0.49 Re^0.62 Pr^0.4 for 100 < Re < 2500 (Reynolds et al., as cited in W4390988050), on the speed in
-   the channel and the hydraulic diameter, water's properties at each side's mean temperature.
-3. **Heat.** Effectiveness-NTU, crossflow with neither fluid mixed. The wall adds its thickness over its conductivity.
-   Worked twice: with the formula's films, and with both at 35 % of them (the **low estimate**, which sizes the block).
-4. **Pressure drop.** Fanning f = 7.2 Re^-0.43 fitted to W4396707238's simulated gyroid, × 1.6 for printed walls
-   (W4410155950 measured 50 to 70 % over smooth-wall CFD), plus 1.5 velocity heads a port.
-5. **Strength.** Each flat header wall and each half-cell span of lattice wall as a long clamped plate:
-   stress = 0.5 p (span / thickness)², against yield as printed.
-6. **Shape.** A field part (below). The two waters are drawn first: each one's side of the gyroid half a wall back,
-   a funnel on two opposite faces, a bore through each. Each water is kept a wall from the other's funnels, which
-   closes its channels on the faces it does not use; pockets no port reaches are filled. The metal is everything
-   within a skin of the water, plus the bosses. Then the water is taken out.
-7. **Printing rules drawn as shape**, Z up: funnels at 45°; over the core each channel ends in a 45° tent over its own
-   outline, with a solid lid above; each bore is roofed by two 45° flats and starts where the funnel is still as
-   wide, so no lip hangs between them; each boss has a keel and a web down to the build plate; the core is square at
-   the plate.
 
 ### Checks
 
@@ -860,42 +700,134 @@ nothing unsupported.
 - **The grid** holds 40 million points: with a 0.5 mm wall the largest core is about 75 mm. A thicker wall allows a
   larger core.
 
-## Field parts
+## The manifold block
 
-`scotty/fields.py` is for shapes a boundary-representation kernel can't hold: lattices, and fluids wound through each
-other. A `build_cad` script does `import fields` and sets a part to a `fields.Mesh`.
+`manifold_block`: the heat exchanger's duty with the shape taken from the flow. Hot water enters at -X and leaves at +X,
+cold enters at -Y and leaves at +Y; a gyroid wall keeps them apart in a round core.
 
-A field is a numpy array over a `Grid` holding the signed distance to a surface in mm, negative inside. Shapes
-combine by `union`, `intersect` and `subtract`, and `offset(f, 1.5)` is the shape grown 1.5 mm all round. The way to
-use it: **say where the fluid goes, then grow the metal round it.** The wall is then the thickness asked everywhere,
-by construction.
+Limits: nothing has been printed or tested. The low heat takes the films at 35 % of the formula. Fork and tip losses are
+textbook shares of a velocity head (est), strength is by hand formulas, and heat along the metal is left out. The ports
+sit low, so run it ports up or flush it fast to clear the air. It has no STEP.
+
+## The lift frame
+
+`lift_frame`: a multirotor's frame for 0.1 to 250 kg of payload (500 lb is 227 kg). Give the payload, the rotors (`4`, `6`,
+`8`, or `x8`, coaxial pairs on four arms) and the hover time; it gives the drone's mass, the rotors, the frame part by part
+with its process and price, the worst safety factor and where, and the arms' modes against the rotors.
+
+### Checked against
+
+Six published drones, each in `size.py` with where its numbers come from: the DJI Matrice 350 RTK, Freefly Alta X,
+DJI FlyCart 30, DJI Agras T50, FlyingBasket FB3 and Griff 300 (press figures only). Their payload shares run 0.30 to
+0.75 and their mass without battery 0.25 to 0.45 of MTOW. `evals/test_lift_frame.py` holds a 25 kg design inside both
+spreads, and its frame under any of their whole airframes (their mass without battery less the motors, ESCs and
+propellers the same estimates give them: 0.22 to 0.31; they carry tanks, winches, covers and gimbals this frame does not).
+At the cited drones' own specs the frame comes out at about half what they leave for theirs (the Alta X: 9 % of
+MTOW against 22 % less the 13 % rest): the tubes and joints here are bare, with no body, covers or quick-release parts.
+
+The same test holds the 500 lb design's arms clear of blade pass. On 8 rotors at most, 227 kg closes only with
+big rotors and short hovers: x8 on 2.5 m rotors and 6 in x 0.125 in 6061 arms at 5 min (640 kg all up, frame 76 kg),
+a carbon quad on 2 m rotors at 5 min (488 kg, but no motor out) or an aluminium quad at 10 min (about 890 kg). At 15 min nothing closes.
+
+Built (grown joints, not printed or flown): the 2 kg quad's frame came to 0.59 kg against 0.79 kg sized, every joint one
+piece, the hub's safety factor 4.5; the 500 lb x8's to 112 kg against 76 kg sized (the grown joints are heavier than
+their estimate: the motor mounts, mostly fixed plate and sleeve, hold 65 times the load), hub 1.95. The Griff 300's 300 kg (press) means far lighter motors than the
+`motor` model gives at 825 rpm (about 1 kW/kg), or minutes of hover.
+
+### Limits
+
+Nothing from this model has been built, crashed or flown. The mass closure, eta, the rest-of-drone share (from one drone), the sprung foot,
+the gust's solidity and the machinable joints' metal are estimates. The arm's mode takes the hub as rigid and the hinge
+as tight: both lower it. The arms' tubes are Rock West's theoretical values. The motor model stops at 5 kW (bigger motors are k of one, a shortcut) and has
+no gearbox; rotors stop at 8. The carbon catalogue jumps from 6 to 19 mm and has no thick-walled big tube. Not checked: fatigue, the hinge's play, the
+payload's hook, the battery's mount, a fall on the propellers. Run `stress_and_modes` and `vibration_check` on the built
+frame before anything flies.
+
+## The grown limb
+
+`grown_limb`: the limb between two joints of a robot as one printed metal part. Its shape is worked out from the loads, not
+drawn: metal grows in the room that is left once the two actuators, the swing of the limbs next to it and the screws' keys
+are kept clear. The cables' conduit and two coolant lines run inside its own members.
 
 ```python
-import fields
-g = fields.Grid((-20, -20, -20), (20, 20, 20), 0.3)                    # a box of points 0.3 mm apart
-water = fields.intersect(fields.gyroid(g, 6) - 0.25, fields.box(g, (-15,) * 3, (15,) * 3))
-parts = {"block": fields.mesh(g, fields.subtract(fields.offset(water, 1.5), water))}
-facts = {"pieces": len(fields.pieces(water < 0, g.h))}                 # measured here, read by a model's verify()
+run_model("grown_limb", {"length_mm": 420, "axial_n": 1717, "bend_n": 570, "torque_nm": 240}, "out/thigh")
 ```
 
-| | |
-|---|---|
-| `Grid(lo, hi, voxel)` | The points. Keep the voxel at or under 0.8 × the thinnest wall: a wall needs a point inside it |
-| `box`, `cylinder`, `halfspace` | Exact distances. `box(..., square=True)` keeps corners square when grown |
-| `gyroid(g, cell, band)` | Distance to the gyroid surface, exact to microns within `band` of it |
-| `union`, `intersect`, `subtract`, `offset` | A wall made by `offset` is never thinner than asked; it is thicker at corners |
-| `mesh(g, f)` | The closed surface where the field crosses zero (marching cubes, its table worked out in the code) |
-| `lighter(g, f, m, within)` | The mesh with 30 to 65 % of its triangles, kept only if it is closed and measured within `within` mm of where it was against the field; else the mesh unchanged |
-| `pieces(mask, voxel)` | Volumes of the separate regions: how many hollows, how many lumps of metal |
-| `joined(f, to, voxel)` | Shape f without the parts that do not reach `to`: pockets no port reaches, filled |
-| `gap(a, b)` | Least metal between two shapes |
-| `unsupported(solid, voxel)` | Metal that starts in mid-air printed layer by layer: not carried at 45° from below, nor within 1 mm of metal that is |
+A thigh takes about an hour on six cores and up to 22 GB of memory; an arm, about 45 minutes. It is fenced like any build.
 
-Surfaces sit where the field crosses zero between grid points, so a smooth face is placed far finer than the voxel.
-A field part is written as binary STL and as 3MF (a fifth of the bytes, coordinates to a micron). Give the mesh an
-`outside`, a build123d solid, and the part gets a STEP of that: what a drawing or an assembly needs of it.
+### Limits
 
-The approach (shapes as fields on a voxel grid, walls by offset, printing rules drawn as geometry, a recipe that
-reads top to bottom) follows the practice LEAP 71 describe for PicoGK and their open HelixHeatX heat exchanger. No
-code of theirs is used: the kernel here is numpy, written for Scotty.
+- None has been printed or tested. The loads are still ones: no fatigue, no shock, no vibration.
+- Loads go in through the metal round the four screws, as if bonded to the housing. Stress within 1.6 mm of those patches is left
+  out of the safety factor and reported apart.
+- Stress in a sharp corner reads some 10 % low on these bricks, against a tetrahedral solve of the same part.
+- Buckling is linear: a real limb, a little bent from the start, goes sooner. It is solved before the last rounds of added metal.
+- The pads are drawn as finished and need stock and a cutter; the M5 ports need a tap.
+- The first mode is not checked: a stiff but heavy metal (titanium) can grow a limb that holds and still rings low.
+- Both housings lie across the limb. A joint that turns about the limb's own axis (a shoulder's yaw, a wrist's roll) is not
+  modelled as such.
 
+## The grown palm
+
+`grown_hand`: a humanoid hand's palm as one printed metal part, between the wrist-roll output above and the fingers below,
+its shape grown in 3D from every load the hand puts on it at once (printable without support), smoothed,
+then trimmed on its own solved stress and first mode. **None has been printed or tested.**
+
+Built (estimates, on the rented machine, nothing printed or tested). The default (tendons, printed on the wrist face)
+passes every check: 51.0 g of AlSi10Mg in one piece, safety factor 2.17 where the little finger presses, 321 Hz held at
+the wrist with the fingers on (981 Hz bare), the five bundle tubes open, each bundle's route graded (tightest bend 10.1 mm
+against 9). It took 30 min on 16 cores. `drive=palm` does not pass yet: 88.6 g, safety factor 2.06, but 146 Hz against
+150, and its cable channels bend tighter than 5 diameters. Highland's humanoid v001 had
+a 66 g milled 7075 palm plus a 19 g knuckle bar (85 g), 431 Hz bare; its palm held five actuators, which with tendons sit
+in the forearm. The palm is held only under the wrist screws' lip: the rest of the wrist face may press but never pull.
+An earlier build held over the whole face grew feet onto it and left the screw bosses as a loose piece.
+
+Its checks: safety factor 2.0 on yield in every case (stress within 1.2 mm of a held or loaded face is the model's corner,
+given apart as `edge_MPa`), first natural frequency 150 Hz or more held at the wrist with the actuators and fingers on
+(`voxels.shake`, a lumped-mass solve on the same grid, within 2 % of a cantilever's formula), at most 110 g, closed, one
+piece, channels open, no metal where something must move, buckling, each route (bent no tighter than 5 diameters, no
+more than 25 mm with less than 3/4 of a ring of metal round it), and what hangs flatter than 45°.
+
+Limits: still loads, linear; the actuators add mass but no stiffness; a finger's links are rigid; the gear mesh, the pin's
+own bending, the screws, fatigue and a blow are not checked. Sheath friction is an estimate (μ = 0.1), from the bundle's
+bends. The palm cover that closes the actuators' side is not drawn.
+
+## The grown torso
+
+`grown_torso`: a humanoid's chest frame as one printed metal part (AlSi10Mg unless the spec names another printed
+metal). It joins the waist actuator below to both shoulder actuators and the neck above, carries the battery and the
+computer inside, sheds the computer's heat and runs its cables. **None has been printed, loaded or tested.**
+
+It is grown for six load cases at once (the top load, both shoulders at peak torque the same and opposite ways, a shove
+from behind and from the side, and everything it carries jolted sideways) and the computer's heat, then trimmed on its
+stress, temperature and the shape of its first mode. The frame alone must ring at `hz_min` (150 Hz) or more; with the
+battery, computer and actuators on it, `hz_contents_min` (80 Hz, an estimate) is a finding to improve, not a fail.
+
+The default (AlSi10Mg, 330 mm tall, 160 deep, 224 between the shoulder faces, 12S4P pack of 3.78 kg, 18 fins), built on
+a rented machine in 1 h 52 min on 6 cores at 7.8 GB: **1,335 g**, safety factor 2.15 on yield (both shoulders at peak
+torque the worst case), first mode 158.6 Hz held at its bottom, **52 Hz with the pack, computer and actuators on it**
+(under the 80 Hz finding), the computer's case 55 C and the battery's cleats 46 C in a 35 C room, every cable tube open,
+one closed piece. **It is 27 % heavier than v001's milled 7075 torso (1,050 g)**, which was a closed box checked only
+against the top load. The chest rocks on its waist ring with 7.5 kg carried high; none of the trims tried raised that
+mode.
+
+Estimates: the film (one number for all metal, 20 W/m2K for air the computer's fan moves), the gap pad, the jolt and where
+the shove lands, the pack's holders. Not checked: fatigue from walking, a fall, the screws, the frame's modes with the arms
+moving. The computer's own hole pattern is drilled through the plate on fitting (it is not in the spec book).
+
+## The nano helicopter
+
+`nano_heli`: a pocket single-rotor scout for paramedics and first responders, about 70 g by its target, carrying a
+640 thermal core and a 4K day camera on Highland's own board. It sizes the whole aircraft (main and tail rotors, motors,
+cells, the board and its heat, flight time, noise, wind and gusts, the tail boom, every cable) and grows its faceted nylon
+hull from the rotor's pull, the motor's torque, drops and the cells' clamp, keeping every part, cable, vent and window
+clear. **Nothing of it has been built, flown or dropped.**
+
+The default (PA11, 190 mm rotor) builds in about 25 min at 11 GB: a 14.3 g hull, one closed piece, flight safety factor
+2.47. **It does not meet 70 g: 95.2 g all up**, 26.8 min of hover (target over 30), thrust to weight 1.34 (target 1.5).
+The thermal core and the 4K camera's chip are the difference, and every feature stays. A 1.5 m drop dents the nylon hull
+locally; it does not shatter.
+
+Estimates: the blades' and head's masses, the main motor's iron loss, the camera chip's power, every film coefficient,
+the hull's drop by a linear stiffness. Not checked: the flight controller's mixer, roll, ground effect and vortex ring
+(the flight model is longitudinal only).

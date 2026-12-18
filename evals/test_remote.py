@@ -22,12 +22,21 @@ def site(tmp_path, monkeypatch):
     """A made-up highlandmetal.ca: the user's settings, every call, the case uploaded, and the job's result."""
     monkeypatch.setattr(highland, "CONFIG", tmp_path / "config")
     monkeypatch.setattr(highland, "saved_sign_in", lambda: st["signed_in"])
-    st = dict(signed_in=True, place={}, calls=[], cases=[], result=None)
+    st = dict(signed_in=True, place={}, calls=[], cases=[], result=None, package=None)
+    from scotty import models                       # no copy of Highland's models fetched unless a test gives one
+    for k in ("ROOT", "CATALOG", "_checked"):
+        monkeypatch.setattr(models, k, getattr(models, k))
+    monkeypatch.setattr(models, "FETCHED", tmp_path / "models")
+    monkeypatch.setattr(sys, "path", list(sys.path))
 
     def call(self, method, path, body=None):
         st["calls"].append(path)
         if not st["signed_in"]:
             raise highland.SiteError("signin", 401)
+        if path == "/api/portal/models-package":
+            if not st["package"]:
+                raise highland.SiteError("not_found", 404)
+            return st["package"]
         if path == "/api/portal/sims":
             return dict(credit_cents=2340, settings=dict(max_local_cpu_pct=70, place=st["place"], job_cap_cents=500))
         if path == "/api/portal/sim-start":

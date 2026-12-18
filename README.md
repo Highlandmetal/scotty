@@ -40,14 +40,13 @@ It runs on your own machine. Your design files never leave it.
   Scotty runs it on your computer in a separate process with a time limit, no network and no writes outside its output
   folder, and writes each part's STEP and STL and its entry in design.json (volume, material, mass). Change a size by
   running it again with `params`. See [docs/cad.md](docs/cad.md) for what fences the script on each system.
-- **Models** (`list_models`, `run_model`): fixed code that turns a spec into a part and its checks, the same spec
-  always giving the same part, with no language model in the loop once the model is written. A value outside a spec
-  field's range is refused, not clamped. The first is a hover propeller: thrust, diameter, blade count and material in;
-  chord and twist sized until `rotor_hover` gives the thrust within 3 %, one solid as STEP and STL through
-  `build_cad`, and findings for blade stress (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses
-  that print. Its method and limits: [docs/models.md](docs/models.md). Not yet checked against a printed propeller.
-  `actuator` turns a robot joint's torque and speed into a planetary-geared actuator, every gear and bearing its own solid.
-  `sweep_model` runs a model over a grid of specs on this computer and ranks the table: every variant sized and checked, the best few built.
+- **Models** (`list_models`, `run_model`, `sweep_model`): fixed code that turns a spec into a part and its checks, the same
+  spec always giving the same part, with no language model in the loop: propeller, battery pack, heat sink, motor, robot
+  joint actuator, water-to-water heat exchanger. `sweep_model` runs one over a grid of specs and ranks the table. These
+  are Highland's own, **not open source and not in this repository**: signed in, Scotty fetches them the first time
+  and runs them on your computer for free; on Highland's server (`where: rented`) a run is billed by the second from
+  your Highland credit, and Scotty asks before each. No part they made has been built and
+  measured yet. What each makes, its checks and its limits: [docs/models.md](docs/models.md).
 - **Drawings** (`make_drawing`): a part's STEP as a dimensioned A3 drawing (SVG, PDF, PNG): three views with hidden
   lines and an iso view, baseline sizes, hole callouts, datums A, B, C, flatness and hole position frames, and a title
   block with the ISO 2768 class. The GD&T is a starting point for an engineer to check; one part a sheet, no assembly
@@ -176,9 +175,12 @@ It runs on your own machine. Your design files never leave it.
   [DuctAPE](https://github.com/byuflowlab/DuctAPE.jl) (BYU FLOW Lab, MIT): rpm, power, how the thrust splits between
   the blades, the duct and the hub, and what the duct saves against the same blades in the open. The first run fetches
   Julia and DuctAPE through uv (about 1 GB, 10–20 minutes). The tip gap is taken as zero.
-- **Frame from its loads** (`compute_frame`): the room a part may fill, what bolts to it and the forces in; the lightest
+- **Frame from its loads** (`compute_frame`, one of Highland's models, as above): the room a part may fill, what bolts to it and the forces in; the lightest
   machinable shape that holds them out, as a STEP, solved in 3D. Cable grooves and motor heat are part of the same search.
 - **Make or buy** (`make_or_buy`): each part's needs against what is on sale, with no price guessed.
+- **Part cost** (`part_cost`): what a part costs to make by metal or nylon printing, moulding, die casting, MIM or
+  milling at a quantity, the cheapest and where it changes, from dated sources only; what no source gives is left out.
+  An estimate for choosing, not a quote ([docs/validation.md](docs/validation.md#part_cost-sourced-rates-physics-based-formulas)).
 - **Stress and vibration** (`part_faces`, `stress_and_modes`): one part's stress, deflection, safety factor and natural
   frequencies from its STEP file, held and loaded on the faces you pick, with [gmsh](https://gmsh.info) and
   [CalculiX](http://www.calculix.de) (both GPL, fetched by uv and conda-forge on the first run, about 100 MB, never

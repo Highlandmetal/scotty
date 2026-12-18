@@ -285,6 +285,9 @@ def missing_permission(e):
 
 def rent_message(kind, cap):
     """What the user is asked before a run on Highland's computers: the kind and the most it may cost."""
+    if kind == "models":                                # Highland's models: no file goes
+        return (f"Run this on Highland's server? It is billed by the second, up to ${cap / 100:.2f} CAD from your Highland "
+                "credit. Only the numbers of the spec go to Highland.")
     return (f"Run this {kind} on Highland's computers? It may cost up to ${cap / 100:.2f} CAD from your simulation "
             "credit. The files go to Highland for the run.")
 

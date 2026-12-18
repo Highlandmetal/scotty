@@ -61,7 +61,9 @@ shop would send back: fix the model, not the limit.
 
 Before drawing anything, run `make_or_buy`: each part's needs, and the nearest parts on sale. What has to be made for this
 machine anyway (limbs, links, brackets, feet, plates) is frame: compute it from its loads with `compute_frame` instead of
-drawing it, with its cables and the heat it must carry in the same spec.
+drawing it, with its cables and the heat it must carry in the same spec. `compute_frame`, `run_model` and `sweep_model`
+run free on the user's computer once they are signed in (Scotty fetches Highland's models); only `where: rented` is paid.
+Not signed in and not wanting to sign in: draw the part with `build_cad` and size it with `stress_and_modes`.
 
 To make any other part, write a build123d script and run it with `build_cad` (it sets `cad`, `mesh`, volume and mass in
 design.json); change sizes by calling it again with `params`, not by rewriting the script. Then `make_drawing` and look

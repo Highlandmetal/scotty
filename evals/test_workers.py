@@ -11,8 +11,8 @@ import pytest
 
 PKG = Path(__file__).resolve().parent.parent / "scotty"
 # started with a file path: cfd.uv_python's callers, flight_sim/plane_sim's launches, crush and antenna's execv, cad's child
-WORKERS = ["antenna", "cad", "cells", "crush", "drop_sim", "duct", "fea", "fixed_wing", "flight_sim", "magnets", "plane_sim",
-           "robot", "rotor", "rotordyn", "step_import", "su2", "toolpaths", "turbojet"]
+WORKERS = ["antenna", "cad", "cells", "cooling", "crush", "drop_sim", "duct", "fea", "fixed_wing", "flight_sim", "magnets", "plane_sim",
+           "robot", "rocket", "rotor", "rotordyn", "step_import", "su2", "toolpaths", "turbojet"]
 
 
 @pytest.mark.parametrize("name", WORKERS)

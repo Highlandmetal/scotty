@@ -27,11 +27,13 @@ import subprocess
 import sys
 import tempfile
 import time
+from importlib.util import find_spec
 from pathlib import Path
 
-PKGS = ["build123d==0.14.0", "matplotlib==3.11.2", "fast-simplification==0.2.0"]   # the last thins a field part's mesh
+MODELS = find_spec("highland_models") is not None    # Highland's models are here: they thin a mesh too
+PKGS = ["build123d==0.14.0", "matplotlib==3.11.2"] + (["fast-simplification==0.2.0"] if MODELS else [])
 PY = "3.12"
-ENV = Path(os.environ.get("SCOTTY_CAD_ENV") or Path.home() / ".cache" / "scotty" / "cad")
+ENV = Path(os.environ.get("SCOTTY_CAD_ENV") or Path.home() / ".cache" / "scotty" / ("cad-models" if MODELS else "cad"))   # each list its own folder: two in one clear it under each other
 GENERAL = "ISO 2768-mK"
 
 
@@ -176,7 +178,7 @@ def name_materials(step: Path, mats: dict) -> int:
 
 
 def build(script_path: str, out_dir: str = "", params: dict | None = None, material=None, timeout_s: float = 120,
-          memory_mb: int = 4096) -> dict:
+          memory_mb: int = 4096, modules: tuple = ()) -> dict:
     from .step_import import density
     script = Path(script_path).expanduser().resolve()
     if not script.is_file():
@@ -195,7 +197,7 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
         return {"error": bad}
     try:
         res = child(dict(do="build", script=str(script), out=str(out), params=params or {}, memory_mb=memory_mb,
-                         whole=f"{script.stem}.step"), out, timeout_s, fenced=True)
+                         whole=f"{script.stem}.step", modules=list(map(str, modules))), out, timeout_s, fenced=True)
     except RuntimeError as e:                              # python() says what went wrong
         return {"error": f"the CAD Python could not be made: {e}"}
     if "error" in res:
@@ -221,7 +223,7 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
             p["cad"] = s["step"]
         else:
             p.pop("cad", None)
-        if s.get("form") == "mesh":                        # a field part (scotty/fields.py): the mesh is the part
+        if s.get("form") == "mesh":                        # a field part (Highland's models): the mesh is the part
             p.update(form="mesh", mesh_3mf=s["mesh_3mf"])
         else:
             p.pop("form", None), p.pop("mesh_3mf", None)
@@ -340,9 +342,11 @@ def run_build(job):
         cap = mapped + (job["memory_mb"] << 20)
         resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
     import importlib.util
-    spec = importlib.util.spec_from_file_location("fields", Path(__file__).with_name("fields.py"))
-    fields = sys.modules["fields"] = importlib.util.module_from_spec(spec)   # a script's `import fields`: field parts
-    spec.loader.exec_module(fields)
+    for f in map(Path, job["modules"]):                  # what Highland's models' scripts import (fields: field parts)
+        spec = importlib.util.spec_from_file_location(f.stem, f)
+        sys.modules[f.stem] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules[f.stem])
+    Mesh = getattr(sys.modules.get("fields"), "Mesh", ())
     guard(job["out"])
     g = {"__name__": "__main__", "__file__": script, "params": dict(job["params"])}
     try:
@@ -350,7 +354,7 @@ def run_build(job):
         exec(compile(src, script, "exec"), g)
         parts = g.get("parts")
         if parts is None:
-            raise NameError("the script must set parts = {id: shape} (a build123d Part or Solid each, or a fields.Mesh)")
+            raise NameError("the script must set parts = {id: shape} (a build123d Part or Solid each)")
         parts = parts if isinstance(parts, dict) else {"part": parts}
     except BaseException as e:                           # SystemExit and MemoryError too: the caller gets them
         done(dict(error=f"{type(e).__name__}: {e}", **where(e, script)))
@@ -360,7 +364,7 @@ def run_build(job):
     for pid, s in parts.items():
         if not (isinstance(pid, str) and re.fullmatch(PART_ID, pid)):
             done(dict(error=f"part id {pid!r}: letters, digits, _ . - only (it names the part's files)"))
-        if isinstance(s, fields.Mesh):                   # a field part: a closed mesh, with no STEP form
+        if isinstance(s, Mesh):                   # a field part: a closed mesh, with no STEP form
             if not (len(s.tris) and s.closed() and s.volume > 0):
                 done(dict(error=f"part {pid!r} is not a closed surface with its inside in: check the field it was meshed from"))
             s.write_stl(out / "stl" / f"{pid}.stl")

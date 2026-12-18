@@ -1,0 +1,3266 @@
+[
+ {
+  "name": "actuator",
+  "makes": "A robot joint's actuator with every part its own solid: an outrunner motor (the motor model's), one to four planetary gear stages with involute teeth, carriers, pins, bearings, housing, output flange and a drive board's envelope, the lightest that carries the joint's torque inside a diameter",
+  "spec": [
+   {
+    "name": "continuous_nm",
+    "unit": "N m",
+    "default": 20,
+    "min": 0.3,
+    "max": 500,
+    "about": "Torque at the joint, after the gears, held for good"
+   },
+   {
+    "name": "peak_nm",
+    "unit": "N m",
+    "default": 60,
+    "min": 0.3,
+    "max": 1500,
+    "about": "Torque at the joint for 1 s at full speed, from the working temperature; no less than continuous_nm"
+   },
+   {
+    "name": "speed_rad_s",
+    "unit": "rad/s",
+    "default": 10,
+    "min": 0.5,
+    "max": 60,
+    "about": "Joint speed at the continuous torque"
+   },
+   {
+    "name": "volts",
+    "unit": "V",
+    "default": 44.4,
+    "min": 6,
+    "max": 50.4,
+    "about": "Supply voltage, as the motor model takes it"
+   },
+   {
+    "name": "max_diameter_mm",
+    "unit": "mm",
+    "default": 100,
+    "min": 18,
+    "max": 250,
+    "about": "Largest diameter of the housing"
+   },
+   {
+    "name": "max_mass_g",
+    "unit": "g",
+    "default": 1500,
+    "min": 10,
+    "max": 30000,
+    "about": "Largest mass, all parts"
+   },
+   {
+    "name": "ratio",
+    "unit": "",
+    "default": null,
+    "min": 4,
+    "max": 300,
+    "about": "Gear ratio, met within 1 % as teeth are whole. Left out: the model picks the lightest, often a high one; a leg that must give when it lands wants a low one"
+   },
+   {
+    "name": "stages",
+    "unit": "",
+    "default": null,
+    "min": 1,
+    "max": 4,
+    "integer": true,
+    "about": "Planetary stages. Left out: the model picks it"
+   },
+   {
+    "name": "max_length_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 10,
+    "max": 400,
+    "about": "Length limit, back face to output face. Left out: no limit"
+   },
+   {
+    "name": "gear_material",
+    "default": "8620 carburised",
+    "choices": [
+     "8620 carburised",
+     "17-4 PH H900"
+    ],
+    "about": "Case-carburised gear steel (HRC 58 to 62), or precipitation-hardened stainless: easier to have made, and its gears come out wider and heavier"
+   },
+   {
+    "name": "airflow_m_s",
+    "unit": "m/s",
+    "default": 0,
+    "min": 0,
+    "max": 40,
+    "about": "Air speed over the motor and the housing; 0 for still air"
+   }
+  ],
+  "checks": [
+   {
+    "name": "fits",
+    "passes": "gears, motor and output bearing all go inside max_diameter_mm; a spec where they cannot is refused with what stops it and the diameter that would do"
+   },
+   {
+    "name": "teeth",
+    "passes": "every sun, planet and ring at the continuous and the peak torque: safety factor 1.5 in bending and 1.1 in contact, on AGMA's allowable stresses (function; under 1, safety)"
+   },
+   {
+    "name": "assembles",
+    "passes": "planets go in equally spaced and clear each other, no sun or planet is undercut, no tip runs into a fillet: sizes that do not are never tried"
+   },
+   {
+    "name": "planet bearings",
+    "passes": "needle cages last 5,000 h at the continuous torque and speed and stand the peak at rest; plain pins stay under 50 MPa and 1 MPa m/s: sizes that do not are never tried"
+   },
+   {
+    "name": "mass",
+    "passes": "the lightest found is at most max_mass_g (function)"
+   },
+   {
+    "name": "length",
+    "passes": "the lightest that fits max_length_mm is taken; when none does, the shortest is returned and this fails (function)"
+   },
+   {
+    "name": "bonds",
+    "passes": "every bonded joint carries the peak torque with safety factor 1.5 on 15 MPa (function)"
+   },
+   {
+    "name": "heat",
+    "passes": "the housing sheds the motor's and gears' loss at 80 C in the given air; else the watts the frame must take are given (improve)"
+   },
+   {
+    "name": "motor",
+    "passes": "every check of the motor model passes, the peak torque for 1 s at the joint's full speed with them; a spec no motor meets is refused"
+   }
+  ],
+  "numbers": {
+   "mass_g": "checks.mass_g",
+   "diameter_mm": "checks.diameter_mm",
+   "length_mm": "checks.length_mm",
+   "gear_ratio": "checks.ratio",
+   "bending_sf": "checks.bending_sf",
+   "contact_sf": "checks.contact_sf",
+   "efficiency": "checks.efficiency",
+   "loss_w": "checks.loss_W",
+   "peak_seconds": "checks.peak_seconds",
+   "housing_alone_c": "checks.housing_alone_C"
+  }
+ },
+ {
+  "name": "cooled_housing",
+  "makes": "The back housing of a robot joint's actuator (the actuator model's) as one printed metal part with its own water cooling: the motor's post with a channel wound inside it behind the stator, both water ports flush in the mounting face, the bearing seats, the bolt bosses, and a cup whose wall is grown from the joint's load",
+  "spec": [
+   {
+    "name": "continuous_nm",
+    "unit": "N m",
+    "default": 20,
+    "min": 0.3,
+    "max": 500,
+    "about": "Torque at the joint, after the gears, held for good. Sizes the actuator the housing is for"
+   },
+   {
+    "name": "peak_nm",
+    "unit": "N m",
+    "default": 60,
+    "min": 0.3,
+    "max": 1500,
+    "about": "Torque at the joint for 1 s; no less than continuous_nm"
+   },
+   {
+    "name": "speed_rad_s",
+    "unit": "rad/s",
+    "default": 10,
+    "min": 0.5,
+    "max": 60,
+    "about": "Joint speed at the continuous torque"
+   },
+   {
+    "name": "volts",
+    "unit": "V",
+    "default": 44.4,
+    "min": 6,
+    "max": 50.4,
+    "about": "Supply voltage"
+   },
+   {
+    "name": "max_diameter_mm",
+    "unit": "mm",
+    "default": 100,
+    "min": 18,
+    "max": 250,
+    "about": "Largest diameter of the actuator"
+   },
+   {
+    "name": "moment_nm",
+    "unit": "N m",
+    "default": null,
+    "min": 0,
+    "max": 3000,
+    "about": "Bending moment the limb puts through the joint at its worst, from any side, together with peak_nm. Left out: the same as peak_nm, a guess"
+   },
+   {
+    "name": "coolant_l_min",
+    "unit": "L/min",
+    "default": 0.5,
+    "min": 0.05,
+    "max": 10,
+    "about": "Water flow"
+   },
+   {
+    "name": "coolant_in_c",
+    "unit": "C",
+    "default": 35,
+    "min": 5,
+    "max": 70,
+    "about": "Water entering"
+   },
+   {
+    "name": "pressure_drop_max_kpa",
+    "unit": "kPa",
+    "default": 20,
+    "min": 0.1,
+    "max": 300,
+    "about": "Most pressure the water may lose from port to port"
+   },
+   {
+    "name": "material",
+    "default": "AlSi10Mg",
+    "choices": "materials",
+    "about": "A printed metal of Scotty's materials table (a row with 'prints')"
+   },
+   {
+    "name": "safety_factor",
+    "unit": "",
+    "default": 3,
+    "min": 1.5,
+    "max": 10,
+    "about": "On yield, for the peak torque and the moment together"
+   },
+   {
+    "name": "skin_mm",
+    "unit": "mm",
+    "default": 0.6,
+    "min": 0.4,
+    "max": 5,
+    "about": "Thinnest the cup's wall may be"
+   },
+   {
+    "name": "grow_mm",
+    "unit": "mm",
+    "default": 3,
+    "min": 0,
+    "max": 15,
+    "about": "Most metal the load may add outside that skin; it adds to the diameter where it does"
+   },
+   {
+    "name": "wall_mm",
+    "unit": "mm",
+    "default": 0.8,
+    "min": 0.5,
+    "max": 3,
+    "about": "Least metal round the water"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": 0.3,
+    "min": 0.15,
+    "max": 0.4,
+    "about": "Grid the print file is built on"
+   }
+  ],
+  "checks": [
+   {
+    "name": "actuator",
+    "passes": "the actuator model finds an actuator for the torque and speed, with room inside its stator for the channel; else refused with the reason"
+   },
+   {
+    "name": "pressure drop",
+    "passes": "the water loses pressure_drop_max_kpa or less on the channel as drawn (function)"
+   },
+   {
+    "name": "winding",
+    "passes": "the winding settles at 130 C or less with every watt of the motor's loss leaving through the water (function)"
+   },
+   {
+    "name": "strength",
+    "passes": "safety_factor or more on yield at peak_nm with moment_nm from any side, solved on the built cup (function; under 1, safety)"
+   },
+   {
+    "name": "built shape",
+    "passes": "the surface is closed, the metal is one piece, the water is one hollow from port to port, wall_mm of metal holds round it and between its turns, and no patch over 0.5 mm2 starts in mid-air printed Z up (function)"
+   }
+  ],
+  "numbers": {
+   "winding_c": "checks.winding_C",
+   "channel_K_W": "checks.post_to_water_K_W",
+   "pressure_drop_kpa": "checks.pressure_drop_kPa",
+   "safety_factor": "checks.safety_factor",
+   "mass_g": "mass_g"
+  }
+ },
+ {
+  "name": "grown_hand",
+  "makes": "A humanoid robot's palm in one printed metal part, its shape grown from its loads: the wrist pad it hangs from, a back plate and half cradle for each of five actuators (four fingers and the thumb's turn), knuckle lugs for one pin through the four fingers, a cable tube from each actuator to the palm's back beside the wrist (drive palm) or a printed tube round each finger's tendon bundle from the hollow wrist to its stop (drive tendons), and the room kept clear for each finger's gear and swing, the thumb's swing and every screw's way in",
+  "spec": [
+   {
+    "name": "finger_nm",
+    "unit": "N m",
+    "default": 4.0,
+    "min": 0.1,
+    "max": 50,
+    "about": "Peak torque at each finger's joint (the brief's l_index ... l_little)"
+   },
+   {
+    "name": "thumb_nm",
+    "unit": "N m",
+    "default": 4.0,
+    "min": 0.1,
+    "max": 50,
+    "about": "Peak torque at the thumb's joint"
+   },
+   {
+    "name": "thumb_turn_nm",
+    "unit": "N m",
+    "default": 2.5,
+    "min": 0,
+    "max": 50,
+    "about": "Peak torque of the thumb-turn joint, about its own axis"
+   },
+   {
+    "name": "finger_reach_mm",
+    "unit": "mm",
+    "default": 85,
+    "min": 30,
+    "max": 200,
+    "about": "From a finger's knuckle to its tip: its tip force is its torque over this"
+   },
+   {
+    "name": "thumb_reach_mm",
+    "unit": "mm",
+    "default": 60,
+    "min": 30,
+    "max": 150,
+    "about": "From the thumb's joint to its tip"
+   },
+   {
+    "name": "carry_down_n",
+    "unit": "N",
+    "default": 150,
+    "min": 0,
+    "max": 2000,
+    "about": "Load down at the knuckles when the hand carries (the brief: 150 N for its 5 kg)"
+   },
+   {
+    "name": "carry_forward_n",
+    "unit": "N",
+    "default": 50,
+    "min": 0,
+    "max": 1000,
+    "about": "Load forward at the knuckles when it carries: taken along the knuckles and across the palm, as the wrist may turn the hand either way"
+   },
+   {
+    "name": "actuator_mm",
+    "unit": "mm",
+    "default": 26,
+    "min": 12,
+    "max": 50,
+    "about": "Diameter of each finger actuator"
+   },
+   {
+    "name": "actuator_long_mm",
+    "unit": "mm",
+    "default": 32.5,
+    "min": 15,
+    "max": 80,
+    "about": "Length of each finger actuator, back face to output face"
+   },
+   {
+    "name": "actuator_g",
+    "unit": "g",
+    "default": 70,
+    "min": 5,
+    "max": 1000,
+    "about": "Mass of each of the five actuators the palm holds, counted in the frequency"
+   },
+   {
+    "name": "finger_g",
+    "unit": "g",
+    "default": 12,
+    "min": 0,
+    "max": 200,
+    "about": "Mass of each finger's links, pins and gear, on its knuckle"
+   },
+   {
+    "name": "thumb_g",
+    "unit": "g",
+    "default": 85,
+    "min": 0,
+    "max": 500,
+    "about": "Mass the thumb-turn output carries: the thumb's base, actuator and links"
+   },
+   {
+    "name": "finger_pitch_mm",
+    "unit": "mm",
+    "default": 26,
+    "min": 12,
+    "max": 60,
+    "about": "From one finger's axis to the next"
+   },
+   {
+    "name": "thumb_gap_mm",
+    "unit": "mm",
+    "default": 30,
+    "min": 20,
+    "max": 80,
+    "about": "From the index's axis to the thumb-turn's"
+   },
+   {
+    "name": "gear_mm",
+    "unit": "mm",
+    "default": 16,
+    "min": 6,
+    "max": 30,
+    "about": "Pitch diameter of the bevel gear on each finger's first link; the pinion is 1.75 times smaller"
+   },
+   {
+    "name": "knuckle_pin_mm",
+    "unit": "mm",
+    "default": 3,
+    "min": 1.5,
+    "max": 8,
+    "about": "The knuckle pin, one through all four fingers"
+   },
+   {
+    "name": "thick_mm",
+    "unit": "mm",
+    "default": 36,
+    "min": 20,
+    "max": 80,
+    "about": "Most the palm may measure through, back to palm side"
+   },
+   {
+    "name": "wrist_mm",
+    "unit": "mm",
+    "default": 60,
+    "min": 30,
+    "max": 120,
+    "about": "Diameter of the wrist-roll output the palm hangs from"
+   },
+   {
+    "name": "wrist_bolt_circle_mm",
+    "unit": "mm",
+    "default": 50,
+    "min": 20,
+    "max": 110,
+    "about": "Circle of the wrist screws"
+   },
+   {
+    "name": "wrist_screw_mm",
+    "unit": "mm",
+    "default": 3,
+    "min": 2,
+    "max": 6,
+    "about": "Wrist screws: M3 = 3"
+   },
+   {
+    "name": "wrist_screws",
+    "unit": "",
+    "default": 4,
+    "min": 2,
+    "max": 10,
+    "integer": true,
+    "about": "Wrist screws, on the palm's side, past its face, under the pad's lip"
+   },
+   {
+    "name": "actuator_screw_mm",
+    "unit": "mm",
+    "default": 2,
+    "min": 1.6,
+    "max": 4,
+    "about": "Screws into each actuator's back face, three: M2 = 2"
+   },
+   {
+    "name": "cable_bore_mm",
+    "unit": "mm",
+    "default": 4,
+    "min": 0,
+    "max": 8,
+    "about": "Bore of each actuator's cable tube; 0 for none"
+   },
+   {
+    "name": "drive",
+    "default": "tendons",
+    "choices": [
+     "palm",
+     "tendons"
+    ],
+    "about": "palm: five actuators in the palm, one a finger and the thumb's turn, the other knuckles by linkage. tendons: about 20 joints driven by tendons in sheaths from motors in the forearm; the palm holds the sheaths' stops and the knuckles"
+   },
+   {
+    "name": "print_on",
+    "default": "wrist",
+    "choices": [
+     "back",
+     "wrist"
+    ],
+    "about": "The face it is printed on: the wrist face (the only one that has built in one piece), or the back of the hand"
+   },
+   {
+    "name": "sensor_bore_mm",
+    "unit": "mm",
+    "default": 2.0,
+    "min": 0,
+    "max": 4,
+    "about": "Bore for each fingertip force sensor's cable, from the finger's root to the wrist; 0 for none"
+   },
+   {
+    "name": "tendons_per_finger",
+    "unit": "",
+    "default": 4,
+    "min": 1,
+    "max": 8,
+    "integer": true,
+    "about": "Tendons each finger's sheath stop takes (drive tendons): half bend it, half straighten it"
+   },
+   {
+    "name": "sheath_mm",
+    "unit": "mm",
+    "default": 1.8,
+    "min": 0.8,
+    "max": 4,
+    "about": "Outside of each tendon's PTFE-lined sheath (drive tendons)"
+   },
+   {
+    "name": "tendon_arm_mm",
+    "unit": "mm",
+    "default": 9,
+    "min": 4,
+    "max": 20,
+    "about": "Radius of each finger's pulley at the knuckle: a tendon pulls its torque over this (drive tendons)"
+   },
+   {
+    "name": "wrist_bore_mm",
+    "unit": "mm",
+    "default": 20,
+    "min": 10,
+    "max": 40,
+    "about": "Bore of the hollow wrist output the sheaths pass through (drive tendons)"
+   },
+   {
+    "name": "safety_factor",
+    "unit": "",
+    "default": 2.0,
+    "min": 1.1,
+    "max": 10,
+    "about": "On yield, in every case"
+   },
+   {
+    "name": "material",
+    "default": "AlSi10Mg",
+    "choices": "materials",
+    "about": "A printed metal of Scotty's materials table (a row with 'prints')"
+   },
+   {
+    "name": "hz_min",
+    "unit": "Hz",
+    "default": 150,
+    "min": 10,
+    "max": 2000,
+    "about": "Least first natural frequency held at the wrist, with the actuators and fingers on"
+   },
+   {
+    "name": "mass_max_g",
+    "unit": "g",
+    "default": 110,
+    "min": 10,
+    "max": 2000,
+    "about": "Most the palm may weigh"
+   },
+   {
+    "name": "member_mm",
+    "unit": "mm",
+    "default": 1.6,
+    "min": 0.8,
+    "max": 10,
+    "about": "Thinnest member"
+   },
+   {
+    "name": "metal_g",
+    "unit": "g",
+    "default": null,
+    "min": 5,
+    "max": 2000,
+    "about": "Metal the search starts with besides the pads, lugs and tubes; the trim settles the rest. Left out: 0.3 of mass_max_g in aluminium's volume"
+   },
+   {
+    "name": "grid_mm",
+    "unit": "mm",
+    "default": 1.0,
+    "min": 0.5,
+    "max": 2.5,
+    "about": "Grid the shape is grown on (1.6 x this first, then this) and trimmed on (0.75 x)"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": 0.35,
+    "min": 0.25,
+    "max": 1.0,
+    "about": "Grid the print file is built on"
+   }
+  ],
+  "checks": [
+   {
+    "name": "room",
+    "passes": "the actuators, the knuckle lugs, the thumb's swing and the wrist screws fit; else refused with the reason"
+   },
+   {
+    "name": "strength",
+    "passes": "safety_factor or more on yield carrying the hand's load two ways, with each finger and the thumb at peak, the thumb turned at peak and in a pinch, solved on the built shape (function; under 1, safety)"
+   },
+   {
+    "name": "frequency",
+    "passes": "first natural frequency hz_min or more held at the wrist, with the actuators and fingers on (function)"
+   },
+   {
+    "name": "mass",
+    "passes": "mass_max_g or less (function)"
+   },
+   {
+    "name": "built shape",
+    "passes": "the surface is closed, the metal is one piece, the cable tubes are open, no metal where the actuators, gears, swings and screws must be clear (function)"
+   },
+   {
+    "name": "routes",
+    "passes": "each bundle and cable bends no tighter than 5 times its diameter (est) and runs no more than 25 mm with less than 3/4 of a ring of metal round it; each route's length, tightest bend, bare length and whether its ends open are given (function)"
+   },
+   {
+    "name": "buckling",
+    "passes": "safety_factor or more on the worst case (function)"
+   },
+   {
+    "name": "support",
+    "passes": "little hangs flatter than 45 degrees when printed back of the hand down (improve)"
+   }
+  ],
+  "numbers": {
+   "safety_factor": "checks.safety_factor",
+   "hz": "checks.hz",
+   "hz_bare": "checks.hz_bare",
+   "mass_g": "mass_g",
+   "edge_MPa": "checks.edge_MPa"
+  }
+ },
+ {
+  "name": "grown_limb",
+  "makes": "The limb between two joints of a robot (a thigh, a shin, an upper arm) as one printed metal part: open and bone-like where the loads made it so, its cradles for the two actuators, a conduit for the cables and two coolant lines inside its own members. The shape is worked out from the loads in 3D, smoothed, solved again and trimmed until the safety factor just holds",
+  "spec": [
+   {
+    "name": "length_mm",
+    "unit": "mm",
+    "default": 420,
+    "min": 120,
+    "max": 700,
+    "about": "From the lower joint's axis to the upper one's; both axes run across the limb (y), x is forward"
+   },
+   {
+    "name": "low_diameter_mm",
+    "unit": "mm",
+    "default": 109.4,
+    "min": 30,
+    "max": 200,
+    "about": "The lower actuator's housing, lying across the limb's end"
+   },
+   {
+    "name": "high_diameter_mm",
+    "unit": "mm",
+    "default": 109.4,
+    "min": 30,
+    "max": 200,
+    "about": "The upper actuator's housing"
+   },
+   {
+    "name": "width_mm",
+    "unit": "mm",
+    "default": 66,
+    "min": 24,
+    "max": 200,
+    "about": "Most the limb may measure across (y): no wider than the actuators' housings are long"
+   },
+   {
+    "name": "depth_mm",
+    "unit": "mm",
+    "default": 88,
+    "min": 24,
+    "max": 250,
+    "about": "Most the limb may measure front to back (x)"
+   },
+   {
+    "name": "screw_mm",
+    "unit": "mm",
+    "default": 3,
+    "min": 2,
+    "max": 8,
+    "about": "The screws that hold each housing: four at each end, M3 = 3, put in from inside the limb"
+   },
+   {
+    "name": "screw_x_mm",
+    "unit": "mm",
+    "default": 16.5,
+    "min": 5,
+    "max": 80,
+    "about": "Each screw's distance from the limb's middle, front and back"
+   },
+   {
+    "name": "screw_y_mm",
+    "unit": "mm",
+    "default": 17,
+    "min": 5,
+    "max": 80,
+    "about": "The same across"
+   },
+   {
+    "name": "axial_n",
+    "unit": "N",
+    "default": 1717,
+    "min": -50000,
+    "max": 50000,
+    "about": "Push along the limb, up from the lower joint, at its worst; negative for a pull, as an arm's hanging load"
+   },
+   {
+    "name": "bend_n",
+    "unit": "N",
+    "default": 570,
+    "min": 0,
+    "max": 20000,
+    "about": "Forward push at the lower joint, in every case with the axial one"
+   },
+   {
+    "name": "torque_nm",
+    "unit": "N m",
+    "default": 240,
+    "min": 0,
+    "max": 5000,
+    "about": "The lower actuator's peak torque: what its housing turns the limb's end with"
+   },
+   {
+    "name": "side_n",
+    "unit": "N",
+    "default": null,
+    "min": 0,
+    "max": 20000,
+    "about": "Push across at the lower joint, either way, with the axial one. Left out: 15 % of axial_n, a guess"
+   },
+   {
+    "name": "low_swing_deg",
+    "unit": "deg",
+    "default": 130,
+    "min": 0,
+    "max": 170,
+    "about": "How far the next limb folds back (towards -x) on the lower joint"
+   },
+   {
+    "name": "next_limb_behind_mm",
+    "unit": "mm",
+    "default": 26,
+    "min": 2,
+    "max": 125,
+    "about": "How far the next limb reaches behind the joint's axis near the joint: the side that folds towards this limb, kept clear through the swing"
+   },
+   {
+    "name": "swing_forward_deg",
+    "unit": "deg",
+    "default": 110,
+    "min": 0,
+    "max": 170,
+    "about": "How far this limb swings forward on the upper joint"
+   },
+   {
+    "name": "swing_back_deg",
+    "unit": "deg",
+    "default": 30,
+    "min": 0,
+    "max": 120,
+    "about": "How far it swings back"
+   },
+   {
+    "name": "carrier_behind_mm",
+    "unit": "mm",
+    "default": 60,
+    "min": 10,
+    "max": 400,
+    "about": "What carries the upper joint stands this far behind its axis"
+   },
+   {
+    "name": "carrier_mm",
+    "unit": "mm",
+    "default": 102,
+    "min": 5,
+    "max": 400,
+    "about": "and is this tall, centred on the axis"
+   },
+   {
+    "name": "carrier_corner_mm",
+    "unit": "mm",
+    "default": 17,
+    "min": 0,
+    "max": 200,
+    "about": "Cut at 45 degrees off the carrier's two near corners"
+   },
+   {
+    "name": "cable_bore_mm",
+    "unit": "mm",
+    "default": 10,
+    "min": 0,
+    "max": 30,
+    "about": "Conduit for the cables from joint to joint; 0 for none"
+   },
+   {
+    "name": "coolant_bore_mm",
+    "unit": "mm",
+    "default": 4,
+    "min": 0,
+    "max": 12,
+    "about": "Two coolant lines, out and back, with M5 ports at both ends; 0 for none"
+   },
+   {
+    "name": "material",
+    "default": "AlSi10Mg",
+    "choices": "materials",
+    "about": "A printed metal of Scotty's materials table (a row with 'prints')"
+   },
+   {
+    "name": "safety_factor",
+    "unit": "",
+    "default": 2,
+    "min": 1.2,
+    "max": 10,
+    "about": "On yield, in every case"
+   },
+   {
+    "name": "hz_min",
+    "unit": "Hz",
+    "default": 150,
+    "min": 20,
+    "max": 1000,
+    "about": "Least first natural frequency of the limb alone, held at the upper joint's screws"
+   },
+   {
+    "name": "move_max_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 0.01,
+    "max": 50,
+    "about": "Most any point of the limb may move in any case; left out, only strength decides"
+   },
+   {
+    "name": "member_mm",
+    "unit": "mm",
+    "default": 2,
+    "min": 0.8,
+    "max": 20,
+    "about": "Thinnest member"
+   },
+   {
+    "name": "metal_g",
+    "unit": "g",
+    "default": null,
+    "min": 5,
+    "max": 20000,
+    "about": "Metal the search starts with besides pads and channel walls; the trim settles the rest. Left out: from the loads"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": 0.6,
+    "min": 0.3,
+    "max": 1.2,
+    "about": "Grid the print file is built on"
+   }
+  ],
+  "checks": [
+   {
+    "name": "room",
+    "passes": "the screws' pads sit on the housings and there is length enough between them; else refused with the reason"
+   },
+   {
+    "name": "strength",
+    "passes": "safety_factor or more on yield in every case, solved on the built shape (function; under 1, safety)"
+   },
+   {
+    "name": "buckling",
+    "passes": "safety_factor times the worst case, or more, before any member or the whole limb folds, solved on the built shape (function; under 1, safety)"
+   },
+   {
+    "name": "frequency",
+    "passes": "the limb alone, held at the upper joint's screws, rings at hz_min or more (function)"
+   },
+   {
+    "name": "movement",
+    "passes": "no point moves more than move_max_mm in any case, when it is given (function)"
+   },
+   {
+    "name": "built shape",
+    "passes": "the surface is closed, the metal is one piece, the channels' walls and the thinnest member are as asked (function)"
+   },
+   {
+    "name": "support",
+    "passes": "nothing but the pads hangs flatter than 45 degrees when printed lower joint down (improve)"
+   }
+  ],
+  "numbers": {
+   "safety_factor": "checks.safety_factor",
+   "folds_at": "checks.folds_at",
+   "hz": "checks.hz",
+   "moved_mm": "checks.moved_mm",
+   "needs_support_mm2": "checks.hangs_mm2",
+   "mass_g": "mass_g"
+  }
+ },
+ {
+  "name": "grown_quad",
+  "makes": "A quadcopter's whole airframe in one printed metal part, its shape worked out from its loads: four motor mounts, the electronics' posts, a battery deck with strap slots, the motor wires' tubes inside the arms, and the heat sink for the motors and the electronics",
+  "spec": [
+   {
+    "name": "wheelbase_mm",
+    "unit": "mm",
+    "default": 230,
+    "min": 120,
+    "max": 500,
+    "about": "From one motor's shaft to the one diagonally opposite"
+   },
+   {
+    "name": "prop_mm",
+    "unit": "mm",
+    "default": 130,
+    "min": 50,
+    "max": 260,
+    "about": "Propeller diameter: the arms are kept narrow under it, so they shade little of its wash"
+   },
+   {
+    "name": "thrust_n",
+    "unit": "N",
+    "default": 16,
+    "min": 1,
+    "max": 120,
+    "about": "Most thrust of one motor"
+   },
+   {
+    "name": "crash_n",
+    "unit": "N",
+    "default": 300,
+    "min": 10,
+    "max": 5000,
+    "about": "Push on each motor when it hits something at its worst, sideways or inwards along the arm"
+   },
+   {
+    "name": "yaw_nm",
+    "unit": "N m",
+    "default": 0.25,
+    "min": 0,
+    "max": 10,
+    "about": "Most torque of one motor about its shaft"
+   },
+   {
+    "name": "motor_w",
+    "unit": "W",
+    "default": 10,
+    "min": 0,
+    "max": 200,
+    "about": "Heat each motor puts into its mount at its worst steady load"
+   },
+   {
+    "name": "esc_w",
+    "unit": "W",
+    "default": 12,
+    "min": 0,
+    "max": 200,
+    "about": "Heat the electronics put into their four posts"
+   },
+   {
+    "name": "film_w_m2k",
+    "unit": "W/m2K",
+    "default": 60,
+    "min": 5,
+    "max": 300,
+    "about": "Heat each square metre sheds for each degree: about 10 in still air, 40 to 100 in a propeller's wash (est)"
+   },
+   {
+    "name": "air_c",
+    "unit": "C",
+    "default": 35,
+    "min": -20,
+    "max": 50,
+    "about": "Air round the frame"
+   },
+   {
+    "name": "hot_max_c",
+    "unit": "C",
+    "default": 80,
+    "min": 40,
+    "max": 150,
+    "about": "Hottest any metal may get"
+   },
+   {
+    "name": "motor_screw_mm",
+    "unit": "mm",
+    "default": 3,
+    "min": 2,
+    "max": 4,
+    "about": "Motor screws, four: M3 = 3"
+   },
+   {
+    "name": "motor_bolt_circle_mm",
+    "unit": "mm",
+    "default": 16,
+    "min": 8,
+    "max": 30,
+    "about": "Circle the motor's four screws lie on"
+   },
+   {
+    "name": "post_mm",
+    "unit": "mm",
+    "default": 30.5,
+    "min": 16,
+    "max": 40,
+    "about": "Square the electronics' four M3 posts stand on"
+   },
+   {
+    "name": "bay_mm",
+    "unit": "mm",
+    "default": 42,
+    "min": 24,
+    "max": 70,
+    "about": "Side of the square room kept free for the electronics"
+   },
+   {
+    "name": "wire_bore_mm",
+    "unit": "mm",
+    "default": 6,
+    "min": 0,
+    "max": 10,
+    "about": "A tube inside each arm for the motor's three wires; 0 for none"
+   },
+   {
+    "name": "arm_width_mm",
+    "unit": "mm",
+    "default": 30,
+    "min": 10,
+    "max": 60,
+    "about": "Most an arm may measure across, under its propeller"
+   },
+   {
+    "name": "deep_mm",
+    "unit": "mm",
+    "default": 30,
+    "min": 10,
+    "max": 60,
+    "about": "Most the frame may measure from the motors' face down"
+   },
+   {
+    "name": "process",
+    "default": "print",
+    "choices": [
+     "print",
+     "cast",
+     "mould"
+    ],
+    "about": "How it is made: print (laser powder bed, motors' face down), cast (high-pressure die casting) or mould (injection moulded plastic). Cast and moulded frames are grown so a die drawn off the back comes away: no undercut, 1 degree of draft, the wire tubes open grooves; moulded ones are an even skin with ribs"
+   },
+   {
+    "name": "material",
+    "default": "AlSi10Mg",
+    "choices": "materials",
+    "about": "A row of Scotty's materials table made the process's way: a printed metal ('prints') for print, a die-cast metal ('moulds', die casting) for cast, such as A380 die cast or AZ91D die cast, a moulding plastic for mould, such as PA66-GF30"
+   },
+   {
+    "name": "safety_factor",
+    "unit": "",
+    "default": 1.5,
+    "min": 1.1,
+    "max": 10,
+    "about": "On yield, in every case, the crash included"
+   },
+   {
+    "name": "move_max_mm",
+    "unit": "mm",
+    "default": 1.0,
+    "min": 0.05,
+    "max": 20,
+    "about": "Most a motor may move at full thrust"
+   },
+   {
+    "name": "member_mm",
+    "unit": "mm",
+    "default": 1.6,
+    "min": 0.8,
+    "max": 10,
+    "about": "Thinnest member"
+   },
+   {
+    "name": "metal_g",
+    "unit": "g",
+    "default": null,
+    "min": 5,
+    "max": 3000,
+    "about": "Metal the search starts with besides the mounts and the wire tubes; the trim settles the rest. Left out: from the crash load"
+   },
+   {
+    "name": "cooling_weight",
+    "unit": "",
+    "default": 1.0,
+    "min": 0,
+    "max": 10,
+    "about": "What carrying heat counts for in the search, against one load's 1"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": 0.5,
+    "min": 0.3,
+    "max": 1.2,
+    "about": "Grid the print file is built on"
+   }
+  ],
+  "checks": [
+   {
+    "name": "room",
+    "passes": "the mounts, the posts and the deck fit the wheelbase; else refused with the reason"
+   },
+   {
+    "name": "strength",
+    "passes": "safety_factor or more on yield at full thrust, at full yaw torque and in two crashes, solved on the built shape (function; under 1, safety)"
+   },
+   {
+    "name": "movement",
+    "passes": "no motor moves more than move_max_mm at full thrust (function)"
+   },
+   {
+    "name": "heat",
+    "passes": "no metal hotter than hot_max_c with the motors and the electronics at their worst steady load (function)"
+   },
+   {
+    "name": "built shape",
+    "passes": "the surface is closed, the metal is one piece, the wire tubes are open (function)"
+   },
+   {
+    "name": "support",
+    "passes": "print: little hangs flatter than 45 degrees when printed motors' faces down (improve)"
+   },
+   {
+    "name": "mouldable",
+    "passes": "cast or mould: no undercut the die can't come off (function); walls drafted (improve); no wall under the process's thinnest (improve)"
+   }
+  ],
+  "numbers": {
+   "safety_factor": "checks.safety_factor",
+   "moved_mm": "checks.moved_mm",
+   "hottest_C": "checks.hottest_C",
+   "shake_hz": "checks.shake_hz",
+   "mass_g": "mass_g"
+  }
+ },
+ {
+  "name": "grown_torso",
+  "makes": "A humanoid robot's chest frame in one printed metal part, its shape grown from its loads and its heat: rings for the waist, both shoulder actuators and the neck, a battery cage with corner cleats, a plate and upright fins for the computer's heat, and cable tubes from the computer to the shoulders, the neck and the waist",
+  "spec": [
+   {
+    "name": "height_mm",
+    "unit": "mm",
+    "default": 330,
+    "min": 240,
+    "max": 420,
+    "about": "From the bottom face (on the waist actuator) to the neck actuator's face: 330 leaves the neck ring 45 degrees of room over the computer, so it prints"
+   },
+   {
+    "name": "width_mm",
+    "unit": "mm",
+    "default": 224,
+    "min": 180,
+    "max": 320,
+    "about": "Between the two shoulder actuators' mounting faces"
+   },
+   {
+    "name": "depth_mm",
+    "unit": "mm",
+    "default": 160,
+    "min": 130,
+    "max": 240,
+    "about": "Front to back, the fins included"
+   },
+   {
+    "name": "shoulder_drop_mm",
+    "unit": "mm",
+    "default": 50,
+    "min": 45,
+    "max": 150,
+    "about": "From the top down to the shoulders' axis"
+   },
+   {
+    "name": "shoulder_mm",
+    "unit": "mm",
+    "default": 90,
+    "min": 60,
+    "max": 120,
+    "about": "Shoulder pitch actuator's diameter: its ring takes 8 M4 screws"
+   },
+   {
+    "name": "neck_mm",
+    "unit": "mm",
+    "default": 55,
+    "min": 35,
+    "max": 80,
+    "about": "Neck actuator's diameter: its ring takes 4 M3 screws"
+   },
+   {
+    "name": "waist_mm",
+    "unit": "mm",
+    "default": 115,
+    "min": 80,
+    "max": 140,
+    "about": "Waist actuator's diameter: its ring takes 8 M4 screws, and the chest is held there"
+   },
+   {
+    "name": "forward_n",
+    "unit": "N",
+    "default": 333,
+    "min": 0,
+    "max": 2000,
+    "about": "The spec book's load at the top, forward"
+   },
+   {
+    "name": "down_n",
+    "unit": "N",
+    "default": 600,
+    "min": 0,
+    "max": 3000,
+    "about": "The spec book's load at the top, down"
+   },
+   {
+    "name": "shoulder_nm",
+    "unit": "N m",
+    "default": 120,
+    "min": 0,
+    "max": 400,
+    "about": "Each shoulder actuator's peak torque, reacting into its ring"
+   },
+   {
+    "name": "shove_n",
+    "unit": "N",
+    "default": 60,
+    "min": 0,
+    "max": 500,
+    "about": "A shove at the chest, from behind and from the side"
+   },
+   {
+    "name": "jolt_g",
+    "unit": "g",
+    "default": 2.0,
+    "min": 1,
+    "max": 6,
+    "about": "The battery's and the computer's weight in the shove cases, in g (est)"
+   },
+   {
+    "name": "shoulder_g",
+    "unit": "g",
+    "default": 950,
+    "min": 0,
+    "max": 3000,
+    "about": "One shoulder actuator, for the frequency with the contents"
+   },
+   {
+    "name": "neck_g",
+    "unit": "g",
+    "default": 600,
+    "min": 0,
+    "max": 3000,
+    "about": "What the neck ring carries: two neck actuators at the spec book's 300 g (the head left out), for the frequency with the contents"
+   },
+   {
+    "name": "computer_g",
+    "unit": "g",
+    "default": 1200,
+    "min": 100,
+    "max": 3000,
+    "about": "The computer in its case"
+   },
+   {
+    "name": "computer_w",
+    "unit": "W",
+    "default": 60,
+    "min": 0,
+    "max": 150,
+    "about": "Heat the computer puts into its plate"
+   },
+   {
+    "name": "battery_p",
+    "unit": "",
+    "default": 4,
+    "min": 2,
+    "max": 5,
+    "about": "Cells in parallel in the 12S pack of 21700 cells",
+    "integer": true
+   },
+   {
+    "name": "battery_w",
+    "unit": "W",
+    "default": 0,
+    "min": 0,
+    "max": 30,
+    "about": "Heat the pack puts into its cleats (its own skin sheds the rest)"
+   },
+   {
+    "name": "film_w_m2k",
+    "unit": "W/m2K",
+    "default": 20,
+    "min": 5,
+    "max": 100,
+    "about": "Heat each square metre sheds for each degree, fins too: about 10 in still air, 20 to 40 where the computer's fan moves the air (est)"
+   },
+   {
+    "name": "air_c",
+    "unit": "C",
+    "default": 35,
+    "min": -10,
+    "max": 50,
+    "about": "Air in the room"
+   },
+   {
+    "name": "margin_c",
+    "unit": "C",
+    "default": 10,
+    "min": 0,
+    "max": 30,
+    "about": "How far under its limit each part must stay"
+   },
+   {
+    "name": "computer_limit_c",
+    "unit": "C",
+    "default": 85,
+    "min": 60,
+    "max": 110,
+    "about": "The computer's limit"
+   },
+   {
+    "name": "battery_limit_c",
+    "unit": "C",
+    "default": 60,
+    "min": 40,
+    "max": 80,
+    "about": "The battery's limit: its cleats stay under it less the margin"
+   },
+   {
+    "name": "fin_mm",
+    "unit": "mm",
+    "default": 20,
+    "min": 0,
+    "max": 40,
+    "about": "How far the fins stand out behind the computer's plate; their number comes from the heat"
+   },
+   {
+    "name": "cable_bore_mm",
+    "unit": "mm",
+    "default": 8,
+    "min": 0,
+    "max": 16,
+    "about": "Bore of each cable tube (computer to shoulders, neck and waist); 0 for none"
+   },
+   {
+    "name": "material",
+    "default": "AlSi10Mg",
+    "choices": "materials",
+    "about": "A printed metal of Scotty's materials table (a row with 'prints')"
+   },
+   {
+    "name": "safety_factor",
+    "unit": "",
+    "default": 2.0,
+    "min": 1.2,
+    "max": 5,
+    "about": "On yield, in every case"
+   },
+   {
+    "name": "hz_min",
+    "unit": "Hz",
+    "default": 150,
+    "min": 20,
+    "max": 500,
+    "about": "Least first natural frequency of the frame alone, held at its bottom"
+   },
+   {
+    "name": "hz_contents_min",
+    "unit": "Hz",
+    "default": 80,
+    "min": 10,
+    "max": 500,
+    "about": "Least first natural frequency with the battery, computer, shoulder and neck actuators fixed on it: 80 is four times a 20 Hz joint loop (est)"
+   },
+   {
+    "name": "mass_max_g",
+    "unit": "g",
+    "default": 2200,
+    "min": 200,
+    "max": 5000,
+    "about": "Most the frame may weigh"
+   },
+   {
+    "name": "member_mm",
+    "unit": "mm",
+    "default": 3,
+    "min": 1,
+    "max": 10,
+    "about": "Thinnest grown member"
+   },
+   {
+    "name": "metal_g",
+    "unit": "g",
+    "default": null,
+    "min": 50,
+    "max": 5000,
+    "about": "Metal the search starts with besides the mounts, plate and tubes; the trim settles the rest. Left out: from the bending at the waist"
+   },
+   {
+    "name": "cooling_weight",
+    "unit": "",
+    "default": 0.5,
+    "min": 0,
+    "max": 5,
+    "about": "What carrying the computer's heat counts for in the search, against one load's 1"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": 0.8,
+    "min": 0.5,
+    "max": 1.2,
+    "about": "Grid the print file is built on; the search's grids follow it"
+   }
+  ],
+  "checks": [
+   {
+    "name": "room",
+    "passes": "the battery (12S, 21700 cells, 5 kg or less), the computer with room for its plugs, the tubes and the rings fit the chest; else refused with the reason"
+   },
+   {
+    "name": "strength",
+    "passes": "safety_factor or more on yield in six cases: the spec's top load, both arms at peak torque, arms opposite, shoved from behind and from the side, everything it carries jolted sideways, solved on the built shape, the 1.2 mm round each mount reported apart (function; under 1, safety)"
+   },
+   {
+    "name": "frequency",
+    "passes": "the frame alone, held at its bottom, rings at hz_min or more (function); with what it carries fixed on, at hz_contents_min or more (improve)"
+   },
+   {
+    "name": "heat",
+    "passes": "the computer's case and the battery's cleats stay margin_c under their limits, with the computer and the pack at their heat (function)"
+   },
+   {
+    "name": "mass",
+    "passes": "mass_max_g or less (function); over v001's 1,050 g milled torso (improve)"
+   },
+   {
+    "name": "built shape",
+    "passes": "the surface is closed, the metal is one piece, every cable tube is open its whole length and stays out of the battery's and the computer's room (function); it buckles at safety_factor or more"
+   },
+   {
+    "name": "support",
+    "passes": "little hangs flatter than 45 degrees when printed bottom face down (improve)"
+   }
+  ],
+  "numbers": {
+   "mass_g": "mass_g",
+   "safety_factor": "checks.safety_factor",
+   "hz": "checks.hz",
+   "hz_with_contents": "checks.hz_with_contents",
+   "computer_C": "checks.computer_C",
+   "battery_wall_C": "checks.battery_wall_C",
+   "fins": "checks.fins"
+  }
+ },
+ {
+  "name": "heat_exchanger",
+  "makes": "A water-to-water heat exchanger as one printed metal block: a gyroid lattice core where hot and cold water cross a thin wall apart and never mix, four headers and four ports, sized as the smallest core that moves the heat within the pressure drop allowed",
+  "spec": [
+   {
+    "name": "heat_w",
+    "unit": "W",
+    "default": 1000,
+    "min": 50,
+    "max": 20000,
+    "about": "Heat to move from the hot water to the cold. The block is sized on the low estimate of what it moves"
+   },
+   {
+    "name": "hot_in_c",
+    "unit": "C",
+    "default": 60,
+    "min": 5,
+    "max": 95,
+    "about": "Hot water entering; at least 5 C over cold_in_c"
+   },
+   {
+    "name": "cold_in_c",
+    "unit": "C",
+    "default": 20,
+    "min": 5,
+    "max": 95,
+    "about": "Cold water entering"
+   },
+   {
+    "name": "hot_l_min",
+    "unit": "L/min",
+    "default": 1.5,
+    "min": 0.1,
+    "max": 60,
+    "about": "Hot water flow"
+   },
+   {
+    "name": "cold_l_min",
+    "unit": "L/min",
+    "default": 1.5,
+    "min": 0.1,
+    "max": 60,
+    "about": "Cold water flow"
+   },
+   {
+    "name": "pressure_drop_max_kpa",
+    "unit": "kPa",
+    "default": 10,
+    "min": 0.05,
+    "max": 500,
+    "about": "Most pressure either water may lose from port to port"
+   },
+   {
+    "name": "pressure_bar",
+    "unit": "bar",
+    "default": 3,
+    "min": 0.5,
+    "max": 20,
+    "about": "Highest working pressure, gauge, on either side with the other side empty"
+   },
+   {
+    "name": "core_max_mm",
+    "unit": "mm",
+    "default": 60,
+    "min": 20,
+    "max": 150,
+    "about": "Largest edge the cube core may have"
+   },
+   {
+    "name": "material",
+    "default": "AlSi10Mg",
+    "choices": "materials",
+    "about": "A printed metal of Scotty's materials table (a row with 'prints'): AlSi10Mg, 316L printed, Ti-6Al-4V printed, IN718 printed, IN625 printed, CuCrZr printed. Its conductivity, yield strength and density as printed are used, and wall_mm may not be under its thinnest printable wall (0.4 mm; 0.8 mm for CuCrZr)"
+   },
+   {
+    "name": "wall_mm",
+    "unit": "mm",
+    "default": 0.5,
+    "min": 0.3,
+    "max": 2,
+    "about": "Metal between the two waters. 0.5 mm is the thinnest the store's sources call leak-tight in laser powder bed"
+   },
+   {
+    "name": "skin_mm",
+    "unit": "mm",
+    "default": 1.5,
+    "min": 0.8,
+    "max": 5,
+    "about": "Outer wall: the headers and the plates over the core"
+   },
+   {
+    "name": "port_bore_mm",
+    "unit": "mm",
+    "default": 10.1,
+    "min": 3,
+    "max": 25,
+    "about": "Bore of each port as printed, roofed by two 45 degree flats inside the circle that the drill takes off. 10.1 leaves 1 mm to drill out to 11.1 mm and tap 1/4 NPT. The thread is not drawn"
+   },
+   {
+    "name": "cell_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 3,
+    "max": 20,
+    "about": "Gyroid cell size. Left out: the model picks it"
+   },
+   {
+    "name": "core_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 15,
+    "max": 150,
+    "about": "Edge of the cube core. Left out: the model picks it, a whole number of cells no larger than core_max_mm. Given alone, the cell is fitted to it"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 0.1,
+    "max": 1,
+    "about": "Grid the shape is built on. Left out: 0.6 x the thinnest of wall_mm, skin_mm and two thirds of a channel, 0.6 mm at most, coarser if a large core needs it. Up to 0.8 x builds faster, for a look"
+   }
+  ],
+  "checks": [
+   {
+    "name": "heat",
+    "passes": "the low estimate of the heat moved is heat_w or more (function); the film correlation is inside its Reynolds range, 100 to 2500 (improve)"
+   },
+   {
+    "name": "pressure drop",
+    "passes": "each water loses pressure_drop_max_kpa or less, core and ports (function)"
+   },
+   {
+    "name": "flow spread",
+    "passes": "the core's pressure drop is 5 or more times the velocity head of the jet from the port, so the water spreads over the core's face (improve)"
+   },
+   {
+    "name": "strength",
+    "passes": "safety factor 3 or more on yield at pressure_bar, flat header walls and lattice wall as clamped plates (function; under 1, safety)"
+   },
+   {
+    "name": "printable",
+    "passes": "cell at least 5 mm, open channel at least 1.5 mm, wall at least 0.5 mm, at least 4 cells across; cell at most 14 mm, the widest whose channels roof themselves, else the finding names the nearest size that does (function)"
+   },
+   {
+    "name": "built shape",
+    "passes": "after the build: the surface is closed, the metal is one piece, there are exactly two hollows and each reaches its ports, the least metal between the waters is wall_mm, and no patch of metal over 0.5 mm2 starts in mid-air when printed Z up, the port bores included (function)"
+   }
+  ],
+  "numbers": {
+   "heat_low_w": "checks.heat_low_w",
+   "heat_formula_w": "checks.heat_formula_w",
+   "pressure_drop_pa": "checks.pressure_drop_pa",
+   "core_mm": "checks.core_mm",
+   "cell_mm": "checks.cell_mm",
+   "area_m2": "checks.area_m2",
+   "safety_factor": "checks.safety_factor",
+   "mass_g": "mass_g"
+  }
+ },
+ {
+  "name": "heatsink",
+  "makes": "A plate-fin heat sink as one solid: a flat base with straight parallel fins, sized as the lightest that holds the base under its temperature in still air or in a ducted air stream",
+  "spec": [
+   {
+    "name": "heat_w",
+    "unit": "W",
+    "default": 10,
+    "min": 0.5,
+    "max": 1000,
+    "about": "Heat to shed, spread over the base's mounting face"
+   },
+   {
+    "name": "ambient_c",
+    "unit": "C",
+    "default": 25,
+    "min": -40,
+    "max": 85,
+    "about": "Air temperature reaching the fins"
+   },
+   {
+    "name": "base_max_c",
+    "unit": "C",
+    "default": 70,
+    "min": -20,
+    "max": 200,
+    "about": "Highest temperature allowed at the base's mounting face; at least 5 C over ambient_c"
+   },
+   {
+    "name": "air_speed_m_s",
+    "unit": "m/s",
+    "default": 0,
+    "min": 0,
+    "max": 20,
+    "about": "0: natural convection in still air, base and fins vertical. 0.5 to 20: air ducted through the fins along their length at this approach speed (none goes round)"
+   },
+   {
+    "name": "width_mm",
+    "unit": "mm",
+    "default": 100,
+    "min": 10,
+    "max": 400,
+    "about": "Footprint across the fins"
+   },
+   {
+    "name": "length_mm",
+    "unit": "mm",
+    "default": 100,
+    "min": 10,
+    "max": 400,
+    "about": "Footprint along the fins: the way the air flows (up, in still air)"
+   },
+   {
+    "name": "height_max_mm",
+    "unit": "mm",
+    "default": 40,
+    "min": 4,
+    "max": 200,
+    "about": "Tallest it may be, base and fins together"
+   },
+   {
+    "name": "base_mm",
+    "unit": "mm",
+    "default": 3,
+    "min": 1,
+    "max": 30,
+    "about": "Base plate thickness; under height_max_mm less 2 mm"
+   },
+   {
+    "name": "material",
+    "default": "6061-T6",
+    "choices": "materials",
+    "about": "A row of Scotty's materials table: 6061-T6, AlSi10Mg (printed) or C110 copper are the usual ones. Its conductivity and density feed the fins and the mass"
+   },
+   {
+    "name": "process",
+    "default": "machined",
+    "choices": [
+     "machined",
+     "printed"
+    ],
+    "about": "How it is made: sets the thinnest fin, the narrowest gap and the deepest slot the model will draw"
+   },
+   {
+    "name": "emissivity",
+    "unit": "",
+    "default": 0.1,
+    "min": 0.02,
+    "max": 0.98,
+    "about": "Surface emissivity for radiation in still air: 0.1 bare metal, 0.8 black anodised or painted"
+   },
+   {
+    "name": "fins",
+    "unit": "",
+    "default": null,
+    "min": 2,
+    "max": 300,
+    "integer": true,
+    "about": "Number of fins. Left out: the model picks it"
+   },
+   {
+    "name": "fin_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 0.3,
+    "max": 20,
+    "about": "Fin thickness. Left out: the model picks it"
+   },
+   {
+    "name": "fin_height_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 1,
+    "max": 200,
+    "about": "Fin height above the base. Left out: the model picks it; with base_mm no more than height_max_mm"
+   }
+  ],
+  "checks": [
+   {
+    "name": "temperature",
+    "passes": "the base's mounting face stays at or under base_max_c at heat_w (function); it keeps 20 % of the allowed rise in hand, the correlations' own error (improve)"
+   },
+   {
+    "name": "makeable",
+    "passes": "fin thickness, gap, slot depth / gap and fin height / thickness are within the process's limits (function)"
+   },
+   {
+    "name": "fin efficiency",
+    "passes": "the fins run at 60 % or more of what they would shed at the base's temperature (improve)"
+   },
+   {
+    "name": "in range",
+    "passes": "ducted flow between the fins is laminar, Reynolds number under 2300, where the correlations hold (improve)"
+   }
+  ],
+  "numbers": {
+   "base_temp_c": "checks.base_temp_c",
+   "thermal_resistance_k_w": "checks.thermal_resistance_K_W",
+   "margin_c": "checks.margin_c",
+   "fins": "checks.fins",
+   "fin_height_mm": "checks.fin_height_mm",
+   "pressure_drop_pa": "checks.pressure_drop_Pa",
+   "mass_g": "checks.mass_g"
+  }
+ },
+ {
+  "name": "jet_core",
+  "makes": "The still middle of a small turbojet as one printed nickel part: round throats that catch the air off the compressor wheel, sweep it round, fork in two and flatten into a ring of straight outlets at the combustor; a ribbed wall behind the wheel; the shaft's tunnel with both bearing housings; and the fuel ring and oil lines printed in. It takes the place of a vaned diffuser, its straightening vanes, the tunnel, the fuel ring and the oil tube",
+  "spec": [
+   {
+    "name": "mass_flow_kg_s",
+    "unit": "kg/s",
+    "default": 0.371,
+    "min": 0.05,
+    "max": 2,
+    "about": "Air through the engine"
+   },
+   {
+    "name": "rpm",
+    "unit": "rpm",
+    "default": 86000,
+    "min": 20000,
+    "max": 250000,
+    "about": "Shaft speed"
+   },
+   {
+    "name": "wheel_mm",
+    "unit": "mm",
+    "default": 86,
+    "min": 40,
+    "max": 200,
+    "about": "Compressor wheel's outside diameter"
+   },
+   {
+    "name": "wheel_exit_mm",
+    "unit": "mm",
+    "default": 7.5,
+    "min": 2,
+    "max": 25,
+    "about": "Height of the wheel's blades where the air leaves"
+   },
+   {
+    "name": "wheel_blades",
+    "unit": "",
+    "default": 12,
+    "min": 6,
+    "max": 40,
+    "integer": true,
+    "about": "Blades at the wheel's exit: the throats are given a number that shares no factor with it"
+   },
+   {
+    "name": "slip",
+    "unit": "",
+    "default": 0.835,
+    "min": 0.6,
+    "max": 1,
+    "about": "The air's swirl over the wheel's tip speed as it leaves"
+   },
+   {
+    "name": "pressure_ratio",
+    "unit": "",
+    "default": 2.73,
+    "min": 1.3,
+    "max": 6,
+    "about": "Compressor's pressure ratio"
+   },
+   {
+    "name": "air_out_c",
+    "unit": "C",
+    "default": 144.6,
+    "min": 40,
+    "max": 350,
+    "about": "Air leaving the compressor (total temperature)"
+   },
+   {
+    "name": "case_mm",
+    "unit": "mm",
+    "default": 139.8,
+    "min": 60,
+    "max": 400,
+    "about": "Bore of the engine's case, which slides over the part"
+   },
+   {
+    "name": "outlets_mm",
+    "unit": "mm",
+    "default": 32.5,
+    "min": 10,
+    "max": 150,
+    "about": "From the wheel's inlet-side exit edge back to the outlets"
+   },
+   {
+    "name": "wheel_back_mm",
+    "unit": "mm",
+    "default": 11.15,
+    "min": 3,
+    "max": 60,
+    "about": "From the same edge back to the wall behind the wheel"
+   },
+   {
+    "name": "front_bore_mm",
+    "unit": "mm",
+    "default": 34.2,
+    "min": 10,
+    "max": 100,
+    "about": "Front bearing cartridge's housing bore"
+   },
+   {
+    "name": "front_seat_mm",
+    "unit": "mm",
+    "default": 14.2,
+    "min": 0,
+    "max": 200,
+    "about": "Where that housing starts, from the same edge"
+   },
+   {
+    "name": "front_seat_end_mm",
+    "unit": "mm",
+    "default": 25.4,
+    "min": 1,
+    "max": 250,
+    "about": "Where it ends, at the tunnel's bore"
+   },
+   {
+    "name": "tunnel_bore_mm",
+    "unit": "mm",
+    "default": 28.6,
+    "min": 8,
+    "max": 100,
+    "about": "Bore of the shaft's tunnel"
+   },
+   {
+    "name": "rear_bore_mm",
+    "unit": "mm",
+    "default": 36.2,
+    "min": 10,
+    "max": 120,
+    "about": "Rear bearing cartridge's housing bore"
+   },
+   {
+    "name": "rear_seat_mm",
+    "unit": "mm",
+    "default": 110.0,
+    "min": 2,
+    "max": 600,
+    "about": "Where the rear housing starts"
+   },
+   {
+    "name": "rear_end_mm",
+    "unit": "mm",
+    "default": 144.6,
+    "min": 3,
+    "max": 650,
+    "about": "Where it, and the part, ends"
+   },
+   {
+    "name": "spigot_mm",
+    "unit": "mm",
+    "default": 46.9,
+    "min": 10,
+    "max": 150,
+    "about": "The turbine's guide vane ring sits on this diameter"
+   },
+   {
+    "name": "spigot_at_mm",
+    "unit": "mm",
+    "default": 130.3,
+    "min": 2,
+    "max": 600,
+    "about": "Where that seat starts"
+   },
+   {
+    "name": "fuel_ring_mm",
+    "unit": "mm",
+    "default": 83.4,
+    "min": 20,
+    "max": 300,
+    "about": "Diameter the fuel needles stand on"
+   },
+   {
+    "name": "needles",
+    "unit": "",
+    "default": 8,
+    "min": 3,
+    "max": 40,
+    "integer": true,
+    "about": "Fuel needles, soldered into their sockets after printing"
+   },
+   {
+    "name": "rotor_kg",
+    "unit": "kg",
+    "default": 0.55,
+    "min": 0.05,
+    "max": 10,
+    "about": "Mass of everything that spins"
+   },
+   {
+    "name": "g_load",
+    "unit": "g",
+    "default": 20,
+    "min": 1,
+    "max": 200,
+    "about": "Sideways shock the rotor's bearings must carry"
+   },
+   {
+    "name": "stiffness_n_um",
+    "unit": "N/um",
+    "default": 5.0,
+    "min": 0.1,
+    "max": 200,
+    "about": "Least sideways stiffness at the rear bearing: the shaft's whirl speeds hang on it"
+   },
+   {
+    "name": "wall_mm",
+    "unit": "mm",
+    "default": 1.0,
+    "min": 0.6,
+    "max": 4,
+    "about": "Least wall round the air"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": 0.4,
+    "min": 0.25,
+    "max": 0.8,
+    "about": "Grid the shape is built on"
+   }
+  ],
+  "checks": [
+   {
+    "name": "throat",
+    "passes": "the air passes the throats below Mach 0.95 (function)"
+   },
+   {
+    "name": "spread",
+    "passes": "the passages widen like a cone of 11 degrees or less, throat to outlet, so the air can stay on the wall (function)"
+   },
+   {
+    "name": "bend",
+    "passes": "no passage bends tighter than its own half width (function)"
+   },
+   {
+    "name": "strength",
+    "passes": "safety factor 3 or more on yield at 200 C under g_load, solved on the part's own grid (safety under 1)"
+   },
+   {
+    "name": "stiffness",
+    "passes": "stiffness_n_um or more at the rear bearing (function)"
+   },
+   {
+    "name": "built shape",
+    "passes": "closed, one piece; the air, the fuel and the oil never meet; every passage open; wall_mm holds; only the wheel-side face, which is turned, needs supports (function)"
+   }
+  ],
+  "numbers": {
+   "throat_mach": "checks.throat_mach",
+   "spread_deg": "checks.spread_deg",
+   "stiffness": "checks.stiffness_N_um",
+   "safety_factor": "checks.safety_factor",
+   "mass_g": "mass_g"
+  }
+ },
+ {
+  "name": "lift_frame",
+  "makes": "A multirotor drone's frame for 0.1 to 250 kg of payload: the drone's mass closed from its parts and the hover asked, the rotors sized, and the frame built the way its size can be made: one printed piece for a small quad, catalogue carbon or aluminium tube arms on grown joints (hub with the landing legs, motor mounts, folding hinges) above that; each joint's process and the frame's price at 1, 100, 1,000 and qty",
+  "spec": [
+   {
+    "name": "payload_kg",
+    "unit": "kg",
+    "default": 2,
+    "min": 0.1,
+    "max": 250,
+    "about": "What it carries, besides its own battery: 227 kg is 500 lb"
+   },
+   {
+    "name": "rotors",
+    "default": "4",
+    "choices": [
+     "4",
+     "6",
+     "8",
+     "x8"
+    ],
+    "about": "Rotor count: 4, 6 or 8 on as many arms, or x8, eight in coaxial pairs on four arms"
+   },
+   {
+    "name": "hover_min",
+    "unit": "min",
+    "default": 15,
+    "min": 2,
+    "max": 60,
+    "about": "Hover time with the payload, on 80 % of the battery: sets the battery's mass"
+   },
+   {
+    "name": "disk_loading_n_m2",
+    "unit": "N/m2",
+    "default": 150,
+    "min": 30,
+    "max": 800,
+    "about": "Weight over the rotors' disk area (a coaxial pair counts once): the cited drones run 100 to 170 at their MTOW. Sets the rotor diameter, held under prop_max_mm"
+   },
+   {
+    "name": "prop_max_mm",
+    "unit": "mm",
+    "default": 1372,
+    "min": 100,
+    "max": 3000,
+    "about": "Largest propeller: 1372 mm is the 54 in of the DJI T50 and FlyCart 30, the largest of the cited drones"
+   },
+   {
+    "name": "thrust_to_weight",
+    "unit": "",
+    "default": 2.0,
+    "min": 1.5,
+    "max": 3.0,
+    "about": "All the rotors' full thrust over the all-up weight"
+   },
+   {
+    "name": "tip_speed_ms",
+    "unit": "m/s",
+    "default": 108,
+    "min": 60,
+    "max": 170,
+    "about": "Blade tip speed at hover: 108 is a DJI T50's (KV 48 on 52.22 V, 85 % of it at full, full = hover x sqrt 2; est)"
+   },
+   {
+    "name": "battery_wh_kg",
+    "unit": "Wh/kg",
+    "default": 176,
+    "min": 80,
+    "max": 300,
+    "about": "The pack's energy over its mass: DJI's DB2000 is 1984.4 Wh in 11.3 kg"
+   },
+   {
+    "name": "volts",
+    "unit": "V",
+    "default": null,
+    "min": 7.4,
+    "max": 50.4,
+    "about": "The pack under load; left out: 4S under 3 kg, 6S under 12 kg, 12S above (est)"
+   },
+   {
+    "name": "tube",
+    "default": "carbon",
+    "choices": [
+     "carbon",
+     "aluminium"
+    ],
+    "about": "Arm and leg tubes: Rock West's standard-modulus roll-wrapped carbon, or 6061-T6 round tube"
+   },
+   {
+    "name": "arch",
+    "default": "auto",
+    "choices": [
+     "auto",
+     "printed",
+     "tubes"
+    ],
+    "about": "auto: one printed piece (grown_quad) when it is a quad grown_quad can make that fits the plate, else tubes and grown joints"
+   },
+   {
+    "name": "plate_mm",
+    "unit": "mm",
+    "default": 400,
+    "min": 100,
+    "max": 1000,
+    "about": "The metal printer's plate side: 250 (EOS M 290), 400 (EOS M 400), 600 (Nikon SLM NXG XII 600)"
+   },
+   {
+    "name": "qty",
+    "unit": "",
+    "default": 100,
+    "min": 1,
+    "max": 100000,
+    "about": "How many frames: each joint's process is chosen at this quantity",
+    "integer": true
+   },
+   {
+    "name": "safety_factor",
+    "unit": "",
+    "default": 1.5,
+    "min": 1.1,
+    "max": 5,
+    "about": "On the tube's allowable stress (carbon: compression; aluminium: yield), local buckling, bonds and bolts, in every case but the crash (1.0)"
+   },
+   {
+    "name": "crash_g",
+    "unit": "g",
+    "default": 10,
+    "min": 1,
+    "max": 100,
+    "about": "A crash on one arm: this many g on the tip's motor, propeller and ESC, across the arm and along it (est: take it from a drop test)"
+   },
+   {
+    "name": "landing_ms",
+    "unit": "m/s",
+    "default": 3,
+    "min": 0.5,
+    "max": 6,
+    "about": "Sink speed at touchdown, on the four legs, each with a sprung foot of half its length's travel (est)"
+   },
+   {
+    "name": "swing_deg",
+    "unit": "deg",
+    "default": 20,
+    "min": 0,
+    "max": 45,
+    "about": "The payload swinging on its line"
+   },
+   {
+    "name": "gust_ms",
+    "unit": "m/s",
+    "default": 5,
+    "min": 0,
+    "max": 20,
+    "about": "A sharp vertical gust into the rotors"
+   },
+   {
+    "name": "prop_gap",
+    "unit": "",
+    "default": 0.1,
+    "min": 0.02,
+    "max": 1,
+    "about": "Gap between neighbouring propeller tips, as a share of the diameter"
+   }
+  ],
+  "checks": [
+   {
+    "name": "closure",
+    "passes": "the mass closes with the hover time asked; else refused with what to change"
+   },
+   {
+    "name": "strength",
+    "passes": "safety_factor or more in full thrust, full yaw, motor out, payload swing, gust and landing; 1.0 in the crash; local and Euler buckling, the bonded sockets and the hinge's latch bolt (function; under 1, safety)"
+   },
+   {
+    "name": "arm_mode",
+    "passes": "the arm's first mode lies outside the hover band (+-15 %) and high throttle (80-100 %) of 1P, blade pass and its double (function)"
+   },
+   {
+    "name": "joints",
+    "passes": "each grown joint holds safety_factor on AlSi10Mg's yield and is one piece, solved on the built shape (function)"
+   },
+   {
+    "name": "printed",
+    "passes": "the one-piece frame passes grown_quad's checks"
+   }
+  ],
+  "numbers": {
+   "auw_kg": "checks.auw_kg",
+   "frame_kg": "checks.frame_kg",
+   "frame_share": "checks.frame_share",
+   "payload_share": "checks.payload_share",
+   "span_mm": "checks.span_mm",
+   "worst_sf": "checks.worst_sf",
+   "mode_margin_pct": "checks.mode_margin_pct",
+   "cost_1": "checks.cost_1",
+   "cost_100": "checks.cost_100",
+   "cost_1000": "checks.cost_1000",
+   "mass_g": "mass_g"
+  }
+ },
+ {
+  "name": "manifold_block",
+  "makes": "A water-to-water cooling block as one printed metal part whose shape comes from the flow: a round gyroid core with cells that open where the water is quick, fed evenly by branching manifolds, a skin grown from the water, and feet grown from the bolt load. Heat, two water flows and limits in",
+  "spec": [
+   {
+    "name": "heat_w",
+    "unit": "W",
+    "default": 1000,
+    "min": 50,
+    "max": 20000,
+    "about": "Heat to move from the hot water to the cold. The block is sized on the low estimate of what it moves"
+   },
+   {
+    "name": "hot_in_c",
+    "unit": "C",
+    "default": 60,
+    "min": 5,
+    "max": 95,
+    "about": "Hot water entering; at least 5 C over cold_in_c"
+   },
+   {
+    "name": "cold_in_c",
+    "unit": "C",
+    "default": 20,
+    "min": 5,
+    "max": 95,
+    "about": "Cold water entering"
+   },
+   {
+    "name": "hot_l_min",
+    "unit": "L/min",
+    "default": 1.5,
+    "min": 0.1,
+    "max": 60,
+    "about": "Hot water flow"
+   },
+   {
+    "name": "cold_l_min",
+    "unit": "L/min",
+    "default": 1.5,
+    "min": 0.1,
+    "max": 60,
+    "about": "Cold water flow"
+   },
+   {
+    "name": "pressure_drop_max_kpa",
+    "unit": "kPa",
+    "default": 10,
+    "min": 0.05,
+    "max": 500,
+    "about": "Most pressure either water may lose from port to port"
+   },
+   {
+    "name": "pressure_bar",
+    "unit": "bar",
+    "default": 3,
+    "min": 0.5,
+    "max": 20,
+    "about": "Highest working pressure, gauge, on either side with the other side empty"
+   },
+   {
+    "name": "across_max_mm",
+    "unit": "mm",
+    "default": 90,
+    "min": 25,
+    "max": 150,
+    "about": "Widest the round core may be. The ports and feet stand outside it"
+   },
+   {
+    "name": "material",
+    "default": "AlSi10Mg",
+    "choices": "materials",
+    "about": "A printed metal of Scotty's materials table (a row with 'prints'): AlSi10Mg, 316L printed, Ti-6Al-4V printed, IN718 printed, IN625 printed, CuCrZr printed. Its conductivity, yield strength and density as printed are used, and wall_mm may not be under its thinnest printable wall (0.4 mm; 0.8 mm for CuCrZr)"
+   },
+   {
+    "name": "wall_mm",
+    "unit": "mm",
+    "default": 0.5,
+    "min": 0.3,
+    "max": 2,
+    "about": "Metal between the two waters. 0.5 mm is the thinnest the store's sources call leak-tight in laser powder bed"
+   },
+   {
+    "name": "skin_mm",
+    "unit": "mm",
+    "default": 1.2,
+    "min": 0.8,
+    "max": 5,
+    "about": "Outer wall, grown from the water"
+   },
+   {
+    "name": "port_bore_mm",
+    "unit": "mm",
+    "default": 10.1,
+    "min": 3,
+    "max": 20,
+    "about": "Bore of each port as printed, roofed by two 45 degree flats inside the circle that the drill takes off. 10.1 leaves 1 mm to drill out to 11.1 mm and tap 1/4 NPT. The thread is not drawn"
+   },
+   {
+    "name": "bolt_mm",
+    "unit": "mm",
+    "default": 5,
+    "min": 3,
+    "max": 10,
+    "about": "Thread of the four mounting bolts: each hole is 0.5 mm over it"
+   },
+   {
+    "name": "bolt_load_n",
+    "unit": "N",
+    "default": 200,
+    "min": 20,
+    "max": 5000,
+    "about": "Upward pull at each bolt that its foot must carry (hoses, shaking). The feet are grown from it"
+   },
+   {
+    "name": "across_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 25,
+    "max": 150,
+    "about": "Width of the round core. Left out: the smallest that moves the heat on the low estimate"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 0.1,
+    "max": 1,
+    "about": "Grid the shape is built on. Left out: 0.6 x the thinner of wall_mm and skin_mm, coarser if a large core needs it. Up to 0.8 x builds faster, for a look"
+   }
+  ],
+  "checks": [
+   {
+    "name": "heat",
+    "passes": "the low estimate of the heat moved, solved through the core as drawn, is heat_w or more (function); median Reynolds number inside the film correlation's range, 100 to 2500 (improve)"
+   },
+   {
+    "name": "pressure drop",
+    "passes": "each water loses pressure_drop_max_kpa or less, port to port: limbs, forks, tips and core (function)"
+   },
+   {
+    "name": "even flow",
+    "passes": "the tip with the least flow carries 0.85 or more of the one with the most (improve)"
+   },
+   {
+    "name": "strength",
+    "passes": "safety factor 3 or more on yield at pressure_bar: lattice wall, floor and skin by hand formulas (function; under 1, safety)"
+   },
+   {
+    "name": "printable",
+    "passes": "cell at least 5 mm and at most 14 mm, open channel at least 1.5 mm, wall at least 0.5 mm (function)"
+   },
+   {
+    "name": "built shape",
+    "passes": "after the build: closed, one piece of metal, exactly two hollows, the least metal between the waters is wall_mm, and no patch over 0.5 mm2 starts in mid-air when printed Z up (function)"
+   }
+  ],
+  "numbers": {
+   "heat_low_w": "checks.heat_low_w",
+   "heat_formula_w": "checks.heat_formula_w",
+   "core_across_mm": "checks.core_across_mm",
+   "core_cm3": "checks.core_cm3",
+   "tip_evenness": "checks.tip_evenness",
+   "safety_factor": "checks.safety_factor",
+   "mass_g": "mass_g"
+  }
+ },
+ {
+  "name": "motor",
+  "makes": "An outrunner brushless motor as eight parts: a toothed stator, its winding, the magnets, a steel flux ring, an aluminium bell and base, the shaft and two bearings, sized for a continuous shaft power at a speed",
+  "spec": [
+   {
+    "name": "power_w",
+    "unit": "W",
+    "default": 150,
+    "min": 10,
+    "max": 5000,
+    "about": "Continuous shaft power at the design speed (torque = power / speed)"
+   },
+   {
+    "name": "rpm",
+    "unit": "rpm",
+    "default": 6000,
+    "min": 500,
+    "max": 40000,
+    "about": "Design speed"
+   },
+   {
+    "name": "volts",
+    "unit": "V",
+    "default": 14.8,
+    "min": 3,
+    "max": 50.4,
+    "about": "Supply voltage: 3.7 V a cell nominal, up to 12S full (50.4 V)"
+   },
+   {
+    "name": "throttle",
+    "unit": "",
+    "default": 0.85,
+    "min": 0.3,
+    "max": 0.95,
+    "about": "Share of the supply the design point uses (back EMF + resistance drop): 0.85 leaves battery sag, the ESC and the leads; a multirotor's hover point sits at 0.5 to 0.6"
+   },
+   {
+    "name": "max_diameter_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 12,
+    "max": 250,
+    "about": "Outer diameter limit over the bell. Left out: no limit, and the lightest motor is wide and thin"
+   },
+   {
+    "name": "max_length_mm",
+    "unit": "mm",
+    "default": null,
+    "min": 8,
+    "max": 250,
+    "about": "Length limit, the base's mount bosses to the top of the prop mount (no shaft stub). Left out: no limit"
+   },
+   {
+    "name": "magnet_grade",
+    "unit": "",
+    "default": 42,
+    "min": 35,
+    "max": 52,
+    "integer": true,
+    "about": "NdFeB grade number (N42 is 42): its energy product in MGOe, which sets the remanence"
+   },
+   {
+    "name": "magnet_max_c",
+    "unit": "C",
+    "default": 150,
+    "min": 80,
+    "max": 200,
+    "about": "The grade's working limit: 80 plain, 120 H, 150 SH, 180 UH"
+   },
+   {
+    "name": "peak_nm",
+    "unit": "N m",
+    "default": null,
+    "min": 0.001,
+    "max": 200,
+    "about": "Torque at the shaft held for 1 s at the design speed, from the working temperature: a robot joint's peak. No less than power / speed. Left out: no peak"
+   },
+   {
+    "name": "airflow_m_s",
+    "unit": "m/s",
+    "default": 5,
+    "min": 0,
+    "max": 40,
+    "about": "Air speed over the motor: 0 for still air, a propeller's wash is 5 to 12"
+   }
+  ],
+  "checks": [
+   {
+    "name": "voltage",
+    "passes": "back EMF + resistance drop at the design point, at the solved temperatures, is no more than 95 % of the supply (function)"
+   },
+   {
+    "name": "winding temperature",
+    "passes": "the lumped winding and stator node is at most 130 C in 25 C air: 25 K under class F's 155 C for the hot spot one node misses (function; over 155 C, safety)"
+   },
+   {
+    "name": "magnet temperature",
+    "passes": "the bell and magnets are at least 20 K under magnet_max_c (function)"
+   },
+   {
+    "name": "current density",
+    "passes": "RMS phase current over the wire's copper is at most 40 A/mm2, under the median of makers' 10-minute full-throttle points (function)"
+   },
+   {
+    "name": "slot fill",
+    "passes": "the turns fit at no more than 40 % copper in the slot, inside the stator's coat, with wire no thinner than AWG 38 (function)"
+   },
+   {
+    "name": "bell",
+    "passes": "hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa (function; under 1, safety); the bell's rim speed is reported"
+   },
+   {
+    "name": "peak torque",
+    "passes": "with peak_nm: the winding takes 1 s of it from its working temperature to 155 C with no more heat leaving it, and the design speed is still reached on 95 % of the supply (function)"
+   }
+  ],
+  "numbers": {
+   "kv": "checks.kv",
+   "resistance_ohm": "checks.resistance_ohm",
+   "efficiency": "checks.efficiency",
+   "loss_w": "checks.loss_W",
+   "current_a": "checks.current_A",
+   "winding_c": "checks.winding_C",
+   "mass_g": "checks.mass_g",
+   "stator_diameter_mm": "sizing.stator_diameter_mm",
+   "stack_mm": "sizing.stack_mm",
+   "outer_diameter_mm": "sizing.outer_diameter_mm",
+   "length_mm": "sizing.length_mm"
+  }
+ },
+ {
+  "name": "nano_heli",
+  "makes": "A pocket single-rotor nano helicopter for first responders sized end to end (rotors, motors, cells, our own board, heat, flight time, noise, wind and gusts) and its faceted nylon hull grown from the rotor's pull, the motor's torque, drops and the cells' clamp, every part, cable, vent and window kept clear while it grows",
+  "spec": [
+   {
+    "name": "rotor_mm",
+    "unit": "mm",
+    "default": 190,
+    "min": 120,
+    "max": 260,
+    "about": "Main rotor diameter, two blades"
+   },
+   {
+    "name": "chord_mm",
+    "unit": "mm",
+    "default": 18,
+    "min": 8,
+    "max": 30,
+    "about": "Main blade chord at its root (it tapers to taper x this at the tip)"
+   },
+   {
+    "name": "taper",
+    "unit": "",
+    "default": 0.75,
+    "min": 0.4,
+    "max": 1.0,
+    "about": "Tip chord over root chord"
+   },
+   {
+    "name": "pitch_root_deg",
+    "unit": "deg",
+    "default": 17,
+    "min": 5,
+    "max": 30,
+    "about": "Blade pitch at the root cut-out: the rotor is fixed pitch, its thrust set by its speed"
+   },
+   {
+    "name": "pitch_tip_deg",
+    "unit": "deg",
+    "default": 9,
+    "min": 0,
+    "max": 20,
+    "about": "Blade pitch at the tip"
+   },
+   {
+    "name": "root_cut_mm",
+    "unit": "mm",
+    "default": 14,
+    "min": 8,
+    "max": 30,
+    "about": "Radius where the blade's aerofoil starts (the grip inside it)"
+   },
+   {
+    "name": "tail_mm",
+    "unit": "mm",
+    "default": 44,
+    "min": 25,
+    "max": 80,
+    "about": "Tail rotor diameter, two blades, fixed pitch, its thrust set by its own motor's speed"
+   },
+   {
+    "name": "tail_chord_mm",
+    "unit": "mm",
+    "default": 7,
+    "min": 3,
+    "max": 15,
+    "about": "Tail blade chord at its root"
+   },
+   {
+    "name": "cells",
+    "unit": "",
+    "default": 2,
+    "min": 1,
+    "max": 2,
+    "about": "Amprius SA90 cells in series (1S or 2S)",
+    "integer": true
+   },
+   {
+    "name": "material",
+    "default": "PA11 (HP MJF)",
+    "choices": [
+     "PA11 (HP MJF)",
+     "PA12 (HP MJF)",
+     "PA12-CF (EOS CarbonMide, SLS)"
+    ],
+    "about": "The hull's powder: sourced data in sizing.SHELL"
+   },
+   {
+    "name": "skin_mm",
+    "unit": "mm",
+    "default": 0.9,
+    "min": 0.6,
+    "max": 2.0,
+    "about": "The faceted skin's thickness: the grown ribs and posts stand inside it"
+   },
+   {
+    "name": "member_mm",
+    "unit": "mm",
+    "default": 1.2,
+    "min": 0.8,
+    "max": 4,
+    "about": "Thinnest grown member"
+   },
+   {
+    "name": "chamfer_top_mm",
+    "unit": "mm",
+    "default": 5.0,
+    "min": 3.0,
+    "max": 5.1,
+    "about": "The top chamfers' width across: the facet between the top and each side (over 5.1 the servos' tops leave the skin)"
+   },
+   {
+    "name": "chamfer_bottom_mm",
+    "unit": "mm",
+    "default": 4.0,
+    "min": 2.0,
+    "max": 4.2,
+    "about": "The bottom chamfers' width across (over 4.2 the cells' corners leave the skin)"
+   },
+   {
+    "name": "crash_n",
+    "unit": "N",
+    "default": 150,
+    "min": 20,
+    "max": 2000,
+    "about": "Still push the hull is grown for in the nose and side drops (verify then takes the drop's force from the built hull's own stiffness)"
+   },
+   {
+    "name": "drop_m",
+    "unit": "m",
+    "default": 1.5,
+    "min": 0.3,
+    "max": 5,
+    "about": "Drop height onto a hard floor"
+   },
+   {
+    "name": "safety_factor",
+    "unit": "",
+    "default": 1.5,
+    "min": 1.1,
+    "max": 5,
+    "about": "On the powder's tensile strength (its weakest build direction) in the flight loads"
+   },
+   {
+    "name": "first_mode_hz",
+    "unit": "Hz",
+    "default": 210,
+    "min": 50,
+    "max": 1000,
+    "about": "Least first mode of the hull with its contents and bonded metal facets, held at the mast: 10 % over the main rotor's 2P at its top speed (188 Hz)"
+   },
+   {
+    "name": "spreader_mm",
+    "unit": "mm",
+    "default": 0.3,
+    "min": 0.2,
+    "max": 1.0,
+    "about": "Thickness of the aluminium board-bay cover, which is the heat spreader"
+   },
+   {
+    "name": "spreader_side_mm",
+    "unit": "mm",
+    "default": 16,
+    "min": 0,
+    "max": 25,
+    "about": "How far the cover folds down each side below the top chamfers"
+   },
+   {
+    "name": "spreader_max_c",
+    "unit": "C",
+    "default": 70,
+    "min": 45,
+    "max": 90,
+    "about": "Hottest the cover may get in hover in still air at air_c"
+   },
+   {
+    "name": "motor_max_c",
+    "unit": "C",
+    "default": 80,
+    "min": 60,
+    "max": 150,
+    "about": "The main motor's can at most: 80 C for plain N52 magnets (est: the FD1103's grade is not published)"
+   },
+   {
+    "name": "thermal_max_c",
+    "unit": "C",
+    "default": 65,
+    "min": 40,
+    "max": 80,
+    "about": "The Boson+'s case at most: its sheet runs it to 80 C; 65 keeps the image's noise down (est)"
+   },
+   {
+    "name": "air_c",
+    "unit": "C",
+    "default": 35,
+    "min": -10,
+    "max": 50,
+    "about": "Air"
+   },
+   {
+    "name": "reserve",
+    "unit": "",
+    "default": 0.15,
+    "min": 0,
+    "max": 0.5,
+    "about": "Share of the cells' energy left at landing"
+   },
+   {
+    "name": "cyclic_max_deg",
+    "unit": "deg",
+    "default": 12,
+    "min": 5,
+    "max": 20,
+    "about": "Most cyclic pitch the swashplate gives"
+   },
+   {
+    "name": "hub_spring_nm_rad",
+    "unit": "N m/rad",
+    "default": 0.06,
+    "min": 0,
+    "max": 1,
+    "about": "The teetering hub's spring (elastomer stops), est"
+   },
+   {
+    "name": "cda_m2",
+    "unit": "m2",
+    "default": 0.0009,
+    "min": 0.0002,
+    "max": 0.005,
+    "about": "Body drag area, est: hull, head, boom"
+   },
+   {
+    "name": "hull_g_guess",
+    "unit": "g",
+    "default": 14,
+    "min": 3,
+    "max": 60,
+    "about": "The hull's mass before it is built (the build's own replaces it in verify)"
+   },
+   {
+    "name": "metal_cm3",
+    "unit": "cm3",
+    "default": 3.0,
+    "min": 0.5,
+    "max": 30,
+    "about": "Nylon the grow starts with besides the skin and mounts"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": 0.4,
+    "min": 0.25,
+    "max": 1.0,
+    "about": "Grid the print file is built on"
+   }
+  ],
+  "checks": [
+   {
+    "name": "endurance",
+    "passes": "30 min or more of hover with the reserve left (function)"
+   },
+   {
+    "name": "mass",
+    "passes": "70 g or less (improve)"
+   },
+   {
+    "name": "flight",
+    "passes": "thrust to weight 1.5 at the top rotor speed; 2 degrees of cyclic left in 13 m/s of wind; top airspeed 13 m/s or more; the tail holds the torque at its top speed with 13 m/s through it either way; no gust saturates the cyclic over 0.2 s (function)"
+   },
+   {
+    "name": "heat",
+    "passes": "the board's cover under spreader_max_c in hover in still air (function)"
+   },
+   {
+    "name": "cables",
+    "passes": "every run's tightest bend at or over its least; under 5 mm outside the hull (function / improve)"
+   },
+   {
+    "name": "boom",
+    "passes": "safety factor 1.5 on a tail-first drop; first mode 1.3 x the rotor's 2/rev (function / improve)"
+   },
+   {
+    "name": "hull",
+    "passes": "safety_factor in flight; first mode over first_mode_hz; one closed piece; nothing in a kept-clear zone; the drop by the hull's own stiffness (function, safety when a brittle powder breaks)"
+   }
+  ],
+  "numbers": {
+   "auw_g": "checks.auw_g",
+   "minutes": "checks.minutes",
+   "noise_dBA": "checks.noise_10m_dBA",
+   "safety_factor": "checks.safety_factor",
+   "hz": "checks.hz",
+   "mass_g": "mass_g"
+  }
+ },
+ {
+  "name": "pack",
+  "makes": "A battery pack sized for a current and a run time: the series x parallel count, the cells with their holders and nickel strips as geometry, and its mass, sag and heat",
+  "spec": [
+   {
+    "name": "voltage_v",
+    "unit": "V",
+    "default": 22.2,
+    "min": 3,
+    "max": 46,
+    "about": "Nominal pack voltage: the series count is the nearest whole number of cells at the label voltage (li-ion 3.6, lipo 3.7, lihv 3.8 V a cell), 12 at most"
+   },
+   {
+    "name": "series",
+    "unit": "",
+    "default": null,
+    "min": 1,
+    "max": 12,
+    "integer": true,
+    "about": "Cells in series, given directly: voltage_v is then not used"
+   },
+   {
+    "name": "continuous_a",
+    "unit": "A",
+    "default": 20,
+    "min": 0.1,
+    "max": 400,
+    "about": "The current the pack gives for the whole run"
+   },
+   {
+    "name": "peak_a",
+    "unit": "A",
+    "default": 30,
+    "min": 0.1,
+    "max": 800,
+    "about": "The most it gives for some seconds (a climb, a punch-out), still possible at the end of the run; no less than continuous_a"
+   },
+   {
+    "name": "run_min",
+    "unit": "min",
+    "default": 15,
+    "min": 0.5,
+    "max": 240,
+    "about": "Flight or run time at continuous_a, with 20 % of the charge left at the end"
+   },
+   {
+    "name": "capacity_ah",
+    "unit": "Ah",
+    "default": null,
+    "min": 0.1,
+    "max": 400,
+    "about": "Rated capacity the pack must have at least. Left out: only what the current and the run time need"
+   },
+   {
+    "name": "energy_wh",
+    "unit": "Wh",
+    "default": null,
+    "min": 1,
+    "max": 10000,
+    "about": "Label energy (nominal volts x rated Ah) the pack must have at least. Left out: not asked for"
+   },
+   {
+    "name": "cell",
+    "default": "li-ion",
+    "choices": [
+     "li-ion",
+     "lipo",
+     "lihv"
+    ],
+    "about": "The cell Scotty's battery tools know: li-ion (a 21700 round cell in holders, joined by nickel strip), lipo or lihv (pouch cells in a stack)"
+   },
+   {
+    "name": "cell_capacity_mah",
+    "unit": "mAh",
+    "default": 4500,
+    "min": 100,
+    "max": 30000,
+    "about": "One cell's rated capacity, from its data sheet (the default is the Molicel P45B's)"
+   },
+   {
+    "name": "cell_max_a",
+    "unit": "A",
+    "default": 45,
+    "min": 0.5,
+    "max": 400,
+    "about": "One cell's continuous discharge rating, from its data sheet (the default is the Molicel P45B's; a LiPo's is its C rating x its Ah)"
+   },
+   {
+    "name": "cell_r_mohm",
+    "unit": "mOhm",
+    "default": null,
+    "min": 0.2,
+    "max": 500,
+    "about": "One cell's DC resistance at 25 C, from its data sheet or a bench test. Left out: estimated from the chemistry and capacity, as flight_sim does"
+   },
+   {
+    "name": "cell_g",
+    "unit": "g",
+    "default": null,
+    "min": 2,
+    "max": 2000,
+    "about": "One cell's mass. Left out: 70 g for li-ion (a 21700), 25 g for each Ah of lipo or lihv, as flight_sim estimates"
+   },
+   {
+    "name": "parallel",
+    "unit": "",
+    "default": null,
+    "min": 1,
+    "max": 20,
+    "integer": true,
+    "about": "Cells in parallel, given directly. Left out: the fewest that pass every electrical check"
+   },
+   {
+    "name": "cutoff_v",
+    "unit": "V",
+    "default": null,
+    "min": 2.5,
+    "max": 3.7,
+    "about": "The lowest volts a cell may reach under load. Left out: 3.3 V for li-ion, 3.5 V for lipo and lihv, as battery_cells uses"
+   },
+   {
+    "name": "ambient_c",
+    "unit": "C",
+    "default": 25,
+    "min": -20,
+    "max": 45,
+    "about": "Air and pack temperature at the start"
+   },
+   {
+    "name": "strip_width_mm",
+    "unit": "mm",
+    "default": 10,
+    "min": 3,
+    "max": 20,
+    "about": "Width of the nickel strip joining the round cells (li-ion only)"
+   },
+   {
+    "name": "strip_thickness_mm",
+    "unit": "mm",
+    "default": 0.3,
+    "min": 0.1,
+    "max": 1,
+    "about": "Thickness of that strip (li-ion only)"
+   },
+   {
+    "name": "cell_gap_mm",
+    "unit": "mm",
+    "default": 1,
+    "min": 0.8,
+    "max": 10,
+    "about": "Gap between neighbouring round cells, which the holder's web fills (li-ion only)"
+   },
+   {
+    "name": "material",
+    "default": "PETG",
+    "choices": "materials",
+    "about": "The holders' material, a row of Scotty's materials table: its density gives their mass (li-ion only)"
+   }
+  ],
+  "checks": [
+   {
+    "name": "capacity",
+    "passes": "the run uses no more than 80 % of the rated capacity, and the pack has the capacity_ah and energy_wh asked for (function)"
+   },
+   {
+    "name": "cell current",
+    "passes": "each cell's continuous current is within cell_max_a (function); its peak current too (improve: the data sheet's pulse rating decides)"
+   },
+   {
+    "name": "sag",
+    "passes": "on flight_sim's battery model the cells stay above the cut-off for the whole run at continuous_a, and at peak_a at the end of it (function)"
+   },
+   {
+    "name": "temperature",
+    "passes": "the cells stay under 60 C, their discharge limit, through the run on the same model (safety)"
+   },
+   {
+    "name": "strip",
+    "passes": "li-ion only: a strip carrying one cell's continuous current, cooled by still air on its outer face, stays under the cells' 60 C (function)"
+   }
+  ],
+  "numbers": {
+   "series": "checks.series",
+   "parallel": "checks.parallel",
+   "capacity_ah": "checks.capacity_ah",
+   "energy_wh": "checks.energy_wh",
+   "cells_mass_g": "checks.cells_mass_g",
+   "mass_g": "mass_g",
+   "sag_peak_v": "checks.sag_v.peak",
+   "heat_w": "checks.heat_w",
+   "temp_peak_c": "checks.temp.peak_c",
+   "cell_a": "checks.cell_a.continuous"
+  }
+ },
+ {
+  "name": "propeller",
+  "makes": "A hover propeller as one solid: a hub with a bore and 2 to 4 blades whose chord and twist are sized for the thrust",
+  "spec": [
+   {
+    "name": "thrust_n",
+    "unit": "N",
+    "default": 5,
+    "min": 0.2,
+    "max": 100,
+    "about": "Hover thrust this one rotor carries (the craft's weight / its rotors)"
+   },
+   {
+    "name": "diameter_mm",
+    "unit": "mm",
+    "default": 254,
+    "min": 50,
+    "max": 800,
+    "about": "Tip-to-tip diameter"
+   },
+   {
+    "name": "blades",
+    "unit": "",
+    "default": 2,
+    "min": 2,
+    "max": 4,
+    "integer": true,
+    "about": "Number of blades"
+   },
+   {
+    "name": "rpm",
+    "unit": "rpm",
+    "default": null,
+    "min": 500,
+    "max": 60000,
+    "about": "Hover rpm. Left out: the model picks it for a thrust coefficient of 0.11, held under a 120 m/s tip speed for noise"
+   },
+   {
+    "name": "material",
+    "default": "PA12",
+    "choices": "materials",
+    "about": "A row of Scotty's materials table (its key or an alias): its density and strength feed the stress check and the mass"
+   },
+   {
+    "name": "hub_diameter_mm",
+    "unit": "mm",
+    "default": 14,
+    "min": 8,
+    "max": 60,
+    "about": "Hub diameter; no more than 0.3 x the propeller's diameter"
+   },
+   {
+    "name": "bore_mm",
+    "unit": "mm",
+    "default": 5,
+    "min": 1.5,
+    "max": 20,
+    "about": "Shaft bore through the hub; leaves at least 2 mm of hub wall"
+   }
+  ],
+  "checks": [
+   {
+    "name": "thrust",
+    "passes": "rotor_hover on the built blade stations gives the spec thrust within 3 % at the design rpm (function)"
+   },
+   {
+    "name": "hover",
+    "passes": "reports shaft power, figure of merit and tip Mach; tip Mach under 0.6 (function), tip speed under 120 m/s, figure of merit over 0.5 and Reynolds number at 75 % radius over 20,000 (improve)"
+   },
+   {
+    "name": "blade stress",
+    "passes": "centrifugal + thrust-bending stress at every station, by hand formula: safety factor on the material's strength at least 4 at hover, which is 2 at twice the hover thrust (function; under 1 at hover is safety)"
+   },
+   {
+    "name": "printable",
+    "passes": "trailing edge at least 0.4 mm thick and the tip section at least 0.8 mm thick, in a material stiffer than 1 GPa (function)"
+   }
+  ],
+  "numbers": {
+   "rpm": "checks.rpm",
+   "thrust_n": "checks.thrust_n",
+   "power_w": "checks.shaft_W",
+   "figure_of_merit": "checks.figure_of_merit",
+   "mass_g": "mass_g",
+   "safety_factor": "checks.blade_stress.safety_factor"
+  }
+ },
+ {
+  "name": "thrust_chamber",
+  "makes": "A small rocket engine's chamber and nozzle as one printed copper-alloy part, cooled by its own fuel: the gas contour from the chemistry, spiral channels whose depth follows the heat, two scroll manifolds that feed them evenly, fuel ports, sensor ports between the channels and a bolted flange. The injector is a separate part and is not drawn",
+  "spec": [
+   {
+    "name": "thrust_n",
+    "unit": "N",
+    "default": 2000,
+    "min": 500,
+    "max": 20000,
+    "about": "Thrust at sea level"
+   },
+   {
+    "name": "pc_bar",
+    "unit": "bar",
+    "default": 10,
+    "min": 5,
+    "max": 60,
+    "about": "Chamber pressure. The wall's heat goes with its 0.8 power"
+   },
+   {
+    "name": "fuel",
+    "default": "ethanol",
+    "choices": [
+     "ethanol",
+     "methanol",
+     "isopropanol",
+     "methane"
+    ],
+    "about": "Fuel, which also cools the wall; burned with liquid oxygen"
+   },
+   {
+    "name": "fuel_water_pct",
+    "unit": "%",
+    "default": 25,
+    "min": 0,
+    "max": 50,
+    "about": "Water in the fuel, by mass: a cooler flame. 0 for methane"
+   },
+   {
+    "name": "of",
+    "unit": "",
+    "default": 1.2,
+    "min": 0.5,
+    "max": 4,
+    "about": "Oxygen to fuel, by mass"
+   },
+   {
+    "name": "lstar_mm",
+    "unit": "mm",
+    "default": 900,
+    "min": 500,
+    "max": 2000,
+    "about": "Chamber volume over throat area: the room the propellants get to burn"
+   },
+   {
+    "name": "contraction",
+    "unit": "",
+    "default": 4.5,
+    "min": 2.5,
+    "max": 10,
+    "about": "Chamber area over throat area"
+   },
+   {
+    "name": "material",
+    "default": "GRCop-42",
+    "choices": [
+     "GRCop-42",
+     "CuCrZr"
+    ],
+    "about": "Printed copper alloy"
+   },
+   {
+    "name": "coolant_in_bar",
+    "unit": "bar",
+    "default": 80,
+    "min": 20,
+    "max": 200,
+    "about": "Fuel pressure entering the channels; over its critical pressure it can't boil on the wall"
+   },
+   {
+    "name": "drop_max_bar",
+    "unit": "bar",
+    "default": 10,
+    "min": 1,
+    "max": 60,
+    "about": "Most pressure the fuel may lose in the channels"
+   },
+   {
+    "name": "channels",
+    "unit": "",
+    "default": null,
+    "min": 12,
+    "max": 120,
+    "integer": true,
+    "about": "Channels. Left out: as many as fit round the throat with their ribs"
+   },
+   {
+    "name": "channel_mm",
+    "unit": "mm",
+    "default": 1.0,
+    "min": 0.8,
+    "max": 2,
+    "about": "A channel's width at the throat; it widens with the radius to 2.4 mm at most"
+   },
+   {
+    "name": "hot_wall_mm",
+    "unit": "mm",
+    "default": 0.8,
+    "min": 0.6,
+    "max": 2,
+    "about": "Metal between the flame and the fuel"
+   },
+   {
+    "name": "voxel_mm",
+    "unit": "mm",
+    "default": 0.4,
+    "min": 0.25,
+    "max": 0.6,
+    "about": "Grid the shape is built on"
+   }
+  ],
+  "checks": [
+   {
+    "name": "wall",
+    "passes": "the flame side of the wall stays under the alloy's limit (safety), and under 90 % of it (function)"
+   },
+   {
+    "name": "boiling",
+    "passes": "the fuel neither boils on the wall nor runs out (safety)"
+   },
+   {
+    "name": "pressure",
+    "passes": "the fuel loses drop_max_bar or less along the spiral and leaves 1.2 x the chamber's pressure or more (function)"
+   },
+   {
+    "name": "strength",
+    "passes": "safety factor 2.5 or more on yield in the manifolds, the channels' outer wall and the chamber's hoop, by hand formulas (function)"
+   },
+   {
+    "name": "built shape",
+    "passes": "closed, one piece, the fuel is one passage from port to port that never opens into the chamber, hot_wall_mm holds everywhere, no patch over 2 mm2 starts in mid-air printed flange down (function)"
+   }
+  ],
+  "numbers": {
+   "wall_k": "checks.wall_K",
+   "wall_share": "checks.wall_share",
+   "drop_bar": "checks.drop_bar",
+   "throat_mm": "checks.throat_mm",
+   "mass_g": "mass_g"
+  }
+ }
+]

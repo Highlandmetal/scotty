@@ -82,6 +82,6 @@ the script can't read Scotty's own folder (`~/.config/scotty`: the Highland sign
   threads are not modelled); fillets, chamfers, slots and pockets get no callout beyond the baseline sizes.
 - Eight baseline sizes (the farthest face always among them) and six hole positions each way at most; more are left to
   the model (note 1: the STEP is master).
-- A field part (a lattice, [models.md](models.md#field-parts)) is drawn from the STEP of its outside, if it has one; note 1 then
+- A part that is a mesh (a lattice from Highland's heat_exchanger) is drawn from the STEP of its outside, if it has one; note 1 then
   says the inside is in the print file.
 - Scale is picked from ISO 5455's list to fit A3; a long thin part may come out small.

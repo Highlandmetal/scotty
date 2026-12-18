@@ -28,7 +28,7 @@ from scotty import highland, remote, server  # noqa: E402
 
 # (case script, the site's kind): the smoke run, the models, then cheapest first by the local run time. No published
 # case yet: flight_sim, plane_sim, crush, assemble.
-CASES = [("heat", "heat"), ("models", "models"), ("compass_field", "compass"), ("robot_arm", "robot"), ("fixed_wing", "fixed_wing"),
+CASES = [("heat", "heat"), ("compass_field", "compass"), ("robot_arm", "robot"), ("fixed_wing", "fixed_wing"),
          ("turbojet", "turbojet"), ("rotor_hover", "rotor"), ("drop_study", "drop"), ("fea_cantilever", "stress"),
          ("flutter", "flutter"), ("battery_cells", "battery"), ("toolpaths", "toolpaths"), ("rotor_dynamics", "rotor_dynamics"),
          ("ducted_rotor", "ducted_rotor"), ("antenna", "antenna"), ("su2_sphere", "airflow_compressible"),

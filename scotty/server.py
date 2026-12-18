@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import functools
+import importlib
 import inspect
 import json
 import subprocess
@@ -17,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, plug, rocket, cooling, heat, highland, knowledge, magnets, kicad, machining, models, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
@@ -42,6 +43,8 @@ def rent_question(kind):
     ahead: only when the run would go there (where: rented, or the setting) and the setting for the kind is auto (Ask
     me). The SDK asks mid-call or by input_required rounds, whichever the host's protocol uses."""
     def ask(where: str, ctx: Context):
+        if kind == "models" and not models.fetch():
+            where = "rented"                            # no models here to run: always asked, unless the setting says yes
         if where != "rented":
             return None                                 # Ask me asks only for a where: rented; a setting of rented asks nothing
         o = highland.sims_settings()
@@ -75,6 +78,11 @@ WHERE_DOC = """
     here); local, here; rented, Highland's computers, paid from the user's simulation credit: the files it names go
     there, and it returns a run_dir at once (then call highland_run_status). A run on Highland's computers needs the
     user's setting for it, or their yes when Scotty asks them itself; where: rented alone spends nothing."""
+PAID_DOC = """
+    where: left out or local, on this computer, free: a signed-in user's Scotty fetches Highland's models the first time
+    (scotty login). rented: on Highland's server, billed by the second from the user's Highland credit; Scotty tells them
+    the most it may cost and asks first, only the spec goes (no file), and it returns a run_dir at once: call
+    highland_run_status with it until it gives the answer."""
 
 
 def anywhere(tool, refused=None):
@@ -90,12 +98,15 @@ def anywhere(tool, refused=None):
             b.apply_defaults()
             args = dict(b.arguments)
             where, answer = args.pop("where", ""), args.pop("rented", None)
+            if tool in remote.PAID and not models.fetch() and where == "local":
+                return {"error": f"{tool} needs Highland's models on this computer: sign in (scotty login) and Scotty "
+                                 "fetches them, free; or where: rented runs it on Highland's server, paid"}
             if not remote.goes(tool, where):
                 return fn(*a, **k)
             if refused and (no := refused(args)):
                 return no
             return sim(answer, lambda: remote.start(tool, args))
-        call.__doc__ = (fn.__doc__ or "") + WHERE_DOC
+        call.__doc__ = (fn.__doc__ or "") + (PAID_DOC if tool in remote.PAID else WHERE_DOC)
         return call
     return wrap
 
@@ -418,6 +429,88 @@ def turbojet_cycle(design_path: str = "", engine: dict | None = None,
     return turbojet.run(dict(design=design_path or None, engine=engine))
 
 
+@mcp.tool(annotations=ToolAnnotations(title="Rocket combustion and ideal nozzle", read_only_hint=True, open_world_hint=True))
+@recorded
+def rocket_combustion(fuel: str, oxidizer: str, of: float, pc_bar: float, area_ratio: float = 0, pe_bar: float = 0,
+                      pa_bar: float = 1.01325, thrust_N: float = 0, of_sweep: list[float] | None = None,
+                      fuel_water_pct: float = 0, oxidizer_water_pct: float = 0, cstar_eff: float = 1.0, cf_eff: float = 1.0) -> dict:
+    """What a rocket's propellants burn to and what an ideal nozzle makes of it: chemical equilibrium in Cantera on
+    NASA's thermodynamic data, by the method of NASA's CEA code (within 0.2 % of CEA on nine propellant pairs). fuel:
+    lh2, gh2, methane (liquid), methane_gas, propane, rp1, jet_a, ethanol, methanol, isopropanol or htpb. oxidizer: lox,
+    gox, n2o or h2o2. of: oxidiser mass over fuel mass. pc_bar: chamber pressure. The nozzle by area_ratio (exit over
+    throat area) or pe_bar (exit pressure); neither: it expands to pa_bar (the ambient pressure, 1.01325; 0 for
+    vacuum). fuel_water_pct / oxidizer_water_pct: water in it by mass (75 % ethanol: 25; 90 % peroxide: 10).
+    Returns the fuel's lower heating value and, for shifting equilibrium (the upper bound) and for a composition
+    frozen at the chamber's (the lower bound): c*, specific impulse and thrust coefficient in vacuum and at pa_bar,
+    the area ratio, and at the chamber, throat and exit the pressure, temperature, molecular weight, specific-heat
+    ratio (frozen, and the equilibrium exponent), cp, density, velocity and the exhaust's mole fractions. thrust_N
+    sizes it: propellant flows and throat and exit areas, scaled by cstar_eff and cf_eff (1.0: ideal; take them from
+    a hot-fire test). of_sweep [lowest, highest] or [lowest, highest, points] tabulates the mixture ratio and names
+    the best. Solid carbon is counted where a rich mixture makes it (solid_carbon_mass_pct) and flagged: a real flame
+    that rich burns short of equilibrium. Flags an exit pressure under 0.4 x ambient too (a bell nozzle's flow
+    separates). Not here: a plug nozzle (plug_nozzle), wall heat and cooling (rocket_cooling), solid propellants and
+    hydrazines. The first run fetches Cantera (about 30 MB,
+    through uv); then about a second."""
+    return rocket.run(dict(fuel=fuel, oxidizer=oxidizer, of=of, pc_bar=pc_bar, area_ratio=area_ratio, pe_bar=pe_bar, pa_bar=pa_bar,
+                           thrust_N=thrust_N, of_sweep=of_sweep, fuel_water_pct=fuel_water_pct, oxidizer_water_pct=oxidizer_water_pct,
+                           cstar_eff=cstar_eff, cf_eff=cf_eff))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Plug (aerospike) nozzle", read_only_hint=True, open_world_hint=True))
+@recorded
+def plug_nozzle(pc_bar: float, shape: str = "annular", fuel: str = "", oxidizer: str = "", of: float = 0, gamma: float = 0,
+                cstar_ms: float = 0, area_ratio: float = 0, pressure_ratio: float = 0, design_alt_m: float | None = None,
+                thrust_N: float = 0, thrust_alt_m: float = 0, throat_area_mm2: float = 0, width_mm: float = 0, keep_pct: float = 100,
+                cstar_eff: float = 1.0, cf_eff: float = 1.0, altitudes_m: list[float] | None = None, points: int = 40,
+                fuel_water_pct: float = 0, oxidizer_water_pct: float = 0) -> dict:
+    """A plug (aerospike) nozzle: its contour by Angelino's method and its thrust with altitude beside an ideal bell of the
+    same area ratio. shape: annular (round) or linear (one side, width_mm wide). The gas from the propellants (fuel,
+    oxidizer and of, as rocket_combustion takes them) or from gamma and, for Isp and flow, cstar_ms. pc_bar: chamber
+    pressure. The design point by one of area_ratio (exit over throat), pressure_ratio (pc over ambient) or design_alt_m.
+    The size by one of thrust_N (at thrust_alt_m, sea level unless given) or throat_area_mm2. keep_pct: the share of the
+    full plug's length kept (an aerospike is cut at 20 to 40). cstar_eff and cf_eff: 1.0 is ideal; a plug gives 2 to 5 %
+    less thrust than ideal. Returns the design point (exit Mach, area ratio, the angle the throat is turned to), the lip,
+    throat gap, length and base, the contour's points (x from the lip, radius or height, Mach, wall pressure) for CAD,
+    and at each of altitudes_m the thrust coefficient, thrust, Isp, the bell's, and the gain over it, with what the cut
+    costs. Flags a throat gap under 1 mm (its error is the thrust's) and a long tip. Contour within 4 % of the lip radius
+    of a NASA plug's printed coordinates; thrust within 1 % of a published plug study's theory, 2 to 3 % over its CFD. Not
+    here: wall heat (rocket_cooling), the slipstream's effect in flight, side losses of a linear plug's ends. Immediate
+    with gamma; with propellants about a second (the first run fetches Cantera, about 30 MB, through uv)."""
+    return plug.run(dict(pc_bar=pc_bar, shape=shape, fuel=fuel, oxidizer=oxidizer, of=of, gamma=gamma, cstar_ms=cstar_ms, area_ratio=area_ratio,
+                         pressure_ratio=pressure_ratio, design_alt_m=design_alt_m, thrust_N=thrust_N, thrust_alt_m=thrust_alt_m,
+                         throat_area_mm2=throat_area_mm2, width_mm=width_mm, keep_pct=keep_pct, cstar_eff=cstar_eff, cf_eff=cf_eff,
+                         altitudes_m=altitudes_m, points=points, fuel_water_pct=fuel_water_pct, oxidizer_water_pct=oxidizer_water_pct))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Rocket wall heat and cooling", read_only_hint=True, open_world_hint=True))
+@recorded
+def rocket_cooling(fuel: str, oxidizer: str, of: float, pc_bar: float, stations: list[dict], coolant: str = "", coolant_in_K: float = 0,
+                   coolant_in_bar: float = 0, coolant_kg_s: float = 0, flow: str = "counter", channels: int = 0, channel_width_mm: float = 0,
+                   channel_height_mm: float = 0, wall_mm: float = 0, wall: str = "copper", wall_k: float = 0, wall_max_K: float = 0,
+                   roughness_um: float = 1.0, wall_K: float = 700, throat_area_mm2: float = 0, cstar_eff: float = 0.95, gas_factor: float = 1.0,
+                   fuel_water_pct: float = 0, oxidizer_water_pct: float = 0) -> dict:
+    """The heat a rocket's gas puts in its wall (Bartz's equation on Cantera's gas) and, with coolant in channels behind it,
+    the wall's and the coolant's temperatures and pressure along it (real-fluid properties in CoolProp). fuel, oxidizer, of
+    and pc_bar as rocket_combustion takes them. stations, in the gas's order: {x_mm, r_mm (the cooled wall's radius)} for a
+    round bore, with r_other_mm for an annulus's other wall, or mach on a plug's surface (plug_nozzle's contour points go
+    straight in, with its throat_area_mm2). coolant: the fuel, the oxidiser, water or nitrogen, with its inlet coolant_in_K and
+    coolant_in_bar; its flow is all of that propellant unless coolant_kg_s is given; flow counter (in at the nozzle's end)
+    or with. channels, channel_width_mm, channel_height_mm (a station may carry its own) and wall_mm (the hot wall's
+    thickness). wall: copper, grcop84, grcop42, cucrzr, inconel718, 316l or alsi10mg, or wall_k and wall_max_K. With no
+    coolant it gives the heat flux at wall_K. gas_factor scales the gas side: 1 until a hot-fire test gives this engine's.
+    Returns the peak wall temperature and heat flux, the total heat, the coolant's outlet state and, along the wall, both
+    sides' coefficients, flux (with the range measured chambers fall in) and temperatures. Flags a wall over its
+    material's limit, coolant boiling or running out, kerosene coking, and an outlet pressure too low for the injector.
+    Checked on three fired chambers: the throat's flux within 11 %, the cooled wall's temperature -21 to +15 % with
+    hydrogen and 4 to 49 % too hot with methane: a design estimate, so leave at least 20 %. Not here: film cooling, soot, stress and fatigue of the wall, heat-sink burn time. A
+    few seconds; the first run fetches Cantera and CoolProp (about 40 MB, through uv)."""
+    return cooling.run(dict(fuel=fuel, oxidizer=oxidizer, of=of, pc_bar=pc_bar, stations=stations, coolant=coolant, coolant_in_K=coolant_in_K,
+                            coolant_in_bar=coolant_in_bar, coolant_kg_s=coolant_kg_s, flow=flow, channels=channels, channel_width_mm=channel_width_mm,
+                            channel_height_mm=channel_height_mm, wall_mm=wall_mm, wall=wall, wall_k=wall_k, wall_max_K=wall_max_K,
+                            roughness_um=roughness_um, wall_K=wall_K, throat_area_mm2=throat_area_mm2, cstar_eff=cstar_eff, gas_factor=gas_factor,
+                            fuel_water_pct=fuel_water_pct, oxidizer_water_pct=oxidizer_water_pct))
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Heat over a mission", read_only_hint=True), meta=view.TOOL_META)
 @recorded
 @anywhere("heat_check")
@@ -612,9 +705,6 @@ def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, m
     (id, cad, mesh, volume, material and mass_g from the volume; fields already there, like held_by, are kept).
     Each STEP names its part and states its material; several parts also go in one file, out_dir/<script name>.step.
     Edit: call again with params={"width": 100}: only those values change, the script stays as written.
-    A lattice or two fluids wound through each other: `import fields` and set the part to fields.mesh(grid, field), a
-    shape as a distance field (docs/models.md, Field parts); it is written as 3MF and STL, with a STEP only
-    if the mesh is given an outside solid.
     out_dir: the folder written (beside the script, named for it, if left out). material: 6061-T6, 7075-T6, Ti-6Al-4V,
     304 stainless, PLA, PETG, or a density in kg/m3, for every part; or {part id: one, "*": the rest}; else a part keeps
     the material design.json gives it. The script runs in a separate process, cwd out_dir, stopped after timeout_s;
@@ -643,15 +733,11 @@ def make_drawing(step: str, design_path: str = "", part: str = "", out_dir: str 
     return cad.draw(step, design_path, part, out_dir)
 
 
-from . import models  # noqa: E402 (here, with its tools, as cad above)
-
-
 @mcp.tool(annotations=ToolAnnotations(title="List the models", read_only_hint=True, open_world_hint=False))
 def list_models() -> dict:
     """The models Scotty holds: fixed code that turns a spec into a part and its checks, the same spec always giving the
     same part, with no language model in the loop. For each: its name, what it makes, its spec fields (name, unit,
-    default, min, max, what it means) and the checks it must pass. Build one with run_model. So far: propeller (a
-    hover propeller sized for a thrust) and motor (an outrunner brushless motor sized for a shaft power at a speed)."""
+    default, min, max, what it means) and the checks it must pass. Build one with run_model."""
     return models.listing()
 
 
@@ -666,36 +752,57 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     a value outside its range, is refused with the allowed range: nothing is clamped. out_dir (needed): the folder for
     cad/<id>.step, stl/<id>.stl, design.json (with the sized parameters, so the build repeats) and the run record.
 
-    The model sizes the part from the spec, builds it through build_cad's fenced CAD Python, then runs its own checks.
     Returns the spec as used, sizing (the chosen numbers), parts with volume and mass_g, checks (the numbers behind
     each check), findings (safety / function / improve, as check_design's; passed is false with any safety or function
     finding), notes and the paths. A finding is the model saying this spec does not make a good part: change the spec,
-    it does not fix itself.
+    it does not fix itself. The part is in out_dir (from Highland's server: out_dir/highland-runs/<run>/files/s0): show_model
+    draws it. Look at it.
 
-    propeller: thrust_n per rotor, diameter_mm, blades and a material give a hover blade (chord and twist from
-    rotor_hover's own method, iterated until rotor_hover gives the thrust within 3 %), checked for blade stress
-    (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses that print. Its method and every
-    simplification: docs/models.md. The first run fetches the airfoil model and the CAD Python (through uv); then
-    about 15 s. A grey picture of the part comes with the answer (four views, as show_model's): look at it.
-    On Highland's computers the spec is checked here first, only the model's name and spec go (no file), and the part
-    comes back into out_dir/highland-runs/<run>/files/s0 (the answer's paths point there; no picture: show_model draws it).
+    propeller: thrust_n per rotor, diameter_mm, blades and a material give a hover blade, checked for thrust, blade stress
+    and thicknesses that print.
 
     motor: power_w at the shaft, rpm and volts (with an envelope, a magnet grade and the airflow over it) give an
     outrunner brushless motor as eight parts: stator size, slots and poles, turns and wire, Kv, resistance, losses,
     efficiency, winding and magnet temperatures and mass, by formula (no field solution), with voltage, temperature,
-    current-density, slot-fill and bell-stress checks. About 3 s. None has been built: docs/models.md shows how far it
-    is from one real motor's published figures.
+    current-density, slot-fill and bell-stress checks. None has been built.
 
     actuator: a robot joint's continuous_nm, peak_nm and speed_rad_s, with volts, max_diameter_mm and max_mass_g, give the
     lightest planetary-geared actuator that fits, 30 to 80 parts with what holds each, ready for assemble_in_blender: teeth
     by AGMA's bending and contact, the motor model's motor, bearings, carriers, housing, output. Use it for each joint of
-    a robot instead of a cylinder. When none fits it says which limit stops it. About 1 s to size and a minute to build.
+    a robot instead of a cylinder. When none fits it says which limit stops it.
 
     heat_exchanger: heat_w, two water flows with their inlet temperatures and a core size limit give a water-to-water
     block for laser powder bed: a gyroid lattice core with the two waters a wall apart, four funnels and ports. It
     takes the printed metals of the materials table (AlSi10Mg, 316L, Ti-6Al-4V, IN718, IN625, CuCrZr, each as "... printed"
-    but the first). Gives a 3MF to print (about 13 MB, 15 s) and a STEP of the outside only, for make_drawing and for
-    fitting it. The heat is given as a low and a formula estimate, two times apart: none has been built, and docs/models.md shows what the formula has and has not met."""
+    but the first). Gives a 3MF to print (about 13 MB) and a STEP of the outside only, for make_drawing and for
+    fitting it. The heat is given as a low and a formula estimate, two times apart: none has been built.
+
+    manifold_block: the same duty with the shape taken from the flow: a round gyroid core, branching manifolds whose tips
+    carry the same flow, a skin grown from the water and feet grown from the bolt load (bolt_mm, bolt_load_n). The flow and
+    the heat are solved through the core, so its numbers count uneven flow, which heat_exchanger's do not. It takes one to
+    five minutes to build, prints without support, and has no STEP.
+    thrust_chamber: thrust_n, pc_bar, fuel and of give a small rocket engine's chamber and nozzle as one printed copper
+    part cooled by its own fuel, with its spiral channels, manifolds, flange and sensor ports; no injector. About 2 min.
+    jet_core: a turbojet's airflow, rpm, wheel, case and bearing seats give the part between the compressor wheel and the
+    combustor in one print: the air's passages, the shaft's tunnel, the fuel ring and the oil lines. About 6 min.
+    cooled_housing: a robot joint's torque and speed give the actuator's back housing with a water channel in it. About 8 min.
+    grown_quad: a quad's wheelbase, propellers, mass and crash load give its whole airframe in one printed metal part:
+    motor mounts, electronics posts, a battery deck, wire tubes in the arms and fins sized from the motors' heat.
+    lift_frame: payload_kg (0.1 to 250), rotors (4, 6, 8 or x8) and hover_min give the drone's mass closed from its parts, the
+    rotors, and the frame part by part with its process and price: one printed piece for a small quad, catalogue tube arms
+    on grown joints above that, with the worst safety factor and the arms' modes against the rotors.
+    None of these has been printed or tested. The thrust chamber and the jet core need a proper, remote test stand: say so with the part.
+    grown_limb: the distance between two joints, the housings there and the loads give a robot's limb (thigh, shin, upper arm)
+    as one printed metal part, its open shape worked out in 3D from the loads, with the cable conduit and two coolant lines inside its
+    members, trimmed until the safety factor just holds, buckling counted. Takes most of an hour for a thigh. None has been printed.
+    grown_hand: a humanoid palm grown in printed metal from nine load cases: drive=tendons (default, sheath stops for about 20
+    tendon-driven joints) or palm (rings for five actuators), with cable and fingertip-sensor channels. The tendon
+    default passes (51 g); drive=palm does not yet: say so with the part. About 30 min (tendons) to 40 min (palm).
+    grown_torso: a humanoid's chest frame grown in printed metal: waist, shoulder and neck rings, battery cage, computer
+    plate with fins sized for its heat, cable tubes. About 2 h on 6 cores and 8 GB.
+    nano_heli: a pocket single-rotor nano helicopter (thermal + 4K camera on our own board) sized end to end and its faceted
+    nylon hull grown from its loads. The default does not reach 70 g (95 g): say so with the part. About 25 min and 11 GB.
+    grown_quad also takes process: print, cast or mould (a die-cast or moulded frame drafted, with even walls)."""
     return models.run(model, spec, out_dir)
 
 
@@ -721,16 +828,11 @@ def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, 
     the model's (list_models: the propeller's are rpm, thrust_n, power_w, figure_of_merit, mass_g, safety_factor).
     out_dir (needed): a folder of this sweep's own.
 
-    What runs: every variant is sized and checked (the propeller: about 3 s each) in worker processes on this computer,
-    as many as keep it under the user's CPU limit (70 % unless they set it). Then only the best `build` passing
-    variants by the first objective are built, each in out_dir/<model>-<n> exactly as run_model writes it (STEP, STL,
-    design.json) with its run record in out_dir/records. NOT built: every other variant. Those have their checks but no
-    geometry and no number that comes from the solid (mass_g is empty); run_model with a row's values builds it. Ranking
-    by such a number (mass_g) builds every passing variant instead, about 12 s each. time_limit_s is the wall clock for
-    the whole sweep: variants not reached by then are rows that say so. On Highland's computers the grid is checked
-    here first (the same limits), every core of the machine works on it, and the table and the built variants come back
-    into out_dir/highland-runs/<run>/files/s0 (the answer's paths point there); the variants' own run records stay on
-    the machine, the sweep's record is written here when the result arrives.
+    What runs: every variant is sized and checked. Then only the best `build` passing variants by the first objective are
+    built, each in its own folder exactly as run_model writes it (STEP, STL, design.json). NOT built: every other variant.
+    Those have their checks but no geometry and no number that comes from the solid (mass_g is empty); run_model with a
+    row's values builds it. Ranking by such a number (mass_g) builds every passing variant instead. time_limit_s is the
+    wall clock for the whole sweep: variants not reached by then are rows that say so. A sweep is one run.
 
     Returns rows, best first (passing before failing), capped to `top`: n, the varied values, the model's numbers,
     result (pass, fail, or error for a variant that was refused or broke: a row with its reason, never a stopped sweep),
@@ -807,7 +909,8 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
 @mcp.tool(annotations=ToolAnnotations(title="Compute a frame part from its loads", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
 @recorded
-def compute_frame(spec: dict, out_dir: str) -> dict:
+@anywhere("compute_frame")
+def compute_frame(spec: dict, out_dir: str, where: str = "", rented: Annotated[Answer, Resolve(RENT["models"])] = None) -> dict:
     """Grow a frame part (limb, link, bracket, foot, palm, mounting plate) from its loads instead of drawing it: the
     lightest 3-axis machinable shape that holds them, as a STEP, checked in 3D. No shape to draw first. Use it for every
     part that has to be made for this machine anyway. Minutes a part: every try is solved by CalculiX.
@@ -827,8 +930,7 @@ def compute_frame(spec: dict, out_dir: str) -> dict:
     to carry it to its own skin too, and the answer says when no amount of metal would do.
     Also keep_out [[u0, v0, u1, v1]], floor_mm (2), rib_mm (3), cutter_mm (6).
     Answers the part's STEP, mass, safety factor, first mode, cables, temperatures, findings and every try."""
-    from . import frame
-    return frame.compute(spec, out_dir)
+    return importlib.import_module(f"{models.CODE}.frame").compute(spec, out_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Make or buy each part", read_only_hint=True, open_world_hint=False))
@@ -843,6 +945,25 @@ def make_or_buy(design_path: str) -> dict:
     price or a value you have not read: leave it out. It reads only what design.json says."""
     from . import make_buy
     return make_buy.run(design_path)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="What a part costs to make, by process", read_only_hint=True, open_world_hint=False))
+@recorded
+def part_cost(part: dict, qty: int, process: str | None = None, material: str | None = None,
+              materials_allowed: list[str] | None = None) -> dict:
+    """What one part costs to make at qty, from sourced rates only: an estimate ("est") for choosing a process and a shape,
+    not a quote. part: vol_cm3, bbox_mm [x, y, z] (z the build or draw direction), area_cm2, wall_min_mm, wall_max_mm,
+    holes, undercuts, closed_channels (true: only printing makes it), surface_patches (a mould's machining), setups
+    (CNC clampings); or stl: a path, measured for vol, box (largest first, so z is the shortest) and area.
+    process (lpbf, sls, injection, die_cast, mim, cnc) with material: that one, with its breakdown and every source.
+    Neither: every process and material allowed, cheapest first, and the quantities where the cheapest changes. A rate
+    no source gives is never filled in: the answer lists it as missing and its total is a floor."""
+    from . import part_cost as pc
+    if part.get("stl"):
+        part = {**quotes.stl_facts(Path(part["stl"]).expanduser()), **{k: v for k, v in part.items() if k != "stl"}}
+    if process:
+        return pc.cost(part, process, qty, material or "")
+    return pc.cheapest(part, qty, materials_allowed)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Vibration against the rotors", read_only_hint=False, open_world_hint=False))

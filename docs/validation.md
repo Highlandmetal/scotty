@@ -77,6 +77,14 @@ why:
 | rotor_dynamics | Jeffcott critical speed | 2374 rpm | 2370 rpm | -0.2 % | verification |
 | rotor_dynamics | Friswell Ex. 5.9.5, first two modes | 834.3 / 2890.7 rpm (unverified) | 834.6 / 2890.8 rpm | +0.03 / 0.00 % | benchmark |
 | turbojet_cycle | pyCycle's turbojet benchmark, 9 quantities | pyCycle regression values | | within 0.005 % | code-to-code |
+| rocket_combustion | NASA's CEA code on nine propellant pairs, 81 quantities (new 14 Dec) | CEA through RocketCEA 1.2.3 | | within 0.2 % (Isp and c* within 0.06 %) | code-to-code |
+| rocket_combustion | CEA on five mixtures rich enough to make soot, 45 quantities (new 14 Dec) | CEA through RocketCEA 1.2.3 | | temperatures, c*, Isp within 0.1 %; solid carbon within 0.1 % of the total mass | code-to-code |
+| rocket_combustion | The RL10A-3-3A's delivered vacuum Isp against its ideal (new 14 Dec) | 440.3 s (NASA's engine model, matched to the maker's tests) | 461.4 s shifting, 441.9 s frozen | +4.8 % / +0.4 %: the engine's own losses | validation (one engine) |
+| plug_nozzle | Two NASA plugs' printed coordinates, TN D-3852 (new 14 Dec) | lip radius 65.3 and 61.3 mm | | radius within 3.7 % of the lip's, length +1.2 and +3.0 % | reference design |
+| plug_nozzle | DemoP1 plug, thrust coefficient at 15 pressure ratios, 3.21 to 90 (new 14 Dec) | its paper's theory; its CFD | | -0.6 to +0.3 %; +2.2 to +3.3 % | code-to-code |
+| rocket_cooling | Throat heat flux of two fired hydrogen-oxygen chambers at three conditions (new 14 Dec) | 16.5-54 MW/m² | | -8.4 to +10.6 % | validation |
+| rocket_cooling | Hot-gas wall of three hydrogen-cooled copper cylinders, fired, 5 runs (new 14 Dec) | 492-765 K | 407-808 K | **-17 to +6 %**; the inlet pressure is assumed | validation |
+| rocket_cooling | Hot-gas wall of DLR's fired chamber, four channel shapes, flux measured, 15 points each fluid (new 14 Dec) | methane 329-484 K; hydrogen 314-368 K | | methane **+4 to +49 %** (mean +19 %); hydrogen **-21 to +15 %** (mean -4 %) | validation (coolant side) |
 | heat_check | Network against hand sums (2) | | | within 0.05 % | verification |
 | heat_check | One part warming up: its rise at 2, 4, 8, 16 and 32 min (new 13 Dec) | the same balance by Runge-Kutta at 0.05 s | | within 0.4 % (the tool reports to 0.1 °C) | verification |
 | heat_check | Still-air film against Churchill-Chu + radiation | 26.6 K (ε 0.9), 41.4 K (ε 0.1) | 26.6 K, 41.4 K | -0.2 % / +0.1 % (was +25 % / -19 %) | correlation |
@@ -615,6 +623,99 @@ rpm over Re 20,000 with each band the error seen widened by 3 points, and checks
   points the tool flags as off the map at low power) need the engine's own test data. No public small-turbojet dataset
   with its maps was found; that is the next case.
 
+## rocket_combustion (Cantera equilibrium on NASA's thermodynamic data)
+
+New 14 Dec 2026. The chamber burns at constant enthalpy and pressure, the nozzle expands at constant entropy
+(shifting equilibrium, and frozen at the chamber's composition), and the throat is where the mass flux peaks: the
+method of NASA's CEA code (NASA RP-1311), solved by Cantera on its nasa_gas.yaml, the NASA Glenn coefficients.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| Nine propellant pairs in vacuum: liquid oxygen with liquid hydrogen (O/F 6, 70 bar, area ratio 40), methane (3.4, 50 bar, 20), RP-1 (2.6, 68.9 bar, 20), ethanol (1.5, 20 bar, 8) and propane (2.8, 30 bar, 15); nitrous oxide with HTPB (7, 30 bar, 5) and ethanol (4.5, 20 bar, 5); 90 % peroxide with RP-1 (7, 30 bar, 10); gaseous oxygen and methane (3, 10 bar, 4). Nine quantities each | NASA's CEA code, run here through RocketCEA 1.2.3 on 14 Dec 2026 at the same inputs (confirmed: the values are that run's output) | e.g. oxygen and methane: 3506.2 K, c* 1833.2 m/s, vacuum Isp 353.10 s shifting and 330.57 s frozen | 3509.6 K, 1833.8 m/s, 353.20 s, 330.72 s | chamber temperature +0.03 to +0.13 %; c* +0.01 to +0.05 %; Isp shifting +0.01 to +0.04 %, frozen +0.03 to +0.05 %; molecular weight within 0.05 %; equilibrium gamma within 0.02 %; throat temperature within 0.14 %; exit temperature -0.13 to +0.09 %; pc / pe within 0.19 % | an equilibrium model: no mesh | 5 s (all nine) | `uv run python evals/validation/rocket.py` |
+| Five mixtures that make soot, 20 bar, area ratio 5: liquid oxygen with RP-1 (O/F 0.8 and 0.4), methane (0.8) and ethanol (0.3); nitrous oxide with HTPB (1.5). Nine quantities each | The same CEA run (confirmed) | e.g. oxygen and RP-1 at 0.8: 1366.0 K, c* 1303.7 m/s, solid carbon 14.36 % of the mass in the chamber and 21.97 % at the exit | 1364.9 K, 1303.4 m/s, 14.38 %, 21.98 % | temperatures -0.10 to +0.05 %; c* and Isp within 0.02 %; pc / pe within 0.06 %; solid carbon 0.00 to +0.08 % of the mass (up to +0.9 % of its own value) | no mesh | 28 s (all five) | the same |
+
+### Where it is off and why
+
+- The chamber is 1 to 5 K hotter than CEA's in every case. The likely cause is the thermodynamic data: RocketCEA
+  carries an older NASA table than Cantera's, and the mole fraction of OH differs most (0.0427 against CEA's 0.0447
+  for oxygen and hydrogen). Not confirmed by swapping the tables.
+- The CEA rows are code against code: they show the equilibrium and the expansion are solved correctly, not that an
+  engine delivers them. A fired engine loses to incomplete mixing and burning, the boundary layer, divergence and
+  finite reaction rates in the nozzle; cstar_eff and cf_eff are left at 1.0 unless given.
+- One fired engine: the RL10A-3-3A delivers 440.3 s in vacuum at O/F 5.26, 482 psia and area ratio 61 (NASA TM-107318,
+  1997, table 2.5.1: NASA's engine model, which it matched to Pratt & Whitney's data, not a raw test reading). The ideal
+  here is 461.4 s shifting and 441.9 s frozen, so it delivers 95.4 % of the upper bound. A small engine loses more.
+- Solid carbon (soot) is counted since later on 14 Dec 2026; the first version left it out. It is the equilibrium
+  amount, moving at the gas's speed and temperature. Real flames this rich, a kerosene gas generator's above all, burn
+  well short of equilibrium, so the tool flags them and a hot-fire test's numbers should be used. The molecular
+  weight is the whole mass over the gas's moles; CEA's printed MW counts the solid's moles too, so it reads lower.
+- Solid propellants, metals and hydrazines are not in its table.
+- The exit pressure under 0.4 x ambient that it flags as separation in a bell nozzle is a rule of thumb (est), not
+  checked against a test.
+
+## plug_nozzle (Angelino's contour, ideal thrust with altitude)
+
+New 14 Dec 2026. A plug (aerospike) nozzle's contour by Angelino's approximate method, and its thrust from momentum: an
+ideal nozzle matched to the ambient pressure down to the design point, the design nozzle's beyond it, less what a cut
+tip carried.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| Two plugs designed for gamma 1.266 and pressure ratio 16.5 (lip radius 6.53 and 6.13 cm) | Berrier & Mercer, NASA TN D-3852, 1967 (NTRS 19670009635): its printed coordinates (confirmed) | exit Mach 2.456, area ratio 2.940, throat turned 43.817°; 14 points each; lengths 14.48 and 13.35 cm | 2.456, 2.940, 43.606°; 14.65 and 13.75 cm | angle -0.5 %; length +1.2 and +3.0 %; the radius is up to 3.4 and 3.7 % of the lip's too large | closed form | 0.1 s | `uv run python evals/validation/plug.py` |
+| The DemoP1 plug: gamma 1.206, area ratio 5, pc/pa 3.21 to 90 | Aerospace 13 (1) 12, 2026, doi 10.3390/aerospace13010012, table 5 (confirmed) | its theory's thrust coefficient, 0.95 to 1.59, and its CFD's loss from it, 2.3 to 3.0 % | 0.945 to 1.587 | against the theory -0.55 to +0.32 %; against the CFD +2.2 to +3.3 % | closed form | 0.1 s | the same |
+| The standard atmosphere at 5, 11, 20 and 32 km | US Standard Atmosphere 1976 (unverified: from the standard's widely printed table) | 0.5402 to 0.00868 bar | the same | 0.00 % | closed form | 0 s | the same |
+
+### Where it is off and why
+
+- The plug is slightly fat in its middle. Angelino's method treats each Mach line from the lip as straight and the flow
+  as if plane; the true annular flow curves them. A method-of-characteristics contour would close it.
+- The theory row is close because it is the same theory: it checks the sums. The CFD row is what friction and real flow
+  take off; put 0.95 to 0.98 in cf_eff.
+- No plug was fired against it, and it is for still air. NASA's plugs lost thrust in an airstream around Mach 0.7 to 1
+  (TN D-3852, figure 13: at a jet pressure ratio of 4, 0.95 of ideal at Mach 0.5 and about 0.86 at Mach 0.9), which this
+  leaves out.
+- A cut plug's base is taken at the ambient pressure, or the design exit pressure above the design altitude. Measured
+  closed-wake bases often sit higher, so the loss from cutting is on the high side.
+
+## rocket_cooling (Bartz, and real-fluid channels)
+
+New 14 Dec 2026. The gas side is Bartz's closed-form equation with the flame from rocket_combustion; the coolant side is
+Jackson's correlation for fluids over their critical pressure (equations 4 and 5 of DOE/NETL-2021/2842) with the ribs as
+fins, marched along the wall on CoolProp's fluids.
+
+| Benchmark | Source | Published | Scotty | Error | Resolution | Runtime | Reproduce |
+|---|---|---|---|---|---|---|---|
+| Throat heat flux, an annular throat (66 mm bore, 53.3 mm centerbody), oxygen and hydrogen at O/F 6, 41.4 bar | Quentmeyer 1977 (NTRS 19770024295); Carlile & Quentmeyer, NASA TM-105679, 1992 (confirmed; the 1992 report prints 97.1 MW/m² beside the same 33 Btu/in²s, which is 54) | 54 MW/m² | 49.5 MW/m² | -8.4 % | 150 cells | 2 s | `uv run python evals/validation/cooling.py` |
+| Throat heat flux and coefficient, a 109.2 mm round throat, the same propellants, 21.1 and 42.6 bar | Quentmeyer, Schacht & Jones, NASA TN D-6638, 1972 (NTRS 19720009286), read off figure 16, about 5 % | 16.5 and 31.5 MW/m²; 7,500 and 13,900 W/m²K | 18.2 and 32.1; 7,740 and 13,590 | +10.6 and +2.0 %; +3.2 and -2.2 % | 150 cells | 2 s | the same |
+| Hot-gas wall, liquid hydrogen in 72 channels 1.70 mm wide and 1.27 high, 0.841 kg/s | TM-105679 (confirmed) | 765 K | 808 K (790 to 890) | **+6 %** (+3 to +16 %) | 150 cells | 2 s | the same |
+| The same, 100 channels 1.02 wide and 1.52 high, at 0.909, 0.841 and 0.773 kg/s | TM-105679, read off figure 12 | 700, 727, 753 K | 647, 659, 677 K | -7.6, -9.3, -10.1 % (-6 to -11 %) | 150 cells | 5 s | the same |
+| The same, 400 channels 0.254 wide and 1.27 high at the throat, 0.714 kg/s | TM-105679, read off figure 12 | 492 K | 407 K | **-17 %** (-17 to -20 %) | 150 cells | 5 s | the same |
+| Hot-gas wall at four places, liquid methane at 78 bar and 139 K in channels 1.2 x 2.0, 0.8 x 2.8, 0.5 x 4.6 and 0.3 x 9.0 mm, 12.5 to 14.9 MW/m² as measured | Haemisch, Suslov & Oschwald, Trans. JSASS Aerospace Tech. Japan 19 (1), 2021, doi 10.2322/tastj.19.96, open access; walls read off figure 9, about 5 K | 329 to 484 K | | mean +34, +19, +17 and +5 % by shape; **+4 to +49 %** in all | 81 cells | 3 s | the same |
+| The same chamber with hydrogen at 155 bar and 65 K, 16.4 to 25.2 MW/m² | the same, figure 8 | 314 to 368 K | | mean +10, -2, -4 and -20 % by shape; **-21 to +15 %** in all | 81 cells | 3 s | the same |
+
+### Where it is off and why
+
+- **The coolant's inlet pressure was not printed.** 95 bar is assumed; the bracket is 83 and 110 bar. The 400-channel
+  cylinder's channels away from the throat had no printed width either, and were given the same total width.
+- **Methane walls read hot, hydrogen walls in many narrow channels read cold.** The wall here is one layer with fins and
+  one coolant temperature a section; in a channel 30 times taller than wide the hydrogen by the hot wall is much warmer
+  than the rest, which this misses (-20 %). **Keep the wall's margin above that error:** an estimate under the limit by
+  less than about 20 % is not a pass.
+- Six published correlations were run on DLR's 30 points before one was taken. Mean errors, methane then hydrogen: Jackson
+  +19 and -4 %; NASA's property-averaged one (TN D-7207), made on hydrogen, +58 and -3 %; Taylor's +4 and +8 %, but
+  35 and 51 % out at worst; Spencer & Rousar's, made on oxygen, +50 and +39 %; Dittus-Boelter -7 and -12 %; Gnielinski
+  -14 and -19 %. The last two read cold, the unsafe side.
+- Worked-out pressure drop in the 72-channel cylinder is 21 to 30 bar against 41 measured across its manifolds too; the
+  velocity thrown away at the outlet (out_head_bar) is a good part of the rest.
+- Both chambers burned hydrogen and oxygen. With kerosene, soot insulates the wall and Bartz reads high. Over seven
+  measured sets the throat's flux was 0.69 x Bartz's, with 90 % of chambers from 0.43 to 1.08 (Kiracoglu 2026, doi
+  10.5281/zenodo.24839440: a preprint by one author, not reviewed); range_MW_m2 carries that band.
+- Kerosene, alcohols, oxygen, water and any coolant under its critical pressure were not compared with a measured wall.
+- DLR's comparison is the coolant side alone, driven by the flux they measured. Its 1.1 mm wall is scaled off a photograph,
+  and two channel heights its table misprints come from the aspect ratios.
+- A plug's surface uses the Mach number of plug_nozzle's contour and twice the gas layer's thickness as its size; no
+  measured plug surface was compared.
+
 ## heat_check (a lumped network)
 
 Re-run 10 Dec 2026: the outside films are now Churchill & Chu on a part's sides and the plate correlations on its
@@ -1122,12 +1223,48 @@ numbers). The one still-air case (1.3 %) stands.
 | vibration_check | Its gyroscopic splitting is checked against an exact 4-degree-of-freedom model in evals/test_fea.py (within 1.5 %); no measured Campbell diagram was found cheaply | A tap test on a frame with a spinning prop |
 | ducted_rotor against measurement | No public duct geometry with measured hover data found | A bench test of Highland's whoop duct |
 | turbojet_cycle against an engine | No public small-turbojet dataset with its maps | A hobby engine on a thrust stand |
+| rocket_combustion against a small fired engine | Only the RL10's delivered Isp was compared; a small engine's c* is further from ideal | A published small engine's measured c* and thrust, then our own stand |
+| plug_nozzle against a fired plug | No fired plug's thrust with its contour and altitude was found printed | A cold-gas plug on a bench, then a fired one |
+| rocket_cooling with kerosene or alcohol, and on a plug's surface | No open fired chamber with its channels and wall temperatures was found for them; NASA's air-cooled plug (1972) has air as its coolant | A published kerosene or ethanol chamber; a calorimeter on our own stand |
 | heat_check, battery_cells against measurement | No measured case was run | A thermocouple on a hovering ESC; a discharge log at high C and in the cold |
 | run_model's motor: winding temperature, and so the size it picks | Makers publish only a surface temperature at full throttle; no measured winding with a known geometry was found ([above](#the-winding-temperature-is-not-validated)) | A thermocouple in the winding of a motor on a thrust stand, logged with log_test |
 | run_model's heat sink in ducted air, and its pressure drop | No measured plate-fin sink with its full geometry and numbers could be read (13 Dec 2026) | Teertstra 1999 or Jonsson & Moshfegh 2001's data from a library copy; or a bought extrusion in a duct with a fan and a manometer |
 | run_model's pack: the nickel strip; resistance against temperature | No credible measured strip; no measured R(T) for the P45B | A thermocouple on a welded link at 10-40 A; the P45B's DC resistance at 25, 45 and 60 °C |
 | run_model's propeller (list_models lists it, sweep_model runs it over a grid of specs; [models.md](models.md)) | Its thrust and power are rotor_hover's on the stations it built, within 3 % of the spec by its own check, so rotor_hover's error above is the propeller's; its volume and mass are build_cad's. Its blade stress is a hand formula not yet set against a finite-element run or a broken blade, and no propeller from it has been printed and spun | stress_and_modes on the built STEP at the hover loads; a printed propeller on a thrust stand, logged with log_test |
 | check_design, make_or_buy, assemble_in_blender, the parts and supply tools | Not simulations: they check a design's own data, tested by the cases in evals/ | See [Tools that do not calculate](#tools-that-do-not-calculate) |
+
+## part_cost (sourced rates, physics-based formulas)
+
+What one part costs to make by laser powder bed fusion (AlSi10Mg, Ti-6Al-4V, 316L, CuCrZr), laser sintering (PA12),
+injection moulding, die casting, metal injection moulding and 3-axis milling of 6061, at a quantity: build time from
+height and volume, cooling time from the thickest wall squared, mould cost from size and surface patches, removal
+volume over the cutter's rate. Every rate has a named, dated source in `SRC` in scotty/part_cost.py; a rate no source
+gives is listed under `missing` and its total is a floor, never filled in. Every answer is "est": public sources, not a
+quote. `cheapest` ranks them and `crossovers` gives the quantities where the cheapest changes.
+
+| Benchmark | Source | Published | Scotty | Error | Spread allowed | Reproduce |
+|---|---|---|---|---|---|---|
+| Cooling time, polystyrene, 2.1 mm wall | Boothroyd, Dewhurst & Knight eq. 8.5, as worked in MIT 2.810 2015 quiz 1 solutions | 7.9 s | 7.9 s | under 0.5 % | rounding | `uv run python evals/test_part_cost.py` |
+| Press time, HDPE cone, 1/8 in wall | Univ. of Michigan IPD Product Costing Guidelines (2007), short form 131 h²/α at $60/h | $0.31 | $0.36 | +17 % | the short form against BDK's full formula for HDPE, 17 % | |
+| LPBF build, 85 parts of 17-4PH, 52 mm, EOSINT M270 | Baumers et al. 2012 (their rates in) | 354,806 s (their estimator); C_Build 3,218.87 GBP at the measured 388,031 s | 353,575 s; 3,002 GBP | -0.3 %; -6.7 % | 1 %; 10 % (their estimator is 8.56 % under the measured time, and their 19 GBP of energy is not counted) | |
+| Laser sintering, PA2200, EOSINT P100: 1 part, and 55 at full height | Baumers, Tuck & Hague 2015 | $274.08; $26.42 a part | $273.18; $25.18 | -0.3 %; -4.7 % | 1 %; 7 % (a full build keeps the single build's warm-up and cool-down here; theirs, 215 min more, is 6 % of its cost) | |
+
+These check the formulas and their arithmetic on each source's own numbers; none is a part bought at these prices.
+
+### Where it is off and why
+
+- Rates come from where their sources were: UK and Italian papers, German and US makers, Chinese metal prices,
+  converted at the ECB rate of 16 Dec 2026, with no inflation or regional adjustment. The mould formula is in about
+  2002 dollars.
+- Not known, so left out: CuCrZr powder price; a glass-filled PA12 powder's price; diffusivity and ejection temperature
+  of PA66-GF30 and PA12, and their resin prices; magnesium's die-casting cycle; trim dies; MIM debinding and sintering a
+  part; loading, tool changes and deburring on the mill; a Multi Jet Fusion machine rate; supports, stress relief,
+  inspection and finishing of a printed part; mould and die design; a mould's life.
+- The press is charged for the cooling time only (as the Michigan guide does); filling and opening are not counted.
+- Parts are packed by their boxes with no gap; one layer of parts on a metal plate.
+- Low confidence: the MIM feedstock, cycle and mould figures are from one web page that gives no sources of its own.
+- The manifold block (43.9 cm³, 99 x 99 x 41 mm, 117 g in AlSi10Mg) has closed channels: only printing makes it. LPBF
+  AlSi10Mg $399 for one, $172 each from 4 (a plate holds 4); PA12 laser sintered $305 for one, $42 each from 32.
 
 ## Tools that do not calculate
 

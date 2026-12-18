@@ -1,14 +1,16 @@
-"""run_model and sweep_model on Highland's computers (scotty/remote.py): the spec and grid checked here before anything
-goes, only the model's name and spec sent, the machine's side run in a temp folder as the machine runs it, and the part,
-the table and the built variants unpacked back here. The site is faked: no network, nothing rented, nothing paid."""
-import csv
+"""Highland's models (run_model, sweep_model, compute_frame), which are not in this package: the spec and grid checked here
+before anything goes, the user asked with the most it may cost, only the spec sent. Their own tests are with them, in Highland's
+private repository. The site is faked: no network, nothing rented, nothing paid."""
+import hashlib
+import io
 import json
+import zipfile
 from pathlib import Path
 
 import pytest
 
-from scotty import record, remote, server
-from test_remote import case_job, machine, names, needs_uv, sent, site  # noqa: F401 (site is a fixture)
+from scotty import highland, models, remote, server
+from test_remote import case_job, names, sent, site  # noqa: F401 (site is a fixture)
 
 
 @pytest.mark.parametrize("call, says", [
@@ -33,14 +35,66 @@ def test_a_bad_spec_or_grid_is_refused_here_and_nothing_goes(site, tmp_path, cal
 
 def test_nothing_goes_without_the_setting_or_a_yes(site, tmp_path):
     out = str(tmp_path / "out")
+    calls = (lambda **k: server.run_model("propeller", {}, out, **k), lambda **k: server.compute_frame(dict(id="limb"), out, **k),
+             lambda **k: server.sweep_model("propeller", {}, dict(blades=[2, 3]), out, "min power_w", **k))
     for place in ("auto", "local"):
         site["place"] = {"models": place}
-        r = server.run_model("propeller", {}, out, where="rented")
-        assert "error" in r and not sent(site), (place, r)
-        r = server.sweep_model("propeller", {}, dict(blades=[2, 3]), out, "min power_w", where="rented")
-        assert "error" in r and not sent(site), (place, r)
+        for call in calls:
+            for k in ({}, dict(where="rented")):
+                assert "error" in call(**k) and not sent(site), (place, k)
+    site["place"] = {"models": "rented"}
+    assert all("needs Highland's models on this computer" in call(where="local")["error"] for call in calls) and not sent(site)
     site["signed_in"] = False
-    assert "Not signed in" in server.run_model("propeller", {}, out, where="rented")["error"] and not sent(site)
+    assert "Not signed in" in server.run_model("propeller", {}, out)["error"] and not sent(site)
+
+
+def test_the_user_is_told_the_most_it_may_cost():
+    said = highland.rent_message("models", 900)
+    assert "by the second, up to $9.00 CAD" in said and "Only the numbers" in said
+
+
+def test_a_frame_goes_as_its_spec(site, tmp_path):
+    site["place"] = {"models": "rented"}
+    r = server.compute_frame(dict(id="limb", plane="XZ"), str(tmp_path / "limb"))
+    assert r["status"] == "started" and names(site["cases"][0]) == ["run/job.json"], r
+    assert case_job(site["cases"][0]) == dict(tool="compute_frame", args=dict(spec=dict(id="limb", plane="XZ"), out_dir="@files/s0"))
+
+
+def wheel(files):
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        for n, t in files.items():
+            z.writestr(n, t)
+    return b.getvalue()
+
+
+def test_a_signed_in_user_gets_the_models_free_on_their_computer(site, tmp_path, monkeypatch):
+    """The site names the package and its SHA-256; Scotty takes only highland_models/ from it, then runs models here."""
+    decl = dict(name="demo", makes="a demo", spec=[], checks=[], numbers={})
+    w = wheel({"highland_models/__init__.py": "MODULES = ()\n", "highland_models/demo/model.json": json.dumps(decl),
+               "highland_models-0.1.0.dist-info/METADATA": "", "../evil.py": "x", "/abs.py": "x"})
+    monkeypatch.setattr(highland, "fetch", lambda url, limit=None: w)
+    site["package"] = dict(sha256=hashlib.sha256(b"something else").hexdigest(), url="https://blob.example/w.whl")
+    assert not models.fetch() and models.ROOT is None, "a file that isn't the one named is never run"
+    models._checked = False
+    site["package"]["sha256"] = hashlib.sha256(w).hexdigest()
+    assert models.fetch() and models.names() == ["demo"]
+    d = models.FETCHED / site["package"]["sha256"]
+    assert sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_file()) == ["highland_models/__init__.py", "highland_models/demo/model.json"]
+    assert (models.FETCHED / "current").read_text() == site["package"]["sha256"]
+    assert remote.goes("run_model", "") is False and remote.goes("run_model", "rented") is True   # free here; paid only when rented
+
+
+def test_not_signed_in_nothing_is_fetched(site):
+    site["signed_in"] = False
+    assert not models.fetch() and "/api/portal/models-package" not in site["calls"]
+
+
+def test_no_model_code_is_in_this_package():
+    """It is Highland's and private: a merge that brings it back must not be released."""
+    here = Path(models.__file__).parent
+    assert sorted(p.name for p in here.iterdir() if p.name != "__pycache__") == ["__init__.py", "catalog.json", "sweep.py"]
+    assert not [n for n in ("fields", "frame", "frame_build", "shapes", "voxels", "bones") if (here.parent / f"{n}.py").exists()]
 
 
 def test_only_the_name_and_the_spec_go(site, tmp_path):
@@ -64,61 +118,6 @@ def test_only_the_name_and_the_spec_go(site, tmp_path):
     assert names(site["cases"][1]) == ["run/job.json"] and job["tool"] == "sweep_model", s
     assert job["args"] == dict(model="propeller", spec=dict(thrust_n=8), vary=dict(blades=[2, 3]), out_dir="@files/s0",
                                objective="min power_w", build=2, top=10, time_limit_s=900)
-
-
-@needs_uv
-def test_a_model_runs_there_as_here(site, tmp_path):
-    spec = dict(thrust_n=6, diameter_mm=230)
-    here = server.run_model("propeller", spec, str(tmp_path / "here"))
-    assert "error" not in here and not sent(site), here                  # Ask me (the default) runs here
-    site["place"] = {"models": "rented"}
-    r = server.run_model("propeller", spec, str(tmp_path / "there"))
-    assert "stage" in server.highland_run_status(r["run_dir"])         # still running
-    site["result"] = machine(site["cases"][0], tmp_path)
-    there = server.highland_run_status(r["run_dir"])
-    assert there["ran_on"] == "Highland's computers" and there["untrusted"] and there["rented"]["cost_cad"] == 0.12, there
-    assert there["passed"] == here["passed"] and there["spec"] == here["spec"]
-    assert there["mass_g"] == pytest.approx(here["mass_g"], rel=1e-6) and there["checks"] == here["checks"], there
-    files = Path(r["run_dir"]) / "files" / "s0"                         # what the machine built, in the run folder
-    assert Path(there["design"]) == files / "design.json" and Path(there["out_dir"]) == files
-    part = json.loads((files / "design.json").read_bytes())["parts"][0]
-    assert (files / part["cad"]).stat().st_size > 10_000 and (files / part["mesh"]).stat().st_size > 10_000
-    assert not (tmp_path / "there" / "design.json").exists()            # nothing beside the run folder is written
-    rec = json.loads(Path(there["record"]).read_bytes())
-    assert rec["tool"] == "highland_run_status" and rec["result"]["mass_g"] == there["mass_g"]
-
-
-@needs_uv
-def test_a_sweep_runs_there_and_its_table_and_built_variant_come_back(site, tmp_path, monkeypatch):
-    site["place"] = {"models": "rented"}
-    r = server.sweep_model("propeller", {}, dict(diameter_mm=[230, 280], blades=[2, 3]), str(tmp_path / "sweep"),
-                           "min power_w", build=1)
-    assert r["status"] == "started" and r["tool"] == "sweep_model", r
-    monkeypatch.setenv("SCOTTY_CORES", "2")                              # as the machine's script sets it (nproc)
-    site["result"] = machine(site["cases"][0], tmp_path)
-    there = server.highland_run_status(r["run_dir"])
-    assert there["variants"] == 4 and there["errors"] == 0 and there["cores"] == "SCOTTY_CORES: 2 worker processes", there
-    files = Path(r["run_dir"]) / "files" / "s0"
-    assert Path(there["csv"]) == files / "sweep.csv" and record.sha(files / "sweep.csv") == there["csv_sha256"]
-    with open(files / "sweep.csv", newline="") as f:
-        rows = list(csv.DictReader(f))
-    assert len(rows) == 4 and [x["n"] for x in rows[:1]] == [str(there["best"]["n"])]
-    built = [x["built"] for x in rows if x["built"]]
-    assert built == [there["best"]["built"]] and there["best"]["mass_g"] > 0, there
-    design = json.loads((files / built[0] / "design.json").read_bytes())
-    assert (files / built[0] / design["parts"][0]["cad"]).stat().st_size > 10_000
-    assert not (tmp_path / "sweep" / "sweep.csv").exists()
-
-
-def test_the_machine_takes_only_a_model_by_name(tmp_path, monkeypatch):
-    """A case that was changed on the way can name no code of its own: the name is one of Scotty's models or nothing runs."""
-    monkeypatch.chdir(tmp_path)
-    run = tmp_path / "run"
-    run.mkdir()
-    (run / "job.json").write_text(json.dumps(dict(tool="run_model", args=dict(model="../../evil", spec={}, out_dir="@files/s0"))))
-    remote.work(run)
-    assert "no model called" in json.loads((run / "result.json").read_bytes())["error"]
-    assert not (run / "out").exists() or not any((run / "out").rglob("*.step"))
 
 
 def test_what_does_not_fit_stays_and_is_named_the_table_first(tmp_path, monkeypatch):

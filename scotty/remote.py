@@ -33,8 +33,9 @@ TOOLS = {
     "heat_check": ("heat", None), "battery_cells": ("battery", None), "rotor_hover": ("rotor", None),
     "ducted_rotor": ("ducted_rotor", None), "rotor_dynamics": ("rotor_dynamics", None), "turbojet_cycle": ("turbojet", None),
     "compass_field": ("compass", None), "robot_check": ("robot", None), "toolpaths": ("toolpaths", None),
-    "run_model": ("models", None), "sweep_model": ("models", None),        # no file goes: a model's name and spec only
+    "run_model": ("models", None), "sweep_model": ("models", None), "compute_frame": ("models", None),   # no file goes: a spec only
 }
+PAID = ("run_model", "sweep_model", "compute_frame")   # Highland's models: not in this package; free here once fetched (models.fetch), paid on its server
 FILE_MAX = 200 * 10**6                       # one file sent or taken back
 CASE_MAX = 450 * 10**6                       # the whole case (Highland takes up to 500 MB)
 OUT_MAX = 150 * 10**6                        # what the machine sends back (Highland takes up to 200 MB)
@@ -47,8 +48,8 @@ KEEP_LOGS = ("worker.log", "setup.log")
 def goes(tool, where):
     """Should this call go to Highland's computers? where: rented says so (may_rent still decides); local or auto never;
     left out, the user's setting for the kind, read only when they are signed in here (no call to the site otherwise)."""
-    from . import highland, offline
-    if where == "rented":
+    from . import highland, models, offline
+    if where == "rented" or (tool in PAID and not models.fetch()):
         return True
     if where or offline.on() or not highland.saved_sign_in():
         return False

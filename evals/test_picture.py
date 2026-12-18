@@ -5,7 +5,6 @@ import base64
 import json
 import shutil
 import struct
-import time
 import zlib
 
 import numpy as np
@@ -118,22 +117,3 @@ def test_only_the_geometry_tools_carry_one():
     assert view.PICTURED <= {t.name for t in asyncio.run(server.mcp.list_tools())}
     r = call("vibration_check", dict(modes=[120.0], hover_rpm=6000, full_rpm=9000))
     assert [c.type for c in r.content] == ["text"]
-
-
-@needs_uv
-def test_the_default_propeller_comes_back_with_its_picture(tmp_path):
-    r = call("run_model", dict(model="propeller", out_dir=str(tmp_path)))
-    assert [c.type for c in r.content] == ["text", "image"]
-    out = json.loads(r.content[0].text)
-    assert out["passed"] and out["design"] == str(tmp_path / "design.json")
-    png = base64.b64decode(r.content[1].data)
-    img = read_png(png)
-    assert img.shape == (768, 768) and len(png) < 60_000
-    front, side, top, iso = views(img)
-    assert all((v < 250).mean() > 0.002 for v in (front, side, top, iso))
-    assert not any(np.array_equal(a, b) for i, a in enumerate(views(img)) for b in views(img)[i + 1:])
-    w, h = box(top)
-    assert w / h > 4 and abs(w - 0.88 * 384) < 4                         # a blade across the view, tip to tip
-    t = time.perf_counter()
-    assert view.picture(out, {}) == png                                  # the same mesh gives the same picture
-    assert time.perf_counter() - t < 2

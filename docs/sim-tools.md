@@ -320,6 +320,8 @@ What to wire into Scotty first, given the products:
    - flutter (0.26: `flutter_check`, each surface clamped at its root; 0.31: `free`, the whole plane free in heave, pitch and roll, the body itself rigid);
    - rotor critical speeds, Campbell, stability and unbalance response (ROSS; `rotor_dynamics`, on any shaft and its bearings);
    - turbojet cycle and combustion (0.27: `turbojet_cycle`, pyCycle + Cantera);
+   - rocket combustion and ideal nozzle (`rocket_combustion`, Cantera on NASA's thermodynamic data, checked against NASA's CEA);
+   - a plug (aerospike) nozzle's contour and altitude compensation (`plug_nozzle`), and a rocket wall's heat and channel cooling (`rocket_cooling`, Bartz and CoolProp, checked on NASA's and DLR's fired chambers);
    - printed-part crush (`crush_check`, OpenCourant explicit FEA on x86-64 Linux, local or on Highland's computers);
    - resolved LES noise with FW-H, on Highland's computers, once the bench says which tone to chase.
 

@@ -83,6 +83,9 @@ Levels 0 to 3 as above; a dash where the question does not apply (no mesh, or th
 | ducted_rotor | 2 | 0 | 0 | 1 | 0 |
 | rotor_dynamics | 3 | 1 | 0 | 1 | 0 |
 | turbojet_cycle | 2 | - | 0 | 1 | 0 |
+| rocket_combustion | 2 | - | 1 | 2 | 0 |
+| plug_nozzle | 2 | - | 0 | 2 | 0 |
+| rocket_cooling | 1 | 0 | 2 | 1 | 1 |
 | heat_check | 3 | 2 | 0 | 1 | 1 |
 | battery_cells | 1 | 0 | 1 | 2 | 1 |
 | compass_field | 2 | - | 0 | 1 | 0 |
@@ -102,6 +105,9 @@ Levels 0 to 3 as above; a dash where the question does not apply (no mesh, or th
 | run_model: motor | 1 | - | 1 | 1 | 0 |
 | run_model: actuator | 2 | - | 1 | 1 | 0 |
 | run_model: heat_exchanger | 1 | - | 1 | 1 | 0 |
+| run_model: thrust_chamber | 1 | - | 0 | 1 | 0 |
+| run_model: jet_core | 1 | - | 0 | 1 | 0 |
+| run_model: cooled_housing | 1 | - | 0 | 1 | 0 |
 
 Read across: the tools are strongest where a closed form exists (most reach 2 or 3 on code verification) and weakest
 on validation. Only two, flutter_check and rotor_hover, are set against several measurements. Most are at 0.
@@ -218,6 +224,36 @@ One of its nightly values has moved (0.555 against the recorded 0.605) and is un
 | Input pedigree | pyCycle's generic NASA compressor and turbine maps, not a small engine's | 1 |
 | Uncertainty | None stated | 0 |
 
+### rocket_combustion ([evidence](validation.md#rocket_combustion-cantera-equilibrium-on-nasas-thermodynamic-data))
+
+| Question | Evidence | Level |
+|---|---|---|
+| Code verification | 126 quantities, nine propellant pairs and five soot-making mixtures, within 0.2 % of NASA's CEA code (solid carbon within 0.1 % of the mass): code against code | 2 |
+| Solution verification | No mesh | - |
+| Validation | One large engine's delivered Isp (RL10A-3-3A, 95.4 % of the ideal), from NASA's matched model of it and not a raw reading | 1 |
+| Input pedigree | NASA Glenn thermodynamic coefficients (Cantera's nasa_gas.yaml) and CEA's reactant enthalpies; the efficiencies are the user's | 2 |
+| Uncertainty | Shifting and frozen bound the nozzle; no band on the result | 0 |
+
+### plug_nozzle ([evidence](validation.md#plug_nozzle-angelinos-contour-ideal-thrust-with-altitude))
+
+| Question | Evidence | Level |
+|---|---|---|
+| Code verification | NASA's printed coordinates for two plugs (radius within 3.7 % of the lip's) and a published plug's theory at 15 pressure ratios (within 0.6 %) | 2 |
+| Solution verification | Closed forms, no mesh | - |
+| Validation | None against a fired plug; 2 to 3 % over a published CFD | 0 |
+| Input pedigree | The gas from rocket_combustion, or the user's gamma and c*; the 1976 standard atmosphere | 2 |
+| Uncertainty | None stated beyond the 2 to 5 % a real plug loses | 0 |
+
+### rocket_cooling ([evidence](validation.md#rocket_cooling-bartz-and-real-fluid-channels))
+
+| Question | Evidence | Level |
+|---|---|---|
+| Code verification | The coolant's heat balance on water in the test suite; no closed-form case with a name | 1 |
+| Solution verification | 150 cells along the wall; no convergence study recorded | 0 |
+| Validation | Three fired chambers: throat flux within 11 %; the cooled wall -17 to +6 % on NASA's (inlet pressure assumed) and, on DLR's with the flux measured, -21 to +15 % with hydrogen and +4 to +49 % with methane. No kerosene or alcohol | 2 |
+| Input pedigree | Fluids from CoolProp; GRCop-84 from NASA's report; the other walls' conductivity and limits partly estimated, and marked so in the answer | 1 |
+| Uncertainty | The flux carries the range seven measured chambers fell in; the wall temperature's is stated in the notes, not carried | 1 |
+
 ### heat_check ([evidence](validation.md#heat_check-a-lumped-network))
 
 | Question | Evidence | Level |
@@ -293,6 +329,9 @@ A model sizes a part by formula and builds it. Its credibility is its formulas' 
 | [motor](models.md#the-motor) | Standard sizing equations, no field solution | One real motor's published figures: Kv within 2 % (close by construction), resistance **27 to 32 % low**, mass 9 to 17 % high. Its size rests on a thermal model with no measured winding temperature | 1 / 1 |
 | [actuator](models.md#the-actuator) | Teeth against AGMA 908-B89 (J within 3 %, I within 4 %) and Shigley's example 14-4 (stresses within 0.2 % on the book's factors, J **9 % over** its chart); drawn teeth mesh clear | Four makers' actuators by mass only: **19 to 33 % light**. No stress, temperature, efficiency or life is measured | 2 / 1 |
 | [heat_exchanger](models.md#the-heat-exchanger) | The lattice's area, open share and hydraulic diameter match a printed core's measured ones within 1 %. The built shape is measured after every build: closed, one piece, two hollows, wall thickness | The film matches one printed metal gyroid in air (3 % high) and reads **2 to 3 times high** against one plastic gyroid on water, below its range; a low estimate at 35 % of the films is reported beside it and sizes the block. Friction is fitted, not compared. No block has been printed or tested | 1 / 1 |
+| [thrust_chamber](models.md#the-thrust-chamber) | rocket_combustion's and rocket_cooling's own checks; the contour holds its volume within 1 %. The built shape is measured: one fuel passage, every channel open, the hot wall's thickness | Nothing: no chamber printed or fired | 1 / 0 |
+| [jet_core](models.md#the-jet-core) | Throat area against continuity; the voxel stress solver against a cantilever within 8 %. The built shape is measured: every passage open, fuel and oil apart from the air | Nothing. The pressure its passages lose is not predicted at all | 1 / 0 |
+| [cooled_housing](models.md#the-cooled-housing) | The same solvers; heat in a tube within 10 % | Nothing: the winding's path to the post is an estimate and decides the answer | 1 / 0 |
 
 `sweep_model` runs a model over a grid and ranks the table; it adds no physics. It is also the only place a
 sensitivity to the inputs is produced today.

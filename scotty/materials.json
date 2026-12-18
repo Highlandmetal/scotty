@@ -169,6 +169,51 @@
     "max_service_C": "est: well under its 145-150 C glass transition"
    }
   },
+  "A380 die cast": {
+   "kind": "metal", "aliases": ["a380", "a380.0", "die cast aluminium", "die cast aluminum", "adc10"],
+   "E_GPa": 71, "nu": 0.33, "density": 2710, "yield_MPa": 160, "uts_MPa": 324,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 96, "cte_um_mK": 21.8, "max_service_C": 150,
+   "moulds": {"process": "die casting", "draft_deg": 1.0, "wall_min_mm": 1.0, "wall_mm": 2.5},
+   "machinability": "High-pressure die cast, as cast (F). Machines freely but the silicon wears tools; faces, bores and threads are machined after casting. Not heat treated or welded: the gas held in a die casting blisters.",
+   "sources": {
+    "yield_MPa, uts_MPa": "Dynacast and NADCA-derived tables (found by web search, 16 Dec 2026): 47 ksi tensile, 23 ksi yield, 3.5 % elongation, typical as cast, not minimums; TotalMateria ASTM B85 A380.0: 325 MPa. Separately cast test bars: a casting's own walls run lower, and porosity more so",
+    "k_W_mK": "MakeItFrom A380.0-F and a NADCA table: 96 W/m K",
+    "E_GPa, nu, cte_um_mK, density": "est: typical A380 (2.71 g/cm3 nominal; tables found give 2.63 to 2.74, not checked)",
+    "endurance_MPa": "none taken: published figures (about 140 MPa at 5e8) are for test bars, not checked",
+    "max_service_C": "est, as AlSi10Mg",
+    "moulds": "draft: Xometry die casting design guide (read 16 Dec 2026): outside walls 1 degree or more, inside 2 or more; Dynacast's precision aluminium table: cavity (outside) 0.5, core (inside) 2. 1 degree taken; inside walls want 2, which fields.mouldable does not tell apart yet. wall_min_mm 1.0 and the usual 2.5 mm: est (about 1 mm least for small aluminium die castings, Xometry and Dynacast)"
+   }
+  },
+  "AZ91D die cast": {
+   "kind": "metal", "aliases": ["az91d", "az91", "die cast magnesium"],
+   "E_GPa": 45, "nu": 0.35, "density": 1810, "yield_MPa": 160, "uts_MPa": 240,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 72.7, "cte_um_mK": 26, "max_service_C": 120,
+   "moulds": {"process": "die casting", "draft_deg": 1.0, "wall_min_mm": 1.0, "wall_mm": 2.5},
+   "machinability": "High-pressure die cast, as cast. Machines fastest of the metals, but its chips and dust burn: dry, sharp tools, no water on fines. Coat it against corrosion.",
+   "sources": {
+    "density, yield_MPa, uts_MPa, E_GPa, k_W_mK, cte_um_mK": "AZoM, Magnesium AZ91D Cast Alloy (azom.com article 9219, read 16 Dec 2026): 1.81 g/cm3, tensile 240-250 MPa, yield 160 MPa, elongation 3-7 %, modulus 45 GPa, 72.7 W/m K at 20 C, 26 um/m K. MakeItFrom lists 160-220 MPa tensile and 80-130 MPa yield: thick die-cast walls run lower (SAE 960420)",
+    "nu": "est: typical magnesium",
+    "max_service_C": "est: AZ91 creeps under load above about 120 C",
+    "moulds": "as A380 die cast: 1 degree on outside walls; magnesium fills thinner walls than aluminium"
+   }
+  },
+  "PA66-GF30": {
+   "kind": "plastic", "aliases": ["pa66 gf30", "nylon 66 gf30", "glass-filled nylon", "ultramid a3wg6", "zytel 70g30"],
+   "E_GPa": 7.2, "nu": 0.35, "density": 1360, "yield_MPa": 130, "uts_MPa": 130,
+   "endurance_MPa": null, "endurance_cycles": null, "endurance_limit": false,
+   "k_W_mK": 0.3, "cte_um_mK": 30, "max_service_C": 115,
+   "moulds": {"process": "injection moulding", "draft_deg": 1.0, "wall_min_mm": 0.8, "wall_mm": 2.0, "rib_share": 0.5},
+   "machinability": "Injection moulded, 30 % glass fibre. Drills and taps, but the glass wears tools; better to mould the holes and use thread-forming screws or heat-set inserts. Takes up water (1.7 % at 50 % RH), which softens it.",
+   "sources": {
+    "density": "BASF Ultramid A3WG6 BK00564 product information, Sep 2019: 1.36 g/cm3 (ISO 1183)",
+    "E_GPa, yield_MPa, uts_MPa": "same sheet, dry as moulded: tensile modulus 9,900 MPa, stress at break 190 MPa, strain at break 2.9 % (ISO 527). Taken conditioned (50 % RH, the state it lives in): 7.2 GPa and 130 MPa, est from BASF's usual dry-to-conditioned ratio, not on this sheet. Across the flow, and at weld lines, glass-filled nylon is weaker still: not counted",
+    "max_service_C": "same sheet: UL relative temperature index, mechanical, 115 C",
+    "nu, k_W_mK, cte_um_mK": "est: typical PA66-GF30 (cte along the flow; across it about twice)",
+    "moulds": "draft: Protolabs, about 1 degree for each inch of depth and at least 0.5; filled resins shrink less and want more (Protolabs and Xometry design tips, read 16 Dec 2026): 1 degree taken. Walls: Protolabs nylon 0.76-2.9 mm, 2 mm taken. Ribs: Protolabs 40-60 % of the wall; Bayer's design guide 50 % for glass-filled polyamide with slight sink (33 % for none)"
+   }
+  },
   "AlSi10Mg": {
    "kind": "metal", "aliases": ["alsi10mg printed", "printed aluminium", "printed aluminum", "lpbf aluminium", "lpbf aluminum"],
    "E_GPa": 70, "nu": 0.33, "density": 2670, "yield_MPa": 233, "uts_MPa": 461,
