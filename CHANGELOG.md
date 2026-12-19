@@ -5,6 +5,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- flight_sim and plane_sim: ArduPilot republished the Copter-4.7.3 and Plane-4.7.3 Linux SITL builds on 14 Dec 2026 (same tag commit); the pinned sha256 values follow those files so the Linux fetch is not refused
 - check_machining: a made part with no STEP or IGES fails (grown and generated parts are not skipped); printed parts fail on overhang under the process's self-supporting angle (45 deg unless set), walls under the minimum, and trapped powder or a drain too small; machining fails stay function, not a silent skip
 - stress_and_modes: safety_factor uses the local peak at holes and concentrations, not the average; a local peak over yield fails even when the bulk stress passes
 - channel_flow: internal channel, cooling-passage and heat-exchanger flow in OpenFOAM (steady RANS, k-omega SST), with residual, mass and energy balance checks, mesh independence under 2 %, and a coarse screening run that stops a bad design before a fine mesh
