@@ -86,6 +86,7 @@ def main(argv=None):
     ap.add_argument("--local", action="store_true", help="run the cases on this computer: checks this script, spends nothing")
     ap.add_argument("--yes", action="store_true", help="the account owner's yes to spend up to --cap on Highland's computers")
     ap.add_argument("--cap", type=float, default=50.0, help="the most the whole run may cost, CAD (default 50)")
+    ap.add_argument("--case-args", default="", help="words the case script reads, as on its own command line (airflow_sphere: transition fine)")
     a = ap.parse_args(argv)
     state = dict(local=a.local, cap=round(a.cap * 100), spent=0, runs=[], since=time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime()))
     from mcp.server.elicitation import AcceptedElicitation   # Answer is a union alias: its accepted case is built directly
@@ -100,6 +101,7 @@ def main(argv=None):
         n, before, t0 = len(state["runs"]), set(saved), time.time()
         row = dict(case=script, kind=kind)
         try:
+            sys.argv = [script, *a.case_args.split()]       # the case's own words, never this script's
             importlib.import_module(script).main()
             row.update(ok=True, rows=[r for c in set(saved) - before for r in saved[c]["rows"]])
         except Stop as e:
