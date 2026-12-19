@@ -82,7 +82,45 @@ def run(spec: dict) -> dict:
     res = uv_python(uv, __file__, PKGS, dict(spec, surface=str(skin)), 3600)
     if skin.is_file() and "error" not in res:
         res["surface_file"] = str(skin)                                     # the skin's von Mises and deflection (npz)
+    if "error" not in res:
+        judge_stress(res)
     return res
+
+
+def judge_stress(out):
+    """Fail when local peak stress exceeds yield, even if the bulk/average stress does not. Rigid holds stay out of
+    the peak (they invent stress no real mount does); bolt-hole walls and other concentrations stay in."""
+    findings = list(out.get("findings") or [])
+    if "peak_MPa" not in out and "safety_factor" not in out:
+        out["findings"] = findings
+        return out
+    mats = out.get("material")
+    mats = mats if isinstance(mats, list) else [mats] if mats else []
+    ys = None
+    if mats and isinstance(mats[0], dict):
+        ys = min(m.get("yield_MPa") or 0 for m in mats) or None
+    local = None
+    if out.get("peak_local_MPa"):
+        local = out["peak_local_MPa"]["von_mises"] if isinstance(out["peak_local_MPa"], dict) else out["peak_local_MPa"]
+    elif out.get("peak_away_MPa"):
+        local = out["peak_away_MPa"]["von_mises"]
+    mean = out.get("mean_away_MPa")
+    sf = out.get("safety_factor")
+    if ys and local is not None and local > ys:
+        bulk = f"; the average away from the holds is {mean:g} MPa and would pass on its own" if mean is not None and mean <= ys else ""
+        findings.append(dict(code="local_over_yield", level="function", where="stress_and_modes",
+                             msg=(f"local peak von Mises {local:g} MPa exceeds the {ys:g} MPa allowable{bulk}. "
+                                  "A hole, fillet or other concentration decides: thicken, round, or lower the load")))
+    elif sf is not None and sf < 1:
+        findings.append(dict(code="yielded", level="function", where="stress_and_modes",
+                             msg=f"safety factor {sf:g} is under 1: the part yields at the local peak"))
+    for b in out.get("bolts") or []:
+        if (b.get("safety_factor") or 99) < 1:
+            findings.append(dict(code="bolt_over_yield", level="function", where="stress_and_modes",
+                                 msg=f"bolt {b.get('size')} at {b.get('at')} safety factor {b['safety_factor']:g} is under 1"))
+    out["findings"] = findings
+    out["passed"] = not any(f["level"] in ("safety", "function") for f in findings)
+    return out
 
 
 def surface_file() -> Path:
@@ -732,10 +770,28 @@ def main():
                 on = np.zeros((2, nn + 1))
                 on[:, ids] = vm, u
                 np.savez(s["surface"], pos=xyz[used - 1], tris=np.searchsorted(used, tr), von_mises=on[0, used], deflection=on[1, used])
+            mean_away = float(vm[away].mean()) if away.any() else float(vm.mean())
+            hole = np.zeros(len(ids), bool)
+            ring_nodes = np.unique(tets[np.isin(tets, list(rings)).any(1)]) if rings else np.array([], int)
+            for b in bolts:
+                rel = xyz[ids - 1] - b["at"]
+                along = rel @ b["a"]
+                rad = np.linalg.norm(rel - along[:, None] * b["a"], axis=1)
+                hole |= (rad >= 0.35 * b["d"]) & (rad <= 1.6 * b["d"])
+            hole &= ~np.isin(ids, near) & ~np.isin(ids, ring_nodes)
+            peak_hole = float(vm[hole].max()) if hole.any() else None
+            peak_local = max(float(vm[ka]), peak_hole or 0.0)
             out.update(peak_MPa=dict(von_mises=round(float(vm[k]), 2), at=at(ids[k]), on_a_fixed_face=not away[k]),
                        peak_away_MPa=dict(von_mises=round(float(vm[ka]), 2), at=at(ids[ka])),
+                       mean_away_MPa=round(mean_away, 2),
+                       peak_local_MPa=dict(von_mises=round(peak_local, 2),
+                                           at=at(ids[int(np.where(hole, vm, -1).argmax())] if peak_hole and peak_hole >= float(vm[ka])
+                                                 else ids[ka])),
                        max_deflection_mm=dict(value=round(float(u[ku]), 4), at=at(ids[ku]),
                                               xyz=[round(float(x), 4) for x in U[ku]]))
+            if peak_hole is not None:
+                kh = int(np.where(hole, vm, -1).argmax())
+                out["peak_hole_MPa"] = dict(von_mises=round(peak_hole, 2), at=at(ids[kh]))
             if len(vols) > 1:
                 sid = np.zeros(nn + 1, int)
                 for v in vols:
@@ -745,9 +801,16 @@ def main():
                     w = np.where(sid[ids] == v, vm, -1)
                     wa = np.where((sid[ids] == v) & away, vm, -1)
                     peak = float(wa.max()) if wa.max() >= 0 else float(w.max())
+                    local = peak
+                    if hole.any():
+                        wh = np.where((sid[ids] == v) & hole, vm, -1)
+                        if wh.max() >= 0:
+                            local = max(local, float(wh.max()))
                     out["solids"].append(dict(id=v, material=mat[v].get("name", "given"), mass_g=round(vol[v] * mat[v]["density"] * 1e-6, 2),
                                               peak_MPa=round(float(w.max()), 2), peak_away_MPa=dict(von_mises=round(peak, 2), at=at(ids[int(wa.argmax())])),
-                                              safety_factor=round(mat[v]["yield_MPa"] / max(peak, 1e-9), 2)))
+                                              peak_local_MPa=round(local, 2),
+                                              mean_away_MPa=round(float(vm[(sid[ids] == v) & away].mean()) if ((sid[ids] == v) & away).any() else float(w.max()), 2),
+                                              safety_factor=round(mat[v]["yield_MPa"] / max(local, 1e-9), 2)))
             if s.get("probes"):
                 near_i = [int(np.linalg.norm(xyz[ids - 1] - q, axis=1).argmin()) for q in np.array(s["probes"], float)]
                 out["probes"] = [dict(at=at(ids[i]), von_mises=round(float(vm[i]), 2),
@@ -803,11 +866,15 @@ def main():
     notes = ["est: linear elastic, small deflection; held faces are rigid. A prediction until a test agrees: a tap test for "
              "the first mode (a phone's microphone hears it), a load test for the stress"]
     if "peak_MPa" in out:
+        local = (max(x.get("peak_local_MPa", x["peak_away_MPa"]["von_mises"]) for x in out["solids"]) if "solids" in out
+                 else (out.get("peak_local_MPa") or out["peak_away_MPa"])["von_mises"])
         out["safety_factor"] = (min(x["safety_factor"] for x in out["solids"]) if "solids" in out else
-                                round(mats[0]["yield_MPa"] / max(out["peak_away_MPa"]["von_mises"], 1e-9), 2))
+                                round(mats[0]["yield_MPa"] / max(local, 1e-9), 2))
+        out["safety_factor_mean"] = round(mats[0]["yield_MPa"] / max(out.get("mean_away_MPa") or local, 1e-9), 2)
         if out["peak_MPa"]["on_a_fixed_face"]:
             notes.append("the highest stress is where the part is held or a bolt's ring pulls: a rigid hold makes stress no "
-                         "real mount does, so safety_factor uses peak_away_MPa, the highest stress away from them")
+                         "real mount does, so safety_factor uses the local peak away from them (peak_local_MPa), including "
+                         "bolt-hole walls and other concentrations; mean_away_MPa is the bulk average and is not the gate")
         if min(m["yield_MPa"] for m in mats) <= 100:
             notes.append("a printed part is weaker across its layers, often by half: take the safety factor against that")
     if touching:

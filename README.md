@@ -224,9 +224,13 @@ It runs on your own machine. Your design files never leave it.
   lists. It downloads the public lists; nothing about your design is sent.
 - **Machined parts** (`check_machining`): each made part's STEP or IGES checked before cutting:
   thin walls, hole depth, faces a cutter can't reach and how many setups, sharp inside corners, tapped holes, the stock,
-  and the simplest way to make it (sheet, lathe, mill, print only if it must be).
+  and the simplest way to make it (sheet, lathe, mill, print only if it must be). Printed parts also fail on overhang
+  under the self-supporting angle, walls under the process minimum, and trapped powder. A made part with no STEP fails.
   These are Highland's own design checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.
+- **Internal channel flow** (`channel_flow`, `channel_flow_status`): pressure drop (and, with a heat load, the
+  energy balance) through a duct, cooling passage or heat-exchanger channel in OpenFOAM, steady RANS. A coarse mesh
+  screens a bad design before a fine one. External airflow stays `airflow`.
 - **Tool paths** (`toolpaths`): G-code for a 3-axis mill from a part's STEP: facing, adaptive pocket clearing, wall
   and floor finishing, drilling with peck cycles, and 3D finishing (raster and waterline), with feeds from chip load,
   surface speed and the machine's power. Posts for Grbl, LinuxCNC and Fanuc/Haas. The G-code is then cut on a
