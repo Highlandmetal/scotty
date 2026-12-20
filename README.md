@@ -229,8 +229,9 @@ It runs on your own machine. Your design files never leave it.
   These are Highland's own design checks, run on your computer. Needs Node; the first run installs OpenCascade's
   reader (occt-import-js, LGPL-2.1) from npm.
 - **Internal channel flow** (`channel_flow`, `channel_flow_status`): pressure drop (and, with a heat load, the
-  energy balance) through a duct, cooling passage or heat-exchanger channel in OpenFOAM, steady RANS. A coarse mesh
-  screens a bad design before a fine one. External airflow stays `airflow`.
+  energy balance from inlet and outlet enthalpy) through a duct, cooling passage or heat-exchanger channel in
+  OpenFOAM. Laminar under Re 2300, k-omega SST above. A coarse mesh screens a bad design before a fine one.
+  External airflow stays `airflow`.
 - **Tool paths** (`toolpaths`): G-code for a 3-axis mill from a part's STEP: facing, adaptive pocket clearing, wall
   and floor finishing, drilling with peck cycles, and 3D finishing (raster and waterline), with feeds from chip load,
   surface speed and the machine's power. Posts for Grbl, LinuxCNC and Fanuc/Haas. The G-code is then cut on a

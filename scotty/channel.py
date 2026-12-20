@@ -1,5 +1,6 @@
-"""Internal channel flow: steady RANS in OpenFOAM (simpleFoam, k-omega SST) through a duct, cooling passage or
-heat-exchanger channel. External airflow stays in cfd.py; this is the fluid inside the walls.
+"""Internal channel flow: steady OpenFOAM through a duct, cooling passage or heat-exchanger channel (simpleFoam, or
+buoyantSimpleFoam when a wall heat load is given). Laminar under Re 2300 on the hydraulic diameter, k-omega SST above.
+External airflow stays in cfd.py; this is the fluid inside the walls.
 
 A straight duct is meshed with blockMesh alone. A fluid-volume STL is snapped with snappyHexMesh, locationInMesh
 inside the channel. Each run is steady RANS; residuals, inlet-to-outlet mass balance and, when a heat load is given,
@@ -27,6 +28,7 @@ FOAM_BAD = re.compile(r"[^A-Za-z0-9._+/-]")
 LEVELS = {"coarse": 8, "normal": 16, "fine": 28}     # cells across the smaller section of a straight duct
 NU_AIR, RHO_AIR, CP_AIR, K_AIR = 1.5e-5, 1.225, 1005.0, 0.0257
 NU_WATER, RHO_WATER = 1.0e-6, 998.0
+RE_LAM = 2300.0         # duct flow is laminar under this Reynolds number on the hydraulic diameter
 
 
 def fluid_of(name):
@@ -52,6 +54,7 @@ def write_case(case, job):
     U = job["speed_ms"]
     Dh = job["dh_m"]
     Re = U * Dh / fluid["nu"]
+    turbulent = Re >= RE_LAM
     I = 0.16 * Re ** -0.125 if Re > 0 else 0.05
     k = 1.5 * (U * I) ** 2
     om = math.sqrt(k) / (0.09 ** 0.25 * 0.07 * max(Dh, 1e-6))
@@ -76,9 +79,11 @@ boundary
         (case / "constant/triSurface").mkdir(parents=True, exist_ok=True)
         shutil.copy(stl, case / "constant/triSurface" / geom)
         loc = job.get("inside_m") or [L / 2, W / 2, H / 2]
+        layers_on = "true" if turbulent else "false"
+        n_layers = 3 if turbulent else 0
         cfd.foam(case / "system/snappyHexMeshDict", f"""castellatedMesh true;
 snap true;
-addLayers true;
+addLayers {layers_on};
 geometry {{ "{geom}" {{ type triSurfaceMesh; name channel; }} }}
 castellatedMeshControls
 {{
@@ -95,13 +100,19 @@ snapControls {{ nSmoothPatch 3; tolerance 2.0; nSolveIter 30; nRelaxIter 5; nFea
     implicitFeatureSnap false; explicitFeatureSnap true; multiRegionFeatureSnap false; }}
 addLayersControls
 {{
-    relativeSizes true; layers {{ channel {{ nSurfaceLayers 2; }} }}
+    relativeSizes true; layers {{ channel {{ nSurfaceLayers {n_layers}; }} }}
     expansionRatio 1.2; finalLayerThickness 0.4; minThickness 0.1; nGrow 0;
     featureAngle 60; slipFeatureAngle 30; nRelaxIter 3; nSmoothSurfaceNormals 1; nSmoothNormals 3;
     nSmoothThickness 10; maxFaceThicknessRatio 0.5; maxThicknessToMedialRatio 0.3; minMedialAxisAngle 90;
     nBufferCellsNoExtrude 0; nLayerIter 50;
 }}
-meshQualityControls {{ #includeEtc "caseDicts/meshQualityDict" }}
+meshQualityControls
+{{
+    #includeEtc "caseDicts/meshQualityDict"
+    minFaceWeight 0.02;
+    nSmoothScale 4;
+    errorReduction 0.75;
+}}
 mergeTolerance 1e-6;
 """)
         wall_patch, inlet_patch, outlet_patch = "channel", "inlet", "outlet"
@@ -109,6 +120,14 @@ mergeTolerance 1e-6;
         wall_patch, inlet_patch, outlet_patch = "walls", "inlet", "outlet"
     heat = job.get("heat_W")
     application = "buoyantSimpleFoam" if heat else "simpleFoam"
+    res_fields = "p U" + (" k omega" if turbulent else "") + (" h" if heat else "")
+    heat_fns = ""
+    if heat:
+        heat_fns = f"""    inletT {{ type surfaceFieldValue; libs (fieldFunctionObjects); writeControl writeTime; writeInterval 1;
+        log true; writeFields false; regionType patch; name {inlet_patch}; operation weightedAverage; weightField phi; fields (T); }}
+    outletT {{ type surfaceFieldValue; libs (fieldFunctionObjects); writeControl writeTime; writeInterval 1;
+        log true; writeFields false; regionType patch; name {outlet_patch}; operation weightedAverage; weightField phi; fields (T); }}
+"""
     cfd.foam(case / "system/controlDict", f"""application {application};
 startFrom startTime; startTime 0; stopAt endTime; endTime {job['iterations']};
 deltaT 1; writeControl timeStep; writeInterval {job['iterations']}; purgeWrite 0;
@@ -124,8 +143,8 @@ functions
         log true; writeFields false; regionType patch; name {inlet_patch}; operation areaAverage; fields (p); }}
     outletP {{ type surfaceFieldValue; libs (fieldFunctionObjects); writeControl writeTime; writeInterval 1;
         log true; writeFields false; regionType patch; name {outlet_patch}; operation areaAverage; fields (p); }}
-    residuals {{ type residuals; libs (utilityFunctionObjects); writeControl timeStep; writeInterval 1;
-        fields (p U k omega); }}
+{heat_fns}    residuals {{ type residuals; libs (utilityFunctionObjects); writeControl timeStep; writeInterval 1;
+        fields ({res_fields}); }}
 }}
 """)
     cfd.foam(case / "system/fvSchemes", """ddtSchemes { default steadyState; }
@@ -156,7 +175,11 @@ wallDist { method meshWave; }
 SIMPLE { nNonOrthogonalCorrectors 1; residualControl { p 1e-4; U 1e-4; "(k|omega|h)" 1e-4; } }
 relaxationFactors { equations { U 0.7; h 0.5; "(k|omega)" 0.5; } fields { p 0.3; p_rgh 0.3; rho 0.05; } }
 """)
-    cfd.foam(case / "constant/turbulenceProperties", "simulationType RAS;\nRAS { RASModel kOmegaSST; turbulence on; printCoeffs on; }\n")
+    if turbulent:
+        cfd.foam(case / "constant/turbulenceProperties",
+                 "simulationType RAS;\nRAS { RASModel kOmegaSST; turbulence on; printCoeffs on; }\n")
+    else:
+        cfd.foam(case / "constant/turbulenceProperties", "simulationType laminar;\n")
     cfd.foam(case / "constant/transportProperties", f"transportModel Newtonian;\nnu {fluid['nu']};\n")
     if heat:
         cfd.foam(case / "constant/thermophysicalProperties", f"""thermoType
@@ -179,23 +202,32 @@ mixture
         "U": ("volVectorField", "[0 1 -1 0 0 0 0]", f"uniform ({U} 0 0)",
               f"fixedValue; value uniform ({U} 0 0)", "zeroGradient", wall_u),
         "p": ("volScalarField", "[0 2 -2 0 0 0 0]", "uniform 0", "zeroGradient", "fixedValue; value uniform 0", "zeroGradient"),
-        "k": ("volScalarField", "[0 2 -2 0 0 0 0]", f"uniform {k:.4g}",
-              f"fixedValue; value uniform {k:.4g}", "zeroGradient", "kqRWallFunction; value $internalField"),
-        "omega": ("volScalarField", "[0 0 -1 0 0 0 0]", f"uniform {om:.4g}",
-                  f"fixedValue; value uniform {om:.4g}", "zeroGradient", "omegaWallFunction; value $internalField"),
-        "nut": ("volScalarField", "[0 2 -1 0 0 0 0]", "uniform 0",
-                "calculated; value uniform 0", "calculated; value uniform 0",
-                "nutkWallFunction; value uniform 0"),
     }
+    if turbulent:
+        fields.update({
+            "k": ("volScalarField", "[0 2 -2 0 0 0 0]", f"uniform {k:.4g}",
+                  f"fixedValue; value uniform {k:.4g}", "zeroGradient", "kqRWallFunction; value $internalField"),
+            "omega": ("volScalarField", "[0 0 -1 0 0 0 0]", f"uniform {om:.4g}",
+                      f"fixedValue; value uniform {om:.4g}", "zeroGradient", "omegaWallFunction; value $internalField"),
+            "nut": ("volScalarField", "[0 2 -1 0 0 0 0]", "uniform 0",
+                    "calculated; value uniform 0", "calculated; value uniform 0",
+                    "nutkWallFunction; value uniform 0"),
+        })
     if heat:
         Tin = job.get("t_in_K", 293.15)
+        area = float(job.get("wall_area_m2") or (2 * (W + H) * L))
+        q = float(heat) / max(area, 1e-12)                               # W/m2 into the fluid
         fields["p"] = ("volScalarField", "[1 -1 -2 0 0 0 0]", "uniform 1e5",
                        "calculated; value uniform 1e5", "calculated; value uniform 1e5", "calculated; value uniform 1e5")
         fields["p_rgh"] = ("volScalarField", "[1 -1 -2 0 0 0 0]", "uniform 1e5",
                            "zeroGradient", "fixedValue; value uniform 1e5", "zeroGradient")
         fields["T"] = ("volScalarField", "[0 0 0 1 0 0 0]", f"uniform {Tin}",
                        f"fixedValue; value uniform {Tin}", "zeroGradient",
-                       f"fixedGradient; gradient uniform {job.get('wall_gradient_K_m', 0)}")
+                       f"externalWallHeatFluxTemperature; mode flux; q uniform {q:.6g}; kappaMethod fluidThermo; value uniform {Tin}")
+        if turbulent:
+            fields["alphat"] = ("volScalarField", "[1 -1 -1 0 0 0 0]", "uniform 0",
+                                "calculated; value uniform 0", "calculated; value uniform 0",
+                                "compressible::alphatWallFunction; Prt 0.85; value uniform 0")
     for name, (cls, dim, init, inlet, outlet, wall) in fields.items():
         cfd.foam(case / "0" / name, f"""dimensions {dim};
 internalField {init};
@@ -206,8 +238,10 @@ boundaryField
     {wall_patch} {{ type {wall}; }}
 }}
 """, cls)
-    (case / "job_level.json").write_text(json.dumps(dict(nx=nx, ny=ny, nz=nz, Re=Re, application=application), indent=1))
-    return dict(nx=nx, ny=ny, nz=nz, Re=round(Re), application=application, cells_est=nx * ny * nz)
+    (case / "job_level.json").write_text(json.dumps(dict(nx=nx, ny=ny, nz=nz, Re=Re, application=application,
+                                                         turbulent=turbulent), indent=1))
+    return dict(nx=nx, ny=ny, nz=nz, Re=round(Re), application=application, cells_est=nx * ny * nz,
+                turbulent=turbulent, model="kOmegaSST" if turbulent else "laminar")
 
 
 def _flux(case, name):
@@ -246,14 +280,23 @@ def read_level(case, job):
         else:
             dp = pin - pout
     ok_r, _ = gates.residuals_ok({k: residuals[k] for k in residuals if k in ("p", "Ux", "Uy", "Uz", "U", "p_rgh")})
+    heat_out = None
+    tin = tout = None
+    if job.get("heat_W"):
+        tin, tout = _flux(case, "inletT"), _flux(case, "outletT")
+        mdot = abs(mass_in) if mass_in is not None else None
+        if mdot and tin is not None and tout is not None:
+            heat_out = mdot * job["fluid"]["cp"] * (tout - tin)
     return dict(residuals=residuals, residual_ok=ok_r, mass_in=mass_in, mass_out=mass_out, mass_err_pct=mass_err,
                 mass_ok=ok_m, pressure_drop_Pa=None if dp is None else round(dp, 3),
-                inlet_p=pin, outlet_p=pout, log=str(log) if log.is_file() else None)
+                inlet_p=pin, outlet_p=pout, inlet_T=tin, outlet_T=tout, heat_out_W=heat_out,
+                log=str(log) if log.is_file() else None)
 
 
 def report(job, fine, coarse, screened=None):
+    model = "k-omega SST" if (job.get("Re") or 0) >= RE_LAM else "laminar"
     findings, notes = [], [
-        "est: steady RANS, k-omega SST, internal channel; a prediction until a bench measurement of pressure drop "
+        f"est: steady {model} internal channel; a prediction until a bench measurement of pressure drop "
         "and, if heated, outlet temperature agrees"]
     change = None
     if fine.get("pressure_drop_Pa") and coarse.get("pressure_drop_Pa"):
@@ -272,11 +315,16 @@ def report(job, fine, coarse, screened=None):
         findings.append(gates.finding("mass_imbalance", "function", "channel_flow",
                                       f"inlet and outlet mass flow differ by {fine['mass_err_pct']:.1f} %"))
     heat_err = None
-    if job.get("heat_W") and fine.get("heat_out_W") is not None:
-        ok_e, heat_err = gates.energy_ok(job["heat_W"], fine["heat_out_W"])
-        if not ok_e:
+    if job.get("heat_W"):
+        if fine.get("heat_out_W") is None:
+            heat_err = 100.0
             findings.append(gates.finding("energy_imbalance", "function", "channel_flow",
-                                          f"heat out differs from heat in by {heat_err:.1f} %"))
+                                          "the heated run wrote no inlet/outlet temperature or mass flux, so the energy balance cannot be checked"))
+        else:
+            ok_e, heat_err = gates.energy_ok(job["heat_W"], fine["heat_out_W"])
+            if not ok_e:
+                findings.append(gates.finding("energy_imbalance", "function", "channel_flow",
+                                              f"heat out differs from heat in by {heat_err:.1f} %"))
     stop = gates.iteration_stop(mesh_change=change, residuals=fine.get("residuals"),
                                 mass_err_pct=fine.get("mass_err_pct"), energy_err_pct=heat_err)
     out = dict(pressure_drop_Pa=fine.get("pressure_drop_Pa"), speed_ms=job["speed_ms"], fluid=job["fluid"]["name"],
@@ -287,7 +335,11 @@ def report(job, fine, coarse, screened=None):
                screened=screened)
     if job.get("heat_W"):
         out["heat_W"] = job["heat_W"]
+        out["heat_out_W"] = fine.get("heat_out_W")
         out["energy_err_pct"] = heat_err
+        out["inlet_T"] = fine.get("inlet_T")
+        out["outlet_T"] = fine.get("outlet_T")
+    out["turbulence"] = job.get("turbulence") or model.replace("k-omega SST", "kOmegaSST")
     return out
 
 
@@ -398,6 +450,7 @@ def work(run):
             meta = write_case(case, dict(job, mesh=lv))
             job["Re"] = meta["Re"]
             job["application"] = meta["application"]
+            job["turbulence"] = meta["model"]
             cfd.say(run, f"meshing ({lv})")
             sync_asked(run)
             n = job["cores"]

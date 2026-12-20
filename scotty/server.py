@@ -249,13 +249,13 @@ def channel_flow(speed_ms: float, length_mm: float | None = None, width_mm: floa
                  height_mm: float | None = None, stl: str = "", fluid: str = "air", mesh: str = "normal",
                  heat_W: float | None = None, t_in_K: float = 293.15, iterations: int = 400, cores: int = 0,
                  screen: bool = True, limits: dict | None = None, run_dir: str = "", name: str = "channel") -> dict:
-    """Start an internal-channel CFD run in OpenFOAM (steady RANS, k-omega SST): a cooling passage, heat-exchanger
-    channel or duct. Give the inlet speed_ms and either a straight duct (length_mm, width_mm, height_mm) or a
-    fluid-volume STL. fluid: air (default) or water. heat_W: wall heat into the stream (energy balance is then
-    checked). screen: true runs a coarse mesh first and stops if that already misses limits {pressure_drop_Pa, max_c,
-    mass_err_pct, residual}. Mesh independence is a pressure-drop change under 2 %. Needs OpenFOAM. Then call
-    channel_flow_status. Correlations (heatsink fins, and the like) remain the fast estimate; this run is the one
-    that sees swirl and separation."""
+    """Start an internal-channel CFD run in OpenFOAM: a cooling passage, heat-exchanger channel or duct. Laminar
+    under Re 2300, k-omega SST above. Give the inlet speed_ms and either a straight duct (length_mm, width_mm,
+    height_mm) or a fluid-volume STL. fluid: air (default) or water. heat_W: wall heat flux into the stream (the
+    energy balance then checks outlet vs inlet enthalpy). screen: true runs a coarse mesh first and stops if that
+    already misses limits {pressure_drop_Pa, max_c, mass_err_pct, residual}. Mesh independence is a pressure-drop
+    change under 2 %. Needs OpenFOAM. Then call channel_flow_status. Correlations (heatsink fins, and the like)
+    remain the fast estimate; this run is the one that sees swirl and separation."""
     return channel.start(dict(speed_ms=speed_ms, length_mm=length_mm, width_mm=width_mm, height_mm=height_mm,
                               stl=stl or None, fluid=fluid, mesh=mesh, heat_W=heat_W, t_in_K=t_in_K,
                               iterations=iterations, cores=cores or None, screen=screen, limits=limits or {},

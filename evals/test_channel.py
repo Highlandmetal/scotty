@@ -26,6 +26,97 @@ def test_a_heated_channel_uses_buoyant_simplefoam(tmp_path):
     assert (tmp_path / "hot/0/T").is_file() and (tmp_path / "hot/constant/thermophysicalProperties").is_file()
 
 
+def test_heat_W_is_a_wall_flux_and_the_energy_balance_uses_enthalpy(tmp_path):
+    L, W, H, Q = 0.1, 0.01, 0.01, 50.0
+    job = dict(speed_ms=2, mesh="coarse", cores=1, iterations=20, fluid=channel.fluid_of("water"),
+               length_m=L, width_m=W, height_m=H, dh_m=0.01, heat_W=Q, t_in_K=293.15)
+    channel.write_case(tmp_path / "hot", job)
+    T = (tmp_path / "hot/0/T").read_text()
+    area = 2 * (W + H) * L
+    q = Q / area
+    assert "externalWallHeatFluxTemperature" in T and "mode flux" in T
+    assert f"q uniform {q:.6g}" in T
+    assert "fixedGradient; gradient uniform 0" not in T
+    ctl = (tmp_path / "hot/system/controlDict").read_text()
+    assert "inletT" in ctl and "outletT" in ctl and "fields (T)" in ctl
+    # fake a settled heated run: 0.02 kg/s water, 50 W raises T by Q/(m cp)
+    case = tmp_path / "hot"
+    (case / "log.buoyantSimpleFoam").write_text(
+        "smoothSolver:  Solving for Ux, Initial residual = 1e-5, Final residual = 1e-7, No Iterations 1\n"
+        "GAMG:  Solving for p_rgh, Initial residual = 1e-5, Final residual = 1e-7, No Iterations 1\n")
+    mdot, tin = 0.02, 293.15
+    tout = tin + Q / (mdot * job["fluid"]["cp"])
+    for name, val in (("inletFlux", mdot), ("outletFlux", -mdot), ("inletT", tin), ("outletT", tout),
+                      ("inletP", 1.01e5), ("outletP", 1.00e5)):
+        d = case / "postProcessing" / name / "0"
+        d.mkdir(parents=True)
+        (d / "surfaceFieldValue.dat").write_text(f"# Time value\n20 {val}\n")
+    got = channel.read_level(case, dict(job, application="buoyantSimpleFoam"))
+    assert got["heat_out_W"] is not None
+    assert abs(got["heat_out_W"] - Q) / Q < 0.01
+    ok, err = gates.energy_ok(Q, got["heat_out_W"])
+    assert ok and err < 1
+    r = channel.report(dict(job, mesh="coarse", Re=20000, run="."), got, got)
+    assert "energy_imbalance" not in {f["code"] for f in r["findings"]}
+    assert r["heat_out_W"] is not None
+    bad = dict(got, heat_out_W=20.0)
+    r = channel.report(dict(job, mesh="coarse", Re=20000, run="."), bad, bad)
+    assert "energy_imbalance" in {f["code"] for f in r["findings"]}
+    missing = dict(got, heat_out_W=None)
+    r = channel.report(dict(job, mesh="coarse", Re=20000, run="."), missing, missing)
+    assert "energy_imbalance" in {f["code"] for f in r["findings"]}
+
+
+def _stl(path):
+    path.write_text("""solid channel
+  facet normal 0 0 1
+    outer loop
+      vertex 0 0 0
+      vertex 0.1 0 0
+      vertex 0 0.01 0
+    endloop
+  endfacet
+endsolid channel
+""")
+    return path
+
+
+def test_snappy_hex_mesh_dict_has_error_reduction_for_an_stl_passage(tmp_path):
+    stl = _stl(tmp_path / "passage.stl")
+    job = dict(speed_ms=5, mesh="coarse", cores=1, iterations=20, fluid=channel.fluid_of("air"),
+               length_m=0.1, width_m=0.01, height_m=0.01, dh_m=0.01, heat_W=None, stl=str(stl))
+    channel.write_case(tmp_path / "stl", job)
+    d = (tmp_path / "stl/system/snappyHexMeshDict").read_text()
+    assert "errorReduction 0.75;" in d
+    assert "meshQualityControls" in d
+    assert '#includeEtc "caseDicts/meshQualityDict"' in d
+    assert "nSmoothScale 4;" in d
+    assert "locationInMesh" in d and "castellatedMeshControls" in d and "addLayersControls" in d
+
+
+def test_laminar_under_re_2300_and_sst_with_layers_when_turbulent(tmp_path):
+    # Re = U Dh / nu: air, Dh 0.01 m, U 1 m/s → Re ≈ 667 (laminar); U 5 m/s → Re ≈ 3333 (SST)
+    lam = dict(speed_ms=1, mesh="coarse", cores=1, iterations=20, fluid=channel.fluid_of("air"),
+               length_m=0.1, width_m=0.01, height_m=0.01, dh_m=0.01, heat_W=None)
+    meta = channel.write_case(tmp_path / "lam", lam)
+    assert meta["Re"] < 2300 and meta["model"] == "laminar"
+    turb = (tmp_path / "lam/constant/turbulenceProperties").read_text()
+    assert "simulationType laminar" in turb and "kOmegaSST" not in turb
+    assert not (tmp_path / "lam/0/k").exists()
+    sst = dict(lam, speed_ms=5)
+    meta = channel.write_case(tmp_path / "sst", sst)
+    assert meta["Re"] >= 2300 and meta["model"] == "kOmegaSST"
+    assert "kOmegaSST" in (tmp_path / "sst/constant/turbulenceProperties").read_text()
+    assert (tmp_path / "sst/0/k").is_file() and (tmp_path / "sst/0/omega").is_file()
+    stl = _stl(tmp_path / "passage.stl")
+    channel.write_case(tmp_path / "stl_lam", dict(lam, stl=str(stl)))
+    d = (tmp_path / "stl_lam/system/snappyHexMeshDict").read_text()
+    assert "addLayers false;" in d and "nSurfaceLayers 0;" in d
+    channel.write_case(tmp_path / "stl_sst", dict(sst, stl=str(stl)))
+    d = (tmp_path / "stl_sst/system/snappyHexMeshDict").read_text()
+    assert "addLayers true;" in d and "nSurfaceLayers 3;" in d
+
+
 def test_residuals_are_read_from_the_solver_log():
     log = """
 smoothSolver:  Solving for Ux, Initial residual = 0.12, Final residual = 0.001, No Iterations 2

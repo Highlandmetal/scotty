@@ -5,6 +5,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- channel_flow: heat_W is a wall heat flux and the energy balance uses inlet and outlet enthalpy; snappyHexMeshDict includes errorReduction; laminar ducts (Re under 2300) run laminar, turbulent ones k-omega SST with near-wall layers
 - print DFM on large meshes: wall and trapped-powder checks use a triangle spatial index so a 100k-triangle STL finishes in seconds; short self-bridging overhang patches (gyroid saddles, small channel roofs) pass while a long unsupported ceiling still fails
 - channel_flow: a run_dir with spaces is staged in a spaceless cache folder and status/result are written back; mesh=fine no longer tells the user to re-run mesh=fine
 - check_machining: additive parts marked form=mesh are checked by print DFM and are not failed for lacking a STEP; a machined part with no STEP still fails
