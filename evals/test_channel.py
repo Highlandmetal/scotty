@@ -1,5 +1,6 @@
 """Internal-channel CFD: case setup, residual parsing, conservation and multi-fidelity screening. No OpenFOAM needed."""
 import json
+from pathlib import Path
 
 from scotty import channel, gates, server
 
@@ -71,6 +72,30 @@ def test_channel_flow_refuses_bad_input():
     assert "length_mm" in channel.start(dict(speed_ms=1))["error"]
     r = channel.start(dict(speed_ms=1, length_mm=100, width_mm=10, height_mm=10, mesh="huge"))
     assert "mesh" in r["error"]
+
+
+def test_a_run_dir_with_spaces_is_staged_in_a_spaceless_folder(tmp_path, monkeypatch):
+    from scotty import cfd
+    asked = tmp_path / "Grok Parts" / "channel run"
+    monkeypatch.setattr(cfd, "openfoam", lambda: "/usr/bin/openfoam")
+    monkeypatch.setattr(cfd, "place", lambda *a, **k: ("local", 1, "test"))
+    monkeypatch.setattr(cfd, "launch", lambda *a, **k: None)
+    r = channel.start(dict(speed_ms=5, length_mm=100, width_mm=10, height_mm=10, run_dir=str(asked)))
+    assert "error" not in r and Path(r["run_dir"]) == asked
+    job = json.loads((asked / "job.json").read_text())
+    assert job["asked_run"] == str(asked)
+    assert " " not in job["run"] and channel.foam_safe(job["run"])
+    assert Path(job["run"]).is_dir()
+
+
+def test_mesh_fine_unsettled_does_not_ask_to_rerun_fine():
+    job = dict(speed_ms=5, fluid=channel.fluid_of("air"), mesh="fine", Re=4000, run=".")
+    fine = dict(pressure_drop_Pa=146.1, residual_ok=True, residuals={"p": 1e-5}, mass_err_pct=0.2)
+    coarse = dict(pressure_drop_Pa=100.0)
+    r = channel.report(job, fine, coarse)
+    hit = next(f for f in r["findings"] if f["code"] == "mesh_unsettled")
+    assert "run mesh=fine" not in hit["msg"]
+    assert "mesh=fine" in hit["msg"] and "31.6" in hit["msg"]
 
 
 def test_report_fails_an_unsettled_or_unbalanced_run():

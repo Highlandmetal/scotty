@@ -23,6 +23,7 @@ from pathlib import Path
 from . import cfd, gates
 
 ROOT = Path.home() / ".cache" / "scotty" / "channel"
+FOAM_BAD = re.compile(r"[^A-Za-z0-9._+/-]")
 LEVELS = {"coarse": 8, "normal": 16, "fine": 28}     # cells across the smaller section of a straight duct
 NU_AIR, RHO_AIR, CP_AIR, K_AIR = 1.5e-5, 1.225, 1005.0, 0.0257
 NU_WATER, RHO_WATER = 1.0e-6, 998.0
@@ -258,8 +259,12 @@ def report(job, fine, coarse, screened=None):
     if fine.get("pressure_drop_Pa") and coarse.get("pressure_drop_Pa"):
         _, change = gates.mesh_independent(fine["pressure_drop_Pa"], coarse["pressure_drop_Pa"])
         if change is not None and change > gates.MESH_PCT:
-            findings.append(gates.finding("mesh_unsettled", "function", "channel_flow",
-                                          f"the pressure drop moved {change:.1f} % from the coarser mesh: run mesh=fine"))
+            if job.get("mesh") == "fine":
+                msg = (f"even mesh=fine moved the pressure drop {change:.1f} % from the coarser mesh: "
+                       "needs finer resolution, boundary-layer refinement, or a mesh inspection")
+            else:
+                msg = f"the pressure drop moved {change:.1f} % from the coarser mesh: run mesh=fine"
+            findings.append(gates.finding("mesh_unsettled", "function", "channel_flow", msg))
     if not fine.get("residual_ok"):
         findings.append(gates.finding("not_settled", "function", "channel_flow",
                                       f"residuals did not reach {gates.RESIDUAL:g}: {fine.get('residuals')}"))
@@ -315,19 +320,54 @@ def start(spec: dict) -> dict:
     fluid = fluid_of(spec.get("fluid"))
     Dh = 2 * (W / 1000) * (H / 1000) / max((W + H) / 1000, 1e-9)
     stem = re.sub(r"[^\w-]", "_", str(spec.get("name") or "channel"))
-    run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
-    run.mkdir(parents=True, exist_ok=True)
+    asked = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
+    asked.mkdir(parents=True, exist_ok=True)
+    work = stage_run(asked, stem)
     job = dict(spec, mesh=level, openfoam=of or "openfoam", cores=int(cores or 1), fluid=fluid,
                length_m=L / 1000, width_m=W / 1000, height_m=H / 1000, dh_m=Dh,
-               iterations=int(spec.get("iterations") or 400), started=time.time(), run=str(run),
-               screen=bool(spec.get("screen", True)), limits=spec.get("limits") or {})
-    (run / "job.json").write_text(json.dumps(job, indent=1))
-    out = dict(run_dir=str(run), status="started", where=where, why=why,
+               iterations=int(spec.get("iterations") or 400), started=time.time(), run=str(work),
+               asked_run=str(asked), screen=bool(spec.get("screen", True)), limits=spec.get("limits") or {})
+    (work / "job.json").write_text(json.dumps(job, indent=1))
+    if work.resolve() != asked.resolve():
+        (asked / "job.json").write_text(json.dumps(job, indent=1))
+    out = dict(run_dir=str(asked), status="started", where=where, why=why,
                next="channel_flow_status with this run_dir")
     if where == "rented":
         return {**out, "error": "internal channel flow runs on this computer: OpenFOAM is the user's own install"}
-    cfd.launch(run, [sys.executable, "-m", "scotty.channel", str(run)], cwd=Path(__file__).parent.parent)
+    cfd.launch(work, [sys.executable, "-m", "scotty.channel", str(work)], cwd=Path(__file__).parent.parent)
     return {**out, "cores": int(cores or 1)}
+
+
+def foam_safe(path):
+    """OpenFOAM rejects spaces and most punctuation in case paths (fileName::stripInvalid)."""
+    return not FOAM_BAD.search(str(Path(path).resolve()))
+
+
+def stage_run(asked, stem="channel"):
+    """The directory OpenFOAM will run in: the requested path when it is safe, else a spaceless cache folder."""
+    asked = Path(asked)
+    if foam_safe(asked):
+        return asked
+    ROOT.mkdir(parents=True, exist_ok=True)
+    work = ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}-{os.getpid()}"
+    work.mkdir(parents=True, exist_ok=True)
+    return work
+
+
+def sync_asked(work):
+    """Copy status, result and logs from the OpenFOAM work folder back to the caller's run_dir."""
+    work = Path(work)
+    job_f = work / "job.json"
+    if not job_f.is_file():
+        return
+    asked = Path(json.loads(job_f.read_bytes()).get("asked_run") or work)
+    if asked.resolve() == work.resolve():
+        return
+    asked.mkdir(parents=True, exist_ok=True)
+    for name in ("status.json", "result.json", "worker.log", "job.json"):
+        src = work / name
+        if src.is_file():
+            shutil.copy2(src, asked / name)
 
 
 def work(run):
@@ -359,6 +399,7 @@ def work(run):
             job["Re"] = meta["Re"]
             job["application"] = meta["application"]
             cfd.say(run, f"meshing ({lv})")
+            sync_asked(run)
             n = job["cores"]
             mp = f"mpirun -np {n} --oversubscribe" if n > 1 else ""
             par = " -parallel" if n > 1 else ""
@@ -366,6 +407,7 @@ def work(run):
             if job.get("stl"):
                 cfd.of_run(job, case, f"{mp} snappyHexMesh{par} -overwrite", "log.snappyHexMesh")
             cfd.say(run, f"solving ({lv}, {meta['application']})")
+            sync_asked(run)
             cfd.of_run(job, case, f"{mp} {meta['application']}{par}", f"log.{meta['application']}")
             got[lv] = read_level(case, job)
             if lv == "coarse" and job.get("screen") and job.get("limits"):
@@ -381,18 +423,27 @@ def work(run):
         from .flight_sim import put
         put(run / "result.json", json.dumps(report(job, fine, coarse, screened), indent=1))
         cfd.say(run, "done")
+        sync_asked(run)
     except Exception as e:
         cfd.say(run, "failed", error=str(e)[-2500:])
+        sync_asked(run)
 
 
 def status(run_dir: str) -> dict:
-    run = Path(run_dir)
+    asked = Path(run_dir)
+    job_f = asked / "job.json"
+    job = json.loads(job_f.read_bytes()) if job_f.is_file() else {}
+    run = Path(job.get("run") or asked)
+    sync_asked(run)
     said, st = cfd.worker_status(run, "channel")
     if said is not None:
+        said = dict(said, run_dir=str(asked))
         return said
-    out = dict(run_dir=str(run), stage=st.get("stage"))
-    job = json.loads((run / "job.json").read_bytes())
-    out["minutes"] = round((time.time() - job["started"]) / 60, 1)
+    out = dict(run_dir=str(asked), stage=st.get("stage"))
+    if not job and (run / "job.json").is_file():
+        job = json.loads((run / "job.json").read_bytes())
+    if job.get("started"):
+        out["minutes"] = round((time.time() - job["started"]) / 60, 1)
     return out
 
 

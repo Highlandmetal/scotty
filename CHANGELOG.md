@@ -5,6 +5,9 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- print DFM on large meshes: wall and trapped-powder checks use a triangle spatial index so a 100k-triangle STL finishes in seconds; short self-bridging overhang patches (gyroid saddles, small channel roofs) pass while a long unsupported ceiling still fails
+- channel_flow: a run_dir with spaces is staged in a spaceless cache folder and status/result are written back; mesh=fine no longer tells the user to re-run mesh=fine
+- check_machining: additive parts marked form=mesh are checked by print DFM and are not failed for lacking a STEP; a machined part with no STEP still fails
 - flight_sim and plane_sim: ArduPilot republished the Copter-4.7.3 and Plane-4.7.3 Linux SITL builds on 14 Dec 2026 (same tag commit); the pinned sha256 values follow those files so the Linux fetch is not refused
 - check_machining: a made part with no STEP or IGES fails (grown and generated parts are not skipped); printed parts fail on overhang under the process's self-supporting angle (45 deg unless set), walls under the minimum, and trapped powder or a drain too small; machining fails stay function, not a silent skip
 - stress_and_modes: safety_factor uses the local peak at holes and concentrations, not the average; a local peak over yield fails even when the bulk stress passes

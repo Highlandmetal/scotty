@@ -109,10 +109,22 @@ def check_design(design_path):
     for p in d.get("parts", []):
         if p.get("kind") == "bought":
             continue
-        cad = p.get("cad")
+        cad = p.get("cad") or (p.get("step") or None) or None
         said = f"{p.get('process', '')}".lower()
         printed = any(w in said for w in PRINTS) or print_dfm.process_of(said)
+        mesh_only = str(p.get("form") or "").lower() == "mesh"
         if not cad:
+            if mesh_only:
+                if p.get("mesh"):
+                    pr = print_dfm.check_mesh(Path(design_path).parent / p["mesh"], p.get("process") or "slm",
+                                              d.get("print"), build=p.get("build") or (d.get("print") or {}).get("build") or (0, 0, 1),
+                                              where=p["id"])
+                    parts[p["id"]] = dict(print={k: v for k, v in pr.items() if k != "findings"})
+                    findings.extend(pr.get("findings") or [])
+                else:
+                    findings.append(dict(code="print_no_mesh", level="function", where=p["id"],
+                                         msg="a mesh-only additive part with no mesh cannot be checked for print DFM"))
+                continue
             if _needs_step(p) or printed or p.get("mesh"):
                 findings.append(dict(code="dfm_no_step", level="function", where=p["id"],
                                      msg="no STEP or IGES: the machining checks read faces and holes from the solid, "

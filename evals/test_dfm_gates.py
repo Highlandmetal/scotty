@@ -109,6 +109,64 @@ def test_local_peak_over_yield_fails_even_when_the_average_passes():
     assert ok["passed"] and not ok["findings"]
 
 
+def _subdivide(tris, n):
+    tris = np.asarray(tris, float)
+    for _ in range(n):
+        a, b, c = tris[:, 0], tris[:, 1], tris[:, 2]
+        ab, bc, ca = (a + b) / 2, (b + c) / 2, (c + a) / 2
+        tris = np.concatenate([np.stack([a, ab, ca], 1), np.stack([ab, b, bc], 1),
+                               np.stack([ca, bc, c], 1), np.stack([ab, bc, ca], 1)])
+    return tris
+
+
+def test_check_mesh_finishes_quickly_on_a_large_mesh(tmp_path):
+    tris = _subdivide(box((0, 0, 0), (20, 20, 20)), 7)          # 12 * 4^7 = 196608 triangles
+    assert len(tris) >= 100_000
+    stl(tmp_path / "big.stl", tris)
+    t0 = __import__("time").time()
+    r = print_dfm.check_mesh(tmp_path / "big.stl", "lpbf")
+    assert time_ok(t0), r
+    assert "error" not in r
+
+
+def time_ok(t0, limit=8.0):
+    return __import__("time").time() - t0 < limit
+
+
+def test_a_short_self_bridging_roof_passes(tmp_path):
+    """A 4 mm channel roof is under the 5 mm LPBF bridge limit: local facets under 45 deg do not fail the part."""
+    tris = (box((0, 0, 0), (12, 12, 2)) + box((0, 0, 2), (4, 12, 8))
+            + box((8, 0, 2), (12, 12, 8)) + box((4, 0, 8), (8, 12, 10)))
+    stl(tmp_path / "arch.stl", tris)
+    r = print_dfm.check_mesh(tmp_path / "arch.stl", "lpbf")
+    assert not any(f["code"] == "print_overhang" for f in r["findings"]), r
+
+
+def test_a_long_unsupported_ceiling_still_fails(tmp_path):
+    tris = box((0, 0, 0), (20, 20, 4)) + box((0, 0, 4), (8, 20, 12)) + box((0, 0, 12), (20, 20, 16))
+    stl(tmp_path / "tee.stl", tris)
+    r = print_dfm.check_mesh(tmp_path / "tee.stl", "lpbf")
+    assert any(f["code"] == "print_overhang" and f["level"] == "function" for f in r["findings"]), r
+
+
+def test_a_mesh_only_additive_part_is_checked_as_printed_not_as_missing_step(tmp_path):
+    stl(tmp_path / "core.stl", box((0, 0, 0), (10, 10, 10)))
+    (tmp_path / "design.json").write_text(json.dumps(dict(parts=[
+        dict(id="core", kind="made", material="AlSi10Mg", process="SLM", form="mesh", mesh="core.stl", cad="", step="")])))
+    r = machining.check_design(tmp_path / "design.json")
+    assert not any(f["code"] == "dfm_no_step" for f in r["findings"]), r
+    assert "core" in r["parts"]
+
+
+def test_a_machined_part_missing_step_still_hard_fails(tmp_path):
+    stl(tmp_path / "bracket.stl", box((0, 0, 0), (10, 10, 10)))
+    (tmp_path / "design.json").write_text(json.dumps(dict(parts=[
+        dict(id="bracket", kind="made", material="6061", process="CNC", mesh="bracket.stl")])))
+    r = machining.check_design(tmp_path / "design.json")
+    miss = next(f for f in r["findings"] if f["code"] == "dfm_no_step")
+    assert miss["level"] == "function" and miss["where"] == "bracket", r
+
+
 def test_a_bolt_under_yield_fails():
     out = dict(peak_MPa=dict(von_mises=10, at=[0, 0, 0], on_a_fixed_face=False),
                peak_away_MPa=dict(von_mises=10, at=[0, 0, 0]),
