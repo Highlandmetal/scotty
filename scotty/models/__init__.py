@@ -7,22 +7,30 @@ A model is a folder here, scotty/models/<name>/, holding three things:
   __init__.py   size(spec, out_dir) -> dict with "params" for the build script and a short "summary" (pure Python, the
                 same spec always giving the same answer, no network; "materials" {part id: material or kg/m3} when the
                 parts are not all the spec's material; "held" {part id: what design.json says of it, such as role, kind
-                and held_by} for a model of an assembly), and check(spec, sized) -> dict with
+                and held_by} for a model of an assembly). size() may take a third argument, context, a
+                knowledge.PreBuildContext asked before sizing: alloy DFM limits, cited numbers and correlations. A
+                size() that does not name it is called as before. check(spec, sized) -> dict with
                 "checks" (the numbers) and "findings" (safety / function / improve, as check_design's)
   build.py      a build_cad script: it reads params and sets parts = {id: shape}; it may set facts = {name: number}
                 measured on the shape it made, which an optional verify(spec, sized, facts) -> {"checks", "findings"}
-                in __init__.py turns into checks after the build (heat_exchanger does)
+                in __init__.py turns into checks after the build (heat_exchanger does). verify() may take context the
+                same way size() does. The sized dict also carries "prebuild" (the context as a dict) for a build that
+                reads it from there.
 
-run() validates the spec against the declared ranges (a value outside is refused with the range, never clamped), sizes,
-builds through cad.build (so the script runs fenced, and STEP, STL and design.json are written as build_cad writes
-them), then runs the model's checks. sweep.py runs a grid of specs. docs/models.md has the how-to.
+run() validates the spec against the declared ranges (a value outside is refused with the range, never clamped), asks
+the learning store and the local DFM table (knowledge.prebuild), sizes, builds through cad.build (so the script runs
+fenced, and STEP, STL and design.json are written as build_cad writes them), then runs the model's checks. The store
+is asked again only for a failure. sweep.py runs a grid of specs. docs/models.md has the how-to.
 """
 from __future__ import annotations
 
 import importlib
+import inspect
 import json
 import math
 from pathlib import Path
+
+CONTEXT_NAMES = ("context", "prebuild", "priors")
 
 ROOT = Path(__file__).parent
 LEVELS = ("safety", "function", "improve")
@@ -92,21 +100,77 @@ def refused(model: str, spec: dict | None, out_dir: str) -> dict | None:
     return {"error": bad} if bad else None
 
 
+def _context_how(fn, base_arity: int) -> tuple[str | None, str | None]:
+    """How fn takes the pre-build context: ("keyword"|"positional", name) or (None, None).
+    An explicit context/prebuild/priors parameter wins over **kwargs. A positional-only one is passed by position.
+    base_arity is 2 for size/check and 3 for verify."""
+    try:
+        sig = inspect.signature(fn)
+    except (TypeError, ValueError):
+        return None, None
+    params = sig.parameters
+    for name in CONTEXT_NAMES:
+        if name in params:
+            p = params[name]
+            if p.kind is inspect.Parameter.POSITIONAL_ONLY:
+                return "positional", name
+            return "keyword", name
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return "keyword", "context"
+    positional = [p for p in params.values()
+                  if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)]
+    if len(positional) > base_arity and positional[base_arity].name in CONTEXT_NAMES:
+        return "positional", positional[base_arity].name
+    if any(p.kind is inspect.Parameter.VAR_POSITIONAL for p in params.values()):
+        return "positional", None
+    return None, None
+
+
+def _call_with_context(fn, args, context, base_arity):
+    how, name = _context_how(fn, base_arity)
+    if how == "keyword":
+        return fn(*args, **{name: context})
+    if how == "positional":
+        return fn(*args, context)
+    return fn(*args)
+
+
+def _call_size(fn, spec, out_dir, context):
+    return _call_with_context(fn, (spec, out_dir), context, 2)
+
+
+def _call_check(fn, spec, sized, context):
+    return _call_with_context(fn, (spec, sized), context, 2)
+
+
+def _call_verify(fn, spec, sized, facts, context):
+    return _call_with_context(fn, (spec, sized, facts), context, 3)
+
+
+def _prebuild(model: str, spec: dict | None):
+    from .. import knowledge
+    return knowledge.prebuild(model, spec)
+
+
 def size(model: str, spec: dict | None, out_dir: str) -> dict:
-    """The spec validated, sized and checked: all of run() but the geometry (params is what the build script reads)."""
+    """The spec validated, sized and checked: all of run() but the geometry (params is what the build script reads).
+    The learning store is asked first; a size() or check() that accepts context is given it."""
     if no := refused(model, spec, out_dir):
         return no
     clean, _ = validate(declaration(model), spec)
+    ctx = _prebuild(model, clean)
+    pre = ctx.to_dict()
     mod = importlib.import_module(f"{__name__}.{model}")
-    sized = mod.size(clean, out_dir)
+    sized = _call_size(mod.size, clean, out_dir, ctx)
     if "error" in sized:
-        return sized
-    res = mod.check(clean, sized)
+        return dict(sized, prebuild=pre)
+    sized = dict(sized, prebuild=pre)                    # so check() and a later build() can read it without a new argument
+    res = _call_check(mod.check, clean, sized, ctx)
     findings = sorted(res["findings"], key=lambda f: LEVELS.index(f["level"]))
     return dict(model=model, spec=clean, sizing=sized["summary"], params=sized["params"], checks=res["checks"],
                 findings=findings, passed=not any(f["level"] in ("safety", "function") for f in findings),
                 notes=res.get("notes", []), materials=sized.get("materials"), held=sized.get("held"),
-                timeout_s=sized.get("timeout_s"))
+                timeout_s=sized.get("timeout_s"), prebuild=pre)
 
 
 def build(s: dict, out_dir: str) -> dict:
@@ -117,7 +181,7 @@ def build(s: dict, out_dir: str) -> dict:
                       s.get("materials") or s["params"].get("materials") or s["spec"].get("material"),
                       timeout_s=s.get("timeout_s") or 120)
     if "error" in built:
-        return built
+        return dict(built, prebuild=s["prebuild"]) if s.get("prebuild") else built
     if s.get("held"):                                    # what holds each part, for check_design and assemble_in_blender
         f = Path(built["design"])
         d = json.loads(f.read_bytes())
@@ -126,20 +190,29 @@ def build(s: dict, out_dir: str) -> dict:
             p.pop("params", None)
         f.write_text(json.dumps(d, indent=1))
     mod = importlib.import_module(f"{__name__}.{s['model']}")
+    ctx = None
+    if s.get("prebuild"):
+        from ..knowledge import PreBuildContext
+        ctx = PreBuildContext.from_dict(s["prebuild"])
     if hasattr(mod, "verify"):                           # a model that measures its built shape: build.py's facts
-        seen = mod.verify(s["spec"], s, built.get("facts") or {})
+        seen = _call_verify(mod.verify, s["spec"], s, built.get("facts") or {}, ctx)
         s = dict(s, checks={**s["checks"], **seen["checks"]},
                  findings=sorted(s["findings"] + seen["findings"], key=lambda f: LEVELS.index(f["level"])))
         s["passed"] = not any(f["level"] in ("safety", "function") for f in s["findings"])
-    return dict(model=s["model"], spec=s["spec"], sizing=s["sizing"], parts=built["parts"],
-                mass_g=round(sum(p.get("mass_g") or 0 for p in built["parts"]), 3), checks=s["checks"],
-                findings=s["findings"], passed=s["passed"],
-                notes=s["notes"] + [n for n in built["notes"] if not n.startswith("next:")],
-                sandbox=built["sandbox"], design=built["design"], out_dir=built["out_dir"])
+    out = dict(model=s["model"], spec=s["spec"], sizing=s["sizing"], parts=built["parts"],
+               mass_g=round(sum(p.get("mass_g") or 0 for p in built["parts"]), 3), checks=s["checks"],
+               findings=s["findings"], passed=s["passed"],
+               notes=s["notes"] + [n for n in built["notes"] if not n.startswith("next:")],
+               sandbox=built["sandbox"], design=built["design"], out_dir=built["out_dir"])
+    if s.get("prebuild"):
+        out["prebuild"] = s["prebuild"]
+    return out
 
 
 def run(model: str, spec: dict | None, out_dir: str) -> dict:
     s = size(model, spec, out_dir)
     answer = s if "error" in s else build(s, out_dir)
-    from .. import knowledge                     # what the learning store says about this model, asked by Scotty itself
-    return knowledge.ground(answer, model, spec)
+    if s.get("prebuild") and isinstance(answer, dict) and "prebuild" not in answer:
+        answer = dict(answer, prebuild=s["prebuild"])
+    from .. import knowledge                     # citations on the answer; start-stage guidance reused from prebuild
+    return knowledge.ground(answer, model, spec, prior=s.get("prebuild") if isinstance(s, dict) else None)

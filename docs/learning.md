@@ -20,6 +20,9 @@ that says "interlayer strength of printed PETG at elevated temperature".
 
 1. **Search the store first.** `search_knowledge` asks the store before `search_papers` goes out to OpenAlex and
    Semantic Scholar. What Highland and other users have already read comes back with its DOI, section and quote.
+   `run_model` asks the store itself before it sizes or builds, keeps the answer a day in a local cache, and puts the
+   cited guidance on the result. A model whose `size()` accepts `context` is given those priors and the alloy's DFM
+   limits before it chooses sizes. Offline or signed out, the cached answer or nothing comes back and the build goes on.
 2. **Papers Scotty reads go in.** When `read_paper` reads a paper from a free public copy and the user is signed in,
    its text goes to the store, so the next user's search finds it. Highland checks it first: the paper must be listed by
    OpenAlex with a free public copy, the text must look like that paper, and its title, DOI and abstract are taken from

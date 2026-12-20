@@ -22,6 +22,12 @@ def no_browser(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_auto_knowledge(monkeypatch):
+    """Model tests do not ask the learning store: evals/test_knowledge_auto.py turns asking back on."""
+    monkeypatch.setenv("SCOTTY_KNOWLEDGE", "off")
+
+
+@pytest.fixture(autouse=True)
 def no_session(tmp_path_factory, monkeypatch):
     """No test reads the user's own Highland sign-in: a setting of Highland's computers there must never send a test's run
     (tests that need one fake the site)."""
