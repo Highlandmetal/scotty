@@ -62,8 +62,10 @@ Boards: take each board's pins from its schematic with `board_from_kicad`, never
 after layout changes. Run `drop_estimate` after the assembly when the design must survive a drop, `run_spice` for power
 rails, and `screen_makers` before anything is ordered.
 
-A machined part gets its STEP or IGES as `cad`; run `check_machining` after every change to one. A fail is a part a
-shop would send back: fix the model, not the limit. It also names the simplest way to make the part (`make`): take it.
+A machined or printed part gets its STEP or IGES as `cad`; run `check_machining` after every change to one. A fail is a part a
+shop would send back: fix the model, not the limit. Printed parts fail on overhang under the self-supporting angle, walls
+under the process minimum, and trapped powder. A made part with no STEP fails: grown parts are checked the same way.
+It also names the simplest way to make the part (`make`): take it.
 
 When faults are a matter of sizes (a gap, a joint that falls short, a thin wall), write the part as a `build_cad` script
 and let `make_clean` find the sizes: name the ones it may change and their limits. When it stops with faults left, the

@@ -274,6 +274,18 @@ def main():
             raw = skin_mesh(g, soft, F, lo, h, o.with_name(o.stem + "_printed.stl"), job["density"], job["skin_mm"], job["wall_mm"], stock=job["stock_mm"], **fixed)
             res["as_printed"] = dict(mesh=raw[0], mass_g=raw[2], stock_mm=job["stock_mm"])
         np.savez_compressed(o.with_suffix(".npz"), solid=g, plain=plain, keep=keep, room=room, lo=lo, h=h, frame=F, machined=cutter)
+        try:                                                             # grown parts get the same print and STEP gates as drawn ones
+            from print_dfm import check_mesh
+            printed = Path(res["as_printed"]["mesh"]) if res.get("as_printed") else o
+            pr = check_mesh(printed, job.get("process") or "lpbf", job.get("print"), where=o.stem)
+            res["print_dfm"] = {k: v for k, v in pr.items() if k != "findings"}
+            res["findings"] = list(pr.get("findings") or [])
+        except Exception as e:
+            res["findings"] = [dict(code="print_unread", level="function", where=o.stem, msg=str(e))]
+        res.setdefault("findings", []).append(dict(
+            code="dfm_no_step", level="function", where=o.stem,
+            msg="the grown part is an STL: export a STEP and run check_machining on it (the machining checks read faces "
+                "and holes from the solid, not from a mesh)"))
     res["seconds"] = round(time.time() - t0)
     print(json.dumps(res))
 

@@ -38,9 +38,9 @@ AP_REPO = "https://github.com/ArduPilot/ardupilot.git"
 # ArduPilot's own build of the same release for Linux x86-64 (7 MB): no clone or compile there
 PREBUILT = "https://firmware.ardupilot.org/{V}/stable-{ver}/SITL_x86_64_linux_gnu/ardu{v}"                # V Copter or Plane
 COPTER_PARM = f"https://raw.githubusercontent.com/ArduPilot/ardupilot/{AP_TAG}/Tools/autotest/default_params/copter.parm"
-AP_SHA = {"arducopter": "0cab7ddc9e9f1ef7f7c88138fcf925824fb952eb15e4f69cd6c8ef9210e25bf0",            # sha256 of what Scotty was
-          "arduplane": "4f8f4e3f7273f9157beb7d480637934f5f18681da2c9b0dfcbf2881e8e233009",             # checked on, 9 Dec 2026
-          "copter.parm": "5e01345b45d1c6190b28bece5638bbdd4cf1cce35e05bbbf480ab24d2b51aa0e"}
+AP_SHA = {"arducopter": "37e8502e9dd7ed19f4e825c37e2992f4128d41f1cc92837c1dc07a172b62cb1e",            # sha256 of what Scotty was
+          "arduplane": "aac82da9b48daab10e72f46cd5d963f03ae8f488dd77a9fdc2efa41a18623785",             # checked on: ArduPilot republished
+          "copter.parm": "5e01345b45d1c6190b28bece5638bbdd4cf1cce35e05bbbf480ab24d2b51aa0e"}          # the 4.7.3 SITL builds on 14 Dec 2026; tag commit unchanged
 CACHE = Path.home() / ".cache" / "scotty"
 ROOT = CACHE / "flight"
 PKGS = ["pymavlink==2.4.50", "numpy"]

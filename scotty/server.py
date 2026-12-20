@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, clean, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, settle, spice, step_import, su2, supply, usage, view
+from . import antenna, assemble, cells, cfd, channel, checks, clean, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, settle, spice, step_import, su2, supply, usage, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
@@ -241,6 +241,33 @@ def airflow_status(run_dir: str) -> dict:
     whether it settled, y+, the change from the coarser mesh with its grid convergence index and drag band, findings (not settled, mesh unsettled, air inside the skin, compressible
     needed) and notes."""
     return cfd.status(run_dir)
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Internal channel flow (start)", read_only_hint=False, destructive_hint=False))
+@recorded
+def channel_flow(speed_ms: float, length_mm: float | None = None, width_mm: float | None = None,
+                 height_mm: float | None = None, stl: str = "", fluid: str = "air", mesh: str = "normal",
+                 heat_W: float | None = None, t_in_K: float = 293.15, iterations: int = 400, cores: int = 0,
+                 screen: bool = True, limits: dict | None = None, run_dir: str = "", name: str = "channel") -> dict:
+    """Start an internal-channel CFD run in OpenFOAM: a cooling passage, heat-exchanger channel or duct. Laminar
+    under Re 2300, k-omega SST above. Give the inlet speed_ms and either a straight duct (length_mm, width_mm,
+    height_mm) or a fluid-volume STL. fluid: air (default) or water. heat_W: wall heat flux into the stream (the
+    energy balance then checks outlet vs inlet enthalpy). screen: true runs a coarse mesh first and stops if that
+    already misses limits {pressure_drop_Pa, max_c, mass_err_pct, residual}. Mesh independence is a pressure-drop
+    change under 2 %. Needs OpenFOAM. Then call channel_flow_status. Correlations (heatsink fins, and the like)
+    remain the fast estimate; this run is the one that sees swirl and separation."""
+    return channel.start(dict(speed_ms=speed_ms, length_mm=length_mm, width_mm=width_mm, height_mm=height_mm,
+                              stl=stl or None, fluid=fluid, mesh=mesh, heat_W=heat_W, t_in_K=t_in_K,
+                              iterations=iterations, cores=cores or None, screen=screen, limits=limits or {},
+                              run_dir=run_dir or None, name=name))
+
+
+@mcp.tool(annotations=ToolAnnotations(title="Internal channel flow (status and result)", read_only_hint=True))
+@recorded
+def channel_flow_status(run_dir: str) -> dict:
+    """How far an internal-channel run has got, then its result: pressure drop, Reynolds number, residuals, mass
+    (and energy) balance, mesh-check change, findings (not settled, mesh unsettled, imbalance) and notes."""
+    return channel.status(run_dir)
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Compressible airflow (start)", read_only_hint=False, destructive_hint=False))
@@ -780,8 +807,9 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
     motor with its prop: spin_axis [x, y, z] (right-handed with its spin: flip it for the other direction) and
     spin_ip_g_mm2, the spinning parts' inertia about it (bell and prop; a prop is about its mass x radius^2 / 4, est)}].
     Each mode then carries the spinning masses' tilts and the result their rotors, for vibration_check. modes: how many natural frequencies (0 for none).
-    probes: points in mm whose stress and deflection to report (the nearest node). Gives the peak von Mises stress and
-    the peak away from the held faces (safety_factor uses it), the largest deflection, each mode's frequency and where
+    probes: points in mm whose stress and deflection to report (the nearest node).     Gives the peak von Mises stress and
+    the peak away from the held faces, the local peak at holes and concentrations (safety_factor uses that, not the
+    average: a hole over yield fails even when the bulk stress passes), the largest deflection, each mode's frequency and where
     and which way it moves most, and a mesh check (the same run on a coarser mesh: how far the answers moved). The
     first run fetches gmsh and CalculiX (about 100 MB, through uv); a small part then takes seconds, a bolted joint
     minutes. mesh_check also gives each checked value extrapolated from the two meshes with a band (Richardson, GCI).
@@ -992,10 +1020,12 @@ def make_clean(script_path: str, out_dir: str, vary: dict, params: dict | None =
 @mcp.tool(annotations=ToolAnnotations(title="Check machined parts", read_only_hint=True))
 @recorded
 def check_machining(path: str, material: str = "") -> dict:
-    """Check machined parts before cutting, and the simplest way to make each (make.way: cut from sheet, lathe, mill,
+    """Check made parts before cutting or printing, and the simplest way to make each (make.way: cut from sheet, lathe, mill,
     mill tilted, and print only where no cutter can make it; a part said to be printed that a cutter makes is named): thin walls, hole depth, faces a cutter can't reach and
-    how many setups, sharp inside corners, tapped holes, the stock it's cut from. path: a design.json (every made part
-    with a `cad` STEP or IGES file) or one STEP or IGES file, with its material ("Aluminum 6061 T6"). Highland's own
+    how many setups, sharp inside corners, tapped holes, the stock it's cut from. Printed parts also get overhang
+    (45 deg unless the process says otherwise), minimum wall, and trapped-powder / drainage checks; those fail the
+    part. A made part with no STEP or IGES fails: grown and generated parts are checked the same way, not skipped.
+    path: a design.json (every made part) or one STEP or IGES file, with its material ("Aluminum 6061 T6"). Highland's own
     design checks, run here; nothing is uploaded. Needs Node."""
     try:
         if path.lower().endswith(".json"):

@@ -71,4 +71,5 @@ def test_on_a_design(tmp_path):
     assert any(f["code"] == "cant_be_cut" and f["where"] == "cup" for f in r["findings"])
     assert next(f for f in r["findings"] if f["code"] == "dfm_thin_wall")["size"] > 0
     assert any(f["code"] == "dfm_thin_wall" and f["level"] == "function" and f["where"] == "cup" for f in r["findings"])
-    assert any(f["code"] == "dfm_unread" and f["where"] == "frame" and "STEP or IGES" in f["msg"] for f in r["findings"])
+    miss = next(f for f in r["findings"] if f["code"] == "dfm_no_step" and f["where"] == "frame")
+    assert miss["level"] == "function" and "STEP or IGES" in miss["msg"]

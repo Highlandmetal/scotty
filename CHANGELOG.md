@@ -5,6 +5,14 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- channel_flow: heat_W is a wall heat flux and the energy balance uses inlet and outlet enthalpy; snappyHexMeshDict includes errorReduction; laminar ducts (Re under 2300) run laminar, turbulent ones k-omega SST with near-wall layers
+- print DFM on large meshes: wall and trapped-powder checks use a triangle spatial index so a 100k-triangle STL finishes in seconds; short self-bridging overhang patches (gyroid saddles, small channel roofs) pass while a long unsupported ceiling still fails
+- channel_flow: a run_dir with spaces is staged in a spaceless cache folder and status/result are written back; mesh=fine no longer tells the user to re-run mesh=fine
+- check_machining: additive parts marked form=mesh are checked by print DFM and are not failed for lacking a STEP; a machined part with no STEP still fails
+- flight_sim and plane_sim: ArduPilot republished the Copter-4.7.3 and Plane-4.7.3 Linux SITL builds on 14 Dec 2026 (same tag commit); the pinned sha256 values follow those files so the Linux fetch is not refused
+- check_machining: a made part with no STEP or IGES fails (grown and generated parts are not skipped); printed parts fail on overhang under the process's self-supporting angle (45 deg unless set), walls under the minimum, and trapped powder or a drain too small; machining fails stay function, not a silent skip
+- stress_and_modes: safety_factor uses the local peak at holes and concentrations, not the average; a local peak over yield fails even when the bulk stress passes
+- channel_flow: internal channel, cooling-passage and heat-exchanger flow in OpenFOAM (steady RANS, k-omega SST), with residual, mass and energy balance checks, mesh independence under 2 %, and a coarse screening run that stops a bad design before a fine mesh
 - design_heat_pipes: what a drawn heat pipe really touches, measured from the parts; new ones bent round the real parts, flattened where room is thin, with what they carry in every attitude (a wick law fitted to a maker's measured curves) and their source's temperature
 - grow_heat_spreader: a cap from a chip to a heat pipe, or a sink's shoe, its shape grown by topology optimisation clear of every other part, set against the best ordinary shape of the same mass; written as finished and as printed, with stock on the faces machined afterwards
 - check_clean: every part against every other from the shapes alone, no Blender: clashes and how deep, gaps against the design's own rule (`clean`), joints that don't meet or meet over less than they claim, parts nothing holds, and parts that can't be put together or taken apart in straight lines, alone or in groups (43 parts in under a minute)

@@ -92,21 +92,65 @@ def short(f):
         return 0.0
 
 
+def _needs_step(p):
+    """A made part that is cut or printed after growing: the machining checker reads STEP or IGES, never a mesh."""
+    if p.get("kind") == "bought" or p.get("fastener"):
+        return False
+    said = f"{p.get('process', '')} {p.get('material', '')}".lower()
+    return bool(p.get("cad") or p.get("mesh") or p.get("script") or any(w in said for w in PRINTS + ("cnc", "mill", "lathe", "machine", "rout")))
+
+
 def check_design(design_path):
-    """Every made part with a `cad` file: its results, and its warnings and failures as Scotty findings."""
+    """Every made part: machining checks on its STEP or IGES, print checks on its mesh. A made part with no STEP is a
+    function fail, not a skip: grown and generated parts are checked the same way as drawn ones."""
+    from . import print_dfm
     d = json.loads(Path(design_path).read_bytes())
     parts, findings = {}, []
     for p in d.get("parts", []):
-        cad = p.get("cad")
-        if p.get("kind") == "bought" or not cad:
+        if p.get("kind") == "bought":
+            continue
+        cad = p.get("cad") or (p.get("step") or None) or None
+        said = f"{p.get('process', '')}".lower()
+        printed = any(w in said for w in PRINTS) or print_dfm.process_of(said)
+        mesh_only = str(p.get("form") or "").lower() == "mesh"
+        if not cad:
+            if mesh_only:
+                if p.get("mesh"):
+                    pr = print_dfm.check_mesh(Path(design_path).parent / p["mesh"], p.get("process") or "slm",
+                                              d.get("print"), build=p.get("build") or (d.get("print") or {}).get("build") or (0, 0, 1),
+                                              where=p["id"])
+                    parts[p["id"]] = dict(print={k: v for k, v in pr.items() if k != "findings"})
+                    findings.extend(pr.get("findings") or [])
+                else:
+                    findings.append(dict(code="print_no_mesh", level="function", where=p["id"],
+                                         msg="a mesh-only additive part with no mesh cannot be checked for print DFM"))
+                continue
+            if _needs_step(p) or printed or p.get("mesh"):
+                findings.append(dict(code="dfm_no_step", level="function", where=p["id"],
+                                     msg="no STEP or IGES: the machining checks read faces and holes from the solid, "
+                                         "not from a mesh. Export the part as STEP (grown parts too) and run this again"))
+            if printed and p.get("mesh"):
+                pr = print_dfm.check_mesh(Path(design_path).parent / p["mesh"], p.get("process", "print"),
+                                          d.get("print"), build=p.get("build") or (d.get("print") or {}).get("build") or (0, 0, 1),
+                                          where=p["id"])
+                findings.extend(pr.get("findings") or [])
+            continue
+        path = Path(design_path).parent / cad
+        if path.suffix.lower() not in READS:
+            findings.append(dict(code="dfm_no_step", level="function", where=p["id"],
+                                 msg=f"{cad}: the checks read STEP or IGES (a mesh has no faces or holes to measure)"))
+            if printed and p.get("mesh"):
+                pr = print_dfm.check_mesh(Path(design_path).parent / p["mesh"], p.get("process", "print"),
+                                          d.get("print"), where=p["id"])
+                findings.extend(pr.get("findings") or [])
             continue
         try:
-            res = check_model(Path(design_path).parent / cad, p.get("material", ""), p.get("clear_holes_mm", ()))
+            res = check_model(path, p.get("material", ""), p.get("clear_holes_mm", ()))
         except (OSError, ValueError, RuntimeError) as e:
-            findings.append(dict(code="dfm_unread", level="improve", where=p["id"], msg=str(e)))
+            findings.append(dict(code="dfm_unread", level="function", where=p["id"], msg=str(e)))
             continue
         parts[p["id"]] = res
-        m, said = res["make"], f"{p.get('process', '')}".lower()
+        m = res["make"]
         metal = fea.find(p.get("material", "")) and fea.TABLE[fea.find(p["material"])].get("density", 0) > 1700      # kg/m3: carbon 1550, plastics under 1300
         if metal and m["way"] in ("sheet", "lathe", "mill") and any(w in said for w in PRINTS):
             findings.append(dict(code="simpler_way", level="improve", where=p["id"], msg=f"printed ({p['process']}), but {m['way']} makes it: {m['why']}"))
@@ -117,4 +161,10 @@ def check_design(design_path):
                 lim = f" (limit {f['limit']} {f.get('unit') or ''})".rstrip() if f.get("limit") is not None else ""
                 findings.append(dict(code=f"dfm_{f['rule']}", level=LEVEL[f["level"]], where=p["id"],
                                      msg=f"{f['title']}{lim}. {f.get('fix') or ''}".strip(), points=f.get("points", []), size=short(f)))
+        if printed and p.get("mesh"):
+            pr = print_dfm.check_mesh(Path(design_path).parent / p["mesh"], p.get("process", "print"),
+                                      d.get("print"), build=p.get("build") or (d.get("print") or {}).get("build") or (0, 0, 1),
+                                      where=p["id"])
+            parts[p["id"]]["print"] = {k: v for k, v in pr.items() if k != "findings"}
+            findings.extend(pr.get("findings") or [])
     return dict(parts=parts, findings=findings)
