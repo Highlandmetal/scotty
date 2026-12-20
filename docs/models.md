@@ -199,6 +199,13 @@ A model is a folder, `scotty/models/<name>/`, with three files. `scotty/models/p
   no language model. A model of an assembly also returns `held` ({part id: its `held_by`, `role`, `kind` and the like}),
   which goes into `design.json`. A calculation that needs a package Scotty does not depend on runs as its own program under uv,
   as the propeller's `size.py` does.
+- Before `size()` and `build()`, `run_model` asks Highland's learning store and the local alloy DFM table and builds a
+  `knowledge.PreBuildContext`: `status` (`store`, `cache`, `stale cache`, `none` or `off`), `citations`, `priors`
+  (numbers and correlations pulled from those citations), `dfm` (wall thickness, gap, overhang and the other LPBF
+  limits for the spec's alloy) and the queries asked. A `size(spec, out_dir, context)` (or `check` / `verify` that
+  names `context`) is given that object; a function that does not name it is called as before. The sized answer and
+  `run_model`'s answer carry the same context as the dict `prebuild`. The store unreachable, signed out or offline
+  leaves empty citations and the local DFM limits; the build still runs. `SCOTTY_KNOWLEDGE=off` skips the store.
 - `build.py`: a `build_cad` script ([cad.md](cad.md)). It reads `params` and sets `parts = {id: shape}`. It runs in
   the same fenced CAD Python as any other script.
 
