@@ -128,6 +128,12 @@ def test_bo_ucb_also_reaches_the_basin():
     assert bo["counts"]["full"] <= 36
 
 
+def test_an_oversized_grid_is_refused_with_its_count_before_range_checks(tmp_path):
+    r = sweep.plan("propeller", {}, dict(diameter_mm=dict(min=200, max=900, steps=201)),
+                   str(tmp_path / "out"), "min power_w")
+    assert isinstance(r, dict) and "201 variants is over the limit of 200" in r["error"], r
+
+
 def test_plan_bo_allows_a_space_the_grid_refuses(tmp_path):
     vary = dict(heat_w=dict(min=5, max=40, steps=20), width_mm=dict(min=40, max=120, steps=15))
     grid = sweep.plan("heatsink", {}, vary, str(tmp_path / "g"), "min mass_g")
@@ -182,12 +188,24 @@ def test_multifidelity_falls_back_when_the_model_has_no_voxel(tmp_path):
 def test_bad_optimizer_options_are_refused_before_a_folder_is_kept(tmp_path):
     vary = dict(heat_w=[10, 12])
     assert "stages is" in sweep.run("heatsink", {}, vary, str(tmp_path / "s"), "min mass_g", stages=0)["error"]
+    assert "stages is" in sweep.run("heatsink", {}, vary, str(tmp_path / "s3"), "min mass_g", stages=3)["error"]
     r = sweep.run("heatsink", {}, vary, str(tmp_path / "p"), "min mass_g", strategy="bo", promote=0)
     assert "promote is" in r["error"] and not (tmp_path / "p").exists()
     r = sweep.run("heatsink", {}, vary, str(tmp_path / "a"), "min mass_g", strategy="bo", acquisition="pi")
     assert "acquisition is" in r["error"] and not (tmp_path / "a").exists()
     r = sweep.run("heatsink", {}, vary, str(tmp_path / "b"), "min mass_g", strategy="bo", budget=0)
     assert "budget is" in r["error"] and not (tmp_path / "b").exists()
+
+
+def test_finish_writes_a_csv_when_later_rows_carry_fidelity(tmp_path):
+    rows = [dict(n=1, x=1, result="pass", worst="", built="", mass_g=1.0),
+            dict(n=2, x=2, result="pass", worst="", built="", mass_g=2.0, fidelity="coarse")]
+    out = tmp_path / "csv"
+    out.mkdir()
+    sweep._finish("heatsink", {}, dict(x=[1, 2]), out, dict(numbers={"mass_g": "mass_g"}),
+                  [("mass_g", 1)], rows, [], [], 0, 10, "1", 10)
+    text = (out / "sweep.csv").read_text()
+    assert "fidelity" in text.splitlines()[0]
 
 
 def test_stages_2_turns_multifidelity_on(tmp_path):

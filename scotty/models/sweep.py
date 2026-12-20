@@ -486,16 +486,21 @@ def plan(model: str, spec: dict | None, vary, out_dir: str, objective, strategy:
     if not want:
         return {"error": f'objective is "min <number>" or "max <number>", or a list of two for the Pareto set: '
                          f"{model}'s numbers are {', '.join(decl['numbers'])}"}
-    axes, bad = axes_of(decl, spec, vary)
-    if bad:
-        return {"error": bad}
-    n = math.prod(len(v) for v in axes.values())
+    if not isinstance(vary, dict) or not vary:
+        return {"error": 'vary is needed: {field: [values]} or {field: {"min": , "max": , "steps": }}'}
+    lists = {name: values(v) for name, v in vary.items()}
+    if name := next((k for k, v in lists.items() if v is None), None):
+        return {"error": f"vary.{name} is a list of values, or min, max and steps (2 or more)"}
+    n = math.prod(len(v) for v in lists.values())
     use, bad = _strategy(strategy, n)
     if bad:
         return {"error": bad}
     if use == "grid":
-        combos, bad = grid(decl, spec, vary)
+        combos, bad = grid(decl, spec, vary)             # cap first, then each value, as the original grid did
         return {"error": bad} if bad else (decl, want, combos)
+    axes, bad = axes_of(decl, spec, vary)
+    if bad:
+        return {"error": bad}
     # bo: do not cap the Cartesian product; combos stay empty and run() samples from the axes
     return decl, want, []
 
@@ -537,7 +542,12 @@ def _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_l
         for r in rows:
             r["pareto"] = "yes" if r in front else ""
     with open(out / "sweep.csv", "w", newline="") as f:
-        w = csv.DictWriter(f, list(rows[0]))
+        keys = []
+        for row in rows:
+            for k in row:
+                if k not in keys:
+                    keys.append(k)
+        w = csv.DictWriter(f, keys, restval="")
         w.writeheader()
         w.writerows(rows)
 
@@ -724,31 +734,82 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         observations = []
 
         def add_sized(combo):
+            key = combo_key(combo, axes)
+            if key in seen:
+                return None, None
             n = len(rows) + 1
             r = size_one(combo)
             got_size[n] = r
             row = _row_from_size(n, combo, r, shown, cells)
+            row["fidelity"] = "size"
             rows.append(row)
-            seen.add(combo_key(combo, axes))
+            seen.add(key)
             refused = row["result"] != "pass"
             observations.append(dict(combo=combo, refused=refused, y=None if refused else y_of(row)))
             return row, r
 
-        for combo in todo:
-            if time.time() > deadline:
+        def apply_build(row, res, built_name=None):
+            if "error" in res:
+                row.update(result="error", worst=f"not built: {res['error']}")
+                return False
+            row.update(cells(res))
+            if built_name:
+                row["built"] = built_name
+            if res.get("passed") is False:
+                w = (res.get("findings") or [])[:1]
+                row.update(result="fail",
+                           worst=f"{w[0]['level']}: {w[0]['msg']}" if w else "the built shape did not pass")
+                return False
+            return True
+
+        if use == "grid":
+            futs = [ex.submit(sized, model, {**(spec or {}), **c}, str(out), deadline) for c in todo]
+            for combo, f in zip(todo, futs):
                 n = len(rows) + 1
-                rows.append(dict(n=n, **combo, **dict.fromkeys(shown), result="error", worst=LATE, built=""))
+                r = answer(f)
+                cache_size[combo_key(combo, axes)] = r
+                counts["size"] += 1
+                if "error" in r or not r.get("passed"):
+                    counts["refused"] += 1
+                got_size[n] = r
+                row = _row_from_size(n, combo, r, shown, cells)
+                row["fidelity"] = "size"
+                rows.append(row)
                 seen.add(combo_key(combo, axes))
-                observations.append(dict(combo=combo, refused=True, y=None))
-                continue
-            add_sized(combo)
+                refused = row["result"] != "pass"
+                observations.append(dict(combo=combo, refused=refused, y=None if refused else y_of(row)))
+        else:
+            for combo in todo:
+                if time.time() > deadline:
+                    n = len(rows) + 1
+                    rows.append(dict(n=n, **combo, **dict.fromkeys(shown), result="error", worst=LATE,
+                                     built="", fidelity="size"))
+                    seen.add(combo_key(combo, axes))
+                    observations.append(dict(combo=combo, refused=True, y=None))
+                    continue
+                add_sized(combo)
 
         if use == "bo":
             while len(seen) < min(budget, n_space) and time.time() <= deadline:
                 nxt = propose(axes, seen, observations, rng, acquisition=acquisition, pool=pool)
                 if nxt is None:
                     break
-                add_sized(nxt)
+                row, _ = add_sized(nxt)
+                if row and row["result"] == "pass" and y_of(row) is None and time.time() <= deadline:
+                    # build-only objective: score this candidate before the next proposal
+                    s = got_size[row["n"]]
+                    try:
+                        cad.python()
+                    except RuntimeError:
+                        pass
+                    b = answer(ex.submit(built, s, str(out / f"{model}-{row['n']:03d}"), deadline))
+                    if b is not None:
+                        counts["full"] += 1
+                        res = b.get("out", b)
+                        apply_build(row, res, f"{model}-{row['n']:03d}")
+                        row["fidelity"] = "full"
+                        observations[-1]["refused"] = row["result"] != "pass"
+                        observations[-1]["y"] = None if row["result"] != "pass" else y_of(row)
 
         passing = [r for r in _ranked(rows, want) if r["result"] == "pass"]
         by_build = _needs_build(want, rows, shown)
@@ -757,65 +818,75 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         # Multi-fidelity: coarse-build passing variants, promote the top fraction, full-build those.
         built_todo = []
         if multifidelity and passing:
-            coarse_rows = []
+            coarse_score = {}
+            fallback = []
             jobs = []
             for r in passing:
                 s = got_size[r["n"]]
                 cspec = coarse_spec(decl, s["spec"], s)
                 if cspec is None:
-                    jobs.append((r, s, None))
+                    fallback.append(r)
                     continue
                 jobs.append((r, s, cspec))
-            # size coarse specs (cheap) then build
             coarse_sized = {}
+            size_futs = []
+            size_order = []
             for r, s, cspec in jobs:
-                if cspec is None:
-                    continue
                 if time.time() > deadline:
-                    break
-                cs = answer(ex.submit(sized, model, cspec, str(out), deadline))
+                    fallback.append(r)
+                    continue
+                size_futs.append(ex.submit(sized, model, cspec, str(out), deadline))
+                size_order.append(r)
+            for r, f in zip(size_order, size_futs):
+                cs = answer(f)
                 counts["size"] += 1
                 if "error" in cs or not cs.get("passed"):
-                    # coarse voxel refused: fall back to full for this candidate later if promoted by size rank
                     coarse_sized[r["n"]] = None
+                    fallback.append(r)                   # coarse refused: keep a full-resolution fallback
                 else:
                     coarse_sized[r["n"]] = cs
-            try:
-                cad.python()
-            except RuntimeError:
-                pass
-            futs = []
-            order = []
-            for r, s, cspec in jobs:
-                cs = coarse_sized.get(r["n"], s if cspec is None else None)
-                if cs is None:
-                    continue
-                futs.append(ex.submit(built, cs, str(out / f"{model}-{r['n']:03d}-coarse"), deadline))
-                order.append(r)
-            for r, f in zip(order, futs):
+            build_jobs = [(r, coarse_sized[r["n"]]) for r, _, _ in jobs if coarse_sized.get(r["n"])]
+            if build_jobs and time.time() <= deadline:
+                try:
+                    cad.python()
+                except RuntimeError:
+                    pass
+            futs = [ex.submit(built, cs, str(out / f"{model}-{r['n']:03d}-coarse"), deadline) for r, cs in build_jobs]
+            for (r, _), f in zip(build_jobs, futs):
                 b = answer(f)
-                counts["coarse"] += 1
                 if b is None:
+                    fallback.append(r)
                     continue
+                counts["coarse"] += 1
                 res = b.get("out", b)
                 if "error" in res:
                     r.update(result="error", worst=f"not built: {res['error']}")
-                else:
-                    r.update(cells(res))
-                    r["fidelity"] = "coarse"
-                    coarse_rows.append(r)
-            promoted = promote_rows([r for r in rows if r["result"] == "pass"], name0, sign0, promote)
-            # if coarse ranking is available, promote by coarse numbers
-            if coarse_rows:
-                promoted = promote_rows(coarse_rows, name0, sign0, promote)
-            built_todo = promoted if by_build or n_build else promoted[:max(n_build, len(promoted))]
-            # always full-build the promoted set: that is the point of promotion
-            built_todo = promoted
+                    continue
+                scored = dict(r)
+                scored.update(cells(res))
+                if res.get("passed") is False:
+                    w = (res.get("findings") or [])[:1]
+                    r.update(result="fail",
+                             worst=f"{w[0]['level']}: {w[0]['msg']}" if w else "the coarse shape did not pass")
+                    continue
+                r["fidelity"] = "coarse"
+                coarse_score[r["n"]] = dict(r, **{name0: scored.get(name0)})
+            ranked_coarse = list(coarse_score.values())
+            promoted = promote_rows(ranked_coarse, name0, sign0, promote) if ranked_coarse else []
+            promoted_ns = {p["n"] for p in promoted}
+            built_todo = [r for r in rows if r["n"] in promoted_ns]
+            # no usable coarse score: fall back to the single-stage build policy
+            if by_build:
+                built_todo += [r for r in fallback if r["result"] == "pass" and r["n"] not in promoted_ns]
+            elif n_build:
+                need = [r for r in fallback if r["result"] == "pass" and r["n"] not in promoted_ns]
+                built_todo += need[:max(0, n_build)]
         else:
             built_todo = passing if by_build else passing[:max(0, n_build)]
 
+        built_todo = [r for r in built_todo if not r.get("built")]
         recs = record.folder(dict(out_dir=str(out)))
-        if built_todo:
+        if built_todo and time.time() <= deadline:
             try:
                 cad.python()
             except RuntimeError:
@@ -823,20 +894,17 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         futs = [ex.submit(built, got_size[r["n"]], str(out / f"{model}-{r['n']:03d}"), deadline) for r in built_todo]
         for r, f in zip(built_todo, futs):
             b = answer(f)
-            counts["full"] += 1
             if b is None:
                 continue
+            counts["full"] += 1
             name, res = f"{model}-{r['n']:03d}", b.get("out", b)
             try:
                 record.write("run_model", dict(model=model, spec=got_size[r["n"]]["spec"], out_dir=str(out / name)),
                              res, b.get("t0", t0), recs)
             except OSError:
                 pass
-            if "error" in res:
-                r.update(result="error", worst=f"not built: {res['error']}")
-            else:
-                r.update(cells(res), built=name)
-                r["fidelity"] = "full"
+            apply_build(r, res, name)
+            r["fidelity"] = "full"
 
     extra = dict(strategy=use, multifidelity=bool(multifidelity and res_name),
                  evaluations=counts, space=n_space, budget=budget if use == "bo" else len(rows),
@@ -857,9 +925,9 @@ def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: i
         stages: int | None = None, promote: float = PROMOTE, budget: int | None = None,
         acquisition: str = "ei", seed: int = 0) -> dict:
     if stages is not None:
-        if type(stages) is not int or stages < 1:
+        if type(stages) is not int or stages not in (1, 2):
             return {"error": "stages is 1 (single fidelity) or 2 (coarse then full)"}
-        multifidelity = stages >= 2
+        multifidelity = stages == 2
     if strategy == "grid" and not multifidelity:
         return _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s)
     # auto with a small grid and no multifidelity is the same Cartesian sweep
