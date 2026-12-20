@@ -5,6 +5,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- Learning store: `SCOTTY_LEARN_TOKEN` is sent as a bearer on `/api/learn/search` and `/api/learn/contribute` (and the other store calls), so a headless machine or CI can ask the store without a browser sign-in or `highland-token.json`. Unset, the existing sign-in is unchanged; the token is never logged
 - heat_exchanger's build script names every value it reads: params from the build, and the finer gyroid layer the channel tents measure, so CI's undefined-name check passes
 - run_model asks Highland's learning store and reads the local alloy DFM table before size() and build(), and hands a model that accepts it a PreBuildContext (cited numbers, correlations, wall and overhang limits). A size() that does not take the extra argument still runs as before. The store being offline, signed out or slow never stops a build; the day's cache is reused so the same question is not asked twice
 - New tool: compute_frame grows a limb, link, foot, palm or mounting plate from its loads: the lightest machinable shape that holds them, solved in 3D, with every try in the answer. Cables get grooves led where the metal works least, and a mount that gives off heat pulls metal to it; it says when the frame's own skin can't shed the heat
