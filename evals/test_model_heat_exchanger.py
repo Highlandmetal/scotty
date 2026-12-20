@@ -6,6 +6,8 @@ import json
 import math
 import re
 import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -22,6 +24,16 @@ def sized(spec):
 
 def codes(r):
     return {f["code"]: f["level"] for f in r["findings"]}
+
+
+@needs_uv
+def test_the_build_script_has_no_undefined_names():
+    """CI's security job runs ruff F821 on this script. params is injected by cad.build, and the tent's
+    finer gyroid layer is deleted after the distances, so the nested function has to bind it."""
+    script = Path(hx.__file__).with_name("build.py")
+    r = subprocess.run(["uvx", "ruff@0.17.6", "check", "--select", "E9,F821,F822,F823",
+                        "--target-version", "py310", str(script)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_the_heat_exchanger_is_listed_with_its_spec():
@@ -159,6 +171,7 @@ def test_blocks_that_came_out_unprintable_build_sound(tmp_path, spec):
 
 @needs_uv
 def test_a_small_block_builds_closed_in_one_piece_with_two_waters_a_wall_apart(tmp_path):
+    """The build reads the injected params and tents each channel from a gyroid slice four times finer."""
     r = server.run_model("heat_exchanger", dict(heat_w=100, core_mm=20, cell_mm=5, voxel_mm=0.4), str(tmp_path))
     r = r if isinstance(r, dict) else next(x for x in r if isinstance(x, dict))
     assert "error" not in r, r
