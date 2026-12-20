@@ -21,7 +21,7 @@ import fields as F
 import numpy as np
 from scipy import ndimage
 
-p = params
+p = globals()["params"]                                  # cad.build puts params in the script's globals
 half, t, skin, r = p["core_mm"] / 2, p["wall_mm"], p["skin_mm"], p["bore_mm"] / 2
 mouth = half - max(1.5, skin)                            # half-width of a funnel where it meets the core
 funnel = mouth - r / math.sqrt(2)                        # its length: 45 degrees down to a square inside the bore
@@ -62,7 +62,7 @@ core = F.box(g, (-half, -half, -half), (half, half, half + rise), square=True)  
 between = F.gyroid(g, p["cell_mm"], band=t / 2 + 2 * g.h, lo=(-half - 1, -half - 1, -half - 1), hi=(half + 1, half + 1, top))
 layer = between[:, :, int(round((half - g.lo[2]) / g.h))]                        # the pattern where the core stops
 fine = ndimage.zoom(layer, [4 - 3 / n for n in layer.shape], order=1)           # (four times finer, for the distances)
-inside = lambda s: ndimage.distance_transform_edt(s * fine > t / 2)[::4, ::4] * g.h / 4
+inside = lambda s, fine=fine: ndimage.distance_transform_edt(s * fine > t / 2)[::4, ::4] * g.h / 4
 flat = np.where(np.abs(layer) > t / 2, np.sign(layer) * (t / 2 + np.minimum(np.maximum(inside(1), inside(-1)), rise)), layer)
 between = np.where(g.z > half, flat[:, :, None].astype(between.dtype), between)  # the distance to its outline there, carried up,
 shut = np.maximum(g.z - half, 0)                                                 # losing its height in width: a tent
