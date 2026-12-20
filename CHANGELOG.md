@@ -6,6 +6,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 ## Unreleased
 
 - Learning store: `SCOTTY_LEARN_TOKEN` is sent as a bearer on `/api/learn/search` and `/api/learn/contribute` (and the other store calls), so a headless machine or CI can ask the store without a browser sign-in or `highland-token.json`. Unset, the existing sign-in is unchanged; the token is never logged
+- heat_exchanger's build script names every value it reads: params from the build, and the finer gyroid layer the channel tents measure, so CI's undefined-name check passes
 - New tool: compute_frame grows a limb, link, foot, palm or mounting plate from its loads: the lightest machinable shape that holds them, solved in 3D, with every try in the answer. Cables get grooves led where the metal works least, and a mount that gives off heat pulls metal to it; it says when the frame's own skin can't shed the heat
 - check_machining no longer calls a channel milled from its open side a narrow pocket as deep as the part is long
 - New tool: make_or_buy says buy, make or still open for each part from its needs and the options looked at. Frame is always made; a bought part that does the job wins unless making it is cheaper at two real prices; no price is guessed
