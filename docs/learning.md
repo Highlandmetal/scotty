@@ -45,7 +45,7 @@ that says "interlayer strength of printed PETG at elevated temperature".
   from.
 - Searching sends only your question. The store's keys and database stay at Highland; Scotty's code (this repository)
   holds none.
-- Signed in only. Offline (`SCOTTY_OFFLINE`), every store tool refuses before calling anything.
+- Signed in only, or with `SCOTTY_LEARN_TOKEN` set: that value is sent as `Authorization: Bearer` on the store's calls, and `highland-token.json` is not read. For a headless machine or CI. The token is never logged. Offline (`SCOTTY_OFFLINE`), every store tool refuses before calling anything.
 
 ## Honest limits
 

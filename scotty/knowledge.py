@@ -1,7 +1,8 @@
 """Highland's learning store, at highlandmetal.ca: the papers, passages and numbers Highland has read, the papers
 Scotty users read, and measurements and lessons users chose to share, searched by meaning and by word at once.
 
-The store and its keys stay on Highland's side; Scotty only calls the site with the user's sign-in.
+The store and its keys stay on Highland's side; Scotty only calls the site with the user's sign-in, or with
+SCOTTY_LEARN_TOKEN when that is set (a bearer for headless machines: highland-token.json is then not read).
 search(): the store's best matches for a question, each with its source. Signed in only; offline refuses.
 share_paper(): after read_paper reads a paper from a free public copy, its text goes to the store so the next search
   finds it (SCOTTY_SHARE_PAPERS=off stops it). A PDF on this computer, or anything not public, is never sent.
@@ -15,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import time
+import urllib.parse
 
 from . import highland, offline, papers
 
@@ -25,8 +27,20 @@ MAX_TEXT = 600_000
 AGAIN_S = 3
 
 
+def learn_token():
+    """SCOTTY_LEARN_TOKEN when it is set and not empty, else None. The value is never logged or written."""
+    t = (os.environ.get("SCOTTY_LEARN_TOKEN") or "").strip()
+    return t or None
+
+
 def call(method, path, body=None, ask=True):
-    """The site's answer, signed in: not signed in and ask, the browser sign-in first (as highland_account)."""
+    """The site's answer, signed in: not signed in and ask, the browser sign-in first (as highland_account).
+    SCOTTY_LEARN_TOKEN, when set, is sent as Bearer and highland-token.json is not read or written."""
+    if token := learn_token():
+        site = highland.Site()
+        if offline.on() and not offline.local(urllib.parse.urlsplit(site.base).hostname or ""):
+            raise OSError(f"Scotty is offline (SCOTTY_OFFLINE): {site.base} is not called")
+        return site.send(method, path, body, token)
     site = highland.Site()
     try:
         return site.call(method, path, body)
