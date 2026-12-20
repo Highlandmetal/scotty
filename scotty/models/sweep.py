@@ -568,6 +568,10 @@ def _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_l
         notes.extend(extra.get("notes_extra") or [])
         res["notes"] = notes
         res.pop("notes_extra", None)
+    from .. import knowledge                     # asked once for the sweep, not once per variant
+    worst = [r["worst"] for r in rows if r["result"] != "pass" and r["worst"]]
+    res = knowledge.ground(res, model, spec) if not worst or best else \
+        knowledge.ground(dict(res, findings=[dict(level="function", msg=w) for w in dict.fromkeys(worst)][:3]), model, spec)
     if len(want) == 2:
         res["pareto"] = [{k: r[k] for k in ("n", *vary, *dict(want))} for r in front[:FRONT]]
         if len(front) > FRONT:
