@@ -140,4 +140,6 @@ def build(s: dict, out_dir: str) -> dict:
 
 def run(model: str, spec: dict | None, out_dir: str) -> dict:
     s = size(model, spec, out_dir)
-    return s if "error" in s else build(s, out_dir)
+    answer = s if "error" in s else build(s, out_dir)
+    from .. import knowledge                     # what the learning store says about this model, asked by Scotty itself
+    return knowledge.ground(answer, model, spec)

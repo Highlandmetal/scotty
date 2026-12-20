@@ -220,6 +220,10 @@ def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: i
                objective=[f"{'min' if s > 0 else 'max'} {k}" for k, s in want], best=best,
                rows=[short(r) for r in rows[:top]], csv=str(out / "sweep.csv"), csv_sha256=record.sha(out / "sweep.csv"),
                out_dir=str(out), cores=why, seconds=round(time.time() - t0, 1), notes=notes)
+    from .. import knowledge                     # asked once for the sweep, not once per variant
+    worst = [r["worst"] for r in rows if r["result"] != "pass" and r["worst"]]
+    res = knowledge.ground(res, model, spec) if not worst or best else \
+        knowledge.ground(dict(res, findings=[dict(level="function", msg=w) for w in dict.fromkeys(worst)][:3]), model, spec)
     if len(want) == 2:
         res["pareto"] = [{k: r[k] for k in ("n", *vary, *dict(want))} for r in front[:FRONT]]
         if len(front) > FRONT:

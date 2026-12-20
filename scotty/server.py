@@ -107,7 +107,7 @@ def check_design(design_path: str) -> dict:
     (real parts, prices, stand-ins) and the requirements. Returns findings (safety, function, improve) and a scorecard.
     Run it after every change to the design."""
     d = checks.load(design_path)
-    return dict(findings=checks.check(d), scorecard=checks.scorecard(d))
+    return knowledge.ground(dict(findings=checks.check(d), scorecard=checks.scorecard(d)), "design check")
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Board pins from KiCad", read_only_hint=True))
@@ -666,6 +666,10 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     a value outside its range, is refused with the allowed range: nothing is clamped. out_dir (needed): the folder for
     cad/<id>.step, stl/<id>.stl, design.json (with the sized parameters, so the build repeats) and the run record.
 
+    Before sizing, Scotty asks Highland's learning store (the papers and shared lessons) about this model, material and
+    process, and when the build fails or breaks a safety or function check, asks again for that failure: the cited
+    results come back as "knowledge" (guidance, and on_failure), so the next iteration starts from them.
+
     The model sizes the part from the spec, builds it through build_cad's fenced CAD Python, then runs its own checks.
     Returns the spec as used, sizing (the chosen numbers), parts with volume and mass_g, checks (the numbers behind
     each check), findings (safety / function / improve, as check_design's; passed is false with any safety or function
@@ -696,7 +700,7 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     takes the printed metals of the materials table (AlSi10Mg, 316L, Ti-6Al-4V, IN718, IN625, CuCrZr, each as "... printed"
     but the first). Gives a 3MF to print (about 13 MB, 15 s) and a STEP of the outside only, for make_drawing and for
     fitting it. The heat is given as a low and a formula estimate, two times apart: none has been built, and docs/models.md shows what the formula has and has not met."""
-    return models.run(model, spec, out_dir)
+    return models.run(model, spec, out_dir)      # with "knowledge": what the learning store says, asked by Scotty itself
 
 
 def _sweep_refused(a):
@@ -828,7 +832,8 @@ def compute_frame(spec: dict, out_dir: str) -> dict:
     Also keep_out [[u0, v0, u1, v1]], floor_mm (2), rib_mm (3), cutter_mm (6).
     Answers the part's STEP, mass, safety factor, first mode, cables, temperatures, findings and every try."""
     from . import frame
-    return frame.compute(spec, out_dir)
+    return knowledge.ground(frame.compute(spec, out_dir), "compute_frame", spec)
+
 
 
 @mcp.tool(annotations=ToolAnnotations(title="Make or buy each part", read_only_hint=True, open_world_hint=False))
