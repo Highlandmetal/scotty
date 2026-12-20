@@ -291,3 +291,91 @@ def test_prebuild_runs_before_build_and_verify_can_take_context(store, tmp_path,
     assert n == 3                                          # start, size, dfm once; ground reused start
     models.run("heatsink", {}, str(tmp_path / "run2"))
     assert len(store) == n
+
+
+def test_printed_material_names_resolve_to_alloy_dfm(store):
+    ctx = knowledge.prebuild("heat_exchanger", {"material": "316L printed"})
+    assert ctx.dfm["alloy"] == "316L" and ctx.dfm["min_wall_mm"] == 0.40
+    assert ctx.dfm["used_default_rules"] is False and ctx.dfm["applies"] is True
+    assert ctx.process == "laser powder bed"
+
+
+def test_an_explicit_machined_process_does_not_apply_lpbf_limits(store):
+    ctx = knowledge.prebuild("heatsink", {"material": "AlSi10Mg", "process": "machined"})
+    assert ctx.dfm["alloy"] == "AlSi10Mg" and ctx.dfm["applies"] is False
+
+
+def test_overhang_in_radians_is_stored_as_degrees(monkeypatch):
+    def fake(method, path, body=None, ask=True):
+        return dict(results=[dict(type="number from a paper", quantity="overhang", value="0.785398", unit="rad",
+                                  conditions="LPBF", quote="0.785 rad", score=0.02,
+                                  source=dict(title="angles", doi="10.1/ang"))])
+    monkeypatch.setattr(knowledge, "call", fake)
+    ctx = knowledge.prebuild("heatsink", {"process": "printed"})
+    assert ctx.priors["from_research"]["overhang_deg"] == pytest.approx(45.0, abs=0.01)
+
+
+def test_two_numbers_from_one_paper_are_both_kept(monkeypatch):
+    def fake(method, path, body=None, ask=True):
+        src = dict(title="walls", doi="10.1/walls")
+        return dict(results=[
+            dict(type="number from a paper", quantity="minimum wall", value="0.4", unit="mm",
+                 conditions="LPBF", quote="0.4 mm", score=0.02, source=src),
+            dict(type="number from a paper", quantity="minimum wall", value="0.8", unit="mm",
+                 conditions="as printed", quote="0.8 mm", score=0.01, source=src),
+        ])
+    monkeypatch.setattr(knowledge, "call", fake)
+    ctx = knowledge.prebuild("heatsink", {})
+    walls = [n["value"] for n in ctx.priors["numbers"] if n.get("quantity") == "minimum wall"]
+    assert walls == ["0.4", "0.8"]
+
+
+def test_empty_prebuild_is_retried_after_the_store_recovers(monkeypatch):
+    n = {"i": 0}
+
+    def flaky(method, path, body=None, ask=True):
+        n["i"] += 1
+        if n["i"] == 1:
+            raise OSError("no network")
+        return RESULT
+    monkeypatch.setattr(knowledge, "call", flaky)
+    first = knowledge.prebuild("propeller", {})
+    assert first.status == "none"
+    second = knowledge.prebuild("propeller", {})
+    assert second.status == "store" and second.citations
+
+
+def test_size_accepts_prebuild_even_with_kwargs(store, monkeypatch):
+    from scotty import models
+    from scotty.models import heatsink
+    seen = {}
+    real = heatsink.size
+
+    def sized(spec, out_dir, prebuild=None, **kwargs):
+        seen["prebuild"] = prebuild
+        seen["kwargs"] = kwargs
+        return real(spec, out_dir)
+
+    monkeypatch.setattr(heatsink, "size", sized)
+    got = models.size("heatsink", {}, "unused")
+    assert "error" not in got, got
+    assert isinstance(seen["prebuild"], knowledge.PreBuildContext)
+    assert "context" not in seen["kwargs"]
+
+
+def test_verify_accepts_positional_priors(store, tmp_path, monkeypatch):
+    from scotty import models
+    from scotty.models import heatsink
+    seen = {}
+
+    def verify(spec, sized, facts, priors):
+        seen["priors"] = priors
+        return dict(checks={}, findings=[])
+
+    monkeypatch.setattr(heatsink, "verify", verify, raising=False)
+    import shutil
+    if shutil.which("uv") is None:
+        pytest.skip("uv is not installed")
+    out = models.run("heatsink", {}, str(tmp_path / "run"))
+    assert "error" not in out, out
+    assert isinstance(seen["priors"], knowledge.PreBuildContext)

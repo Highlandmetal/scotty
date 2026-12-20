@@ -126,8 +126,6 @@ def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: i
     if isinstance(p, dict):
         return p
     (decl, want, combos), out, numbers = p, Path(out_dir).expanduser(), p[0]["numbers"]
-    from .. import knowledge                     # asked once here so each variant's size() reads the cache
-    knowledge.prebuild(model, spec)
     shown = {k: p for k, p in numbers.items() if k not in vary}          # a varied field keeps its column
 
     def cells(r):
@@ -152,6 +150,19 @@ def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: i
     else:
         _, cores, why = cfd.place(dict(where="local", cores=min(len(combos), os.cpu_count() or 1)), "models")
     deadline, rows = t0 + time_limit_s, []
+    if time.time() < deadline:                           # advisory: never spend the whole time limit on the store
+        from .. import knowledge
+        clean, _ = validate(decl, spec)
+        seen = set()
+        for c in combos:
+            merged = {**(clean or {}), **c}
+            key = (merged.get("material"), merged.get("process"), merged.get("alloy"))
+            if key in seen:
+                continue
+            seen.add(key)
+            if time.time() >= deadline:
+                break
+            knowledge.prebuild(model, merged)
     out.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(cores) as ex:
         got = [answer(f) for f in [ex.submit(sized, model, {**(spec or {}), **c}, str(out), deadline) for c in combos]]

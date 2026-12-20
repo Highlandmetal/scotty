@@ -100,70 +100,51 @@ def refused(model: str, spec: dict | None, out_dir: str) -> dict | None:
     return {"error": bad} if bad else None
 
 
-def _wants_context(fn) -> str | None:
-    """How fn takes the pre-build context: "context" or "prebuild" as a keyword, "positional", or None."""
+def _context_how(fn, base_arity: int) -> tuple[str | None, str | None]:
+    """How fn takes the pre-build context: ("keyword"|"positional", name) or (None, None).
+    An explicit context/prebuild/priors parameter wins over **kwargs. A positional-only one is passed by position.
+    base_arity is 2 for size/check and 3 for verify."""
     try:
         sig = inspect.signature(fn)
     except (TypeError, ValueError):
-        return None
+        return None, None
     params = sig.parameters
-    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()) or "context" in params:
-        return "context"
-    if "prebuild" in params:
-        return "prebuild"
+    for name in CONTEXT_NAMES:
+        if name in params:
+            p = params[name]
+            if p.kind is inspect.Parameter.POSITIONAL_ONLY:
+                return "positional", name
+            return "keyword", name
+    if any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return "keyword", "context"
     positional = [p for p in params.values()
                   if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)]
-    if len(positional) >= 3 and positional[2].name in CONTEXT_NAMES:
-        return "positional"
+    if len(positional) > base_arity and positional[base_arity].name in CONTEXT_NAMES:
+        return "positional", positional[base_arity].name
     if any(p.kind is inspect.Parameter.VAR_POSITIONAL for p in params.values()):
-        return "positional"
-    return None
+        return "positional", None
+    return None, None
+
+
+def _call_with_context(fn, args, context, base_arity):
+    how, name = _context_how(fn, base_arity)
+    if how == "keyword":
+        return fn(*args, **{name: context})
+    if how == "positional":
+        return fn(*args, context)
+    return fn(*args)
 
 
 def _call_size(fn, spec, out_dir, context):
-    how = _wants_context(fn)
-    if how == "context":
-        return fn(spec, out_dir, context=context)
-    if how == "prebuild":
-        return fn(spec, out_dir, prebuild=context)
-    if how == "positional":
-        return fn(spec, out_dir, context)
-    return fn(spec, out_dir)
+    return _call_with_context(fn, (spec, out_dir), context, 2)
 
 
 def _call_check(fn, spec, sized, context):
-    how = _wants_context(fn)
-    if how == "context":
-        return fn(spec, sized, context=context)
-    if how == "prebuild":
-        return fn(spec, sized, prebuild=context)
-    if how == "positional":
-        return fn(spec, sized, context)
-    return fn(spec, sized)
+    return _call_with_context(fn, (spec, sized), context, 2)
 
 
 def _call_verify(fn, spec, sized, facts, context):
-    how = _wants_context(fn)
-    if how == "context":
-        return fn(spec, sized, facts, context=context)
-    if how == "prebuild":
-        return fn(spec, sized, facts, prebuild=context)
-    if how == "positional":
-        try:
-            sig = inspect.signature(fn)
-            positional = [p for p in sig.parameters.values()
-                          if p.kind in (inspect.Parameter.POSITIONAL_ONLY, inspect.Parameter.POSITIONAL_OR_KEYWORD)]
-            if len(positional) >= 4 and positional[3].name in CONTEXT_NAMES:
-                return fn(spec, sized, facts, context)
-        except (TypeError, ValueError):
-            pass
-        if how == "positional":
-            try:
-                if any(p.kind is inspect.Parameter.VAR_POSITIONAL for p in inspect.signature(fn).parameters.values()):
-                    return fn(spec, sized, facts, context)
-            except (TypeError, ValueError):
-                pass
-    return fn(spec, sized, facts)
+    return _call_with_context(fn, (spec, sized, facts), context, 3)
 
 
 def _prebuild(model: str, spec: dict | None):
