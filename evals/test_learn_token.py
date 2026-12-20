@@ -39,6 +39,8 @@ class FakeSite(http.server.BaseHTTPRequestHandler):
                                                       source=dict(title="Made-up lattice fatigue", doi="10.5555/x.1"))]))
         if self.path == "/api/learn/contribute":
             return self.reply(200, dict(id=7, status="unreviewed"))
+        if self.path == "/api/portal/feature":
+            return self.reply(200, dict(id=3, note="Sent to Highland."))
         self.reply(404, {})
 
     def do_GET(self):
@@ -126,3 +128,33 @@ def test_offline_skips_the_network_even_with_a_learn_token(site, monkeypatch):
     p = knowledge.payload(kind="lesson", title="Thin walls failed", body="walls under 0.8 mm cracked on the first print.")
     assert "offline" in knowledge.contribute(p)["error"]
     assert site.calls == []
+
+
+def test_a_malformed_learn_token_is_refused_without_echoing_it(site, monkeypatch):
+    bad = "learn-token-for-tests\ninjected"
+    monkeypatch.setenv("SCOTTY_LEARN_TOKEN", bad)
+    r = server.search_knowledge("bearing grease life")
+    assert "error" in r and "not a valid bearer token" in r["error"]
+    assert "learn-token-for-tests" not in r["error"] and "injected" not in json.dumps(r)
+    assert site.calls == []
+
+
+def test_learn_token_is_not_used_for_feedback(site, monkeypatch):
+    monkeypatch.setenv("SCOTTY_LEARN_TOKEN", TOKEN)
+    site.expect = FILE_TOKEN
+    write_token_file(highland.SITE)
+    from scotty import usage
+    r = usage.feature("the learning store search worked from this machine")
+    assert r["id"] == 3 and site.calls[0][1] == "/api/portal/feature" and site.calls[0][3] == f"Bearer {FILE_TOKEN}"
+
+
+def test_lookup_cache_is_partitioned_by_the_learn_token(site, monkeypatch):
+    monkeypatch.setenv("SCOTTY_LEARN_TOKEN", TOKEN)
+    first = knowledge.lookup("printed titanium lattice fatigue")
+    assert first["from"] == "store" and len(site.calls) == 1
+    assert knowledge.lookup("printed titanium lattice fatigue")["from"] == "cache" and len(site.calls) == 1
+    monkeypatch.setenv("SCOTTY_LEARN_TOKEN", "another-learn-token-for-tests")
+    site.expect = "another-learn-token-for-tests"
+    second = knowledge.lookup("printed titanium lattice fatigue")
+    assert second["from"] == "store" and len(site.calls) == 2
+    assert site.calls[1][3] == "Bearer another-learn-token-for-tests"

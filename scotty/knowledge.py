@@ -28,15 +28,20 @@ AGAIN_S = 3
 
 
 def learn_token():
-    """SCOTTY_LEARN_TOKEN when it is set and not empty, else None. The value is never logged or written."""
+    """SCOTTY_LEARN_TOKEN when it is set and not empty, else None. The value is never logged or written.
+    Control characters are refused with a fixed message, so a malformed value cannot ride out in an error."""
     t = (os.environ.get("SCOTTY_LEARN_TOKEN") or "").strip()
-    return t or None
+    if not t:
+        return None
+    if any(ord(c) < 32 or ord(c) == 127 for c in t):
+        raise highland.SiteError("SCOTTY_LEARN_TOKEN is not a valid bearer token")
+    return t
 
 
 def call(method, path, body=None, ask=True):
     """The site's answer, signed in: not signed in and ask, the browser sign-in first (as highland_account).
-    SCOTTY_LEARN_TOKEN, when set, is sent as Bearer and highland-token.json is not read or written."""
-    if token := learn_token():
+    SCOTTY_LEARN_TOKEN, when set, is sent as Bearer on /api/learn/ only; highland-token.json is not read or written."""
+    if path.startswith("/api/learn/") and (token := learn_token()):
         site = highland.Site()
         if offline.on() and not offline.local(urllib.parse.urlsplit(site.base).hostname or ""):
             raise OSError(f"Scotty is offline (SCOTTY_OFFLINE): {site.base} is not called")
@@ -264,7 +269,10 @@ def lookup(query: str, limit: int = 5, filters: dict | None = None, timeout_s: f
     Never raises. Filters the store doesn't know yet are dropped and the search asked again without them."""
     timeout_s = ASK_S if timeout_s is None else timeout_s
     asked = dict(q=query[:500], n=max(1, min(int(limit), 20)), **{k: v for k, v in (filters or {}).items() if v})
-    key = hashlib.sha256(json.dumps(asked, sort_keys=True).encode()).hexdigest()
+    keyed = dict(asked)
+    if t := (os.environ.get("SCOTTY_LEARN_TOKEN") or "").strip():
+        keyed["learn_scope"] = hashlib.sha256(t.encode()).hexdigest()    # digest only: the token itself is never stored
+    key = hashlib.sha256(json.dumps(keyed, sort_keys=True).encode()).hexdigest()
     hit = _cached(key)
     if hit and hit[1] < ttl_s():
         return dict(hit[0], **{"from": "cache"})
