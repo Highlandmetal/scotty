@@ -19,6 +19,7 @@ on stdin, JSON out on the last line of stdout.
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import os
 import re
@@ -37,17 +38,22 @@ GENERAL = "ISO 2768-mK"
 
 def python() -> Path:
     """The CAD Python, made the first time (needs the network once)."""
-    py = ENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    stamp = ENV / "pkgs.txt"
     want = " ".join([PY, *PKGS])
-    if py.exists() and stamp.exists() and stamp.read_text() == want:
-        return py
+    # Another Scotty here (an older one in another app) may want other packages: its environment, maybe in use, is left
+    # as it is and this one gets its own beside it.
+    own = ENV.with_name(f"{ENV.name}-{hashlib.sha256(want.encode()).hexdigest()[:8]}")
+    for env in (ENV, own):
+        py, stamp = env / ("Scripts/python.exe" if os.name == "nt" else "bin/python"), env / "pkgs.txt"
+        if py.exists() and stamp.exists() and stamp.read_text() == want:
+            return py
+        if not env.exists():
+            break
     uv = shutil.which("uv")
     if not uv:
         raise RuntimeError("uv is not installed: see https://docs.astral.sh/uv/ (it fetches build123d)")
     from .offline import missing, on
     try:
-        subprocess.run([uv, "venv", "--quiet", "--clear", "--python", PY, str(ENV)], check=True, capture_output=True, text=True,
+        subprocess.run([uv, "venv", "--quiet", "--clear", "--python", PY, str(env)], check=True, capture_output=True, text=True,
                        timeout=600, stdin=subprocess.DEVNULL)
         subprocess.run([uv, "pip", "install", "--quiet", "--python", str(py), *PKGS], check=True, capture_output=True, text=True,
                        timeout=1800, stdin=subprocess.DEVNULL)

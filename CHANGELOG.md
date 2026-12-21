@@ -5,6 +5,8 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- Two versions of Scotty on one computer no longer rebuild the shared CAD environment under each other: one that wants
+  other packages gets its own beside it.
 - flutter_check takes about half the computing time and drop_study about a tenth less, with the same answers (the
   benchmark cases land on their records exactly).
 - sweep_model's engine (scotty/models/sweep.py): optional Bayesian sampling (`strategy="bo"` or `"auto"`), Stage-0 size() refusal before any build, and multi-fidelity coarse-then-full screening when the model has a voxel or mesh field. Default calls stay the Cartesian grid of at most 200 variants

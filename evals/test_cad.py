@@ -7,10 +7,11 @@ import shutil
 import sys
 import time
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
 import pytest
 
-from scotty import server
+from scotty import cad, server
 from scotty.drop_sim import read_stl
 
 pytestmark = pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")
@@ -240,3 +241,27 @@ def test_holes_facing_each_other_on_one_axis_are_each_called_out(tmp_path):
     assert "error" not in r, r
     d = server.make_drawing(str(tmp_path / "o" / "cad" / "bar.step"))
     assert d["holes"] == ["2× Ø6 ↧ 10"], d
+
+
+def test_another_scottys_environment_is_never_wiped(tmp_path, monkeypatch):
+    """Two versions that want different packages each keep their own: the first one's may be in use."""
+    made = []
+
+    def uv(cmd, **kw):
+        if "venv" in cmd:
+            assert not (Path(cmd[-1]) / "pkgs.txt").exists(), "a finished environment was about to be cleared"
+            made.append(cmd[-1])
+            (Path(cmd[-1]) / "bin").mkdir(parents=True, exist_ok=True)
+            (Path(cmd[-1]) / "Scripts").mkdir(exist_ok=True)
+            (Path(cmd[-1]) / "bin/python").touch()
+            (Path(cmd[-1]) / "Scripts/python.exe").touch()
+    monkeypatch.setattr(cad.subprocess, "run", uv)
+    monkeypatch.setattr(cad.shutil, "which", lambda name: name)
+    monkeypatch.setattr(cad, "ENV", tmp_path / "cad")
+    first = cad.python()
+    monkeypatch.setattr(cad, "PKGS", ["another==1"])
+    second = cad.python()
+    assert first != second and cad.python() == second and len(made) == 2
+    monkeypatch.undo()
+    monkeypatch.setattr(cad, "ENV", tmp_path / "cad")
+    assert cad.python() == first and first.exists()
