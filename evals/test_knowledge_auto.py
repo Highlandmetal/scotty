@@ -474,3 +474,12 @@ def test_the_tools_ask_once_and_keep_the_answer(store, monkeypatch):
     assert knowledge.choice() is True                       # a later call asks nothing and keeps the yes
     server.looks_up(lambda: 0)(lookup=NS(action="decline", data=None))
     assert knowledge.choice() is False
+
+
+def test_asking_leaves_the_tools_answers_as_they_were():
+    """A signature the SDK can't read gives a tool a second, wrapped answer, and its picture is lost."""
+    import asyncio
+    from scotty import server
+    tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
+    for name in ("check_design", "run_model", "sweep_model", "compute_frame"):
+        assert tools[name].output_schema is None and "lookup" not in tools[name].input_schema["properties"], name

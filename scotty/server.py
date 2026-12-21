@@ -115,7 +115,7 @@ def look_question(ctx: Context):
 def looks_up(fn):
     """A tool whose answer goes through knowledge.ground: the user's yes or no is kept before it runs. A question they
     close without answering is asked again the next time."""
-    sig = inspect.signature(fn)
+    sig = inspect.signature(fn, eval_str=True)              # the SDK reads a made signature as it is: names in it stay text
     kind = Annotated[ElicitationResult[LookYes], Resolve(look_question)]
 
     @functools.wraps(fn)
