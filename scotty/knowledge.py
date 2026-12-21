@@ -314,6 +314,15 @@ def _pick(spec, keys):
     return None
 
 
+def _plain(reason) -> str:
+    """What kind of failure it was, in words only. Asked without the user's say-so, so the design's numbers, names and
+    file paths stay on this computer: a text with a path goes out empty, and any word with a digit or symbol is dropped."""
+    t = str(reason or "")
+    if LOCAL_PATH.search(t):
+        return ""
+    return " ".join(re.findall(r"(?<!\S)[A-Za-z]+(?:-[A-Za-z]+)*(?=[,.;:]?(?:\s|$))", t))[:200]
+
+
 def query_for_build(model: str, spec: dict | None = None, stage: str = "start", failure_reason: str | None = None,
                     alloy: str | None = None, process: str | None = None, limit: int = 5,
                     timeout_s: float | None = None) -> dict:
@@ -324,7 +333,7 @@ def query_for_build(model: str, spec: dict | None = None, stage: str = "start", 
         alloy = alloy or _pick(spec, MATERIAL_KEYS)
         process = process or _pick(spec, PROCESS_KEYS)
         q = " ".join(x for x in (words, alloy, process, STAGES.get(stage, stage),
-                                 (failure_reason or "")[:200] if stage in ("failure", "iterate", "dfm") else "") if x)
+                                 _plain(failure_reason) if stage in ("failure", "iterate", "dfm") else "") if x)
         # alloy and process go into the question rather than as filters: a paper that says "titanium" for Ti-6Al-4V
         # would be filtered out by the alloy's exact name.
         got = lookup(q, limit, timeout_s=timeout_s)

@@ -124,6 +124,19 @@ def test_ground_attaches_guidance_and_failure_fixes(store):
     assert err["knowledge"]["on_failure"][0]["failure"] == "wall under 0.8 mm"
 
 
+def test_automatic_questions_carry_no_numbers_names_or_paths(monkeypatch):
+    asked = []
+    monkeypatch.setattr(knowledge, "lookup", lambda q, *a, **k: asked.append(q) or dict(citations=[]))
+    for why in ("heat_w = 5000 W is outside the allowed range",
+                "cannot read /Users/someone/Secret Client/arm_v3.step has 41.7 mm bore",
+                "cannot read '~/Secret Client/arm.step'",
+                r"cannot read C:\Secret Client\arm.step",
+                "Tip speed 320 m/s, over the limit."):
+        knowledge.query_for_build("motor", {"heat_w": 5000}, "failure", failure_reason=why)
+    assert not any(c.isdigit() for q in asked for c in q) and not any(w in q for q in asked for w in ("Secret", "Client", "heat_w", "arm"))
+    assert "outside the allowed range" in asked[0] and "Tip speed over the limit" in asked[4]
+
+
 def test_ground_off_and_broken_cache(store, monkeypatch, tmp_path):
     monkeypatch.setenv("SCOTTY_KNOWLEDGE", "off")
     a = dict(passed=True)
