@@ -256,6 +256,7 @@ Scotty doesn't read a `.env` file.
 | Setting | What it does |
 |---|---|
 | `SCOTTY_OFFLINE=1` | Refuse the network; everything runs from what `scotty prefetch` fetched ([offline.md](offline.md)) |
+| `SCOTTY_LEARN_TOKEN` | Bearer token for Highland's learning store on a headless machine or CI, instead of a browser sign-in ([learning.md](learning.md)) |
 | `SCOTTY_RECORDS` | One folder for every run record, instead of beside each design |
 | `SCOTTY_CORES` | Cores a local solver may use (default: all, or the run's `cores`; stress_and_modes takes 1 for a small mesh, 4 from 15,000 elements or with bolts) |
 | `SCOTTY_CONFIG` | Where the sign-in and settings live (default `~/.config/scotty`; `%APPDATA%\scotty` on Windows) |

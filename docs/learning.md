@@ -20,6 +20,9 @@ that says "interlayer strength of printed PETG at elevated temperature".
 
 1. **Search the store first.** `search_knowledge` asks the store before `search_papers` goes out to OpenAlex and
    Semantic Scholar. What Highland and other users have already read comes back with its DOI, section and quote.
+   `run_model` asks the store itself before it sizes or builds, keeps the answer a day in a local cache, and puts the
+   cited guidance on the result. A model whose `size()` accepts `context` is given those priors and the alloy's DFM
+   limits before it chooses sizes. Offline or signed out, the cached answer or nothing comes back and the build goes on.
 2. **Papers Scotty reads go in.** When `read_paper` reads a paper from a free public copy and the user is signed in,
    its text goes to the store, so the next user's search finds it. Highland checks it first: the paper must be listed by
    OpenAlex with a free public copy, the text must look like that paper, and its title, DOI and abstract are taken from
@@ -45,7 +48,7 @@ that says "interlayer strength of printed PETG at elevated temperature".
   from.
 - Searching sends only your question. The store's keys and database stay at Highland; Scotty's code (this repository)
   holds none.
-- Signed in only. Offline (`SCOTTY_OFFLINE`), every store tool refuses before calling anything.
+- Signed in only, or with `SCOTTY_LEARN_TOKEN` set: that value is sent as `Authorization: Bearer` on the store's calls, and `highland-token.json` is not read. For a headless machine or CI. The token is never logged. Offline (`SCOTTY_OFFLINE`), every store tool refuses before calling anything.
 
 ## Honest limits
 

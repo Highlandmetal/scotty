@@ -530,6 +530,24 @@ def _ranked(rows, want):
                                        sign * (r[name] or 0), r["n"]))
 
 
+def _prebuild(model, decl, spec, combos, deadline):
+    """Ask the learning store once per material/process/alloy, as main's sweep does, before any variant is sized."""
+    if time.time() >= deadline:
+        return
+    from .. import knowledge
+    clean, _ = validate(decl, spec)
+    seen = set()
+    for c in combos:
+        merged = {**(clean or {}), **c}
+        key = (merged.get("material"), merged.get("process"), merged.get("alloy"))
+        if key in seen:
+            continue
+        seen.add(key)
+        if time.time() >= deadline:
+            break
+        knowledge.prebuild(model, merged)
+
+
 def _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_limit_s, why, top, extra=None):
     from .. import record
     rows = _ranked(rows, want)
@@ -614,6 +632,7 @@ def _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s)
 
     cores, why = _cores(len(combos))
     deadline, rows = t0 + time_limit_s, []
+    _prebuild(model, decl, spec, combos, deadline)
     out.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(cores) as ex:
         got = [answer(f) for f in [ex.submit(sized, model, {**(spec or {}), **c}, str(out), deadline) for c in combos]]
@@ -729,6 +748,7 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         else:
             n_init = min(budget, n_space, max(N_GP, 2 * len(axes) + 2))
             todo = lhs_combos(axes, n_init, rng)
+        _prebuild(model, decl, spec, todo, deadline)
 
         rows, got_size, seen = [], {}, set()
         observations = []
