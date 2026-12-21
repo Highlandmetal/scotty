@@ -38,6 +38,10 @@ that says "interlayer strength of printed PETG at elevated temperature".
    entry before anyone else is served it, and only approved entries reach other users. Your entries come back to you
    in your own searches, marked not reviewed, and `my_contributions` lists them and withdraws any of them.
 
+`run_model`, `sweep_model`, `compute_frame` and `check_design` also ask the store by themselves, once you have said yes to
+it: the model's name, the material, the process and what kind of failure it was in plain words, never a number, a file or a path
+(`SCOTTY_KNOWLEDGE=on` or `off` answers for you).
+
 ## What is kept, and what is not
 
 - Never your CAD, files, paths or design. Entries are words and a few numbers; Highland refuses anything holding a path
