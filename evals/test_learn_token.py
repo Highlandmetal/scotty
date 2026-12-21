@@ -60,6 +60,7 @@ def site(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOTTY_DEV", "1")
     monkeypatch.delenv("SCOTTY_OFFLINE", raising=False)
     monkeypatch.delenv("SCOTTY_LEARN_TOKEN", raising=False)
+    monkeypatch.delenv("SCOTTY_KNOWLEDGE", raising=False)   # conftest turns the automatic asking off; the token alone is the yes here
     monkeypatch.setenv("SCOTTY_KNOWLEDGE_CACHE", str(tmp_path / "kc.sqlite"))
     yield FakeSite
     s.shutdown()
