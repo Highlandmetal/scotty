@@ -250,3 +250,12 @@ def test_a_failed_ardupilot_build_says_why(tmp_path, monkeypatch):
     monkeypatch.delenv("SCOTTY_OFFLINE", raising=False)
     with pytest.raises(RuntimeError, match=r"'waf configure --board sitl copter': a\.cpp:3:1: error: no such type"):
         FS.build(tmp_path, "uv", "copter")
+
+@pytest.mark.skipif(os.name == "nt", reason="ArduPilot's SITL needs macOS or Linux")
+def test_a_run_with_no_folder_named_gets_one_of_its_own(tmp_path, monkeypatch):
+    """The usual call names no run_dir: flight_sim.start asks new_run for one (every other test here names its own)."""
+    from scotty import cfd
+    monkeypatch.setattr(S, "built", lambda *a: True)
+    monkeypatch.setattr(cfd, "new_run", lambda base, stem: (_ for _ in ()).throw(RuntimeError(f"folder for {stem}")))
+    with pytest.raises(RuntimeError, match="folder for "):
+        S.start(dict(design=quad(tmp_path)))

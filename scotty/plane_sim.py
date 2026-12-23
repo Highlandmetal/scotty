@@ -58,6 +58,7 @@ TKOFF_ALT = 50.0                                                          # Ardu
 
 
 def start(spec: dict) -> dict:
+    from .cfd import new_run
     if sys.platform.startswith("win"):
         return {"error": "plane_sim needs macOS or Linux: ArduPilot's SITL doesn't build on Windows itself (run Scotty in WSL)"}
     uv = shutil.which("uv")

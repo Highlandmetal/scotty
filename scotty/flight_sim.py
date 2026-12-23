@@ -83,6 +83,7 @@ def prebuilt_here():
 
 
 def start(spec: dict) -> dict:
+    from .cfd import new_run
     if os.name == "nt":
         return {"error": "flight_sim needs macOS or Linux: ArduPilot's SITL doesn't build on Windows itself (run Scotty in WSL)"}
     uv = shutil.which("uv")

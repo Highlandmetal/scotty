@@ -76,3 +76,12 @@ def test_the_firmware_flies_the_trainer_through_every_case(tmp_path):
     assert res["flights"]["findings"] == [] and res["battery"]["findings"] == [], res
     lob = {f["code"]: f for f in res["lob"]["findings"]}                    # too soft to start the motor, nose down
     assert set(lob) == {"crashed", "stalled"} and "never started" in lob["crashed"]["msg"], lob
+
+@pytest.mark.skipif(os.name == "nt", reason="ArduPilot's SITL needs macOS or Linux")
+def test_a_run_with_no_folder_named_gets_one_of_its_own(tmp_path, monkeypatch):
+    """The usual call names no run_dir: plane_sim.start asks new_run for one (every other test here names its own)."""
+    from scotty import cfd
+    monkeypatch.setattr(FS, "built", lambda *a: True)
+    monkeypatch.setattr(cfd, "new_run", lambda base, stem: (_ for _ in ()).throw(RuntimeError(f"folder for {stem}")))
+    with pytest.raises(RuntimeError, match="folder for plane-"):
+        P.start(dict(design=plane(tmp_path)))
