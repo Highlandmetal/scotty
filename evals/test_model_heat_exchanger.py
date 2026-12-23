@@ -49,7 +49,7 @@ def test_the_heat_exchanger_is_listed_with_its_spec():
     (dict(heat_w=10), "heat_w = 10 W is outside the allowed range, 50 to 20000 W"),
     (dict(hot_in_c=22), "hot_in_c = 22 C is outside the allowed range for cold water at 20 C, 25 to 95 C"),
     (dict(material="PA12"), "PA12 is not a printed metal"),
-    (dict(material="6061-T6"), "name one of AlSi10Mg, 316L printed, Ti-6Al-4V printed, IN718 printed, IN625 printed, CuCrZr printed"),
+    (dict(material="6061-T6"), "name one of AlSi10Mg, AlSi10Mg as built, 316L printed, Ti-6Al-4V printed, IN718 printed, IN625 printed, CuCrZr printed"),
     (dict(material="CuCrZr printed"), "wall_mm = 0.5 mm is outside the allowed range for CuCrZr printed, 0.8 to 2 mm"),
     (dict(voxel_mm=0.5), "voxel_mm = 0.5 mm is outside the allowed range for this block, 0.23 to 0.4 mm"),
     (dict(core_mm=120, cell_mm=10), "wall_mm = 0.5 mm is outside the allowed range for a 120 mm core, 0.77 to 2 mm"),
@@ -95,7 +95,7 @@ def test_the_default_block_is_the_smallest_that_moves_the_heat_on_the_low_estima
     (dict(heat_w=20000), "too_little_heat", "function"),
     (dict(hot_l_min=40, cold_l_min=40, pressure_drop_max_kpa=1), "pressure_drop", "function"),
     (dict(hot_l_min=0.2, cold_l_min=0.2, heat_w=50), "outside_correlation", "improve"),
-    (dict(pressure_bar=20), "strength", "function"),
+    (dict(pressure_bar=12), "strength", "function"),
     (dict(pressure_bar=20, skin_mm=0.8), "strength", "safety"),
     (dict(cell_mm=3, core_mm=30), "not_printable", "function"),
     (dict(wall_mm=0.4, core_mm=30, cell_mm=5, heat_w=300), "not_printable", "function"),
@@ -130,13 +130,13 @@ def test_what_the_built_shape_says_becomes_findings():
 def test_a_size_that_needs_support_is_answered_with_one_that_does_not():
     def named(text):
         m = re.search(r"cell_mm = (\S+) with core_mm = (\S+), which moves (\d+) W", text)
-        again = sized(dict(heat_w=50, wall_mm=0.8, cell_mm=float(m[1]), core_mm=float(m[2])))
+        again = sized(dict(heat_w=50, wall_mm=0.8, skin_mm=2, cell_mm=float(m[1]), core_mm=float(m[2])))
         assert again["passed"] and "needs_support" not in codes(again)
         assert again["checks"]["heat_low_w"] == pytest.approx(float(m[3]), abs=1)          # the heat it was said to move
         return float(m[1]), float(m[2])
-    coarse = sized(dict(heat_w=50, wall_mm=0.8, cell_mm=15, core_mm=60))
+    coarse = sized(dict(heat_w=50, wall_mm=0.8, skin_mm=2, cell_mm=15, core_mm=60))
     assert named(next(f["msg"] for f in coarse["findings"] if f["code"] == "needs_support")) == (12, 60)
-    broken = sized(dict(heat_w=50, wall_mm=0.8, cell_mm=8, core_mm=34))                    # 4.25 cells
+    broken = sized(dict(heat_w=50, wall_mm=0.8, skin_mm=2, cell_mm=8, core_mm=34))                    # 4.25 cells
     assert named(hx.verify(broken["spec"], broken, dict(unsupported_patch_mm2=1.15))["findings"][-1]["msg"]) == (8.5, 34)
     stood = sized(dict(heat_w=50, wall_mm=0.8, cell_mm=11, core_mm=44))                    # whole already: the next finer
     assert named(hx.verify(stood["spec"], stood, dict(unsupported_patch_mm2=0.72))["findings"][-1]["msg"]) == (8.8, 44)
@@ -201,6 +201,6 @@ def test_every_printed_alloy_sizes_a_block_and_the_poor_conductors_lose_little()
         s = sized(dict(material=k, core_mm=40, cell_mm=5, wall_mm=0.8))
         assert "error" not in s, (k, s)
         heat[k] = s["checks"]["heat_low_w"]
-    assert len(heat) == 6
+    assert len(heat) == 7
     assert heat["CuCrZr printed"] > heat["AlSi10Mg"] > heat["316L printed"] > heat["IN625 printed"]
     assert heat["IN625 printed"] > 0.85 * heat["CuCrZr printed"]

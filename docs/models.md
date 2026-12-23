@@ -367,7 +367,7 @@ allowed temperature rise in hand. When none does, it gives the one that sheds th
 | `width_mm`, `length_mm` | mm | 100, 100 | 10 to 400 | Footprint across and along the fins (air flows along) |
 | `height_max_mm` | mm | 40 | 4 to 200 | Base and fins together |
 | `base_mm` | mm | 3 | 1 to 30 | Leaves at least 2 mm for fins |
-| `material` | | 6061-T6 | a row of [materials.json](../scotty/materials.json) | `6061-T6`, `AlSi10Mg` (printed, as built) and `C110 copper` are the usual ones |
+| `material` | | 6061-T6 | a row of [materials.json](../scotty/materials.json) | `6061-T6`, `AlSi10Mg` (printed, stress relieved) and `C110 copper` are the usual ones |
 | `process` | | machined | machined, printed | Sets the limits below |
 | `emissivity` | | 0.1 | 0.02 to 0.98 | 0.1 bare metal, 0.8 black anodised or painted. Still air only |
 | `fins`, `fin_mm`, `fin_height_mm` | | chosen | 2 to 300; 0.3 to 20; 1 to 200 | Give any of them to fix it; the model picks the rest |
@@ -455,8 +455,8 @@ Read these before trusting a sink from it. No sink from this model has been made
 - **Correlations are good to about ±20 %**, which is the margin the sizing keeps. Short fins in still air draw some
   air in over their tips, which helps a little and is left out.
 - **Process limits are estimates**, not a shop's. `check_machining` on the built STEP is the real test for a cutter.
-- **Material values are the table's**: printed AlSi10Mg is as built, the weaker build direction (100 W/m K; EOS T6 or
-  stress relief raise it to 155 to 165, EOS's M 290 process data sheet); C110 copper is half-hard (391 W/m K, Aurubis).
+- **Material values are the table's**: printed AlSi10Mg has its stress-relieved strength (155 MPa) and, to stay on
+  the safe side, its as-built conductivity in the weaker build direction (100 W/m K; T6 or stress relief raise it to 155 to 165, EOS's M 290 process data sheet); C110 copper is half-hard (391 W/m K, Aurubis).
 - **Geometry.** Square corners, no root fillets, no mounting holes, fins flush with the base's edges.
 
 ## The motor
@@ -779,17 +779,18 @@ Its numbers for `sweep_model`: `heat_low_w`, `heat_formula_w`, `pressure_drop_pa
 The default spec gives a 40 mm core of 5 mm cells, 98 × 98 × 44 mm over the ports, 144 g in AlSi10Mg: 1,064 W on the
 low estimate and 1,994 W by the formula, 0.30 kPa lost. It builds in about 15 s on a laptop to a 13 MB print file (3MF).
 
-Printed metals it takes (rows with `prints`; as-built numbers in the weaker build direction unless said, each value's
+Printed metals it takes (rows with `prints`; the weaker build direction, in the state named, each value's
 source in the table; anything else is refused, because the same alloy as bar is another metal):
 
 | Material | W/m K | Yield, MPa | Density, kg/m³ | Thinnest wall, mm | State |
 |---|---|---|---|---|---|
-| `AlSi10Mg` | 100 | 233 | 2,670 | 0.4 | as built |
-| `316L printed` | 16.3 | 490 | 7,970 | 0.4 | as built |
-| `Ti-6Al-4V printed` | 6.7 | 945 | 4,410 | 0.4 | 2 h at 800 °C in argon |
-| `IN718 printed` | 11.1 | 650 | 8,150 | 0.4 | as built; ageing nearly doubles the yield |
-| `IN625 printed` | 9.8 | 630 | 8,440 | 0.4 (est) | as built |
-| `CuCrZr printed` | 320 (est) | 230 | 8,840 | 0.8 | 3 h at 550 °C, for conductivity |
+| `AlSi10Mg` | 100 | 155 | 2,670 | 0.4 | stress relieved, as parts normally ship |
+| `AlSi10Mg as built` | 100 | 233 | 2,670 | 0.4 | as built, not stress relieved |
+| `316L printed` | 16.3 | 440 | 7,970 | 0.4 | stress relieved |
+| `Ti-6Al-4V printed` | 6.7 | 937 | 4,410 | 0.4 | stress relieved |
+| `IN718 printed` | 11.1 | 581 | 8,150 | 0.4 | as built; ageing nearly doubles the yield |
+| `IN625 printed` | 9.8 | 615 | 8,440 | 0.4 (est) | as built |
+| `CuCrZr printed` | 320 (est) | 210 | 8,840 | 0.8 | 3 h at 550 °C, for conductivity |
 
 On water the films hold the heat back, not the metal: the default block moves 1,064 W in AlSi10Mg and 1,015 W in
 titanium, 5 % less. Choose by corrosion, strength, weight and price. Which alloys suit which water is not checked.

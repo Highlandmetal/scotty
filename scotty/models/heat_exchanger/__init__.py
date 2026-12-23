@@ -23,7 +23,7 @@ Heat and flow
 
 Strength
 - Hand formulas: each flat header wall and each span of lattice wall as a plate clamped on all edges under the working
-  pressure, against yield as built. Thin printed walls test weaker than the data sheet's bars: the factor of 3 is
+  pressure, against the table's yield (the state the part ships in). Thin printed walls test weaker than the data sheet's bars: the factor of 3 is
   for that. No fatigue, no thermal stress, no thread check, no water hammer. Proof-test with water, never air.
 
 Making it
