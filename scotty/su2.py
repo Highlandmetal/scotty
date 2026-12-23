@@ -136,7 +136,7 @@ def start(spec: dict) -> dict:
         m != n and (boxes[m][0] <= a).all() and (b <= boxes[m][1]).all() and cfd.winding((a + b) / 2, case_tris[m]) > 0.5
         for m in boxes)]
     stem = re.sub(r"[^\w-]", "_", str(d.get("name") or design.stem))
-    run = Path(spec.get("run_dir") or ROOT / f"{stem}-M{mach:g}-{time.strftime('%Y%m%d-%H%M%S')}")
+    run = Path(spec["run_dir"]) if spec.get("run_dir") else cfd.new_run(ROOT, f"{stem}-M{mach:g}")
     (run / "geometry").mkdir(parents=True, exist_ok=True)
     for n, t in case_tris.items():
         if n not in sealed:

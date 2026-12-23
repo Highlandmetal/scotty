@@ -33,6 +33,7 @@ def test_a_cantilever_bends_and_rings_as_beam_theory_says():
     assert m1["moves"] == "z" and abs(m1["hz"] / f1 - 1) < 0.03, r["modes"]
     assert m2["moves"] == "y" and abs(m2["hz"] / (2 * f1) - 1) < 0.03, r["modes"]
     assert r["peak_MPa"]["on_a_fixed_face"] and r["safety_factor"] > 4, r
+    assert "findings" not in r, r
     assert abs(r["mesh_check"]["change_pct"]["deflection"]) < 2, r["mesh_check"]
     ext = r["mesh_check"]["extrapolated"]                                       # Richardson from the two meshes, and its band
     assert abs(ext["deflection"]["extrapolated"] / tip - 1) < 0.03 and ext["deflection"]["band_pct"] < 5, ext
@@ -149,8 +150,10 @@ def test_a_bolted_joint_holds_its_preload_carries_its_shear_and_all_of_a_load_th
     assert abs(b["force_N"] / 2000 - 1) < 0.01 and abs(b["shear_N"] / 500 - 1) < 0.01 and not b["friction_holds"], b
     assert r["joints"] == [dict(solids=[1, 2], kind="contact")] and b["clamps"] == [1, 2] and b["grip_mm"] == 10, r
     assert r["loose_modes"] >= 1 and r["modes"][0]["hz"] > 5000, r["modes"]  # the top block turning on its one bolt is left out
-    pulled = server.stress_and_modes(blocks, "6061-T6", held, [dict(box=[-1, -1, 4.9, 31, 31, 5.1], force_N=[0, 0, 6000])],
-                                     modes=0, mesh_mm=2, mesh_check=False, bolts=bolt)["bolts"][0]
+    r = server.stress_and_modes(blocks, "6061-T6", held, [dict(box=[-1, -1, 4.9, 31, 31, 5.1], force_N=[0, 0, 6000])],
+                                modes=0, mesh_mm=2, mesh_check=False, bolts=bolt)
+    pulled = r["bolts"][0]
+    assert [f["code"] for f in r["findings"]][-1] == "bolt_yields" and r["findings"][-1]["level"] == "safety", r["findings"]
     assert abs(pulled["force_N"] / 6000 - 1) < 0.005 and pulled["safety_factor"] < 1, pulled      # 683 MPa on 8.8
 
 

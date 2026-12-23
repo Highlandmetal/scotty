@@ -10,6 +10,7 @@ import base64
 import json
 import os
 import shutil
+import subprocess
 import threading
 from pathlib import Path
 
@@ -103,7 +104,7 @@ def payload(pos, tris, fields=None, title="", numbers=None, units="mm", cap=MAX_
 
 
 # ------------------------------------------------------------------------------------------------ models
-def step_mesh(path):
+def step_mesh(path, timeout_s=600):
     """A STEP or IGES file's surface (OpenCascade, the site's reader): pos, tris."""
     import numpy as np
     from . import machining
@@ -112,7 +113,10 @@ def step_mesh(path):
         raise FileNotFoundError("node was not found: install Node.js from nodejs.org")
     js, wasm = machining.reader()
     from .cad import read_with
-    r = read_with([node, str(Path(__file__).with_name("dfm") / "mesh.mjs"), str(js), str(wasm), str(path)], 600)
+    try:
+        r = read_with([node, str(Path(__file__).with_name("dfm") / "mesh.mjs"), str(js), str(wasm), str(path)], timeout_s)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"{Path(path).name} was still being read after {timeout_s} s: too detailed to draw") from None
     if r.returncode:
         raise RuntimeError(f"{Path(path).name} was not read: {r.stderr.strip()[-500:]}")
     o = json.loads(r.stdout)
@@ -151,7 +155,7 @@ def design_mesh(design_path):
     return np.concatenate(pos), np.concatenate(tris), np.array(part, object)
 
 
-def load(path):
+def load(path, timeout_s=600):
     """A model file as pos, tris (mm): STL, STEP, IGES or a design.json."""
     from .drop_sim import read_stl
     path = Path(path)
@@ -159,15 +163,15 @@ def load(path):
     if ext == ".stl":
         return weld(read_stl(path))
     if ext in (".step", ".stp", ".iges", ".igs"):
-        return step_mesh(path)
+        return step_mesh(path, timeout_s)
     if ext == ".json":
         return design_mesh(path)[:2]
     raise ValueError(f"{path.name}: the viewer reads STL, STEP, IGES or a design.json")
 
 
-def model_payload(path, title=""):
+def model_payload(path, title="", timeout_s=600):
     import numpy as np
-    pos, tris = load(path)
+    pos, tris = load(path, timeout_s)
     size = np.ptp(pos, 0)
     return payload(pos, tris, title=title or Path(path).name,
                    numbers={"size_mm": [round(float(x), 2) for x in size], "triangles": int(len(tris))})

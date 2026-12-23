@@ -57,7 +57,7 @@ def test_names_find_their_row():
 
 def test_printed_metals_are_marked_complete_and_never_stand_in_for_bar():
     printed = {k: m for k, m in fea.TABLE.items() if m.get("prints")}
-    assert list(printed) == ["AlSi10Mg", "316L printed", "Ti-6Al-4V printed", "IN718 printed", "IN625 printed",
+    assert list(printed) == ["AlSi10Mg", "AlSi10Mg as built", "316L printed", "Ti-6Al-4V printed", "IN718 printed", "IN625 printed",
                              "CuCrZr printed"]
     for k, m in printed.items():
         assert m["kind"] == "metal" and all(m.get(f) is not None for f in FIELDS), k
@@ -68,4 +68,20 @@ def test_printed_metals_are_marked_complete_and_never_stand_in_for_bar():
     assert fea.find("printed titanium") == "Ti-6Al-4V printed" and fea.find("Ti-6Al-4V") == "Ti-6Al-4V"
     assert fea.find("Inconel 718 printed") == "IN718 printed" and fea.find("CuCrZr") == "CuCrZr printed"
     assert fea.find("316L") is None and fea.find("copper") == "C110 copper"      # bar is not the printed metal
-    assert fea.material("316L printed")["yield_MPa"] == 490
+    assert fea.material("316L printed")["yield_MPa"] == 440
+
+
+def test_a_name_is_read_by_whole_words():
+    """"steel plate" holds the letters of PLA, and "part" those of PA: neither is a plastic."""
+    from scotty import crush, step_import
+    assert fea.find("steel plate") is None and fea.find("aluminium plate, replaced") != "PLA"
+    assert fea.find("TPU95A") == "TPU 95A" and fea.find("7075T6 bar") == "7075-T6"
+    assert fea.find("AlSi10Mg as built") == "AlSi10Mg as built" and fea.find("lpbf AlSi10Mg") == "AlSi10Mg"
+    assert isinstance(crush.material("steel plate"), str) and isinstance(crush.material("painted part"), str)
+    assert crush.material("PLA+")["name"] == "PLA" and crush.material("PA12-CF")["name"] == "nylon"
+    assert fea.material("Aluminum 6061 T6")["name"] == "6061-T6" and isinstance(fea.material("steel plate"), str)
+    assert step_import.density("Aluminum 6061 T6") == fea.MATERIALS["6061-T6"][2] and isinstance(step_import.density(None), str)
+
+
+def test_printed_aluminium_is_the_stress_relieved_one():
+    assert fea.material("AlSi10Mg")["yield_MPa"] == 155 and fea.material("AlSi10Mg as built")["yield_MPa"] == 233

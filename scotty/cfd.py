@@ -23,6 +23,7 @@ import json
 import math
 import os
 import re
+import secrets
 import shlex
 import shutil
 import subprocess
@@ -147,7 +148,7 @@ def start(spec: dict) -> dict:
     shapes, about = air["shapes"], air["about"]
     M, f, u, r = frame(fwd, up, spec.get("alpha_deg", 0), spec.get("beta_deg", 0))
     stem = re.sub(r"[^\w-]", "_", str(d.get("name") or design.stem))
-    run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
+    run = Path(spec["run_dir"]) if spec.get("run_dir") else new_run(ROOT, stem)
     (run / "geometry").mkdir(parents=True, exist_ok=True)
     lo, hi = np.full(3, np.inf), np.full(3, -np.inf)
     case_tris = {}
@@ -758,11 +759,27 @@ def watch(job, case, cmd, log, done):
         raise RuntimeError(f"{cmd} failed ({case / log}):\n{tail}")
 
 
+def new_run(base, stem):
+    """A new run's own folder: two started in the same second never share one."""
+    run = Path(base) / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(3)}"
+    run.mkdir(parents=True)
+    return run
+
+
+def tidy(case):
+    """A finished case without its mesh, fields and per-core copies, which can be gigabytes and which nothing reads
+    again: the logs, forces and skin pressure stay."""
+    for d in case.iterdir():
+        if d.is_dir() and (d.name in ("constant", "dynamicCode") or re.fullmatch(r"processor\d+|\d+(\.\d+)?(e-?\d+)?", d.name)):
+            shutil.rmtree(d, ignore_errors=True)
+
+
 def unsteady(steady, cap):
     """Whether a steady run's drag is no answer and the run goes on in time: swinging over SWING % in its last fifth, or
     stopped at the iteration cap without settling (a sphere's steady drag with transition: true drifted 0.078-0.089
-    over 1000 iterations, never inside SWING, never settled)."""
-    return steady["spread_pct"] > SWING or steady["iterations"] >= cap
+    over 1000 iterations, never inside SWING, never settled). A cap under the 200 iterations settled() needs is a quick
+    look asked for: only a swing sends that on."""
+    return steady["spread_pct"] > SWING or (cap >= 200 and steady["iterations"] >= cap)
 
 
 def transient(job, case, say, lv):
@@ -1022,6 +1039,8 @@ def work(run):
             got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(run, s, case=str(run / "asked")), asked))
         from .flight_sim import put
         put(run / "result.json", json.dumps(report(job, got["asked"], got["check"], got.get("check2")), indent=1))
+        for tag in got:
+            tidy(run / tag)
         say(run, "done")
     except Exception as e:                                               # the worker's only reader is status()
         say(run, "failed", error=str(e)[-2500:])

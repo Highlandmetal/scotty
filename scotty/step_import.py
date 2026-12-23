@@ -33,11 +33,11 @@ def to_step(path: Path) -> Path | str:
 
 
 def density(m) -> float | str:
-    from .fea import MATERIALS
+    from .fea import MATERIALS, find
     if isinstance(m, (int, float)) and not isinstance(m, bool) and m > 0:
         return float(m)
-    if m in MATERIALS:
-        return MATERIALS[m][2]
+    if m and (key := find(m)):
+        return MATERIALS[key][2]
     return f"material {m!r}: name one of {', '.join(MATERIALS)}, or give a density in kg/m3"
 
 

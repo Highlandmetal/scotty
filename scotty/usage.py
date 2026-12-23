@@ -177,3 +177,19 @@ def feature(what: str, kind: str = "idea") -> dict:
 
 
 atexit.register(lambda: flush(wait=True) if on() else None)   # the last few, when the app closes Scotty
+
+
+def slim(server):
+    """The tools' argument schemas without pydantic's titles ("Design Path" for design_path), which tell a model
+    nothing and cost about 2,000 tokens a message."""
+    def drop(x, names=False):
+        if isinstance(x, dict):
+            if not names and isinstance(x.get("title"), str):
+                del x["title"]
+            for k, v in x.items():
+                drop(v, k in ("properties", "$defs"))
+        elif isinstance(x, list):
+            for v in x:
+                drop(v)
+    for t in server._tool_manager._tools.values():
+        drop(t.parameters)

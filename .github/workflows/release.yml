@@ -22,16 +22,8 @@ jobs:
     uses: ./.github/workflows/airflow.yml
   offline:
     uses: ./.github/workflows/offline.yml
-  server:                                               # the server, hosted and local, and its sign-in
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
-      - name: gmsh's libraries (test_remote meshes a part)
-        run: sudo apt-get update && sudo apt-get install -y libglu1-mesa libxcursor1 libxft2 libxinerama1 libgl1
-      - run: uv run --frozen pytest -q evals/test_server.py evals/test_hosted.py evals/test_login.py evals/test_highland.py evals/test_remote.py evals/test_usage.py evals/test_view.py evals/test_plugin_safety.py
+  suite:                                                # the server, hosted and local, its sign-in, and everything else
+    uses: ./.github/workflows/suite.yml
   bundle:
     runs-on: ubuntu-latest
     steps:
@@ -46,7 +38,7 @@ jobs:
           path: dist/scotty.mcpb
           if-no-files-found: error
   release:
-    needs: [bundle, solvers, airflow, offline, server]
+    needs: [bundle, solvers, airflow, offline, suite]
     runs-on: ubuntu-latest
     permissions:
       contents: write

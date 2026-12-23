@@ -1,0 +1,43 @@
+# Every test that needs no solver of its own workflow (fea.yml, airflow.yml, offline.yml): the server, hosted and local, and
+# its sign-in; papers, the learning store, reports, frames, boards and the design checks. evals/test_ci.py fails when a
+# test file is in no workflow, so a new one can't be forgotten.
+name: server, store, papers and design checks
+on:
+  push:
+    branches: ["**"]                                   # a tag's run is release.yml's
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  suite:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: server
+            tests: evals/test_server.py evals/test_hosted.py evals/test_login.py evals/test_highland.py evals/test_remote.py evals/test_usage.py evals/test_view.py evals/test_plugin_safety.py
+          - part: rest
+            tests: evals/test_ci.py evals/test_am_rules.py evals/test_antenna.py evals/test_checks.py evals/test_design_space.py evals/test_drop.py evals/test_duct.py evals/test_fields.py evals/test_frame.py evals/test_kicad.py evals/test_knowledge.py evals/test_knowledge_auto.py evals/test_learn_token.py evals/test_make_buy.py evals/test_model_heat_exchanger.py evals/test_papers.py evals/test_quotes.py evals/test_rented_validation.py evals/test_reports.py evals/test_robot.py evals/test_supply.py evals/test_validation_doc.py evals/test_workers.py
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
+      - name: gmsh's libraries
+        run: sudo apt-get update && sudo apt-get install -y libglu1-mesa libxcursor1 libxft2 libxinerama1 libgl1
+      - name: The tests
+        env:
+          TESTS: ${{ matrix.tests }}
+        run: uv run --frozen pytest -q -rs $TESTS
+  viewer:                                               # the page Scotty serves is the one viewer/ builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - run: cd viewer && npm ci && npm run build && git diff --exit-code --stat ../scotty/viewer.html

@@ -379,3 +379,12 @@ def test_verify_accepts_positional_priors(store, tmp_path, monkeypatch):
     out = models.run("heatsink", {}, str(tmp_path / "run"))
     assert "error" not in out, out
     assert isinstance(seen["priors"], knowledge.PreBuildContext)
+
+
+def test_one_call_waits_for_the_store_once_however_many_faults(monkeypatch):
+    """A design with three faults asked four questions, each with its own 12 s wait: 48 s on a store that hangs."""
+    monkeypatch.setattr(knowledge, "call", lambda *a, **k: time.sleep(3) or RESULT)
+    monkeypatch.setattr(knowledge, "ASK_S", 0.4)
+    t0 = time.perf_counter()
+    got = knowledge.ground(dict(findings=[dict(level="safety", msg=f"slow fault {i}") for i in range(3)]), "design check slow")
+    assert len(got["knowledge"]["on_failure"]) == 3 and time.perf_counter() - t0 < 1.2

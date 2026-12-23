@@ -270,3 +270,21 @@ def test_grid_convergence_index_never_raises():
     assert mc["drag_gci"]["meshes"] == 3 and round(mc["drag_gci"]["band_pct"], 1) == 2.2, mc
     notes = cfd.report(job, dict(run(1.0, 8000), transient=True), run(0.9, 1000))["notes"]   # a time mean against steady values
     assert any("unlike values" in n for n in notes) and not any("unlike" in n for n in cfd.report(job, run(1.0, 8000), run(0.9, 1000))["notes"])
+
+
+def test_two_runs_in_one_second_never_share_a_folder(tmp_path):
+    runs = [cfd.new_run(tmp_path, "a") for _ in range(20)]
+    assert len(set(runs)) == 20 and all(r.is_dir() for r in runs)
+
+
+def test_a_finished_case_keeps_its_answers_and_drops_its_mesh(tmp_path):
+    for d in ("constant/polyMesh", "processor0/0", "processor11/constant", "0", "1000", "0.05", "system", "postProcessing/skin/1000"):
+        (tmp_path / d).mkdir(parents=True)
+    (tmp_path / "log.simpleFoam").write_text("done")
+    cfd.tidy(tmp_path)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["log.simpleFoam", "postProcessing", "system"]
+
+
+def test_a_quick_look_does_not_go_on_in_time():
+    assert not cfd.unsteady(dict(spread_pct=0.4, iterations=100), 100)          # 100 asked for: settled() can't judge it
+    assert cfd.unsteady(dict(spread_pct=9.0, iterations=100), 100)

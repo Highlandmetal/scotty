@@ -38,3 +38,14 @@ def test_the_package_has_the_command_uvx_runs():
     from importlib import metadata
     mine = {e.name: e.value for e in metadata.distribution("highland-scotty").entry_points if e.group == "console_scripts"}
     assert mine == {"scotty": "scotty.server:main", "highland-scotty": "scotty.server:main"}
+
+
+def test_the_tool_list_stays_small():
+    """It goes with every message a user sends: no pydantic titles, and what many tools share is said once, in the
+    server's instructions."""
+    import asyncio
+    import json
+    tools = [t.model_dump(exclude_none=True, by_alias=True) for t in asyncio.run(server.mcp.list_tools())]
+    assert sum(len(json.dumps(t)) for t in tools) < 100_000
+    assert not [t["name"] for t in tools if '"title": "' in json.dumps(t["inputSchema"])]
+    assert "spends nothing" in server.mcp.instructions and "run_dir" in server.mcp.instructions

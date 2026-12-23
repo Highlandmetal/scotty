@@ -330,3 +330,12 @@ def test_calculix_is_fetched_at_one_exact_version():
     """As every other solver is: a range would run whatever was published last."""
     from scotty import fea
     assert re.search(r'"calculix==\d+\.\d+"', Path(fea.__file__).read_text(encoding="utf-8"))
+
+
+def test_the_cache_key_does_not_depend_on_what_was_used_before(monkeypatch):
+    """The same run asked first thing and after another tool loaded its solver: one key, so the second is answered at once."""
+    import sys
+    a = record.cache_key("rotor_hover", {"rpm": 1})
+    import scotty.su2
+    monkeypatch.delitem(sys.modules, "scotty.su2")
+    assert record.cache_key("rotor_hover", {"rpm": 1}) == a and scotty.su2

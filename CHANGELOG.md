@@ -5,6 +5,14 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- Printed metals are judged at the yield of the state they ship in: AlSi10Mg stress-relieved 155 MPa (its as-built row is `AlSi10Mg as built`), 316L 440, Ti-6Al-4V 937, IN718 581, IN625 615, CuCrZr 210
+- A material is found by whole words: "steel plate" and "titanium plate" were read as PLA
+- stress_and_modes reports a safety factor under 1.5, and a bolt that yields, as findings, so they reach the risk report
+- Runs started in the same second get folders of their own; they shared one, and one saved answer
+- PDFs are read one at a time: several at once crashed the server
+- Hosted: STEP and IGES up to 15 MB, one heavy file at a time; a 50 MB one took all the server's memory
+- The tool list is 14 % shorter for apps that load it all; a finished airflow run drops its bulky case files; five questions to a store that doesn't answer wait once, not five times
+- CI runs every test file, the server's on every push, checks that viewer.html is the build, and gives each long nightly case its own job
 - sweep_model's engine (scotty/models/sweep.py): optional Bayesian sampling (`strategy="bo"` or `"auto"`), Stage-0 size() refusal before any build, and multi-fidelity coarse-then-full screening when the model has a voxel or mesh field. Default calls stay the Cartesian grid of at most 200 variants
 - Learning store: `SCOTTY_LEARN_TOKEN` is sent as a bearer on `/api/learn/search` and `/api/learn/contribute` (and the other store calls), so a headless machine or CI can ask the store without a browser sign-in or `highland-token.json`. Unset, the existing sign-in is unchanged; the token is never logged
 - heat_exchanger's build script names every value it reads: params from the build, and the finer gyroid layer the channel tents measure, so CI's undefined-name check passes

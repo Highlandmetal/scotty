@@ -345,9 +345,10 @@ def ground(answer, model: str, spec: dict | None = None, prior=None):
     if not isinstance(answer, dict) or not auto_on():
         return answer
     try:
+        until = time.time() + ASK_S                 # one wait for all of a call's questions, not one each
         guidance = _guidance_from_prior(prior)
         if guidance is None:
-            guidance = query_for_build(model, spec, "start")
+            guidance = query_for_build(model, spec, "start", timeout_s=ASK_S)
         k = dict(guidance=guidance)
         reasons = []
         if answer.get("error"):
@@ -359,7 +360,8 @@ def ground(answer, model: str, spec: dict | None = None, prior=None):
             reasons.append("the build did not pass its checks")
         fixes = []
         for why in list(dict.fromkeys(reasons))[:3]:
-            fixes.append(dict(failure=why[:300], **query_for_build(model, spec, "failure", failure_reason=why)))
+            fixes.append(dict(failure=why[:300], **query_for_build(model, spec, "failure", failure_reason=why,
+                                                                           timeout_s=max(until - time.time(), 0.0))))
         if fixes:
             k["on_failure"] = fixes
         k["note"] = ("From Highland's learning store (papers, numbers quoted from papers, shared lessons), asked by Scotty "

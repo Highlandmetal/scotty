@@ -47,7 +47,9 @@ SECRET = os.environ.get("SCOTTY_HOST_SECRET", "")
 SCOPES = ["quotes:price", "sims:run", "sims:read"]
 CACHE_S = 60                                       # a revoked token keeps working here at most this long
 MAX_PART = 60 * 1024 * 1024                        # the site's own limit for an upload
-HEAVY = threading.BoundedSemaphore(2)              # uploads read at once: one 60 MB part can take a GB, the machine has 2
+MAX_STEP = 15 * 1024 * 1024                        # STEP or IGES to draw: a 14 MB one takes 0.95 GB to mesh, and it grows with the file
+HEAVY = threading.BoundedSemaphore(1)              # uploads read at once: one can take a GB, and the machine has 2
+READ_S = 120                                       # one file's reading: the others wait on it
 BUSY_S = 3                                         # a waiter holds one of the shared tool threads: "busy" soon, not a queue
 
 
@@ -188,15 +190,16 @@ def highland_upload() -> dict:
     return dict(upload_id=u["upload_id"], link=u["url"], tell_user=f"Open {u['url']} and drop the file there, then tell me.")
 
 
-def fetch_part(url):
+def fetch_part(url, limit=MAX_PART):
     """An uploaded file's bytes, from Highland's private store only."""
     p = urllib.parse.urlparse(url)
     store = p.scheme == "https" and (p.hostname or "").endswith(".blob.vercel-storage.com")
     if not store and not (os.environ.get("SCOTTY_DEV") == "1" and p.scheme == "http" and p.hostname in ("localhost", "127.0.0.1")):
         raise ValueError("the upload isn't in Highland's store")
-    data = highland.fetch(url, MAX_PART)
+    data = highland.fetch(url, limit)
     if data is None:
-        raise ValueError("the file is over 60 MB")
+        raise ValueError(f"the file is over {limit // 2**20} MB, the most this server can draw. Scotty on the user's own "
+                         "computer has no such limit: highlandmetal.ca/scotty")
     return data
 
 
@@ -268,8 +271,8 @@ def show_model(upload_id: str) -> dict:
             return dict(error=f"{name}: the viewer reads STEP, IGES or STL")
         with heavy(), tempfile.TemporaryDirectory(prefix="scotty-view-") as tmp:
             f = Path(tmp) / f"model{ext}"                              # this server's own name, never the upload's
-            f.write_bytes(fetch_part(u["url"]))
-            v = view.model_payload(f, title=name)
+            f.write_bytes(fetch_part(u["url"], MAX_PART if ext == ".stl" else MAX_STEP))
+            v = view.model_payload(f, title=name, timeout_s=READ_S)
     except (OSError, ValueError, RuntimeError, KeyError, highland.SiteError) as x:
         return dict(error=str(x))
     return view.result(dict(model=name, size_mm=v["numbers"]["size_mm"], triangles=v["source_triangles"],
@@ -417,6 +420,10 @@ def app():
     a.router.routes[:0] = [Route("/.well-known/oauth-protected-resource" + p, metadata, methods=["GET"]) for p in dict.fromkeys(["", path])]
     a.router.routes.append(Route("/health", lambda r: JSONResponse({"ok": True, "version": highland.VERSION}), methods=["GET"]))
     return a
+
+
+usage.slim(mcp)
+
 
 
 def serve():

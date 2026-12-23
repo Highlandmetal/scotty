@@ -21,6 +21,7 @@ import http.client
 import json
 import os
 import re
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -487,13 +488,19 @@ def jats_to_md(xml):
     return "\n\n".join(out) + "\n"
 
 
+PDFIUM = threading.Lock()                          # PDFium is not thread-safe: two PDFs read at once can crash the process
+
+
 def pdf_to_md(data):
     """A PDF's text by page under "## p. N" headings, so a quote can be found again; running heads and page numbers
     dropped, words hyphenated across lines joined, the first line of each figure or table caption its own paragraph."""
     import pypdfium2 as pdfium
-    pdf = pdfium.PdfDocument(data)
-    pages = [pdf[i].get_textpage().get_text_range().replace("\r", "") for i in range(len(pdf))]
-    pdf.close()
+    with PDFIUM:
+        pdf = pdfium.PdfDocument(data)
+        try:
+            pages = [pdf[i].get_textpage().get_text_range().replace("\r", "") for i in range(len(pdf))]
+        finally:
+            pdf.close()
     counts = Counter(line.strip() for p in pages for line in set(p.splitlines()) if 0 < len(line.strip()) < 120)
     common = {line for line, n in counts.items() if len(pages) >= 3 and n >= 0.6 * len(pages)}
     out = []

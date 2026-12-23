@@ -96,7 +96,7 @@ def start(spec: dict) -> dict:
     job = dict(p["job"], uv=uv, started=time.time())
     d = json.loads(Path(job["design"]).read_bytes())
     stem = re.sub(r"[^\w-]", "_", str(d.get("name") or Path(job["design"]).stem))
-    run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
+    run = Path(spec["run_dir"]) if spec.get("run_dir") else new_run(ROOT, stem)
     (run / "params").mkdir(parents=True, exist_ok=True)
     for name, text in p["parm"].items():
         (run / "params" / f"{name}.parm").write_text(text)

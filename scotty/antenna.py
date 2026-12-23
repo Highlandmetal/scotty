@@ -128,7 +128,7 @@ def antennas_of(d):
 def start(spec: dict) -> dict:
     """Writes the run (job.json and the parts' surfaces) and starts it here or on Highland's computers."""
     import numpy as np
-    from .cfd import launch, place, send_out, write_stl
+    from .cfd import launch, new_run, place, send_out, write_stl
     from .drop_sim import read_stl
     design = Path(spec["design"])
     if not design.is_file():
@@ -143,7 +143,7 @@ def start(spec: dict) -> dict:
         if bad := set(want) - {a["id"] for a in ants}:
             return {"error": f"antennas: no antenna on {sorted(bad)}"}
     base = design.parent
-    run = Path(spec.get("run_dir") or ROOT / f"{safe(d.get('name') or design.stem)}-{time.strftime('%Y%m%d-%H%M%S')}")
+    run = Path(spec["run_dir"]) if spec.get("run_dir") else new_run(ROOT, safe(d.get("name") or design.stem))
     (run / "geometry").mkdir(parents=True, exist_ok=True)
     parts, left = [], []
     for p in d.get("parts", []):

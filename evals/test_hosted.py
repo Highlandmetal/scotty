@@ -216,13 +216,16 @@ def test_show_model_from_an_upload(site):
         assert "STEP, IGES or STL" in hosted.show_model("u1")["error"]
         Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "a.stl", "url": "http://169.254.169.254/x"})
         assert "store" in hosted.show_model("u1")["error"]
+        Fake.blob = b"x" * (hosted.MAX_STEP + 1)                          # a STEP this size would fill the machine's memory
+        Fake.answers["/api/oauth/host-upload"] = (200, {"status": "stored", "name": "big.step", "url": site + "/blob"})
+        assert "over 15 MB" in hosted.show_model("u1")["error"]
         import threading
         assert hosted.BUSY_S <= 5                                         # a waiter holds a shared tool thread: not for long
         hosted.HEAVY, hosted.BUSY_S = threading.BoundedSemaphore(1), 0.1
         hosted.HEAVY.acquire()                                            # every slot taken: busy, not one more in memory
         assert "busy" in hosted.show_model("u1")["error"]
     finally:
-        hosted.HEAVY, hosted.BUSY_S = threading.BoundedSemaphore(2), busy_s
+        hosted.HEAVY, hosted.BUSY_S = threading.BoundedSemaphore(1), busy_s
         auth_context_var.reset(tok)
     assert "permission" in hosted.show_model("u1")["error"]
 

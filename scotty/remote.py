@@ -243,7 +243,7 @@ def swap_args(v, case, depth=0):
 def start(tool, args):
     """A call sent to Highland's computers: the case packed and sent once may_rent lets it go, the run folder beside the
     design (else in Scotty's cache)."""
-    from .cfd import send_out
+    from .cfd import new_run, send_out
     if tool not in TOOLS:
         return {"error": f"{tool} doesn't run on Highland's computers"}
     case_job, case, beside = pack(tool, args)
@@ -251,8 +251,7 @@ def start(tool, args):
         return case_job
     home = beside.parent if beside else (case.roots[0] if case.roots else None)
     base = home / "highland-runs" if home else Path.home() / ".cache" / "scotty" / "highland"
-    run = base / f"{tool}-{time.strftime('%Y%m%d-%H%M%S')}"
-    run.mkdir(parents=True, exist_ok=True)
+    run = new_run(base, tool)
     if home and not (base / ".gitignore").exists():
         (base / ".gitignore").write_text("*\n")                          # a design kept in git doesn't publish its runs
     job = dict(tool=tool, kind=TOOLS[tool][0], design=str(beside) if beside else None, slots=[str(r) for r in case.roots],

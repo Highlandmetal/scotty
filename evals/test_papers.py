@@ -307,3 +307,11 @@ def test_search_both_keeps_one_index_when_the_other_is_busy(web):
          "https://api.semanticscholar.org": (429, "application/json", b"{}")})
     r = papers.search("titanium lattice fatigue")
     assert [p["id"] for p in r["papers"]] == ["W42"] and "Semantic Scholar is busy" in r["note"]
+
+
+def test_two_pdfs_at_once_are_read_one_at_a_time():
+    """PDFium is not thread-safe, and the server reads each user's paper in its own thread: unlocked, this ends the process."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(8) as pool:
+        got = list(pool.map(papers.pdf_to_md, [PDF] * 200))
+    assert len(set(got)) == 1 and got[0].startswith("## p. 1")

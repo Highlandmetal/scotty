@@ -1,5 +1,6 @@
 # The costly validation goldens (evals/test_goldens.py, marked nightly: OpenFOAM, SU2, openEMS, DuctAPE, ROSS, PyBaMM
-# and the fine FEA meshes), once a night on Linux. Setup steps as in fea.yml and airflow.yml.
+# and the fine FEA meshes), once a night on Linux. Setup steps as in fea.yml and airflow.yml. The four cases that take
+# hours on a runner each have a job of their own: together they ran past GitHub's six hours and were cancelled.
 name: nightly goldens
 on:
   schedule:
@@ -9,8 +10,13 @@ permissions:
   contents: read
 jobs:
   goldens:
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [su2_naca0012, su2_sphere, airflow_sphere, airflow_sphere_transition, the rest]
+    name: ${{ matrix.case }}
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
@@ -25,4 +31,12 @@ jobs:
           sudo apt-get update && sudo apt-get install -y openfoam2606-default
       - name: openEMS (built from source at the pinned commit, as a user's setup does)
         run: uv run python -m scotty.antenna setup
-      - run: uv run pytest -q -m nightly evals/test_goldens.py
+      - name: The case
+        env:
+          CASE: ${{ matrix.case }}
+          G: evals/test_goldens.py::test_validation_case_holds_its_golden
+        run: |
+          if [ "$CASE" != "the rest" ]; then uv run pytest -q -m nightly "${G}[$CASE]"; exit; fi
+          uv run scotty prefetch uv calculix
+          uv run pytest -q -m nightly evals/test_goldens.py evals/test_offline_gate.py \
+            --deselect "${G}[su2_naca0012]" --deselect "${G}[su2_sphere]" --deselect "${G}[airflow_sphere]" --deselect "${G}[airflow_sphere_transition]"

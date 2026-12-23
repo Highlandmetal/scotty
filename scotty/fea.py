@@ -12,9 +12,11 @@ held at that length in the next while the loads go on. Limits: linear elastic ma
 """
 from __future__ import annotations
 
+import itertools
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -34,21 +36,25 @@ GRADES = {"8.8": (640, 205), "10.9": (940, 205), "12.9": (1100, 205), "A2-70": (
           "Ti-6Al-4V": (830, 114)}
 
 
+SF_LOW = 1.5                                        # against yield: less than this is said as a finding
+
+
 def find(name) -> str | None:
-    """The materials.json row a name means: its key or an alias, then one held inside the name ("Aluminum 6061 T6"),
-    ignoring case, spaces and dashes."""
-    norm = lambda x: "".join(c for c in str(x).lower() if c.isalnum())
-    n = norm(name)
-    keys = [(k, [norm(a) for a in [k] + m.get("aliases", [])]) for k, m in TABLE.items()]
-    return (next((k for k, al in keys if n in al), None)
-            or next((k for k, al in keys if n and any(len(a) > 2 and a in n for a in al)), None))
+    """The materials.json row a name means: its key or an alias, then the longest one held inside the name as whole
+    words ("Aluminum 6061 T6"; never the PLA in "steel plate"), ignoring case, spaces and dashes."""
+    words = lambda x: re.findall(r"[a-z]+|\d+", str(x).lower())
+    w = words(name)
+    n, ends = "".join(w), list(itertools.accumulate(map(len, w), initial=0))
+    keys = [("".join(words(a)), k) for k, m in TABLE.items() for a in [k] + m.get("aliases", [])]
+    held = [(len(a), k) for a, k in keys if len(a) > 2 and any(n.startswith(a, i) and i + len(a) in ends for i in ends)]
+    return next((k for a, k in keys if n and a == n), None) or max(held, key=lambda x: x[0], default=(0, None))[1]
 
 
 def material(m) -> dict | str:
     if isinstance(m, str):
-        if m not in MATERIALS:
+        if (key := find(m)) is None:
             return f"no material called {m!r}: name one of {', '.join(MATERIALS)}, or give E_GPa, nu, density, yield_MPa"
-        return dict(zip(("E_GPa", "nu", "density", "yield_MPa"), MATERIALS[m]), name=m)
+        return dict(zip(("E_GPa", "nu", "density", "yield_MPa"), MATERIALS[key]), name=key)
     need = {"E_GPa", "nu", "density", "yield_MPa"} - set(m)
     return f"the material needs {', '.join(sorted(need))}" if need else m
 
@@ -842,6 +848,17 @@ def main():
                          "real mount does, so safety_factor uses peak_away_MPa, the highest stress away from them")
         if min(m["yield_MPa"] for m in mats) <= 100:
             notes.append("a printed part is weaker across its layers, often by half: take the safety factor against that")
+        low, part_name = out["safety_factor"], Path(s["step"]).stem
+        found = []
+        if low < SF_LOW:
+            found.append(dict(code="stress_high", level="safety" if low < 1 else "function", where=part_name,
+                              msg=f"safety factor {low:g} under these loads: " + ("it yields" if low < 1 else
+                                  f"under {SF_LOW}, too little for loads and material nobody has measured")))
+        found += [dict(code="bolt_yields", level="safety", where=f"{part_name}: the {b['size']} bolt at {b['at']}",   # preload alone
+                       msg=f"the bolt yields (safety factor {b['safety_factor']:g})")                     # takes most of a bolt's yield
+                  for b in out.get("bolts") or [] if b["safety_factor"] < 1]
+        if found:
+            out["findings"] = found
     if touching:
         notes.append("solids are joined where they touch: bonded (glued: no slip, no opening) unless a bolt clamps them or "
                      "joints says contact")

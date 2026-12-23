@@ -70,7 +70,7 @@ def start(spec: dict) -> dict:
         return p
     job = dict(p["job"], uv=uv, started=time.time())
     stem = re.sub(r"[^\w-]", "_", str(json.loads(Path(job["design"]).read_bytes()).get("name") or Path(job["design"]).stem))
-    run = Path(spec.get("run_dir") or FS.ROOT / f"plane-{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
+    run = Path(spec["run_dir"]) if spec.get("run_dir") else new_run(FS.ROOT, f"plane-{stem}")
     (run / "params").mkdir(parents=True, exist_ok=True)
     (run / "params" / "user.parm").write_text(p["user"])
     (run / "job.json").write_text(json.dumps(job, indent=1))

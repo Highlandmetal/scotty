@@ -147,7 +147,7 @@ AM_RULES: dict[str, LPBFAlloyRules] = {
     ),
     "AlSi10Mg": LPBFAlloyRules(
         alloy="AlSi10Mg",
-        aliases=("alsi10mg", "al-si10mg", "al si10mg", "aluminum", "aluminium", "alsi10"),
+        aliases=("alsi10mg", "al-si10mg", "al si10mg", "aluminum", "aluminium", "alsi10", "alsi10mg as built"),
         min_wall_mm=0.60,
         min_gap_mm=0.40,
         max_overhang_deg=42.0,

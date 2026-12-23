@@ -21,7 +21,11 @@ from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea,
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
-mcp = MCPServer("scotty", title="Scotty, the engineering agent", version=highland.VERSION, extensions=[view.extension(view.BUILDERS)])
+# Said once here, not in every tool: the tool list goes with each of the user's messages.
+INSTRUCTIONS = """Where a run goes: the user's setting for its kind at highlandmetal.ca/dashboard#sims (Ask me and Your computer run it here), unless where says local or rented. rented is Highland's computers, paid from the user's simulation credit: the files the call names go there, and it returns a run_dir at once (then call the tool's status tool, or highland_run_status). It needs the user's setting for it, or their yes when Scotty asks them itself; where: rented alone spends nothing.
+An exact repeat of a costly run (same arguments, files, Scotty and solver versions) answers from the stored result at once; fresh: true runs it again."""
+mcp = MCPServer("scotty", title="Scotty, the engineering agent", version=highland.VERSION, instructions=INSTRUCTIONS,
+                extensions=[view.extension(view.BUILDERS)])
 usage.counting(mcp)                                     # signed in, each tool's name and count go to Highland (usage.py)
 
 
@@ -71,10 +75,8 @@ def sim(answer, start):
 
 
 WHERE_DOC = """
-    where: left out, the user's setting for this kind at highlandmetal.ca/dashboard#sims (Ask me and Your computer run it
-    here); local, here; rented, Highland's computers, paid from the user's simulation credit: the files it names go
-    there, and it returns a run_dir at once (then call highland_run_status). A run on Highland's computers needs the
-    user's setting for it, or their yes when Scotty asks them itself; where: rented alone spends nothing."""
+    where: left out (the user's setting), local (here) or rented (Highland's computers, paid: see the server's
+    instructions)."""
 
 
 def anywhere(tool, refused=None):
@@ -184,9 +186,7 @@ def crush_check(design_path: str, part: str, impact: dict | None = None, materia
     as a rigid carriage; else the whole design's)}. crush_limit_mm (or part.drop.crush_limit_mm) flags a crush past it.
     Returns a run_dir at once (seconds to minutes); then call crush_status. Runs here on x86-64 Linux (the first run
     fetches OpenCourant, 84 MB); on macOS and Windows it runs on Highland's computers, paid from the user's
-    simulation credit (where: auto, local or rented, rented being Highland's computers).
-    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
-    itself; where: rented alone spends nothing."""
+    simulation credit (where: auto, local or rented, rented being Highland's computers)."""
     return sim(rented, lambda: crush.start(dict(design=design_path, part=part, impact=impact, material=material or None,
                                              material_overrides=material_overrides, crush_limit_mm=crush_limit_mm or None,
                                              mesh_mm=mesh_mm or None, where=where or None)))
@@ -219,15 +219,12 @@ def airflow(design_path: str, speed_ms: float, forward: list[float] | None = Non
     still swinging goes on in time and is averaged). transition: Langtry-Menter transition on a wall resolved to y+ 1:
     it places laminar separation and laminar skin friction, but on a bluff round body its steady wake closes and the
     drag reads lower still (a sphere at Re 1.3e5: Cd 0.083 on the finest mesh, for 0.47), so it is not the fix there;
-    more cells and slower. A smooth body under Re 3e5 gets a finding either way. An exact repeat (same arguments,
-    files, Scotty and solver versions) answers from the stored result at once; fresh: true runs it again.
+    more cells and slower. A smooth body under Re 3e5 gets a finding either way.
     Returns a run_dir at once: the run takes minutes for a small part, an hour or so for a drone. Then call
     airflow_status. Where it runs follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or
     rented overrides them): this computer on the cores that keep it under their CPU limit (70 % unless they set it),
     or Highland's computers (place: rented), paid from their simulation credit, when too few are free. Needs OpenFOAM installed
-    for local runs (it says how if not). An exact repeat answers from the stored result at once; fresh: true runs it again.
-    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
-    itself; where: rented alone spends nothing."""
+    for local runs (it says how if not)."""
     return sim(rented, lambda: cfd.start(dict(design=design_path, speed_ms=speed_ms, forward=forward, up=up, alpha_deg=alpha_deg,
                                            beta_deg=beta_deg, leave_out=leave_out, mesh=mesh, iterations=iterations,
                                            cores=cores or None, moment_about_mm=moment_about_mm, where=where or None,
@@ -261,10 +258,7 @@ def airflow_compressible(design_path: str, mach: float, alt_m: float = 0, alpha_
     leave_out: part ids not in the air. mesh: coarse, normal or fine; each run is first done one level coarser as the
     mesh check. The first run fetches SU2's release build (about 20 MB) and gmsh. Returns a run_dir at once (minutes
     for a part, up to an hour for a fine mesh on a laptop); then call airflow_compressible_status. Where it runs
-    follows the user's settings at highlandmetal.ca/dashboard#sims, as airflow does. An exact repeat answers from the
-    stored result at once; fresh: true runs it again.
-    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
-    itself; where: rented alone spends nothing."""
+    follows the user's settings at highlandmetal.ca/dashboard#sims, as airflow does."""
     return sim(rented, lambda: su2.start(dict(design=design_path, mach=mach, alt_m=alt_m, alpha_deg=alpha_deg, beta_deg=beta_deg,
                                            forward=forward, up=up, leave_out=leave_out, mesh=mesh, airflow_run=airflow_run or None,
                                            iterations=iterations, cores=cores or None, moment_about_mm=moment_about_mm,
@@ -524,9 +518,7 @@ def antenna_check(design_path: str, antennas: list[str] | None = None, sigma: fl
     run_dir at once; then antenna_status. Seconds for a small free dipole, minutes to an hour installed. Where it runs
     follows the user's settings at highlandmetal.ca/dashboard#sims (where: auto, local or rented overrides them); with
     no openEMS here it runs on Highland's computers (place: rented), paid from their simulation credit (python -m scotty.antenna setup
-    builds openEMS here). An exact repeat answers from the stored result at once; fresh: true runs it again.
-    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
-    itself; where: rented alone spends nothing."""
+    builds openEMS here)."""
     return sim(rented, lambda: antenna.start(dict(design=design_path, antennas=antennas, sigma=sigma, cores=cores or None,
                                                where=where or None)))
 
@@ -802,8 +794,7 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
     the peak away from the held faces (safety_factor uses it), the largest deflection, each mode's frequency and where
     and which way it moves most, and a mesh check (the same run on a coarser mesh: how far the answers moved). The
     first run fetches gmsh and CalculiX (about 100 MB, through uv); a small part then takes seconds, a bolted joint
-    minutes. mesh_check also gives each checked value extrapolated from the two meshes with a band (Richardson, GCI).
-    An exact repeat answers from the stored result at once; fresh: true runs it again."""
+    minutes. mesh_check also gives each checked value extrapolated from the two meshes with a band (Richardson, GCI)."""
     return fea.run(dict(step=step, material=material, fixed=fixed, loads=loads, accel_g=accel_g, masses=masses,
                         modes=modes, mesh_mm=mesh_mm, mesh_check=mesh_check, probes=probes, bolts=bolts, joints=joints))
 
@@ -929,9 +920,7 @@ def assemble_in_blender(design_path: str, out_dir: str = "", render: bool = True
     picture of the design as given, four views as show_model's, with no faults marked: Blender's are the ones to trust.) Blender runs headless: this
     computer's (or its portable Linux build, SCOTTY_BLENDER), or Highland's computers when the user's settings say so
     or there is no Blender here (where: auto, local or rented; paid from the simulation credit). A run on Highland's
-    computers returns a run_dir: poll assemble_status until it gives the report.
-    A run on Highland's computers (place: rented) needs the user's setting for it, or their yes when Scotty asks them
-    itself; where: rented alone spends nothing."""
+    computers returns a run_dir: poll assemble_status until it gives the report."""
     design = Path(design_path).resolve()
     return sim(rented, lambda: assemble.start(design, Path(out_dir).resolve() if out_dir else design.parent / "assembly",
                                            render, where))
@@ -1317,6 +1306,9 @@ USAGE = """Scotty, the open-source engineering agent: an MCP server your AI app 
   scotty check-records [folder]           check that run records are untouched
   scotty host                             the hosted server (docs/hosted.md)
   scotty --version | --help"""
+
+
+usage.slim(mcp)
 
 
 def main():

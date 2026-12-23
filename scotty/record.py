@@ -172,13 +172,14 @@ VOLATILE = ("where", "cores", "fresh", "run_dir", "rented")                     
 
 def cache_key(tool: str, args: dict) -> str:
     """The run's identity: tool, arguments (bar where and how fast it runs), every input file's sha256 (and the
-    assembly beside a design, which a run reads for the centre of mass), Scotty's code and its pinned solvers."""
+    assembly beside a design, which a run reads for the centre of mass) and Scotty's code, whose files hold every
+    solver version it pins (solvers() lists only the modules loaded so far, so it would change the key)."""
     ins = inputs(args)
     for v in declared(args):
         a = Path(v).expanduser().parent / "assembly" / "assembly.json"
         if a.is_file():
             ins[str(a.resolve())] = sha(a)
-    body = json.dumps([tool, {k: v for k, v in args.items() if k not in VOLATILE}, ins, code_sha(), solvers()],
+    body = json.dumps([tool, {k: v for k, v in args.items() if k not in VOLATILE}, ins, code_sha()],
                       sort_keys=True, default=str)
     return hashlib.sha256(body.encode()).hexdigest()
 

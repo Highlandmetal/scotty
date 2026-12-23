@@ -49,7 +49,7 @@ SAFETY = ("battery", "pack", "lipo", "cell", "prop")
 def material(name, over=None) -> dict | str:
     """The table's row for a material name ("PETG", "TPU 95A", "PA12-CF" match by their family), with overrides."""
     over = over or {}
-    key = next((v for k, v in ALIASES.items() if re.search(rf"(^|[^a-z]){k}", str(name or "").lower())), None)
+    key = next((v for k, v in ALIASES.items() if re.search(rf"(^|[^a-z]){k}(?![a-z])", str(name or "").lower())), None)
     if key is None and not {"E_MPa", "yield_MPa"} <= set(over):
         return f"no printed plastic in {name!r}: one of {', '.join(MATERIALS)}, or give material E_MPa, nu, density, " \
                "yield_MPa, tangent_MPa, fail_strain"
@@ -71,7 +71,7 @@ def oc_arch():
 def start(spec: dict) -> dict:
     import numpy as np
 
-    from .cfd import ASK, launch, place, send_out, write_stl
+    from .cfd import ASK, launch, new_run, place, send_out, write_stl
     from .drop_sim import read_stl, turn
     design = Path(spec["design"])
     if not design.is_file():
@@ -112,7 +112,7 @@ def start(spec: dict) -> dict:
     lo = tris.reshape(-1, 3).min(0)
     tris = tris - [(lo[0] + tris[..., 0].max()) / 2, (lo[1] + tris[..., 1].max()) / 2, lo[2]]  # wall at z = 0
     stem = re.sub(r"[^\w-]", "_", str(p["id"]))
-    run = Path(spec.get("run_dir") or ROOT / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}")
+    run = Path(spec["run_dir"]) if spec.get("run_dir") else new_run(ROOT, stem)
     (run / "geometry").mkdir(parents=True, exist_ok=True)
     write_stl(run / "geometry" / "part.stl", tris)
     held = [q["id"] for q in parts.values() if any(h.get("to") == p["id"] for h in q.get("held_by", []))]
