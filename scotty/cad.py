@@ -303,21 +303,23 @@ def done(res):
 def guard(out: str):
     """Refuse, from here on, what the script has no business doing. Audit hooks can't be removed once added; they
     are a fence for mistakes and stray code, not for code written to escape (the OS sandbox is that, where there is
-    one)."""
-    out = os.path.realpath(out)
+    one): a script can still find a way, through OpenCascade's own writers for one."""
+    real, decode, sep, null = os.path.realpath, os.fsdecode, os.sep, os.devnull   # its own: a script can replace os's
+    out = real(out)
 
     def inside(p) -> bool:
         try:
-            r = os.path.realpath(os.fsdecode(p))
+            r = real(decode(p))
         except (TypeError, ValueError):
             return False
-        return r == out or r.startswith(out + os.sep) or r == os.devnull
+        return r == out or r.startswith(out + sep) or r == null
 
     writes = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
     paths = {"os.remove", "os.rmdir", "os.mkdir", "os.truncate", "os.chmod", "os.chown", "os.utime", "shutil.rmtree",
              "os.symlink", "os.link", "os.rename", "shutil.copyfile", "shutil.move"}
     banned = ("socket.", "subprocess.", "os.system", "os.exec", "os.posix_spawn", "os.spawn", "os.fork", "os.forkpty",
-              "os.kill", "ctypes.", "pty.", "webbrowser.", "urllib.Request", "http.client.connect")
+              "os.kill", "ctypes.", "pty.", "webbrowser.", "urllib.Request", "http.client.connect",
+              "gc.get_")                                 # how a script would reach into this hook and rewrite it
 
     def hook(ev, args):
         if ev == "open":
@@ -332,6 +334,19 @@ def guard(out: str):
         elif ev.startswith(banned):
             raise PermissionError(f"build_cad: {ev} is not allowed in a CAD script (no network, no programs)")
     sys.addaudithook(hook)
+
+
+def inside_only(write, out):
+    """write(shape, file, ...), refused when the file is outside out."""
+    import functools
+
+    @functools.wraps(write)
+    def checked(*a, **k):
+        for f in [*a, *k.values()]:
+            if isinstance(f, (str, bytes, os.PathLike)) and not Path(os.fsdecode(f)).resolve().is_relative_to(os.path.realpath(out)):
+                raise PermissionError(f"build_cad: writing {os.fsdecode(f)} is outside the output folder")
+        return write(*a, **k)
+    return checked
 
 
 def where(e: BaseException, script: str) -> dict:
@@ -357,6 +372,9 @@ def run_build(job):
     fields = sys.modules["fields"] = importlib.util.module_from_spec(spec)   # a script's `import fields`: field parts
     spec.loader.exec_module(fields)
     guard(job["out"])
+    # OpenCascade writes its files itself, past Python's audit hook: build123d's exporters check the path first
+    for name in [n for n in dir(bd) if n.startswith("export_")]:
+        setattr(bd, name, inside_only(getattr(bd, name), job["out"]))
     g = {"__name__": "__main__", "__file__": script, "params": dict(job["params"])}
     try:
         src = open(script, encoding="utf-8").read()

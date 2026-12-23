@@ -212,6 +212,24 @@ def test_no_writes_outside_the_output_folder(tmp_path):
     assert "error" not in r and (tmp_path / "out" / "note.txt").exists()
 
 
+def test_the_hook_alone_refuses_what_got_past_it(tmp_path, monkeypatch):
+    """Where the computer has no OS sandbox (Windows): rewriting the hook through gc, replacing the function it checks paths
+    with, and OpenCascade's own writer each wrote outside out_dir (22 Dec audit). It is still no sandbox."""
+    from scotty import cad
+    monkeypatch.setattr(cad, "jail", lambda cmd, out: (cmd, "none, for this test"))
+    bad = tmp_path / "outside.step"
+    for code in ("import gc\ngc.get_objects()", "import gc\ngc.get_referrers(open)",
+                 f"import os\nos.path.realpath = lambda p: os.getcwd()\nopen({str(bad)!r}, 'w')",
+                 f"from build123d import *\nexport_step(Box(1, 1, 1), {str(bad)!r})",
+                 f"import build123d as bd, pathlib\nbd.export_brep(bd.Box(1, 1, 1), file_path=pathlib.Path({str(bad)!r}))"):
+        r = server.build_cad(script(tmp_path, code), str(tmp_path / "out"))
+        assert "PermissionError" in r.get("error", ""), (code, r)
+        assert not bad.exists(), code
+    r = server.build_cad(script(tmp_path, "from build123d import *\nb = Box(1, 1, 1)\nexport_step(b, 'mine.step')\nparts = {'b': b}\n"),
+                         str(tmp_path / "out"))
+    assert "error" not in r and (tmp_path / "out" / "mine.step").exists(), r
+
+
 @pytest.mark.skipif(sys.platform != "darwin", reason="sandbox-exec is macOS's")
 def test_the_script_cannot_read_scottys_sign_in(tmp_path, monkeypatch):
     from scotty import highland
