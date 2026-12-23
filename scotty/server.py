@@ -867,8 +867,8 @@ def fatigue_check(parts: list[dict], spectrum: list[dict] | None = None, vibrati
     yield_MPa, endurance_MPa, endurance_cycles, kind: metal|plastic|composite}), alt and mean: MPa, a stress_and_modes
     result or its run record's path (its peak von Mises away from the held faces; solid: which solid of an assembly),
     alt_scale / mean_scale (a unit-load run times the real load), surface: polished, ground, machined (default),
-    cold-drawn, hot-rolled or as-forged, diameter_mm (rotating: true for a turning shaft) or section_mm [h, b] for the
-    size factor, loading: bending (default; von Mises from combined loads), axial or torsion, Kf (1 for an FEA peak),
+    cold-drawn, hot-rolled, as-forged or as-printed (default for printed metals), diameter_mm (rotating: true for a
+    turning shaft) or section_mm [h, b] for the size factor, loading: bending (default; von Mises from combined loads), axial or torsion, Kf (1 for an FEA peak),
     hz (its cycles a second, for hours)}]. Gives the endurance limit with its Marin factors, the modified Goodman and (for
     ductile metals) Gerber safety factors, Langer's first-cycle yield factor, the S-N line and the life in cycles.
     spectrum: [{name, cycles, or hours with hz, or hours with order ("1P", "blade pass"...) and throttle hover|full
