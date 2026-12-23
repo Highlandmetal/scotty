@@ -251,7 +251,7 @@ def ccx_program() -> str:
         from rattler import VirtualPackage, install, solve
 
         async def fetch():
-            recs = await solve(sources=["conda-forge"], specs=["calculix>=2.21", "libblas * *openblas"],
+            recs = await solve(sources=["conda-forge"], specs=["calculix==2.24", "libblas * *openblas"],
                                virtual_packages=VirtualPackage.detect())
             await install(recs, target_prefix=CCX_ENV, show_progress=False)
         asyncio.run(fetch())

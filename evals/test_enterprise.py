@@ -1,6 +1,7 @@
 """Offline mode, run records, and Blender assembly sent to Highland's computers (the site faked)."""
 import json
 import os
+import re
 import socket
 import urllib.request
 from pathlib import Path
@@ -323,3 +324,9 @@ def test_a_rented_result_is_data_and_a_bomb_is_refused(tmp_path, monkeypatch):
     monkeypatch.setattr(cfd, "UNPACKED_MAX", 1000)
     sent = tgz({"result.json": b"{}", "big.bin": b"\0" * 5000})          # 5 kB unpacked from a few bytes
     assert "unpacks to over" in cfd.rented_status(tmp_path)["error"] and not (tmp_path / "big.bin").exists()
+
+
+def test_calculix_is_fetched_at_one_exact_version():
+    """As every other solver is: a range would run whatever was published last."""
+    from scotty import fea
+    assert re.search(r'"calculix==\d+\.\d+"', Path(fea.__file__).read_text(encoding="utf-8"))

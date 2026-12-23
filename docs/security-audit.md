@@ -22,7 +22,7 @@ Severity is rated for the stated bar: buyers in aerospace, defence and nuclear.
 | M3 SU2 and ArduPilot unpinned | Fixed in Scotty 8a5d446 |
 | M4 quote engine fetched and run | Fixed in 0.33: runs under Node's permission model (reads only the pricer and parts; no writes, programs or addons), with a test that a hostile engine can't escape |
 | M5 offline guard leaks | Fixed in 8a5d446 (proxies, name lookups, UDP); docs now say child programs aren't watched |
-| M6 run_spice runs shell commands | Fixed in 8a5d446 |
+| M6 run_spice runs shell commands | 8a5d446 did not close it: other spellings of an include, and command lines outside a `.control` block, still got through until 22 Dec 2026. Now the netlist is read by ngspice's own rules, ngspice gets none of the user's environment, and tests hold each case (`evals/test_spice.py`) |
 | M7 stale lists in shared `/tmp` | Fixed in 8a5d446 |
 | M8 no rate limit on sim-start | Fixed on `sims-su2`: 4 live, 20 an hour; blobs purged |
 | L1 credit race | Narrowed on `sims-su2` 717bdb4b (live caps held against credit) |
@@ -249,7 +249,7 @@ Severity is rated for the stated bar: buyers in aerospace, defence and nuclear.
    - Publish SLSA provenance (GitHub `actions/attest-build-provenance`) and an SBOM per release.
 2. **Worker packages.**
    - `uv run --with` pins only the top-level package. Transitive dependencies resolve fresh: `numpy`, `pexpect`, `future`, `dronecan`, `lxml` are unpinned outright (`flight_sim.py:43`).
-   - CalculiX is `calculix>=2.21` from conda-forge (`fea.py:207`).
+   - CalculiX was `calculix>=2.21` from conda-forge; pinned to 2.24 on 22 Dec 2026 (`fea.py`), its dependencies still resolve fresh.
    - npm kernels are pinned by version but their dependencies are not locked (`cad_convert.py:14,30`, `machining.py:17,38`).
    - `--ignore-scripts` is already used, which is good.
    - Fix: ship a `requirements-<tool>.txt` with hashes for each tool, and a `package-lock.json` for each kernel set.
