@@ -60,6 +60,32 @@ def test_this_linux_has_the_whole_fence():
     assert fence.abi() >= 1 and fence.NET, "CI's kernel should have Landlock: without it the test above proves less"
 
 
+@linux
+def test_a_program_that_calls_tmpfile_gets_no_more_than_that():
+    """ngspice's scratch file is glibc's tmpfile(): nameless, in /tmp whatever TMPDIR says."""
+    import tempfile
+    from pathlib import Path
+    code = """import ctypes, os, sys
+print("tmpfile", "yes" if ctypes.CDLL(None).tmpfile() else "no")
+for what, do in [("make", lambda: open(sys.argv[1] + "/new.txt", "w")), ("delete", lambda: os.remove(sys.argv[1] + "/old.txt")),
+                 ("home", lambda: open(sys.argv[2], "w"))]:
+    try:
+        do()
+        print(what, "yes")
+    except OSError:
+        print(what, "no")
+"""
+    with tempfile.TemporaryDirectory(dir="/tmp") as d, tempfile.TemporaryDirectory(dir=Path.home()) as home:
+        out = Path(d) / "out"
+        out.mkdir()
+        (Path(d) / "old.txt").write_text("keep")
+        cmd = [sys.executable, "-I", "-c", code, d, home + "/h.txt"]
+        for tmp in (False, True):
+            r = subprocess.run(cad.jail(cmd, out, tmpfile=tmp)[0], capture_output=True, text=True, timeout=60)
+            assert dict(x.split() for x in r.stdout.splitlines()) == \
+                dict(tmpfile="yes" if tmp else "no", make="no", delete="no", home="no"), r.stderr
+
+
 def test_what_each_kernel_is_asked_to_hold(tmp_path):
     for version, tree, file in ((1, 0x1FF2, 0x2), (2, 0x3FF2, 0x2), (3, 0x7FF2, 0x4002), (7, 0x7FF2, 0x4002)):
         assert fence.rights(version) == (tree, file)
@@ -73,6 +99,9 @@ def test_what_each_kernel_is_asked_to_hold(tmp_path):
             assert [c[0] for c in calls] == [fence.CREATE_RULESET, fence.ADD_RULE, fence.ADD_RULE, fence.RESTRICT_SELF]
             assert struct.unpack("Q", calls[0][1]) == (tree,)
             assert [struct.unpack("=Qi", c[3])[0] for c in calls[1:3]] == [tree, file]      # the folder, then /dev/null
+            calls.clear()
+            fence.hold_writes([str(tmp_path)], version, call, tmpfile=True)
+            assert [struct.unpack("=Qi", c[3])[0] for c in calls[1:4]] == [tree, file, file]    # and /tmp: no making or deleting
 
 
 @pytest.mark.parametrize("arch,socket", [(0xC000003E, 41), (0xC00000B7, 198)])
@@ -104,6 +133,8 @@ def test_jail_says_what_is_not_held(tmp_path, monkeypatch):
         cmd, how = cad.jail(["x"], tmp_path)
         assert says in how and (not_ is None or not_ not in how), how
         assert cmd[-3:] == [str(tmp_path.resolve()), "--", "x"]
+        cmd, how = cad.jail(["x"], tmp_path, tmpfile=True)
+        assert cmd[-4:] == ["--tmpfile", str(tmp_path.resolve()), "--", "x"] and ("/tmp" in how) is bool(version)
     monkeypatch.setattr(fence, "abi", lambda: 0)
     monkeypatch.setattr(fence, "NET", None)
     assert cad.jail(["x"], tmp_path) == (["x"], "no OS sandbox here")

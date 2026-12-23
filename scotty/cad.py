@@ -59,9 +59,10 @@ def python() -> Path:
     return py
 
 
-def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
+def jail(cmd: list[str], out: Path, tmpfile: bool = False) -> tuple[list[str], str]:
     """The command fenced at the OS level where this computer allows it (writes only in out, which must be there, and no
-    network), and what fences it. For anything that runs a script or reads a file from elsewhere."""
+    network), and what fences it. For anything that runs a script or reads a file from elsewhere. tmpfile: it
+    calls C's tmpfile() (fence.py)."""
     out = Path(out).resolve()
     if sys.platform == "darwin" and shutil.which("sandbox-exec"):
         # out goes in as a parameter, never into the profile's text: a quote in a folder name would rewrite the rules
@@ -75,11 +76,12 @@ def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
     if sys.platform.startswith("linux"):
         from . import fence
         v = fence.abi()
-        held = [*(["seccomp (no network)"] if fence.NET else []), *(["Landlock (writes only in out_dir)"] if v else [])]
+        where = "out_dir, or to a file already in /tmp" if tmpfile else "out_dir"
+        held = [*(["seccomp (no network)"] if fence.NET else []), *([f"Landlock (writes only in {where})"] if v else [])]
         if held:
             open_ = [*([] if fence.NET else ["the network"]), *([] if v else ["writes (needs kernel 5.13 or later, with Landlock on)"]),
                      *(["emptying a file elsewhere (needs kernel 6.2)"] if v in (1, 2) else [])]
-            return [sys.executable, "-I", fence.__file__, str(out), "--", *cmd], \
+            return [sys.executable, "-I", fence.__file__, *(["--tmpfile"] if tmpfile else []), str(out), "--", *cmd], \
                 " + ".join(held) + (f"; NOT held by the OS: {', '.join(open_)}" if open_ else "")
     return cmd, "no OS sandbox here"
 

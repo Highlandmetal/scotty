@@ -1,12 +1,13 @@
 """Hold a program on Linux, whatever it runs: no sockets, and writes only in the folders named.
 
-    python -I fence.py <folder> [folder ...] -- <program> [argument ...]
+    python -I fence.py [--tmpfile] <folder> [folder ...] -- <program> [argument ...]
 
 It fences itself, then becomes the program, so the fence covers it and all it starts, and nothing can take it off. No
 root and no namespaces: Landlock (kernel 5.13 and later) holds the writes; a seccomp filter refuses socket() and io_uring,
 so no TCP, UDP or local socket (Docker's, D-Bus's) can be opened. Not held, because Landlock can't: a file's date and
-permissions (chmod, touch), anywhere the user may change them. Memory is capped at three quarters of the computer's.
-Standard library only: it runs in whichever Python starts it. cad.jail() decides when it is used.
+permissions (chmod, touch), anywhere the user may change them. --tmpfile is for a program that calls C's tmpfile(), on
+Linux always a nameless file in /tmp: it may then write to a file in /tmp, and still not make or delete one. Memory is capped at
+three quarters of the computer's. Standard library only: it runs in whichever Python starts it. cad.jail() decides when it is used.
 """
 import ctypes
 import os
@@ -46,12 +47,12 @@ def rights(version):
     return TREE | refer | truncate, FILE | truncate
 
 
-def hold_writes(folders, version, call=syscall):
+def hold_writes(folders, version, call=syscall, tmpfile=False):
     tree, file = rights(version)
     rules = call(CREATE_RULESET, struct.pack("Q", tree), 8, 0)
-    for p in [*folders, os.devnull]:
+    for p, may in [*((f, tree) for f in folders), (os.devnull, file), *([("/tmp", file)] if tmpfile else [])]:
         fd = os.open(p, getattr(os, "O_PATH", 0) | os.O_CLOEXEC)
-        call(ADD_RULE, rules, 1, struct.pack("=Qi", tree if os.path.isdir(p) else file, fd), 0)
+        call(ADD_RULE, rules, 1, struct.pack("=Qi", may, fd), 0)
         os.close(fd)
     call(RESTRICT_SELF, rules, 0)
     os.close(rules)
@@ -79,7 +80,7 @@ def main(argv):
     resource.setrlimit(resource.RLIMIT_DATA, (most, most))
     prctl(38, ctypes.c_ulong(1), ctypes.c_ulong(0), ctypes.c_ulong(0), ctypes.c_ulong(0))        # PR_SET_NO_NEW_PRIVS
     if version := abi():
-        hold_writes(argv[:cut], version)
+        hold_writes([a for a in argv[:cut] if a != "--tmpfile"], version, tmpfile=argv[0] == "--tmpfile")
     if NET:
         code = ctypes.create_string_buffer(no_sockets(*NET))
         prog = ctypes.create_string_buffer(struct.pack("HP", len(code) // 8, ctypes.addressof(code)))
