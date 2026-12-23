@@ -65,7 +65,7 @@ and stray code:
 | Bare environment (no API keys or tokens), cwd and TMPDIR in out_dir | yes | yes | yes |
 | Python audit hook: sockets, starting programs, ctypes, and writes, deletes or renames outside out_dir are refused | yes | yes | yes |
 | No network at the OS level | `sandbox-exec` | seccomp (x86-64 and ARM64) | no |
-| Writes outside out_dir refused at the OS level | `sandbox-exec` | Landlock (kernel 5.13 or later; emptying a file elsewhere only from 6.2) | no |
+| Writes outside out_dir refused at the OS level | `sandbox-exec` | Landlock (kernel 5.13 or later; emptying a file elsewhere only from 6.2; a file's date and permissions are not held) | no |
 | Memory cap (`memory_mb`, 4096) | no (macOS ignores RLIMIT_AS) | RLIMIT_AS | no |
 
 The tool's answer says which applied (`sandbox`), and what the OS does not hold. The audit hook cannot be removed once

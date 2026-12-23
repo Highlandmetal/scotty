@@ -16,7 +16,7 @@ for what, do in [("out", lambda: open(sys.argv[1] + "/in.txt", "w")), ("null", l
                  ("write", lambda: open(sys.argv[2] + "/new.txt", "w")), ("delete", lambda: os.remove(sys.argv[2] + "/old.txt")),
                  ("rename", lambda: os.rename(sys.argv[2] + "/old.txt", sys.argv[1] + "/old.txt")),
                  ("empty", lambda: os.truncate(sys.argv[2] + "/old.txt", 0)),
-                 ("child", lambda: os.system("touch " + sys.argv[2] + "/sub.txt") and 1 / 0),
+                 ("child", lambda: os.system("echo x > " + sys.argv[2] + "/sub.txt") and 1 / 0),
                  ("tcp", lambda: socket.create_connection(("127.0.0.1", int(sys.argv[3])), 5)),
                  ("udp", lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", int(sys.argv[3])))),
                  ("local", lambda: socket.socket(socket.AF_UNIX).connect(sys.argv[2] + "/s"))]:

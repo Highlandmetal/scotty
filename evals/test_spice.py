@@ -20,7 +20,7 @@ C1 out 0 1u
 def test_rc_time_constant(tmp_path):
     (tmp_path / "rc.cir").write_text(RC)
     r = spice.run(tmp_path / "rc.cir")
-    assert r["ok"], r
+    assert r["ok"], r["log"]
     assert abs(r["measures"]["v_tau"] - 0.632) < 0.002 and abs(r["measures"]["t_half"] - 0.693e-3) < 2e-6, r["measures"]
 
 

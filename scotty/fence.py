@@ -4,7 +4,8 @@
 
 It fences itself, then becomes the program, so the fence covers it and all it starts, and nothing can take it off. No
 root and no namespaces: Landlock (kernel 5.13 and later) holds the writes; a seccomp filter refuses socket() and io_uring,
-so no TCP, UDP or local socket (Docker's, D-Bus's) can be opened. Memory is capped at three quarters of the computer's.
+so no TCP, UDP or local socket (Docker's, D-Bus's) can be opened. Not held, because Landlock can't: a file's date and
+permissions (chmod, touch), anywhere the user may change them. Memory is capped at three quarters of the computer's.
 Standard library only: it runs in whichever Python starts it. cad.jail() decides when it is used.
 """
 import ctypes
