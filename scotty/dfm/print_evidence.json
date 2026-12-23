@@ -1,0 +1,578 @@
+{
+ "about": "What the papers and print shops' published guides say about the print limits in am_rules.py, each with the sentence it came from. An alloy's own measurement comes first; 'any' is a published rule for metals in general, used only when the alloy has none of its own. Our limit is never looser than its source, and often stricter. 'read' says how the quote was checked: full text, abstract, or cited (the paper repeats someone else's number). 'outvoted': other tests disagree, and why we side with them. [Square brackets] in a quote are ours: figures from the table the sentence is about. Still our estimate, no source found: max_area_jump_ratio. The nearest is DOI-less (White Rose eprint 231141, Inconel 718): a layer 15 % larger than the one below left a visible shrink line, a surface mark and not a failed print. wall_strength: yield of a printed wall as a share of the yield the engine designs to, by wall thickness in mm. smallest_channel_printed_mm is what prints, not what powder can be cleaned out of. Values here are for people and reports; am_rules.py holds the limits that judge a part.",
+ "limits": [
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "AlSi10Mg"
+   ],
+   "value": 0.8,
+   "doi": "10.1007/s40516-026-00347-7",
+   "read": "full text",
+   "quote": "a nominal thickness greater than 1.1 mm belongs to the green LPBF process windows, and a range between 0.8 and 1.1 mm belongs to the red area",
+   "outvoted": "two print tests made 0.4 mm walls; the limit stays between, at 0.6"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "AlSi10Mg",
+    "316L",
+    "Ti-6Al-4V"
+   ],
+   "value": 0.4,
+   "doi": "10.28979/jarnas.1652484",
+   "read": "full text",
+   "quote": "The minimum producible wall thickness should not be less than 0,4mm"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "Inconel 718"
+   ],
+   "value": 0.4,
+   "doi": "10.1016/j.jmrt.2026.10.235",
+   "read": "abstract",
+   "quote": "the minimum wall thickness sustaining a continuous vertical build was 0.4 mm"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "GRCop-42"
+   ],
+   "value": 0.7,
+   "doi": "10.1016/j.msea.2021.141511",
+   "read": "abstract",
+   "quote": "By increasing wall thickness from 0.7 mm to 2.0 mm, porosity decreases by 74.7% in the as-built condition"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "316L",
+    "AlSi10Mg"
+   ],
+   "value": 0.4,
+   "url": "https://utw10945.utweb.utexas.edu/sites/default/files/2018/046%20DesignGuidelinesforaSoftwareSupportedAdaptat.pdf",
+   "read": "full text",
+   "quote": "The maximum wall thickness which enables such a declaration must at least be maintained in order to be able to manufacture a wall. [Table 11: 316L ≥0,4 mm; AlSi10Mg ≥0,3 to ≥0,4 mm]",
+   "note": "Paderborn University, 24 build jobs on two machines; the largest of its four settings"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "Ti-6Al-4V"
+   ],
+   "value": 0.5,
+   "url": "https://www.materialise.com/en/academy/industrial/design-am/titanium",
+   "read": "full text",
+   "quote": "for the Performance Grade, the minimum wall thickness is 0.5 mm"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "Inconel 718"
+   ],
+   "value": 0.3,
+   "doi": "10.2351/7.0000508",
+   "read": "full text",
+   "quote": "Unsupported small walls: Wall thickness ≥0.3 mm",
+   "note": "15 mm tall; 0.6 mm when 30 mm tall"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "CuCrZr"
+   ],
+   "value": 0.8,
+   "url": "https://www.rapiddirect.com/materials/3d-printing/copper/",
+   "read": "full text",
+   "quote": "The minimum wall thickness is 0.8 mm. Thin walls, tall unsupported walls, heat-transfer fins, and pressure-containing geometry require individual design review.",
+   "note": "a print shop's page for copper, CuCrZr included"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "Maraging 300"
+   ],
+   "value": 0.4,
+   "doi": "10.3390/ma14195753",
+   "read": "full text",
+   "quote": "reporting minimum feasible geometrical dimensions between d = 400 μm and d = 600 μm",
+   "note": "earlier studies it cites; its own walls printed at 0.2 mm"
+  },
+  {
+   "limit": "min_wall_mm",
+   "alloys": [
+    "any"
+   ],
+   "value": 0.8,
+   "url": "https://hlhrapid.com/knowledge/design-guide-metal-3d-printing/",
+   "read": "full text",
+   "quote": "to reduce the probability of breaking, we do not recommend anything under 0.8"
+  },
+  {
+   "limit": "min_gap_mm",
+   "alloys": [
+    "316L",
+    "AlSi10Mg"
+   ],
+   "value": 0.3,
+   "url": "https://utw10945.utweb.utexas.edu/sites/default/files/2018/046%20DesignGuidelinesforaSoftwareSupportedAdaptat.pdf",
+   "read": "full text",
+   "quote": "The gap width was varied in steps of 0.05mm from 0.05mm to 0.3 mm. [Table 12: 316L ≥0,15 to ≥0,3 mm; AlSi10Mg ≥0,2 to ≥0,3 mm]",
+   "note": "Paderborn University, 24 build jobs on two machines; the largest of its four settings"
+  },
+  {
+   "limit": "min_gap_mm",
+   "alloys": [
+    "Maraging 300"
+   ],
+   "value": 0.6,
+   "doi": "10.3390/ma14195753",
+   "read": "full text",
+   "quote": "Within SLM, the minimum gap width can be defined by b = 0.6 mm (maximum operated height h = 3 mm). Due to heat dissipation, smaller widths get sealed"
+  },
+  {
+   "limit": "min_gap_mm",
+   "alloys": [
+    "CuCrZr"
+   ],
+   "value": 0.6,
+   "doi": "10.1016/j.heliyon.2023.e18301",
+   "read": "full text",
+   "quote": "Gaps below 0.6 mm cannot be manufactured. From these results, it can be concluded that a minimum spacing of 1 mm can be successfully manufactured.",
+   "note": "CuCrZr and 316L on one multi-material machine; slots came out 0.3 mm narrower than drawn"
+  },
+  {
+   "limit": "min_gap_mm",
+   "alloys": [
+    "GRCop-42"
+   ],
+   "value": 0.6,
+   "doi": "10.1016/j.heliyon.2023.e18301",
+   "read": "full text",
+   "quote": "Gaps below 0.6 mm cannot be manufactured.",
+   "note": "measured on CuCrZr, the nearest copper; NASA printed 0.030 inch (0.76 mm) channels in GRCop-84"
+  },
+  {
+   "limit": "min_gap_mm",
+   "alloys": [
+    "Inconel 718",
+    "Ti-6Al-4V"
+   ],
+   "value": 0.5,
+   "url": "https://www.protolabs.com/en-gb/resources/design-for-3d-printing-toolkit/",
+   "read": "full text",
+   "quote": "Minimum Small Gap X/Y 0.50mm",
+   "note": "a print shop's table by metal; 1.00 mm in Z"
+  },
+  {
+   "limit": "min_gap_mm",
+   "alloys": [
+    "any"
+   ],
+   "value": 0.6,
+   "doi": "10.3390/ma14195753",
+   "read": "full text",
+   "quote": "Due to heat dissipation, smaller widths get sealed or adhesion of powder particles deranges the aperture",
+   "note": "the widest gap any alloy here needed"
+  },
+  {
+   "limit": "min_self_supporting_deg",
+   "alloys": [
+    "AlSi10Mg"
+   ],
+   "value": 45,
+   "doi": "10.1016/j.matdes.2018.10.043",
+   "read": "full text",
+   "quote": "for angles greater than 45º, a unique self supporting condition enables a new layer to be supported by a layer underneath"
+  },
+  {
+   "limit": "min_self_supporting_deg",
+   "alloys": [
+    "Inconel 718"
+   ],
+   "value": 40,
+   "doi": "10.1016/j.jmrt.2026.10.235",
+   "read": "abstract",
+   "quote": "The apparent relative density exceeded 98% for the 2.0 mm wall at angles ≥40°"
+  },
+  {
+   "limit": "min_self_supporting_deg",
+   "alloys": [
+    "GRCop-42"
+   ],
+   "value": 45,
+   "doi": "10.2514/6.2017-4670",
+   "read": "full text",
+   "quote": "Features maintain maximum 45˚ from vertical, less angle enables more successful builds",
+   "note": "GRCop-84 chambers"
+  },
+  {
+   "limit": "min_self_supporting_deg",
+   "alloys": [
+    "316L",
+    "Ti-6Al-4V",
+    "Maraging 300",
+    "CuCrZr",
+    "any"
+   ],
+   "value": 45,
+   "doi": "10.1007/s00158-021-03077-w",
+   "read": "cited",
+   "quote": "The minimum overhang angle is the smallest manufacturable overhang angle and typically amounts to 45° in Selective Laser Melting (Thomas 2009)"
+  },
+  {
+   "limit": "max_bridge_mm",
+   "alloys": [
+    "316L",
+    "AlSi10Mg"
+   ],
+   "value": 2.0,
+   "url": "https://utw10945.utweb.utexas.edu/sites/default/files/2018/046%20DesignGuidelinesforaSoftwareSupportedAdaptat.pdf",
+   "read": "full text",
+   "quote": "The length of an overhang in the xy-plane must not exceed l 0,lim without the use of support material. [Table 17: 316L ≤2 to ≤3 mm; AlSi10Mg ≤2 to ≤5 mm]",
+   "note": "a ledge held on one side, harder than a bridge; the shortest of its four settings"
+  },
+  {
+   "limit": "max_bridge_mm",
+   "alloys": [
+    "Inconel 718"
+   ],
+   "value": 1.0,
+   "doi": "10.2351/7.0000508",
+   "read": "full text",
+   "quote": "The overhang features could be realized up to a = 1 mm.",
+   "note": "a ledge held on one side; bridges held on both sides: 'b < 3.0 mm'"
+  },
+  {
+   "limit": "max_bridge_mm",
+   "alloys": [
+    "Maraging 300"
+   ],
+   "value": 5.0,
+   "doi": "10.3390/ma14195753",
+   "read": "full text",
+   "quote": "overhanging structures can be built without support structures with a maximum lenght of l = 5 mm and a minimum thickness of d = 0.3 mm in the SLM process",
+   "note": "our limit is much stricter"
+  },
+  {
+   "limit": "max_bridge_mm",
+   "alloys": [
+    "any"
+   ],
+   "value": 2.0,
+   "url": "https://www.protolabs.com/media/bn1dvyuy/pl_3dp_dmls_design_guide_en.pdf",
+   "read": "full text",
+   "quote": "The minimum allowable unsupported distance we recommend is 0.080 in. (2mm). Exceeding this recommended limit will result in poor quality on the down-facing surfaces and the feature will not be structurally sound.",
+   "note": "a print shop's rule for all its metals, Ti-6Al-4V and a copper (CuNi2SiCr) included"
+  },
+  {
+   "limit": "min_drain_dia_mm",
+   "alloys": [
+    "Ti-6Al-4V"
+   ],
+   "value": 2.0,
+   "url": "https://www.materialise.com/en/academy/industrial/design-am/titanium",
+   "read": "full text",
+   "quote": "The minimum recommended diameter for a hole is 2 mm. This is the minimum diameter needed to remove internal powder; if the hole is smaller the powder will get stuck inside the geometry."
+  },
+  {
+   "limit": "min_drain_dia_mm",
+   "alloys": [
+    "AlSi10Mg"
+   ],
+   "value": 2.0,
+   "url": "https://www.materialise.com/en/academy/industrial/design-am/aluminum",
+   "read": "full text",
+   "quote": "This is the minimum diameter needed to remove internal powder; if the hole is smaller the powder will get stuck inside the geometry. [2 mm]"
+  },
+  {
+   "limit": "min_drain_dia_mm",
+   "alloys": [
+    "Inconel 718"
+   ],
+   "value": 2.0,
+   "url": "https://www.materialise.com/en/academy/industrial/design-am/inconel-718",
+   "read": "full text",
+   "quote": "This is the minimum diameter needed to remove internal powder; if the hole is smaller the powder will get stuck inside the geometry. [2 mm]"
+  },
+  {
+   "limit": "min_drain_dia_mm",
+   "alloys": [
+    "316L"
+   ],
+   "value": 2.0,
+   "url": "https://www.materialise.com/en/academy/industrial/design-am/stainless-steel-ss316l",
+   "read": "full text",
+   "quote": "This is the minimum diameter needed to remove internal powder; if the hole is smaller the powder will get stuck inside the geometry. [2 mm]"
+  },
+  {
+   "limit": "min_drain_dia_mm",
+   "alloys": [
+    "any"
+   ],
+   "value": 2.0,
+   "url": "https://rapidobject.com/en/metall-3d-druck/konstruktionsrichtlinien-fuer-metall-3d-druck/",
+   "read": "full text",
+   "quote": "In the SLM process, holes and channels with diameters of 2.0 mm or greater can be reliably produced.",
+   "note": "a print shop's rule for all its metals, copper and 1.2709 included. Straight 1 mm channels have been cleared with an ultrasonic tool (DOI 10.1007/s00170-020-04930-w)"
+  },
+  {
+   "limit": "max_drain_ld",
+   "alloys": [
+    "any"
+   ],
+   "value": 35.0,
+   "doi": "10.1007/s00170-020-04930-w",
+   "read": "full text",
+   "quote": "straight and helix blind channels down to 1 mm in diameter were successfully cleared of trapped powder using hand-held ultrasonic polishing",
+   "note": "straight ones checked with a 35 mm wire, so 35 diameters to the exit; sharp U-bends did not clear. It also cites through channels under 200 diameters cleared by grit-blasting"
+  },
+  {
+   "limit": "recoater_slenderness_max",
+   "alloys": [
+    "Ti-6Al-4V"
+   ],
+   "value": 9.0,
+   "doi": "10.1115/MSEC2019-3035",
+   "read": "full text",
+   "quote": "The height of a thin-wall should not be more than nine times its thickness.",
+   "note": "walls 0.06 to 0.3 mm thick"
+  },
+  {
+   "limit": "recoater_slenderness_max",
+   "alloys": [
+    "Inconel 718"
+   ],
+   "value": 50.0,
+   "doi": "10.2351/7.0000508",
+   "read": "full text",
+   "quote": "Unsupported large walls: Wall thickness≥0.6 mm, 30 mm height with no deviation from design",
+   "note": "30 / 0.6; our limit is much stricter"
+  },
+  {
+   "limit": "recoater_slenderness_max",
+   "alloys": [
+    "any"
+   ],
+   "value": 40.0,
+   "url": "https://Protolabs.com/media/1020535/protolabs_dmls_design_guide.pdf",
+   "read": "full text",
+   "quote": "Thin walls below 0.040 in. (1mm) must maintain a wall height-to-thickness ratio of less than 40:1.",
+   "note": "our limits are much stricter"
+  }
+ ],
+ "smallest_channel_printed_mm": [
+  {
+   "alloys": [
+    "AlSi10Mg"
+   ],
+   "value": 1.2,
+   "doi": "10.1007/s40516-026-00347-7",
+   "read": "full text",
+   "quote": "the green area includes holes with diameters higher than 1.6 mm, while acceptable values also include diameters in the range of 1.2-1.6 mm"
+  },
+  {
+   "alloys": [
+    "316L",
+    "Ti-6Al-4V"
+   ],
+   "value": 1.0,
+   "doi": "10.28979/jarnas.1652484",
+   "read": "full text",
+   "quote": "1 mm and above should be preferred in CCC designs"
+  },
+  {
+   "alloys": [
+    "GRCop-42"
+   ],
+   "value": 0.76,
+   "doi": "10.2514/6.2017-4670",
+   "read": "full text",
+   "quote": "Channel sizes as small as 0.030” with +/- .001” print tolerances",
+   "note": "GRCop-84 print samples"
+  }
+ ],
+ "wall_strength": {
+  "GRCop-42": {
+   "points": [
+    [
+     0.7,
+     0.81
+    ],
+    [
+     1.5,
+     1.0
+    ]
+   ],
+   "basis": "measured",
+   "doi": "10.1016/j.msea.2021.141511",
+   "read": "abstract",
+   "quote": "yield strength and ultimate tensile strength decrease by more than 20% for both as-built and HIP samples as thickness decreases from 2.0 mm to 0.7 mm",
+   "note": "1.0 at 1.5 mm because the 161 MPa designed to was measured on 1.5 mm HIP'd walls (162.8 at 2.1 mm), DOI 10.1016/j.heliyon.2024.e28679"
+  },
+  "Ti-6Al-4V": {
+   "points": [
+    [
+     0.2,
+     0.57
+    ],
+    [
+     1.0,
+     0.95
+    ],
+    [
+     3.0,
+     1.0
+    ]
+   ],
+   "basis": "measured",
+   "doi": "10.3390/ma19101945",
+   "read": "full text",
+   "quote": "yield strength (YS) and ultimate tensile strength (UTS) decreased significantly as thickness decreased, dropping from 794.1 MPa to 471.7 MPa",
+   "note": "0.2 to 1.0 mm walls, as printed; the paper puts the surface loss at 1 mm at 4.7 %"
+  },
+  "316L": {
+   "points": [
+    [
+     1.0,
+     0.89
+    ],
+    [
+     3.0,
+     1.0
+    ]
+   ],
+   "basis": "measured",
+   "doi": "10.1016/j.aime.2021.100037",
+   "read": "full text",
+   "quote": "Samples with 1 mm thickness exhibited the lowest yield strength of 457 ± 11 MPa",
+   "note": "standard bar about 514 MPa, read off its Fig. 6b; as built"
+  },
+  "AlSi10Mg": {
+   "points": [
+    [
+     0.5,
+     0.5
+    ],
+    [
+     1.0,
+     0.92
+    ],
+    [
+     3.0,
+     1.0
+    ]
+   ],
+   "basis": "measured",
+   "doi": "10.3390/jmmp10110490",
+   "read": "full text",
+   "quote": "The highest UTS of 360.2 MPa and the highest YS of 201.0 MPa were both obtained for a 3 mm wall thickness specimen",
+   "note": "1 mm: mean yield 172.9 of 6 runs against 187.7 of 6 at 3 mm. 0.5 mm is tensile strength, not yield: 'more than 50 percent decrease' from 2 mm (DOI 10.21741/9781644903131-15, abstract); another study found 28 % (287 against 398 MPa). The lower is used"
+  },
+  "Inconel 718": {
+   "points": [
+    [
+     0.38,
+     0.91
+    ],
+    [
+     0.51,
+     0.94
+    ],
+    [
+     1.02,
+     0.975
+    ],
+    [
+     2.54,
+     1.0
+    ]
+   ],
+   "basis": "measured",
+   "url": "https://ntrs.nasa.gov/citations/20205006448",
+   "read": "full text",
+   "quote": "The results indicate that thin wall properties would likely only require a small knockdown factor for SLM Inconel 718 down to 0.015” wall thickness",
+   "note": "NASA Marshall MPFR-19-004. Tensile strength, not yield, read off its page 10 chart: 178.5, 184.7, 192.1 and 197 ksi by ball micrometer, the least favourable of its five ways to measure the wall. Heat treated walls; no as-printed ones found. In its Inconel 625 twin yield and tensile strength fall together within 0.02"
+  },
+  "Inconel 625": {
+   "points": [
+    [
+     0.51,
+     0.78
+    ],
+    [
+     0.76,
+     0.88
+    ],
+    [
+     1.02,
+     0.91
+    ],
+    [
+     1.52,
+     0.94
+    ],
+    [
+     2.54,
+     0.96
+    ],
+    [
+     5.08,
+     0.99
+    ],
+    [
+     6.35,
+     1.0
+    ]
+   ],
+   "basis": "measured",
+   "url": "https://ntrs.nasa.gov/citations/20220008612",
+   "read": "full text",
+   "quote": "As observed in other AM alloys, a clear trend of decreasing tensile properties with decreasing wall thickness was observed in IN-625",
+   "note": "NASA Marshall MPFR-22-009, 77 walls: mean yield of each thickness over the 53.5 ksi of the 6.35 mm walls. HIP'd and solution treated. Its round bars gave 58.8 ksi"
+  },
+  "Maraging 300": {
+   "points": [
+    [
+     0.35,
+     0.63
+    ],
+    [
+     0.5,
+     0.67
+    ],
+    [
+     0.6,
+     0.75
+    ],
+    [
+     5.0,
+     1.0
+    ]
+   ],
+   "basis": "measured",
+   "doi": "10.3390/ma16134699",
+   "read": "full text",
+   "quote": "the mechanical properties of thin-walled elements fabricated from MS1 by DMLS are largely dependent on thickness",
+   "note": "Tensile strength, not yield, as built: 759, 804 and 899 MPa against the maker's 1200 MPa for a 5 mm bar. Nothing was measured between 0.6 and 5 mm: a straight line. No aged thin walls found"
+  },
+  "CuCrZr": {
+   "points": [
+    [
+     0.7,
+     0.81
+    ],
+    [
+     1.5,
+     1.0
+    ]
+   ],
+   "basis": "estimate from another copper alloy",
+   "doi": "10.1016/j.msea.2021.141511",
+   "read": "abstract",
+   "quote": "yield strength and ultimate tensile strength decrease by more than 20% for both as-built and HIP samples as thickness decreases from 2.0 mm to 0.7 mm",
+   "note": "GRCop-42 walls; none found for CuCrZr"
+  }
+ }
+}

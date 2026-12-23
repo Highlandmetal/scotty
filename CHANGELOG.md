@@ -5,6 +5,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- Corrected: the metal print rules said every limit came from a peer-reviewed paper; most were our estimates. 48 of 56 now carry their paper or print shop guide with the sentence (scotty/dfm/print_evidence.json), and most gaps and some powder drains got stricter; the overhang limit is 45 degrees for AlSi10Mg, IN718 and copper alloys. The other 8, how fast a layer's area may jump, are marked as estimates. New: how much strength a thin printed wall keeps (wall_strength)
 - Printed metals are judged at the yield of the state they ship in: AlSi10Mg stress-relieved 155 MPa (its as-built row is `AlSi10Mg as built`), 316L 440, Ti-6Al-4V 937, IN718 581, IN625 615, CuCrZr 210
 - A material is found by whole words: "steel plate" and "titanium plate" were read as PLA
 - stress_and_modes reports a safety factor under 1.5, and a bolt that yields, as findings, so they reach the risk report

@@ -8,12 +8,15 @@ Overhang angle convention (documented explicitly to avoid vertical-vs-horizontal
   Vertical wall = 0 deg, horizontal ceiling = 90 deg. Surfaces leaning farther from vertical than
   max_overhang_deg require supports or redesign.
 
-All limits are grounded in peer-reviewed LPBF design guidelines and experimental studies indexed in
-Highland's literature database (DOIs cited per alloy).
+Where a number comes from is in print_evidence.json: the paper or print shop's guide, and the sentence. An alloy's own
+measurement comes first, then a published rule for metals in general. No limit here is looser than its source. A limit
+without a row there (max_area_jump_ratio) is our estimate, and a finding says so. Each alloy's `citations` are related reading, not the source of its numbers.
 """
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
 import re
 from typing import Any
 
@@ -41,7 +44,9 @@ class LPBFAlloyRules:
         return d
 
 
-# Shared peer-reviewed LPBF literature citations (queried from Highland's 32,000-paper vector DB)
+EVIDENCE: dict[str, Any] = json.loads(Path(__file__).with_name("print_evidence.json").read_text(encoding="utf-8"))
+
+# Related papers in Highland's literature database (see EVIDENCE for the ones that state a number)
 _CIT_DEPOWDER = {
     "title": "Assessment of trapped powder removal and inspection strategies for powder bed fusion techniques",
     "year": "2020",
@@ -114,19 +119,21 @@ _CIT_BUCKLING_2026 = {
 }
 
 
+# Overhang: aluminium, 718 and copper went from 48-52 to 45 degrees, what the papers give (2026-12-22).
+# Gaps, powder drains and titanium's wall height went to the published numbers, all stricter (2026-12-23).
 AM_RULES: dict[str, LPBFAlloyRules] = {
     "Ti-6Al-4V": LPBFAlloyRules(
         alloy="Ti-6Al-4V",
         aliases=("ti64", "ti-6al-4v", "ti6al4v", "ti_6al_4v", "titanium", "grade 5", "grade 23", "ti64 eli"),
         min_wall_mm=0.50,
-        min_gap_mm=0.30,
+        min_gap_mm=0.50,
         max_overhang_deg=45.0,
         min_self_supporting_deg=45.0,
         max_bridge_mm=1.5,
         min_drain_dia_mm=2.0,
         max_drain_ld=20.0,
         max_area_jump_ratio=2.5,
-        recoater_slenderness_max=12.0,
+        recoater_slenderness_max=9.0,
         citations=(_CIT_COOLING_3ALLOYS, _CIT_THINWALL_BUCKLE, _CIT_DEPOWDER, _CIT_OVERHANG_FLOW),
         notes="Low thermal conductivity drives steep thermal gradients and residual stress; keep area jumps <= 2.5x and avoid unsupported overhangs below 45 deg from horizontal.",
     ),
@@ -134,82 +141,82 @@ AM_RULES: dict[str, LPBFAlloyRules] = {
         alloy="316L",
         aliases=("316l", "ss316l", "ss 316l", "stainless 316l", "1.4404", "aisi 316l", "stainless"),
         min_wall_mm=0.40,
-        min_gap_mm=0.25,
+        min_gap_mm=0.30,
         max_overhang_deg=45.0,
         min_self_supporting_deg=45.0,
         max_bridge_mm=2.0,
-        min_drain_dia_mm=1.5,
+        min_drain_dia_mm=2.0,
         max_drain_ld=25.0,
         max_area_jump_ratio=3.0,
         recoater_slenderness_max=15.0,
         citations=(_CIT_316L_LATTICE, _CIT_COOLING_3ALLOYS, _CIT_THINWALL_LIMITS, _CIT_DEPOWDER),
-        notes="Ductile austenitic stainless steel; most forgiving LPBF alloy for thin walls, fine gaps, and small drain bores.",
+        notes="Ductile austenitic stainless steel; most forgiving LPBF alloy for thin walls, and fine gaps.",
     ),
     "AlSi10Mg": LPBFAlloyRules(
         alloy="AlSi10Mg",
         aliases=("alsi10mg", "al-si10mg", "al si10mg", "aluminum", "aluminium", "alsi10", "alsi10mg as built"),
         min_wall_mm=0.60,
         min_gap_mm=0.40,
-        max_overhang_deg=42.0,
-        min_self_supporting_deg=48.0,
+        max_overhang_deg=45.0,
+        min_self_supporting_deg=45.0,
         max_bridge_mm=1.5,
         min_drain_dia_mm=2.5,
         max_drain_ld=18.0,
         max_area_jump_ratio=2.8,
         recoater_slenderness_max=10.0,
         citations=(_CIT_ALSI_CHAN, _CIT_COOLING_3ALLOYS, _CIT_DEPOWDER, _CIT_THINWALL_BUCKLE),
-        notes="High reflectivity and thermal conductivity cause downskin dross below ~48 deg from horizontal; lightweight Al powder clumps easily, requiring >= 2.5 mm drain bores.",
+        notes="High reflectivity and thermal conductivity cause downskin dross below ~45 deg from horizontal; lightweight Al powder clumps easily, requiring >= 2.5 mm drain bores.",
     ),
     "Inconel 718": LPBFAlloyRules(
         alloy="Inconel 718",
         aliases=("inconel 718", "in718", "inconel718", "in-718", "gh4169", "ni718", "alloy 718", "inconel"),
         min_wall_mm=0.50,
-        min_gap_mm=0.35,
-        max_overhang_deg=42.0,
-        min_self_supporting_deg=48.0,
+        min_gap_mm=0.50,
+        max_overhang_deg=45.0,
+        min_self_supporting_deg=45.0,
         max_bridge_mm=1.0,
         min_drain_dia_mm=2.0,
         max_drain_ld=15.0,
         max_area_jump_ratio=2.2,
         recoater_slenderness_max=10.0,
         citations=(_CIT_IN718_GUIDE, _CIT_IN718_CHAN, _CIT_IN718_THIN, _CIT_DEPOWDER),
-        notes="High yield strength at elevated temperature produces severe residual stress and edge curling; strictly limit area jumps (<= 2.2x), bridge spans (<= 1.0 mm), and unsupported overhangs (< 48 deg).",
+        notes="High yield strength at elevated temperature produces severe residual stress and edge curling; strictly limit area jumps (<= 2.2x), bridge spans (<= 1.0 mm), and unsupported overhangs (< 45 deg).",
     ),
     "CuCrZr": LPBFAlloyRules(
         alloy="CuCrZr",
         aliases=("cucrzr", "cu-cr-zr", "c18150", "cu1cr0.1zr", "copper", "cucr1zr"),
         min_wall_mm=0.80,
-        min_gap_mm=0.45,
-        max_overhang_deg=38.0,
-        min_self_supporting_deg=52.0,
+        min_gap_mm=0.60,
+        max_overhang_deg=45.0,
+        min_self_supporting_deg=45.0,
         max_bridge_mm=0.8,
         min_drain_dia_mm=2.5,
         max_drain_ld=15.0,
         max_area_jump_ratio=2.5,
         recoater_slenderness_max=9.0,
         citations=(_CIT_GRCOP42, _CIT_THINWALL_LIMITS, _CIT_DEPOWDER, _CIT_BUCKLING_2026),
-        notes="Very high thermal conductivity and laser reflectivity demand higher energy input, causing severe downskin sintering below ~52 deg and requiring >= 0.80 mm walls.",
+        notes="Very high thermal conductivity and laser reflectivity demand higher energy input, causing severe downskin sintering below ~45 deg and requiring >= 0.80 mm walls.",
     ),
     "GRCop-42": LPBFAlloyRules(
         alloy="GRCop-42",
         aliases=("grcop-42", "grcop42", "grcop 42", "grcop-84", "grcop84", "cu-cr-nb", "grcop"),
         min_wall_mm=0.75,
-        min_gap_mm=0.40,
-        max_overhang_deg=38.0,
-        min_self_supporting_deg=52.0,
+        min_gap_mm=0.60,
+        max_overhang_deg=45.0,
+        min_self_supporting_deg=45.0,
         max_bridge_mm=0.8,
-        min_drain_dia_mm=1.8,
+        min_drain_dia_mm=2.0,
         max_drain_ld=20.0,
         max_area_jump_ratio=2.5,
         recoater_slenderness_max=9.0,
         citations=(_CIT_GRCOP42, _CIT_GRCOP_POWDER, _CIT_DEPOWDER, _CIT_OVERHANG_FLOW),
-        notes="Dispersion-strengthened Cu-Cr-Nb rocket chamber alloy; steep self-supporting channels (>= 52 deg from horizontal) and aggressive vibratory/acoustic depowdering are required for regen passages.",
+        notes="Dispersion-strengthened Cu-Cr-Nb rocket chamber alloy; steep self-supporting channels (>= 45 deg from horizontal) and aggressive vibratory/acoustic depowdering are required for regen passages.",
     ),
     "Maraging 300": LPBFAlloyRules(
         alloy="Maraging 300",
         aliases=("maraging 300", "maraging300", "ms1", "1.2709", "18ni300", "maraging"),
         min_wall_mm=0.50,
-        min_gap_mm=0.30,
+        min_gap_mm=0.60,
         max_overhang_deg=43.0,
         min_self_supporting_deg=47.0,
         max_bridge_mm=1.5,
@@ -224,7 +231,7 @@ AM_RULES: dict[str, LPBFAlloyRules] = {
         alloy="default",
         aliases=("default", "generic", "unknown", "metal", "lpbf"),
         min_wall_mm=0.80,
-        min_gap_mm=0.45,
+        min_gap_mm=0.60,
         max_overhang_deg=40.0,
         min_self_supporting_deg=50.0,
         max_bridge_mm=1.0,
@@ -271,6 +278,34 @@ def list_alloys() -> list[str]:
     return [k for k in AM_RULES if k != "default"]
 
 
+_LIMIT_OF = {"overhang_area_mm2": "min_self_supporting_deg", "max_blade_slenderness": "recoater_slenderness_max"}
+
+
+def limit_evidence(alloy: str | None, limit: str) -> list[dict[str, Any]]:
+    """The papers and guides that state this limit for this alloy, or else for metals in general ("any"), with their
+    sentences. Empty: the limit is our estimate."""
+    canon, _ = resolve_alloy_name(alloy)
+    rows = [dict(e) for e in EVIDENCE["limits"] if e["limit"] == limit]
+    return [e for e in rows if canon in e["alloys"]] or [e for e in rows if "any" in e["alloys"]]
+
+
+def wall_strength(alloy: str | None, wall_mm: float) -> dict[str, Any] | None:
+    """How much of the design yield a printed wall this thin keeps (thin walls hold more pores and lose more to their
+    rough skin). None when nobody has measured it for this alloy. Outside the measured walls the end value holds."""
+    canon, _ = resolve_alloy_name(alloy)
+    if "625" in str(alloy):                              # prints by 718's rules, but its thin walls have their own tests
+        canon = "Inconel 625"
+    row = EVIDENCE["wall_strength"].get(canon)
+    if row is None:
+        return None
+    pts, t = row["points"], float(wall_mm)
+    factor = pts[0][1] if t <= pts[0][0] else pts[-1][1]
+    for (t0, f0), (t1, f1) in zip(pts, pts[1:]):
+        if t0 <= t <= t1:
+            factor = f0 + (f1 - f0) * (t - t0) / (t1 - t0)
+    return dict(factor=round(factor, 3), thinner_than_measured=t < pts[0][0], **{k: v for k, v in row.items() if k != "points"})
+
+
 def check_lpbf_metrics(metrics: dict[str, Any], alloy: str | None = None) -> dict[str, Any]:
     """Evaluate scalar LPBF DFM metrics against alloy-specific rules.
 
@@ -289,10 +324,12 @@ def check_lpbf_metrics(metrics: dict[str, Any], alloy: str | None = None) -> dic
     canon, used_default = resolve_alloy_name(alloy)
     rule = AM_RULES[canon]
     findings: list[dict[str, Any]] = []
-    cits = [dict(c) for c in rule.citations]
 
     def _add(code: str, level: str, metric: str, value: Any, limit: Any, unit: str, msg: str, fix: str = "") -> None:
-        findings.append(dict(code=code, level=level, metric=metric, value=value, limit=limit, unit=unit, msg=msg, fix=fix, citations=cits))
+        cits = limit_evidence(canon, _LIMIT_OF.get(metric, metric))
+        findings.append(dict(code=code, level=level, metric=metric, value=value, limit=limit, unit=unit, msg=msg, fix=fix,
+                             basis="estimate" if not cits else "published for metals in general" if "any" in cits[0]["alloys"] else "published",
+                             citations=cits))
 
     v = metrics.get("min_wall_mm")
     if v is not None:
@@ -304,6 +341,14 @@ def check_lpbf_metrics(metrics: dict[str, Any], alloy: str | None = None) -> dic
             _add("lpbf_thin_wall", "warn", "min_wall_mm", round(float(v), 3), rule.min_wall_mm, "mm",
                  f"{rule.alloy} wall thickness {v:.2f} mm is close to the {rule.min_wall_mm:.2f} mm LPBF minimum.",
                  f"Add margin (>= {rule.min_wall_mm * 1.2:.2f} mm) to avoid melt-pool burn-through or warping.")
+
+        thin = wall_strength(canon, v)
+        if v >= rule.min_wall_mm and thin and thin["factor"] < 0.95:
+            _add("lpbf_thin_wall_strength", "warn", "min_wall_mm", round(float(v), 3), thin["factor"], "of yield",
+                 f"A printed {rule.alloy} wall of {v:.2f} mm keeps about {thin['factor']:.0%} of the yield a strength check uses"
+                 f" ({thin['basis']}).",
+                 "Judge this wall's stress against the lower yield, or thicken it.")
+            findings[-1].update(basis=thin["basis"], citations=[{k: thin[k] for k in ("doi", "url", "quote", "read") if k in thin}])
 
     v = metrics.get("min_gap_mm")
     if v is not None:
