@@ -10,7 +10,6 @@ import base64
 import json
 import os
 import shutil
-import subprocess
 import threading
 from pathlib import Path
 
@@ -112,8 +111,8 @@ def step_mesh(path):
     if not node:
         raise FileNotFoundError("node was not found: install Node.js from nodejs.org")
     js, wasm = machining.reader()
-    r = subprocess.run([node, str(Path(__file__).with_name("dfm") / "mesh.mjs"), str(js), str(wasm), str(path)],
-                       capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
+    from .cad import read_with
+    r = read_with([node, str(Path(__file__).with_name("dfm") / "mesh.mjs"), str(js), str(wasm), str(path)], 600)
     if r.returncode:
         raise RuntimeError(f"{Path(path).name} was not read: {r.stderr.strip()[-500:]}")
     o = json.loads(r.stdout)

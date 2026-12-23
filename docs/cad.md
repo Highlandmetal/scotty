@@ -64,14 +64,20 @@ and stray code:
 | Separate process, killed with anything it started after `timeout_s` (120 s) | yes | yes | yes (the process) |
 | Bare environment (no API keys or tokens), cwd and TMPDIR in out_dir | yes | yes | yes |
 | Python audit hook: sockets, starting programs, ctypes, and writes, deletes or renames outside out_dir are refused | yes | yes | yes |
-| No network at the OS level | `sandbox-exec` | `unshare -rn`, where unprivileged user namespaces are allowed | no |
-| Writes outside out_dir refused at the OS level | `sandbox-exec` | no | no |
+| No network at the OS level | `sandbox-exec` | seccomp (x86-64 and ARM64) | no |
+| Writes outside out_dir refused at the OS level | `sandbox-exec` | Landlock (kernel 5.13 or later; emptying a file elsewhere only from 6.2) | no |
 | Memory cap (`memory_mb`, 4096) | no (macOS ignores RLIMIT_AS) | RLIMIT_AS | no |
 
-The tool's answer says which applied (`sandbox`). The audit hook cannot be removed once set, but it is a fence for
-mistakes, not a jail for code written to escape: a script could, for example, load a compiled extension of its own.
-Where that matters, run Scotty in a container or VM with no network. Reading files is not limited, except that on macOS
+The tool's answer says which applied (`sandbox`), and what the OS does not hold. The audit hook cannot be removed once
+set, but it is a fence for mistakes, not a jail for code written to escape: a script could, for example, load a compiled
+extension of its own or call OpenCascade's file writers directly. On Windows, and on a Linux with neither Landlock nor
+seccomp, the hook is all there is: where that matters, run Scotty in a container or VM with no network. Reading files is not limited, except that on macOS
 the script can't read Scotty's own folder (`~/.config/scotty`: the Highland sign-in).
+
+The programs that read CAD files (`import_step`, `make_drawing`, `check_machining`, `toolpaths`, `stress_and_modes`,
+the viewer and the Rhino, ACIS and Inventor converters) run behind the same OS fence, each writing only in its own output
+folder, because a CAD file from elsewhere is read by large C++ libraries. On Linux each is also capped at three quarters
+of the computer's memory.
 
 ## Limits
 

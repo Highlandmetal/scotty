@@ -135,7 +135,8 @@ def run_spice(netlist_path: str) -> dict:
     the end of the log. Put a .meas in the netlist for each number the question needs (a rail's peak, a ripple, a
     settling time): .tran, .ac or .dc (there is no .meas op: sweep a .dc over the one point). In an .ac .meas use
     vdb(), vm() or vp() and add a `.save all` line (ngspice 47 runs no .ac otherwise); a bare v() there is the real
-    part, not the magnitude. Needs ngspice installed."""
+    part, not the magnitude. A netlist, or a file it includes, with a line that can run a program (.control, shell, *#) or
+    an include Scotty can't find is refused. Needs ngspice installed."""
     return spice.run(netlist_path)
 
 
@@ -619,9 +620,8 @@ def build_cad(script_path: str, out_dir: str = "", params: dict | None = None, m
     304 stainless, PLA, PETG, or a density in kg/m3, for every part; or {part id: one, "*": the rest}; else a part keeps
     the material design.json gives it. The script runs in a separate process, cwd out_dir, stopped after timeout_s;
     sockets, starting programs, ctypes and writes outside out_dir are refused (a Python audit hook, which a script
-    written to get round it can; on macOS sandbox-exec holds writes and the network whatever the script does, on Linux
-    unshare -rn holds the network only, with a memory cap of memory_mb; reads are open everywhere but Scotty's sign-in on
-    macOS): read a script from anywhere but this conversation before running it. Returns each part's volume, bounding box and
+    written to get round it can; on macOS and Linux the OS holds writes and the network whatever the script does, as the
+    answer's sandbox says, and Linux caps memory at memory_mb; reads are open everywhere but Scotty's sign-in on macOS): read a script from anywhere but this conversation before running it. Returns each part's volume, bounding box and
     mass, or the error with the script's line. The first run fetches build123d (through uv). A grey picture of the
     parts comes with the answer (four views, as show_model's): look at it before you say the part is right."""
     return cad.build(script_path, out_dir, params, material, timeout_s, memory_mb)

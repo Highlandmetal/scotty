@@ -3,10 +3,9 @@
 build(): the agent writes a build123d script that sets `parts = {id: shape}` (it may read `params`, a dict of the
 values to change); it runs here, on this computer, in a separate process with a time limit, cwd and TMPDIR in the
 output folder, a bare environment, and a guard (a Python audit hook) that refuses sockets, starting programs, ctypes
-and writes outside the output folder. On macOS sandbox-exec adds the same at the OS level (no network, writes only in
-the output folder); on Linux, where unprivileged namespaces are allowed, unshare -rn takes the network away and
-RLIMIT_AS caps memory. Each part goes to cad/<id>.step and stl/<id>.stl, and into design.json (mass from its volume
-and material's density).
+and writes outside the output folder. The OS holds the same (no network, writes only in the output folder) with
+sandbox-exec on macOS and with Landlock and seccomp on Linux (fence.py), where RLIMIT_AS also caps memory. Each part
+goes to cad/<id>.step and stl/<id>.stl, and into design.json (mass from its volume and material's density).
 
 draw(): a part's STEP onto an A3 sheet, third angle: front, top, right (hidden lines dashed, OpenCascade's hidden line
 removal through build123d's Drawing) and an iso view; overall sizes, hole callouts, datum features A, B, C on the
@@ -61,7 +60,9 @@ def python() -> Path:
 
 
 def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
-    """The command fenced at the OS level where this computer allows it, and what fences it."""
+    """The command fenced at the OS level where this computer allows it (writes only in out, which must be there, and no
+    network), and what fences it. For anything that runs a script or reads a file from elsewhere."""
+    out = Path(out).resolve()
     if sys.platform == "darwin" and shutil.which("sandbox-exec"):
         # out goes in as a parameter, never into the profile's text: a quote in a folder name would rewrite the rules
         # and Scotty's own folder (the Highland sign-in) can't be read: the script's output goes to the model
@@ -70,11 +71,23 @@ def jail(cmd: list[str], out: Path) -> tuple[list[str], str]:
                 '(allow file-write* (subpath (param "OUT")) (literal "/dev/null") (literal "/dev/dtracehelper"))'
                 '(deny file-read* (subpath (param "KEYS")))')
         return ["sandbox-exec", "-D", f"OUT={out}", "-D", f"KEYS={CONFIG.expanduser().resolve()}", "-p", prof, *cmd], \
-            "sandbox-exec (no network, writes only in out_dir, Scotty's sign-in unreadable) + audit hook"
-    if sys.platform.startswith("linux") and shutil.which("unshare") and \
-            subprocess.run(["unshare", "-rn", "true"], capture_output=True, stdin=subprocess.DEVNULL).returncode == 0:
-        return ["unshare", "-rn", *cmd], "unshare -rn (no network) + RLIMIT_AS + audit hook (writes outside out_dir refused in Python only)"
-    return cmd, "audit hook only (no OS sandbox here): sockets, programs and writes outside out_dir refused in Python"
+            "sandbox-exec (no network, writes only in out_dir, Scotty's sign-in unreadable)"
+    if sys.platform.startswith("linux"):
+        from . import fence
+        v = fence.abi()
+        held = [*(["seccomp (no network)"] if fence.NET else []), *(["Landlock (writes only in out_dir)"] if v else [])]
+        if held:
+            open_ = [*([] if fence.NET else ["the network"]), *([] if v else ["writes (needs kernel 5.13 or later, with Landlock on)"]),
+                     *(["emptying a file elsewhere (needs kernel 6.2)"] if v in (1, 2) else [])]
+            return [sys.executable, "-I", fence.__file__, str(out), "--", *cmd], \
+                " + ".join(held) + (f"; NOT held by the OS: {', '.join(open_)}" if open_ else "")
+    return cmd, "no OS sandbox here"
+
+
+def read_with(cmd, timeout, env=None):
+    """A program that only reads a CAD file and prints (the Node readers), fenced: its result, as subprocess.run's."""
+    with tempfile.TemporaryDirectory() as d:
+        return subprocess.run(jail(cmd, Path(d))[0], capture_output=True, text=True, timeout=timeout, env=env, stdin=subprocess.DEVNULL)
 
 
 THREADS = min(4, os.cpu_count() or 1)
@@ -90,13 +103,13 @@ PART_ID = r"\w[\w.-]{0,99}"                     # it names files: cad/<id>.step
 PRINT_MAX = 50 << 20                              # what a script may print before it is stopped
 
 
-def child(job: dict, out: Path, timeout_s: float, fenced: bool) -> dict:
+def child(job: dict, out: Path, timeout_s: float) -> dict:
     from .cfd import stop
     cmd = [str(python()), "-I", "-B", __file__]
-    how = "none"
-    if fenced:
-        cmd, how = jail(cmd, out)
     out.mkdir(parents=True, exist_ok=True)
+    cmd, how = jail(cmd, out)
+    if job["do"] == "build":
+        how += " + audit hook (sockets, programs and writes outside out_dir refused in Python: for mistakes, not a sandbox)"
     tmp = Path(tempfile.mkdtemp(prefix=".scotty-tmp-", dir=out))   # its own, never a .tmp the user already keeps there
     env = {"PATH": os.environ.get("PATH", ""), "TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp),
            "MPLCONFIGDIR": str(tmp), "HOME": str(tmp)}         # the user's keys and tokens stay out of it
@@ -195,7 +208,7 @@ def build(script_path: str, out_dir: str = "", params: dict | None = None, mater
         return {"error": bad}
     try:
         res = child(dict(do="build", script=str(script), out=str(out), params=params or {}, memory_mb=memory_mb,
-                         whole=f"{script.stem}.step"), out, timeout_s, fenced=True)
+                         whole=f"{script.stem}.step"), out, timeout_s)
     except RuntimeError as e:                              # python() says what went wrong
         return {"error": f"the CAD Python could not be made: {e}"}
     if "error" in res:
@@ -275,7 +288,7 @@ def draw(step: str, design_path: str = "", part: str = "", out_dir: str = "", ti
                stack_tol=min(stack) if stack else None, design=d.get("name", ""),
                mesh=Path(p["mesh_3mf"]).name if p.get("form") == "mesh" and p.get("mesh_3mf") else "")
     try:
-        return child(job, out, timeout_s, fenced=False)
+        return child(job, out, timeout_s)
     except RuntimeError as e:                              # python() says what went wrong
         return {"error": f"the CAD Python could not be made: {e}"}
 

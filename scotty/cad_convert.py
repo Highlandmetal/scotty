@@ -8,6 +8,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 KINDS = (".3dm", ".sat", ".smt", ".ipt")
@@ -47,12 +48,20 @@ def to_step(path, out=None) -> dict:
     except (OSError, subprocess.SubprocessError) as e:
         return {"error": str(e)}
     dst = Path(out).resolve() if out else src.with_suffix(".step")
-    r = subprocess.run([node, "--max-old-space-size=4096", str(RUNNER), str(src), str(dst)], capture_output=True, text=True,
-                       timeout=1800, env=dict(os.environ, SCOTTY_CONVERT_KERNELS=str(nm)), stdin=subprocess.DEVNULL)
-    lines = r.stdout.strip().splitlines()
-    if not lines:
-        return {"error": (r.stderr or "the converter stopped without an answer").strip()[-1500:]}
-    res = json.loads(lines[-1])
+    from .cad import jail
+    if not dst.parent.is_dir() or not os.access(dst.parent, os.W_OK):
+        return {"error": f"{dst.parent} can't be written: give another place for the STEP"}
+    with tempfile.TemporaryDirectory(prefix=".scotty-tmp-", dir=dst.parent) as d:      # all the converter may write in
+        got = Path(d) / "out.step"
+        r = subprocess.run(jail([node, "--max-old-space-size=4096", str(RUNNER), str(src), str(got)], Path(d))[0], capture_output=True,
+                           text=True, timeout=1800, env=dict(os.environ, SCOTTY_CONVERT_KERNELS=str(nm)), stdin=subprocess.DEVNULL)
+        lines = r.stdout.strip().splitlines()
+        if not lines:
+            return {"error": (r.stderr or "the converter stopped without an answer").strip()[-1500:]}
+        res = json.loads(lines[-1])
+        if "error" not in res:
+            os.replace(got, dst)
+            res["step"] = str(dst)
     if "error" in res:
         res["error"] = {"no-geometry": "no surfaces could be built from it", "not-ipt": "it is not an Inventor part",
                         "no-solid": "the Inventor file holds no solid", "unsupported": "not a kind the converters read"}.get(res["error"], res["error"])

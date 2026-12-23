@@ -366,11 +366,30 @@ def stop(p):
     p.kill()
 
 
-def uv_python(uv, file, pkgs, job, timeout, python=None, env=None):
+def uv_python(uv, file, pkgs, job, timeout, python=None, env=None, fence=None):
     """file run under uv with pkgs (and python), job as JSON on its stdin: its answer (the last line of its output that
-    is JSON) or {"error": ...}. In its own process group, so a timeout stops the solver too, not uv alone."""
+    is JSON) or {"error": ...}. In its own process group, so a timeout stops the solver too, not uv alone.
+    fence: a folder, for a file that reads CAD from elsewhere: file then has no network and writes only there (uv, which
+    fetches pkgs, stays outside the fence)."""
+    if fence:
+        import tempfile
+        from .cad import jail
+        fence, new = Path(fence).resolve(), not Path(fence).exists()
+        fence.mkdir(parents=True, exist_ok=True)
+        try:
+            with tempfile.TemporaryDirectory(prefix=".scotty-tmp-", dir=fence, ignore_cleanup_errors=True) as tmp:
+                return _uv(uv, jail(["python", "-I", str(file)], fence)[0], pkgs, job, timeout, python,
+                           dict(env or os.environ, TMPDIR=tmp, TEMP=tmp, TMP=tmp))
+        finally:
+            if new and not any(fence.iterdir()):         # it wrote nothing: leave no empty folder
+                fence.rmdir()
+    return _uv(uv, ["python", "-I", str(file)], pkgs, job, timeout, python, env)
+
+
+def _uv(uv, run, pkgs, job, timeout, python, env):
+    file = run[-1]
     cmd = [uv, "run", "--no-project", "--quiet"] + (["--python", python] if python else []) + \
-          [a for k in pkgs for a in ("--with", k)] + ["python", "-I", str(file)]
+          [a for k in pkgs for a in ("--with", k)] + run
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, errors="replace",
                          env=env, start_new_session=os.name != "nt")
     try:

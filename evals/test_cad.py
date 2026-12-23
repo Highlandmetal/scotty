@@ -200,7 +200,7 @@ def test_no_writes_outside_the_output_folder(tmp_path):
         assert "PermissionError" in r["error"], (code, r)
         assert not bad.exists()
     # the audit hook alone is no fence (sys.audit can be replaced): the OS sandbox has to hold, whatever out_dir is called
-    if sys.platform == "darwin":
+    if sys.platform != "win32":
         sneak = (f"import sys\nsys.audit = lambda *a: None\nimport subprocess\nsubprocess.run(['touch', {str(bad)!r}])\n"
                  "from build123d import Box\nparts = {'b': Box(1, 1, 1)}\n")
         for out in ("out", 'q") (literal "/dev/null"))(allow file-write* (subpath "/")) (allow file-write* (literal "B'):

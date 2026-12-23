@@ -78,11 +78,32 @@ def run(spec: dict) -> dict:
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches gmsh and CalculiX)"}
     from .cfd import uv_python
-    skin = surface_file()
-    res = uv_python(uv, __file__, PKGS, dict(spec, surface=str(skin)), 3600)
-    if skin.is_file() and "error" not in res:
-        res["surface_file"] = str(skin)                                     # the skin's von Mises and deflection (npz)
+    if not spec.get("faces_only") and not ccx_there():                      # the run itself has no network to fetch it with
+        try:
+            fetch(uv)
+        except (RuntimeError, subprocess.TimeoutExpired) as e:
+            return {"error": f"CalculiX could not be fetched: {e}"}
+    import tempfile
+    work = Path(tempfile.mkdtemp(prefix="scotty-fea-"))                     # all a run may write in; a failed one's input stays
+    res = uv_python(uv, __file__, PKGS, dict(spec, work=str(work), surface=str(work / "skin.npz")), 3600, fence=work)
+    if "error" not in res:
+        if (work / "skin.npz").is_file():
+            res["surface_file"] = str(shutil.move(work / "skin.npz", surface_file()))   # the skin's von Mises and deflection
+        shutil.rmtree(work, ignore_errors=True)
+    elif "input" not in res:
+        shutil.rmtree(work, ignore_errors=True)
     return res
+
+
+def fetch(uv) -> str:
+    """CalculiX's ccx, fetched the first time by this file's own Python (it needs py-rattler)."""
+    r = subprocess.run([uv, "run", "--no-project", "--quiet"] + [a for p in PKGS for a in ("--with", p)] +
+                       ["python", "-I", __file__, "fetch"], capture_output=True, text=True, timeout=7200, stdin=subprocess.DEVNULL)
+    last = (r.stdout.strip().splitlines() or [""])[-1]
+    got = json.loads(last) if last.startswith("{") else {"error": (r.stderr or r.stdout).strip()[-800:]}
+    if "ccx" not in got:
+        raise RuntimeError(got["error"])
+    return got["ccx"]
 
 
 def surface_file() -> Path:
@@ -216,14 +237,16 @@ def campbell_svg(path, rpms, F, names, bands, hover_rpm, crossings) -> str:
 
 
 # ---------------------------------------------------------------------------------------- below: run under uv only
+def ccx_there():
+    return next((str(p) for p in (CCX_ENV / "bin" / "ccx", CCX_ENV / "Library" / "bin" / "ccx.exe",
+                                  CCX_ENV / "bin" / "ccx.exe") if p.is_file()), None)
+
+
 def ccx_program() -> str:
     """CalculiX's ccx, fetched from conda-forge the first time."""
-    def find():
-        return next((str(p) for p in (CCX_ENV / "bin" / "ccx", CCX_ENV / "Library" / "bin" / "ccx.exe",
-                                      CCX_ENV / "bin" / "ccx.exe") if p.is_file()), None)
-    if not find() and os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
+    if not ccx_there() and os.environ.get("SCOTTY_OFFLINE", "") not in ("", "0"):
         done({"error": "CalculiX is not fetched and Scotty is offline (SCOTTY_OFFLINE): run `scotty prefetch` on a connected machine (docs/offline.md)"})
-    if not find():
+    if not ccx_there():
         import asyncio
         from rattler import VirtualPackage, install, solve
 
@@ -232,7 +255,7 @@ def ccx_program() -> str:
                                virtual_packages=VirtualPackage.detect())
             await install(recs, target_prefix=CCX_ENV, show_progress=False)
         asyncio.run(fetch())
-    return find() or done({"error": f"CalculiX was fetched but no ccx program is in {CCX_ENV}"})
+    return ccx_there() or done({"error": f"CalculiX was fetched but no ccx program is in {CCX_ENV}"})
 
 
 def threads(elements, nonlinear=False) -> str:
@@ -706,7 +729,7 @@ def main():
         if nmodes:                                                           # a free part has 6 rigid-body modes first
             lines += ["*STEP" + (", PERTURBATION" if nonlinear else ""), "*FREQUENCY", str(nmodes + (0 if fixed else 6) + 6 * len(stab)),
                       "*NODE FILE", "U", "*END STEP"]
-        d = tempfile.mkdtemp(prefix="scotty-fea-")
+        d = tempfile.mkdtemp(prefix="job-", dir=s["work"])
         Path(d, "job.inp").write_text("\n".join(lines) + "\n")
         r = subprocess.run([ccx, "-i", "job"], cwd=d, capture_output=True, text=True,
                            env=dict(os.environ, OMP_NUM_THREADS=threads(len(tets), nonlinear),

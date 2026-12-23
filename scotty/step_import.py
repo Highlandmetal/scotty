@@ -58,7 +58,7 @@ def run(step: str, out_dir: str = "", material=None) -> dict:
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches gmsh)"}
     from .cfd import uv_python
-    res = uv_python(uv, __file__, PKGS, dict(step=str(src), out=str(out)), 3600)
+    res = uv_python(uv, __file__, PKGS, dict(step=str(src), out=str(out)), 3600, fence=out)
     if "error" in res:
         return res
     parts, notes, used = [], res.pop("notes"), set()

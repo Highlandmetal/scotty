@@ -17,6 +17,8 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e  # v6
       - name: X, GL and Mesa libraries (as on Highland's computers)
         run: sudo apt-get update && sudo apt-get install -y libx11-6 libxrender1 libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libsm6 libice6 libgl1 libegl1 libegl-mesa0 libgl1-mesa-dri libglu1-mesa libxcursor1 libxft2 libxinerama1
+      - name: The fence round CAD scripts, CAD readers and ngspice (Landlock and seccomp; needs a real Linux kernel)
+        run: sudo apt-get install -y ngspice && uv run pytest -q -rs evals/test_fence.py evals/test_spice.py evals/test_cad.py evals/test_step_import.py evals/test_convert.py evals/test_machining.py evals/test_toolpaths.py
       - name: Prefetch (uv packages, CalculiX, Blender)
         run: uv run scotty prefetch uv calculix blender
       - name: Assembly and pictures on portable Blender

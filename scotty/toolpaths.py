@@ -178,7 +178,7 @@ def run(step: str, out_dir: str = "", material: str = "Aluminum 6061 T6", stock:
     spec = dict(step=str(step), out=str(out), material=material, stock=stock or {}, machine=mc, post=gcode.ALIASES[post],
                 tools=tools or [], h=resolution_mm, tol=tolerance_mm, scallop=scallop_mm, up=up)
     from .cfd import uv_python
-    return uv_python(uv, __file__, PKGS, spec, 3600)
+    return uv_python(uv, __file__, PKGS, spec, 3600, fence=out)
 
 
 UPS = {"+Z": [[1, 0, 0], [0, 1, 0], [0, 0, 1]], "-Z": [[1, 0, 0], [0, -1, 0], [0, 0, -1]],

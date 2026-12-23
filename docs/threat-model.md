@@ -46,7 +46,8 @@ What Scotty trusts, where data goes, and what stops each way it could go wrong. 
 | A run's host forges a result | Not prevented: the host computes the result. For work that matters, rerun locally; the run record says where it ran. |
 | Records altered after the fact | Each record holds the sha256 of the one before; `scotty check-records` finds a break. Records are readable by the user only. |
 | A stolen session | The cookie file is mode 600; `highland_sign_out` ends the session and deletes the file. |
-| A spice netlist runs shell commands | `.control`, `shell` and `.exec` are refused, including in included files. |
+| A spice netlist runs shell commands | The netlist and every file it includes are read by ngspice's own rules first. Refused: `.control`, `shell`, `.exec`, `*#` command lines, `*ng_script`, models that start a program or load a library, and any include Scotty can't find or follow. ngspice then runs with none of the user's keys in its environment, behind the OS fence (no network, writes only in the netlist's folder) on macOS and Linux; on Windows the check is all there is, and the answer's `sandbox` says so. |
+| A CAD file made to break its reader | The programs that read CAD run behind the same OS fence, writing only in their own output folder ([cad.md](cad.md#what-fences-the-script)). On Windows they have a time limit only. |
 | A paper fetch reaches private addresses | Only public http(s) addresses, checked again on every redirect and on the address each connection actually reached (a name that turns private after the check is refused). |
 
 ## Hosted Scotty (`scotty host`)
@@ -86,8 +87,9 @@ What is trusted here differs from local Scotty:
   tokens are scoped.
 - Hosted: a stolen `SCOTTY_HOST_SECRET` alone can't act for anyone (each call also needs a user's live token), but it
   can introspect tokens it has; rotate it on both sides if it leaks. Sessions live in one machine's memory.
-- `build_cad` runs code the agent wrote. On macOS `sandbox-exec` holds its network and writes; on Linux only the network
-  is fenced at the OS level (where user namespaces are allowed), and the audit hook that refuses writes outside out_dir
-  is a fence for mistakes: a script written to escape can write wherever the user can. Hosted Scotty doesn't offer it.
+- `build_cad` runs code the agent wrote. The OS holds its network and writes on macOS (`sandbox-exec`) and on Linux
+  (seccomp, and Landlock from kernel 5.13). On Windows and older Linux the audit hook that refuses writes outside out_dir
+  is a fence for mistakes: a script written to escape can write wherever the user can. Reading is open on every system
+  (on macOS all but Scotty's sign-in). Hosted Scotty doesn't offer it.
 - Solver dependencies fetched at first run (gmsh, CalculiX from conda-forge, npm kernels) are pinned by version, not
   all by hash.

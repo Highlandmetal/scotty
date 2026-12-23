@@ -108,9 +108,10 @@ def run(netlist, timeout=600):
                           "ngspice.sourceforge.io), or set SCOTTY_NGSPICE")
     names = [m.lower() for m in re.findall(r"^\s*\.meas(?:ure)?\s+\w+\s+(\w+)", path.read_text(encoding="utf-8", errors="replace"), re.M | re.I)]
     # -n: no .spiceinit, from this folder or the user's (it is a script too, and a downloaded model folder can carry one);
-    # fenced as build_cad's scripts are, where this computer can: whatever a model still runs has no network
+    # fenced as build_cad's scripts are, where this computer can; where it can't, the check above is what holds, so it
+    # still runs and `sandbox` says so
     from .cad import jail
-    cmd, _ = jail([ng, "-n", "-b", str(path)], path.parent)
+    cmd, held = jail([ng, "-n", "-b", str(path)], path.parent)
     # a bare environment: the user's keys and tokens stay out of it. Kept: where ngspice finds its own files and libraries
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "LD_LIBRARY_PATH", "SPICE_LIB_DIR", "SPICE_SCRIPTS", "SPICE_EXEC_DIR",
                                       "OMP_NUM_THREADS") if k in os.environ}
@@ -122,4 +123,5 @@ def run(netlist, timeout=600):
     measures = {n: float(got[n]) for n in names if n in got}
     errors = [ln.strip() for ln in log.splitlines() if re.search(r"\berror\b|failed", ln, re.I)]
     return dict(measures=measures, missing=[n for n in names if n not in got], errors=errors[:20],
-                ok=r.returncode == 0 and not errors and len(measures) == len(names), log=log[-3000:])
+                ok=r.returncode == 0 and not errors and len(measures) == len(names), sandbox=held,
+                log=log[-3000:])

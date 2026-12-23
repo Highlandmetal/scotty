@@ -108,8 +108,7 @@ def steps():
         return f"{len(uv_sets())} package sets in uv's cache ({run([uv, 'cache', 'dir'])})"
 
     def calculix():
-        return run([uv, "run", "--no-project", "--quiet"] + [a for p in fea.PKGS for a in ("--with", p)] +
-                   ["python", "-I", fea.__file__, "fetch"])
+        return fea.fetch(uv)
 
     def su2_cfd():
         exe, note = su2.su2_cfd()

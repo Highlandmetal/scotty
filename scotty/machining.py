@@ -52,7 +52,8 @@ def check_model(path, material=""):
     if Path(path).suffix.lower() not in READS:
         raise ValueError(f"{path}: the checks read STEP or IGES (a mesh has no faces or holes to measure)")
     js, wasm = reader()
-    r = subprocess.run([node, str(RUNNER), str(js), str(wasm), str(path), material or ""], capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
+    from .cad import read_with
+    r = read_with([node, str(RUNNER), str(js), str(wasm), str(path), material or ""], 600)
     if r.returncode:
         raise RuntimeError(f"{path} was not read: {r.stderr.strip()[-500:]}")
     res = json.loads(r.stdout)
