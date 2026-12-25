@@ -172,7 +172,7 @@
   "AlSi10Mg": {
    "kind": "metal", "aliases": ["alsi10mg printed", "printed aluminium", "printed aluminum", "lpbf aluminium", "lpbf aluminum"],
    "E_GPa": 70, "nu": 0.33, "density": 2670, "yield_MPa": 155, "uts_MPa": 310,
-   "endurance_MPa": 110, "endurance_cycles": 2e7, "endurance_limit": false,
+   "endurance_MPa": 50, "endurance_cycles": 1e7, "endurance_limit": false,
    "k_W_mK": 100, "cte_um_mK": 21, "max_service_C": 150,
    "prints": {"process": "laser powder bed", "wall_min_mm": 0.4},
    "machinability": "Printed by laser powder bed, stress-relieved. Machines like a cast aluminium-silicon alloy: the silicon wears tools, so carbide or diamond; faces, bores and threads are finished after printing.",
@@ -180,7 +180,7 @@
     "yield_MPa": "Stress-relieved, the state printed parts normally ship in: design to it unless a design states otherwise (then use \"AlSi10Mg as built\"). 155 MPa is the lowest guaranteed minimum found: Nikon SLM Solutions material data sheet AlSi10Mg (mds5123, read 21 Dec 2026), heat-treated SR1, minimum Rp0.2 155 MPa horizontal and vertical. Others: Granges GPM AlSi10Mg minimum 184 stress relieved (241 as manufactured); Lehmhus et al. 2022, Materials 15 7386, DOI 10.3390/ma15207386, 169 MPa after their relief and 154 MPa for a 2 h relief in their Table A1; EOS 200 MPa typical after 90 min at 270 C",
     "uts_MPa": "EOS process data sheet EOS Aluminium AlSi10Mg (read 14 Dec 2026): 310 MPa typical after stress relief (90 min at 270 C); no guaranteed minimum found",
     "density, k_W_mK": "EOS process data sheet EOS Aluminium AlSi10Mg, EOS M 290, 30 um (eos.info, read 14 Dec 2026), as manufactured, the weaker build direction: density at least 2.67 g/cm3 (EN ISO 3369); yield 233 MPa vertical (270 horizontal) and UTS 461 MPa horizontal (466 vertical), EN ISO 6892-1, turned samples; conductivity 100 W/m K vertical (110 horizontal), EN ISO 22007-2. EOS T6 (30 min at 530 C, water quench, 6 h at 165 C) gives yield 250-260, UTS 310-320 MPa and 155-165 W/m K; stress relief (90 min at 270 C) yield 200, UTS 310 MPa and 160-165 W/m K",
-    "endurance_MPa": "same sheet: fatigue strength 110 MPa at 2e7 cycles, as manufactured, turned, fully reversed (ASTM E466-15). Aluminium has no true endurance limit",
+    "endurance_MPa": "As-printed skin, fully reversed: 50 MPa at 1e7 cycles as built (DOI 10.3390/met11050683, 'NHT fatigue strength of 50 MPa'; the review DOI 10.1007/s11665-023-08051-9 gives the same 50 for a 30 um rough as-built skin). Stress relieved at 520 C it held 81 to 102 (DOI 10.1007/s40194-025-01963-1). EOS's 110 MPa at 2e7 is for a turned bar. Aluminium has no true endurance limit",
     "E_GPa, nu, cte_um_mK": "est: as wrought and cast aluminium-silicon alloys (the EOS sheet leaves the modulus blank)",
     "max_service_C": "est: as 6061; it is stress-relieved at 300 C, and strength falls well before that",
     "prints": "EOS process data sheet EOS Aluminium AlSi10Mg, EOS M 290, 30 um (eos.info, last changed 27 Nov 2026, read 15 Dec 2026): minimum wall 0.4 mm"
@@ -189,13 +189,13 @@
   "AlSi10Mg as built": {
    "kind": "metal", "aliases": ["alsi10mg as built", "alsi10mg as manufactured"],
    "E_GPa": 70, "nu": 0.33, "density": 2670, "yield_MPa": 233, "uts_MPa": 461,
-   "endurance_MPa": 110, "endurance_cycles": 2e7, "endurance_limit": false,
+   "endurance_MPa": 50, "endurance_cycles": 1e7, "endurance_limit": false,
    "k_W_mK": 100, "cte_um_mK": 21, "max_service_C": 150,
    "prints": {"process": "laser powder bed", "wall_min_mm": 0.4},
    "machinability": "Printed by laser powder bed, as built. Machines like a cast aluminium-silicon alloy: the silicon wears tools, so carbide or diamond; faces, bores and threads are finished after printing.",
    "sources": {
     "density, yield_MPa, uts_MPa, k_W_mK": "EOS process data sheet EOS Aluminium AlSi10Mg, EOS M 290, 30 um (eos.info, read 14 Dec 2026), as manufactured, the weaker build direction: density at least 2.67 g/cm3 (EN ISO 3369); yield 233 MPa vertical (270 horizontal) and UTS 461 MPa horizontal (466 vertical), EN ISO 6892-1, turned samples; conductivity 100 W/m K vertical (110 horizontal), EN ISO 22007-2. EOS T6 (30 min at 530 C, water quench, 6 h at 165 C) gives yield 250-260, UTS 310-320 MPa and 155-165 W/m K; stress relief (90 min at 270 C) yield 200, UTS 310 MPa and 160-165 W/m K",
-    "endurance_MPa": "same sheet: fatigue strength 110 MPa at 2e7 cycles, as manufactured, turned, fully reversed (ASTM E466-15). Aluminium has no true endurance limit",
+    "endurance_MPa": "As-printed skin, fully reversed: 50 MPa at 1e7 cycles as built (DOI 10.3390/met11050683, 'NHT fatigue strength of 50 MPa'). EOS's 110 MPa at 2e7 is for a turned bar. Aluminium has no true endurance limit",
     "E_GPa, nu, cte_um_mK": "est: as wrought and cast aluminium-silicon alloys (the EOS sheet leaves the modulus blank)",
     "max_service_C": "est: as 6061; it is stress-relieved at 300 C, and strength falls well before that",
     "prints": "EOS process data sheet EOS Aluminium AlSi10Mg, EOS M 290, 30 um (eos.info, last changed 27 Nov 2026, read 15 Dec 2026): minimum wall 0.4 mm"
@@ -217,7 +217,7 @@
   "316L printed": {
    "kind": "metal", "aliases": ["printed 316l", "316l lpbf", "lpbf 316l", "printed stainless", "printed stainless steel"],
    "E_GPa": 200, "nu": 0.28, "density": 7970, "yield_MPa": 440, "uts_MPa": 580,
-   "endurance_MPa": null, "endurance_cycles": 1e6, "endurance_limit": true,
+   "endurance_MPa": 89.5, "endurance_cycles": 1e8, "endurance_limit": true,
    "k_W_mK": 16.3, "cte_um_mK": 15.7, "max_service_C": 800,
    "prints": {"process": "laser powder bed", "wall_min_mm": 0.4},
    "machinability": "Printed by laser powder bed. As built it is harder and stronger than annealed bar and work-hardens the same way: sharp carbide, steady feed, flood coolant. Faces, bores and threads are finished after printing.",
@@ -225,7 +225,7 @@
     "yield_MPa now": "Checked 21 Dec 2026 (the state the part ships in, the weaker direction): stress relieved, LaserForm 316L (A) vertical Rp0.2 440 MPa (horizontal 530), checked in DOI 10.1017/dsd.2020.112. UTS stays the sheet's.",
     "density, yield_MPa, uts_MPa, cte_um_mK": "EOS material data sheet EOS StainlessSteel 316L (eos.info, status 02/2024, read 15 Dec 2026), EOS M 290, 40 um (316L_040_FlexM291), as manufactured, the weaker build direction: density at least 7.97 g/cm3 (ISO 3369); yield 490 MPa and UTS 580 MPa vertical (530 and 630 horizontal), ISO 6892-1; expansion 15.72 um/m K over 25-100 C (ASTM E228). The 20 um set gives 480 / 560 MPa vertical. Annealed 316L bar and plate yield far lower (ASTM A240 minimum 170 MPa, unverified): this row is the printed metal only",
     "E_GPa, nu, k_W_mK": "est: as wrought 316L, which the EOS sheet leaves out. Rolled Alloys data sheet 316/316L: modulus 29e6 psi (200 GPa) at 68 F, Poisson's ratio 0.28, conductivity 9.4 BTU/h ft F (16.3 W/m K) at 212 F",
-    "endurance_MPa": "not given for the printed form: fatigue_check uses 0.5 x UTS (Shigley 10th ed. Eq. 6-8), est, which is for a polished bar. An as-printed surface holds far less: set the surface in fatigue_check, or measure it",
+    "endurance_MPa": "As-printed skin, fully reversed, 5 mm bar: 'the lowest fatigue strength at 89.5 ± 5.6 MPa' at 1e8 cycles; 179 with the skin ground off (DOI 10.1038/s41598-025-97031-1)",
     "max_service_C": "est: as wrought 316L in air; between about 450 and 850 C it slowly loses corrosion resistance and toughness",
     "prints": "same EOS sheet: minimum wall 0.3-0.4 mm (20 um set; the 40 um set says 0.1 mm), the upper figure here"
    }
@@ -233,7 +233,7 @@
   "Ti-6Al-4V printed": {
    "kind": "metal", "aliases": ["ti64 printed", "printed ti64", "printed titanium", "lpbf titanium", "ti-6al-4v lpbf"],
    "E_GPa": 110, "nu": 0.34, "density": 4410, "yield_MPa": 937, "uts_MPa": 1055,
-   "endurance_MPa": null, "endurance_cycles": 1e6, "endurance_limit": true,
+   "endurance_MPa": 141, "endurance_cycles": 500000, "endurance_limit": true,
    "k_W_mK": 6.7, "cte_um_mK": 8.6, "max_service_C": 350,
    "prints": {"process": "laser powder bed", "wall_min_mm": 0.4},
    "machinability": "Printed by laser powder bed. Always stress-relieved before it leaves the plate (2 h at 800 C in argon). Cuts like wrought Ti-6Al-4V: low speed, sharp tools, flood coolant.",
@@ -242,14 +242,14 @@
     "density, yield_MPa, uts_MPa": "EOS material data sheet EOS Titanium Ti64 M290, 06.2022 (eos.info, read 15 Dec 2026), EOS M 290 400 W, Ti64_Performance_M291 1.10, heat treated 2 h at 800 C in argon, the weaker build direction: density about 4.41 g/cm3; yield 945 MPa and UTS 1055 MPa horizontal (965 and 1075 vertical), ISO 6892-1. As built it is stronger and brittle (typ. yield 1120-1140 MPa, 7-10 % elongation) and is not used that way",
     "E_GPa, max_service_C": "EOS material data sheet EOS Titanium Ti64 400W, 07.2022 (same file): modulus typ. 110 +/- 15 GPa in both directions, as built and heat treated; maximum long-term operating temperature about 350 C",
     "nu, k_W_mK, cte_um_mK": "est: as the wrought Ti-6Al-4V row (the EOS sheets leave them out)",
-    "endurance_MPa": "not given for the printed form: fatigue_check uses 0.5 x UTS (Shigley 10th ed. Eq. 6-8), est, which is for a polished bar. An as-printed surface holds far less: set the surface in fatigue_check, or measure it",
+    "endurance_MPa": "As-printed skin (inside of a channel), stress amplitude, load from zero to full: 141 MPa at 5e5 cycles, read off its S-N figure (DOI 10.3390/ma14040737); polished 319. A review gives 'around 210 MPa' as built and 500 polished, load ratio not stated (DOI 10.1149/1945-7111/ac6450)",
     "prints": "first sheet: minimum wall about 0.3-0.4 mm, the upper figure here"
    }
   },
   "IN718 printed": {
    "kind": "metal", "aliases": ["in718", "inconel 718 printed", "printed inconel 718", "printed in718", "alloy 718 printed"],
    "E_GPa": 200, "nu": 0.29, "density": 8150, "yield_MPa": 581, "uts_MPa": 970,
-   "endurance_MPa": null, "endurance_cycles": 1e6, "endurance_limit": true,
+   "endurance_MPa": 132, "endurance_cycles": 2e6, "endurance_limit": true,
    "k_W_mK": 11.1, "cte_um_mK": 13.1, "max_service_C": 700,
    "prints": {"process": "laser powder bed", "wall_min_mm": 0.4},
    "machinability": "Printed by laser powder bed. The numbers are as built; solution treating and ageing (AMS 5662) nearly doubles the yield strength and is needed for hot service. Slow to cut either way and it work-hardens: rigid set-up, sharp carbide, low speed.",
@@ -257,7 +257,7 @@
     "yield_MPa now": "Audit 12-21: as built, Svec et al., Materials 16 (2023) 5382, DOI 10.3390/ma16155382: 581 MPa (Coatings 13 (2023) 189: 620 MPa). The lower is used.",
     "density, yield_MPa, uts_MPa, cte_um_mK": "EOS material data sheet EOS NickelAlloy IN718 (eos.info, status 01/2023, read 15 Dec 2026), EOS M 290, 40 um (V1.0, CR696, 2020-02), as manufactured, the weaker build direction: density at least 8.15 g/cm3 (ISO 3369); yield 650 MPa and UTS 970 MPa vertical (800 and 1090 horizontal); expansion 13.1 um/m K over 25-100 C (ASTM E228-17). Heat treated to AMS 2774 / AMS 5662 (954 C solution, aged at 718 and 621 C for 18 h in all): yield 1145 MPa and UTS 1375 MPa vertical (1240 and 1505 horizontal)",
     "E_GPa, nu, k_W_mK": "est: as wrought alloy 718, which the EOS sheet leaves out. Special Metals INCONEL alloy 718, publication SMC-045 (Sept 2007): modulus 29.0e3 ksi (200 GPa) and Poisson's ratio 0.29 at 70 F; conductivity 77 BTU in/ft2 h F (11.1 W/m K) annealed, 79 (11.4) annealed and aged, at 70 F",
-    "endurance_MPa": "not given for the printed form: fatigue_check uses 0.5 x UTS (Shigley 10th ed. Eq. 6-8), est, which is for a polished bar. An as-printed surface holds far less: set the surface in fatigue_check, or measure it",
+    "endurance_MPa": "As-printed skin, stress amplitude, load from zero to full: 132 MPa at 2e6 cycles, 205 machined, aged metal (DOI 10.1016/j.ijfatigue.2023.108120, Table 3). As-printed metal that is not aged: none found with its rough skin",
     "max_service_C": "same EOS sheet: good tensile, fatigue, creep and rupture strength up to 700 C, in the aged state (Special Metals: used from -423 to 1300 F)",
     "prints": "same EOS sheet: minimum wall typically 0.3-0.4 mm, the upper figure here"
    }
@@ -273,7 +273,7 @@
     "yield_MPa now": "Audit 12-21: as built, vertical, Marchese et al. DOI 10.1016/j.msea.2019.138500: 618 MPa measured, 615 MPa cited; the lower is used.",
     "yield_MPa, uts_MPa, E_GPa": "EOS material data sheet EOS NickelAlloy IN625 (eos.info, status 03/2025, read 15 Dec 2026), EOS M 290, 40 um, the weaker build direction: as manufactured yield 630 MPa and UTS 870 MPa vertical (720 and 980 horizontal), ISO 6892-1; annealed 1 h at 870 C, 640 and 890 MPa vertical; modulus 204 GPa vertical (214 horizontal), annealed, EN ISO 6892-1 method A",
     "density, nu, k_W_mK, cte_um_mK": "est: as wrought alloy 625, which the EOS sheet leaves out (it gives 0.011 % defects). Special Metals INCONEL alloy 625 bulletin (Aug 2013): density 8.44 g/cm3; Poisson's ratio 0.278 annealed, 21 C; conductivity 9.8 W/m K at 21 C (10.8 at 93 C); expansion 12.8 um/m K over 21-93 C",
-    "endurance_MPa": "not given for the printed form: fatigue_check uses 0.5 x UTS (Shigley 10th ed. Eq. 6-8), est, which is for a polished bar. An as-printed surface holds far less: set the surface in fatigue_check, or measure it. The same bulletin gives 620 MPa at 1e8 cycles for cold-rolled annealed sheet",
+    "endurance_MPa": "not given for the printed form: fatigue_check uses 0.13 x UTS, est, the least share of the printed metals measured with their as-printed skin. The same bulletin gives 620 MPa at 1e8 cycles for cold-rolled annealed sheet",
     "max_service_C": "Special Metals bulletin: service from cryogenic to 1800 F (982 C); above about 650 C the strength falls fast",
     "prints": "est: as EOS's other nickel alloy (IN718, 0.3-0.4 mm); this sheet gives none"
    }
@@ -291,7 +291,7 @@
     "k_W_mK": "est from the electrical conductivity: the same sheet measures 88 %IACS aged for conductivity (76 aged for strength, 23 as manufactured; ASTM E1004), and Aurubis's sheet for wrought CuCrZr (PNA 372, EN_2026_01) gives 323 W/m K at 80 %IACS or more. As manufactured it would be near 90 W/m K",
     "cte_um_mK": "Aurubis sheet for wrought CuCrZr (PNA 372, EN_2026_01): 17.1 um/m K over 20-300 C",
     "nu": "est (0.33-0.34 is quoted for copper)",
-    "endurance_MPa": "not given for the printed form: fatigue_check uses 0.5 x UTS (Shigley 10th ed. Eq. 6-8), est, which is for a polished bar. An as-printed surface holds far less: set the surface in fatigue_check, or measure it. Copper has no true endurance limit",
+    "endurance_MPa": "not given for the printed form: fatigue_check uses 0.13 x UTS, est, the least share of the printed metals measured with their as-printed skin. Copper has no true endurance limit",
     "max_service_C": "est: it is aged at 490-550 C and softens as that is approached",
     "prints": "same EOS sheet: minimal wall thickness 0.8 mm"
    }

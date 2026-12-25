@@ -19,7 +19,8 @@ from .fea import TABLE
 KPSI = 6.894757                                          # MPa
 # Table 6-2: ka = a Sut^b, Sut in MPa.
 SURFACE = {"ground": (1.58, -0.085), "machined": (4.51, -0.265), "cold-drawn": (4.51, -0.265),
-           "hot-rolled": (57.7, -0.718), "as-forged": (272.0, -0.995), "polished": (1.0, 0.0)}
+           "hot-rolled": (57.7, -0.718), "as-printed": (1.0, 0.0),   # a printed metal's endurance_MPa was measured with its skin
+           "as-forged": (272.0, -0.995), "polished": (1.0, 0.0)}
 LOADING = {"bending": 1.0, "axial": 0.85, "torsion": 0.59}   # kc (combined loads in von Mises: bending, 1)
 
 
@@ -54,7 +55,7 @@ def stress(v, solid=None) -> float:
 def marin(m, p, reliability) -> dict:
     metal = m["kind"] == "metal"
     sut, load = m["uts_MPa"], p.get("loading", "bending")
-    a, b = SURFACE[p.get("surface", "machined")] if metal else (1.0, 0.0)
+    a, b = SURFACE[p.get("surface", "as-printed" if m.get("prints") else "machined")] if metal else (1.0, 0.0)
     ka = min(1.0, a * sut ** b)
     if "diameter_mm" in p:                               # Eq. 6-24: a non-rotating round's 95 % stress area
         de = p["diameter_mm"] * (1 if p.get("rotating") else 0.370)
@@ -77,6 +78,8 @@ def endurance(m) -> tuple[float, float, str]:
     if m.get("endurance_MPa"):
         return m["endurance_MPa"], m.get("endurance_cycles") or 1e6, "materials table" if m["name"] != "given" else "given"
     sut = m["uts_MPa"]
+    if m.get("prints"):                                  # the four measured with their skin on hold 0.13 to 0.16 of their UTS
+        return 0.13 * sut, 1e6, "est: 0.13 x UTS, the least of the printed metals measured with their as-printed skin"
     if m["kind"] == "metal":
         return (0.5 * sut if sut <= 1400 else 700.0), 1e6, "est: 0.5 x Sut, capped at 700 MPa (Shigley Eq. 6-8)"
     return 0.25 * sut, 1e7, "est: 0.25 x UTS at 1e7 cycles (no published S-N for this form); measure it"

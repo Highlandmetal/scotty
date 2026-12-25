@@ -4,8 +4,10 @@ from .am_rules import (
     LPBFAlloyRules,
     check_lpbf_metrics,
     get_alloy_rules,
+    limit_evidence,
     list_alloys,
     resolve_alloy_name,
+    wall_strength,
 )
 
 __all__ = [
@@ -13,6 +15,8 @@ __all__ = [
     "LPBFAlloyRules",
     "check_lpbf_metrics",
     "get_alloy_rules",
+    "limit_evidence",
     "list_alloys",
     "resolve_alloy_name",
+    "wall_strength",
 ]

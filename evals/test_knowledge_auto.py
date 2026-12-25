@@ -150,7 +150,7 @@ def test_prebuild_extracts_research_priors_and_alloy_dfm(store):
     ctx = knowledge.prebuild("heat_exchanger", {"material": "AlSi10Mg"})
     assert ctx.status == "store" and ctx.alloy == "AlSi10Mg"
     assert ctx.dfm["alloy"] == "AlSi10Mg" and ctx.dfm["min_wall_mm"] == 0.60
-    assert ctx.dfm["max_overhang_deg"] == 42.0 and ctx.dfm["applies"] is True
+    assert ctx.dfm["max_overhang_deg"] == 45.0 and ctx.dfm["applies"] is True
     assert ctx.priors["from_research"]["min_wall_mm"] == 0.4
     assert ctx.priors["numbers"][0]["quantity"] == "minimum wall"
     assert any(c.get("doi") == "10.1/gyroid" for c in ctx.citations)

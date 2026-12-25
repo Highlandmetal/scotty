@@ -52,3 +52,10 @@ def test_bad_input_is_an_error_not_a_crash():
     assert "error" in fatigue.check([dict(id="a", material="PLA", alt=1, surface="sanded")])
     assert "error" in fatigue.check([dict(id="a", material="PLA")])
     assert "error" in fatigue.check([dict(id="a", material="PLA", alt=1)], [dict(order="1P", hours=1)])
+
+
+def test_a_printed_metal_is_judged_on_its_as_printed_skin():
+    life = lambda **kw: server.fatigue_check([dict(id="p", alt=30, material="AlSi10Mg", **kw)], reliability=0.5)["parts"][0]["Se_MPa"]
+    assert life() == life(surface="as-printed") > life(surface="as-forged")          # the measured figure has the skin in it already
+    assert fatigue.endurance(dict(name="x", kind="metal", uts_MPa=1000, prints={}))[0] == 500
+    assert fatigue.endurance(dict(name="x", kind="metal", uts_MPa=1000, prints=dict(wall=1)))[0] == 130
