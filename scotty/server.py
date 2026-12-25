@@ -17,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from .record import recorded
 
-from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
+from . import antenna, assemble, cells, cfd, checks, crush, drop, drop_sim, fea, flutter, turbojet, heat, highland, knowledge, magnets, kicad, machining, offline, papers, quotes, remote, rotor, rotordyn, spice, step_import, su2, supply, usage, view
 # these share their names with the tools (or a tool's flight or robot argument), which would hide the modules
 from . import fixed_wing as fixed_wing_model, flight as flight_model, flight_sim as flight_sim_model, plane_sim as plane_sim_model, robot as robot_model
 
@@ -102,7 +102,39 @@ def anywhere(tool, refused=None):
     return wrap
 
 
+class LookYes(BaseModel):
+    look: bool = Field(description="Let Scotty ask Highland's learning store by itself")
+
+
+def look_question(ctx: Context):
+    """Asked once, by the user's own app, before Scotty first asks the learning store by itself. Not signed in, offline,
+    or with a setting that keeps their designs here there is nothing to ask, as nothing would go."""
+    if knowledge.choice() is not None or offline.on() or not can_ask(ctx) or knowledge.may_send(highland.sims_settings()):
+        return None
+    return Elicit(knowledge.QUESTION, LookYes)
+
+
+def looks_up(fn):
+    """A tool whose answer goes through knowledge.ground: the user's yes or no is kept before it runs. A question they
+    close without answering is asked again the next time."""
+    sig = inspect.signature(fn, eval_str=True)              # the SDK reads a made signature as it is: names in it stay text
+    kind = Annotated[ElicitationResult[LookYes], Resolve(look_question)]
+
+    @functools.wraps(fn)
+    def call(*a, lookup=None, **k):
+        if lookup is not None and lookup.action == "decline":
+            knowledge.choose(False)
+        elif lookup is not None and lookup.action == "accept" and lookup.data is not None:     # no data: nobody was asked
+            knowledge.choose(lookup.data.look)
+        return fn(*a, **k)
+    call.__signature__ = sig.replace(parameters=[*sig.parameters.values(), inspect.Parameter(
+        "lookup", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=kind)])
+    call.__annotations__ = dict(fn.__annotations__, lookup=kind)
+    return call
+
+
 @mcp.tool(annotations=ToolAnnotations(title="Check a design", read_only_hint=True))
+@looks_up
 @recorded
 def check_design(design_path: str) -> dict:
     """Check a design.json without geometry: every lead pin by pin and its route, what holds each part, the parts list
@@ -649,6 +681,7 @@ def list_models() -> dict:
 
 @mcp.tool(annotations=ToolAnnotations(title="Run a model: spec to part and checks", read_only_hint=False,
                                       destructive_hint=False, open_world_hint=True))
+@looks_up
 @recorded
 @anywhere("run_model", lambda a: models.refused(a["model"], a["spec"], a["out_dir"]))
 def run_model(model: str, spec: dict | None = None, out_dir: str = "",
@@ -658,8 +691,8 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     a value outside its range, is refused with the allowed range: nothing is clamped. out_dir (needed): the folder for
     cad/<id>.step, stl/<id>.stl, design.json (with the sized parameters, so the build repeats) and the run record.
 
-    Before sizing, Scotty asks Highland's learning store (the papers and shared lessons) about this model, material and
-    process, and when the build fails or breaks a safety or function check, asks again for that failure: the cited
+    With the user's yes (Scotty asks them once), it asks Highland's learning store (the papers and shared lessons) about
+    this model, material and process, and when the build fails or breaks a safety or function check, asks again for that failure: the cited
     results come back as "knowledge" (guidance, and on_failure), so the next iteration starts from them.
 
     The model sizes the part from the spec, builds it through build_cad's fenced CAD Python, then runs its own checks.
@@ -703,6 +736,7 @@ def _sweep_refused(a):
 
 @mcp.tool(annotations=ToolAnnotations(title="Sweep a model over a grid of specs", read_only_hint=False,
                                       destructive_hint=False, open_world_hint=True))
+@looks_up
 @recorded
 @anywhere("sweep_model", _sweep_refused)
 def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, out_dir: str = "",
@@ -801,6 +835,7 @@ def stress_and_modes(step: str, material: str | dict | list, fixed: list[dict] |
 
 @mcp.tool(annotations=ToolAnnotations(title="Compute a frame part from its loads", read_only_hint=False, destructive_hint=False,
                                       open_world_hint=True))
+@looks_up
 @recorded
 def compute_frame(spec: dict, out_dir: str) -> dict:
     """Grow a frame part (limb, link, bracket, foot, palm, mounting plate) from its loads instead of drawing it: the

@@ -47,13 +47,15 @@ def theodorsen(k):
     tails = [0, 0]                                       # exp(-x sinh u), the costly part, once for both orders
     for p in range(8):
         u = top * (p + (t + 1) / 2) / 8
-        e = np.exp(-x * np.sinh(u))
-        for n in (0, 1):
-            tails[n] = tails[n] + np.sum(w / 16 * top * (np.exp(n * u) + (-1) ** n * np.exp(-n * u)) * e, -1)
+        sh = np.sinh(u)
+        e = w / 8 * top * np.exp(-x * sh)
+        tails = [tails[0] + np.sum(e, -1), tails[1] + np.sum(sh * e, -1)]
+    s, c = np.sin(x * np.sin(tau)), np.cos(x * np.sin(tau))
     H = []
     for n in (0, 1):
-        J = np.sum(wt * np.cos(n * tau - x * np.sin(tau)), -1) / math.pi
-        Y = (np.sum(wt * np.sin(x * np.sin(tau) - n * tau), -1) - tails[n]) / math.pi
+        cn, sn = np.cos(n * tau), np.sin(n * tau)
+        J = (c @ (wt * cn) + s @ (wt * sn)) / math.pi
+        Y = (s @ (wt * cn) - c @ (wt * sn) - tails[n]) / math.pi
         H.append(J - 1j * Y)
     return H[1] / (H[1] + 1j * H[0])
 

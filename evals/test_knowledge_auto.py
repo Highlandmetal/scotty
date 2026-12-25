@@ -1,5 +1,6 @@
 """Scotty asking Highland's learning store by itself before a build and on a failure, through its local SQLite cache.
 The store is a made-up one (knowledge.call is replaced), so nothing leaves this computer."""
+import json
 import os
 import sqlite3
 import time
@@ -13,7 +14,8 @@ from scotty import highland, knowledge
 def cache(tmp_path, monkeypatch):
     monkeypatch.setenv("SCOTTY_KNOWLEDGE_CACHE", str(tmp_path / "kc.sqlite"))
     monkeypatch.delenv("SCOTTY_OFFLINE", raising=False)
-    monkeypatch.delenv("SCOTTY_KNOWLEDGE", raising=False)
+    monkeypatch.setenv("SCOTTY_KNOWLEDGE", "on")
+    monkeypatch.setattr(highland, "sims_settings", lambda: dict(settings=dict(keep_local=False)))
     knowledge.clear_prebuild_memo()
     yield
     knowledge.clear_prebuild_memo()
@@ -124,11 +126,24 @@ def test_ground_attaches_guidance_and_failure_fixes(store):
     assert err["knowledge"]["on_failure"][0]["failure"] == "wall under 0.8 mm"
 
 
+def test_automatic_questions_carry_no_numbers_names_or_paths(monkeypatch):
+    asked = []
+    monkeypatch.setattr(knowledge, "lookup", lambda q, *a, **k: asked.append(q) or dict(citations=[]))
+    for why in ("heat_w = 5000 W is outside the allowed range",
+                "cannot read /Users/someone/Secret Client/arm_v3.step has 41.7 mm bore",
+                "cannot read '~/Secret Client/arm.step'",
+                r"cannot read C:\Secret Client\arm.step",
+                "Tip speed 320 m/s, over the limit."):
+        knowledge.query_for_build("motor", {"heat_w": 5000}, "failure", failure_reason=why)
+    assert not any(c.isdigit() for q in asked for c in q) and not any(w in q for q in asked for w in ("Secret", "Client", "heat_w", "arm"))
+    assert "outside the allowed range" in asked[0] and "Tip speed over the limit" in asked[4]
+
+
 def test_ground_off_and_broken_cache(store, monkeypatch, tmp_path):
     monkeypatch.setenv("SCOTTY_KNOWLEDGE", "off")
     a = dict(passed=True)
     assert knowledge.ground(a, "motor") is a
-    monkeypatch.delenv("SCOTTY_KNOWLEDGE")
+    monkeypatch.setenv("SCOTTY_KNOWLEDGE", "on")
     blocker = tmp_path / "file"
     blocker.write_text("not a folder")
     monkeypatch.setenv("SCOTTY_KNOWLEDGE_CACHE", str(blocker / "kc.sqlite"))
@@ -388,3 +403,92 @@ def test_one_call_waits_for_the_store_once_however_many_faults(monkeypatch):
     t0 = time.perf_counter()
     got = knowledge.ground(dict(findings=[dict(level="safety", msg=f"slow fault {i}") for i in range(3)]), "design check slow")
     assert len(got["knowledge"]["on_failure"]) == 3 and time.perf_counter() - t0 < 1.2
+
+
+# ------------------------------------------------------------------ nothing goes without the user's yes
+def test_nothing_goes_until_the_user_says_yes(store, monkeypatch):
+    monkeypatch.delenv("SCOTTY_KNOWLEDGE")
+    assert knowledge.choice() is None
+    out = knowledge.ground(dict(error="too thin"), "motor", {})
+    assert out["error"] == "too thin" and "not asked" in out["knowledge"]["note"]
+    assert knowledge.query_for_build("motor")["citations"] == [] and knowledge.lookup("anything")["from"] == "none"
+    assert store == []
+    knowledge.choose(True)
+    assert knowledge.ground(dict(passed=True), "motor")["knowledge"]["guidance"]["citations"] and len(store) == 1
+    knowledge.choose(False)
+    a = dict(passed=True)
+    assert knowledge.ground(a, "propeller") is a and len(store) == 1
+
+
+@pytest.mark.parametrize("settings", [None, {}, dict(settings={}), dict(settings=dict(keep_local=True))])
+def test_keep_my_designs_here_or_unreadable_settings_send_nothing(store, monkeypatch, settings):
+    monkeypatch.setattr(highland, "sims_settings", lambda: settings)
+    got = knowledge.query_for_build("motor", {"material": "steel"}, "start")
+    assert got["citations"] == [] and "nothing was sent" in got["note"] and store == []
+
+
+@pytest.mark.parametrize("path", ["/Users/ann smith/secret arm/a.step", "/private/tmp/x/a.step", "~/secret/a", r"C:\Users\ann\secret",
+                                  "file:///home/ann/secret", r"\\server\secret"])
+def test_a_question_is_cut_where_a_path_starts(store, path):
+    knowledge.query_for_build("motor", {"material": f"steel {path}"}, "failure", failure_reason=f"no such file: '{path}' in secret")
+    q = store[0]["q"]
+    assert "steel" in q and not any(w in q for w in ("secret", "ann", "smith", "a.step"))
+
+
+def test_highlands_own_headless_token_is_a_yes(store, monkeypatch):
+    monkeypatch.delenv("SCOTTY_KNOWLEDGE")
+    monkeypatch.setattr(highland, "sims_settings", lambda: None)          # no person is signed in there
+    monkeypatch.setenv("SCOTTY_LEARN_TOKEN", "test-bearer")
+    assert knowledge.lookup("gyroid")["from"] == "store"
+    monkeypatch.setenv("SCOTTY_KNOWLEDGE", "off")
+    assert knowledge.lookup("another")["from"] == "none" and len(store) == 1
+
+
+def test_no_prebuild_question_without_a_yes(store, monkeypatch):
+    from scotty import models
+    monkeypatch.delenv("SCOTTY_KNOWLEDGE")
+    knowledge.clear_prebuild_memo()
+    got = models.size("heatsink", {}, "unused")
+    assert "error" not in got and got["prebuild"]["dfm"]["min_wall_mm"] > 0 and store == []
+
+
+def test_units_are_not_paths():
+    for s in ("212 N/mm2 is over 180 N/mm2", "10 W/m2K / 3 cases", "ratio 3:1, 5 m/s"):
+        assert knowledge._no_path(s) == s
+
+
+def test_the_tools_ask_once_and_keep_the_answer(store, monkeypatch):
+    import asyncio
+    from types import SimpleNamespace as NS
+    from mcp.server.mcpserver.resolve import Elicit, find_resolved_parameters
+    from scotty import server
+    monkeypatch.delenv("SCOTTY_KNOWLEDGE")
+    tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
+    for name in ("check_design", "run_model", "sweep_model", "compute_frame"):
+        assert "lookup" in find_resolved_parameters(getattr(server, name)), name
+        assert "lookup" not in json.dumps(tools[name].input_schema["properties"]), name      # the model can't answer it
+    can = NS(client_capabilities=NS(elicitation=True))
+    q = server.look_question(can)
+    assert isinstance(q, Elicit) and "material" in q.message and "plain words" in q.message
+    assert server.look_question(NS(client_capabilities=None)) is None
+    monkeypatch.setattr(highland, "sims_settings", lambda: dict(settings=dict(keep_local=True)))
+    assert server.look_question(can) is None
+    server.looks_up(lambda: 0)(lookup=NS(action="cancel", data=None))
+    assert knowledge.choice() is None
+    server.looks_up(lambda: 0)(lookup=NS(action="accept", data=None))      # how the SDK says that nobody was asked
+    assert knowledge.choice() is None
+    server.looks_up(lambda: 0)(lookup=NS(action="accept", data=server.LookYes(look=True)))
+    assert knowledge.choice() is True and server.look_question(can) is None
+    server.looks_up(lambda: 0)(lookup=NS(action="accept", data=None))
+    assert knowledge.choice() is True                       # a later call asks nothing and keeps the yes
+    server.looks_up(lambda: 0)(lookup=NS(action="decline", data=None))
+    assert knowledge.choice() is False
+
+
+def test_asking_leaves_the_tools_answers_as_they_were():
+    """A signature the SDK can't read gives a tool a second, wrapped answer, and its picture is lost."""
+    import asyncio
+    from scotty import server
+    tools = {t.name: t for t in asyncio.run(server.mcp.list_tools())}
+    for name in ("check_design", "run_model", "sweep_model", "compute_frame"):
+        assert tools[name].output_schema is None and "lookup" not in tools[name].input_schema["properties"], name

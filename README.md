@@ -333,6 +333,11 @@ uv run python -m scotty.checks design.json
   OpenAlex and Unpaywall, as they ask. Signed in, a paper read from a free public copy also goes to Highland's
   learning store (`SCOTTY_SHARE_PAPERS=off` stops it); a PDF on your computer never does. A paper's text is kept in
   your temp folder so reading another section of it doesn't fetch it again.
+- `run_model`, `sweep_model`, `compute_frame` and `check_design` can ask Highland's learning store for guidance by
+  themselves. Scotty asks you once first; until you say yes, nothing goes. With your yes, and signed in, each run sends
+  the model's name, the material, the process and what kind of failure it was, in plain words without numbers or file
+  paths (three failures at most). "Keep my designs on this computer" in your Highland settings stops it, and so
+  does `SCOTTY_KNOWLEDGE=off`. The answers are kept in `~/.cache/scotty/knowledge_cache.sqlite`.
 - The tools read the design file you point them at and write pictures next to it, and a run record in `records/`
   beside it (or in `SCOTTY_RECORDS`).
 - `report` writes a run's report (one HTML file, your logo and colours) into `records/reports/` and sends none of it.

@@ -114,7 +114,10 @@ def skin(tris, cell):
     p, w, b = tris.reshape(-1, 3), np.repeat(v / 3, 3, axis=0), np.repeat(b, 3)
     far = np.argsort(-np.linalg.norm(p - p.mean(0), axis=1))
     p, w, b = p[far], w[far], b[far]
-    _, first, inv = np.unique(np.floor(p / cell).astype(np.int64), axis=0, return_index=True, return_inverse=True)
+    c = np.floor(p / cell).astype(np.int64)
+    c -= c.min(0)
+    n = c.max(0) + 1                                                     # one number a cell, in the rows' own order: sorts far faster
+    _, first, inv = np.unique((c[:, 0] * n[1] + c[:, 1]) * n[2] + c[:, 2], return_index=True, return_inverse=True)
     area = np.zeros((len(first), 6, 3))
     np.add.at(area, (inv.ravel(), b), w)
     return p[first], area
