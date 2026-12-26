@@ -129,7 +129,8 @@ def looks_up(fn):
         return fn(*a, **k)
     call.__signature__ = sig.replace(parameters=[*sig.parameters.values(), inspect.Parameter(
         "lookup", inspect.Parameter.KEYWORD_ONLY, default=None, annotation=kind)])
-    call.__annotations__ = dict(fn.__annotations__, lookup=kind)
+    hints = call.__annotations__ = dict(fn.__annotations__, lookup=kind)
+    call.__annotate__ = lambda _format: hints                # Python 3.14: a later wraps() copies this, not __annotations__
     return call
 
 
