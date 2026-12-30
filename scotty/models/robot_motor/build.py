@@ -9,7 +9,7 @@ Simplifications: each coil is one solid block round its tooth, not wire; magnets
 motor; no fillets or thread; the board is its outline and one block for what stands on it; the parts that are glued (magnets to ring, ring to bell, stator to base)
 touch.
 """
-from math import asin, atan2, cos, hypot, pi, sin, tan
+from math import asin, atan2, cos, hypot, pi, sin, sqrt, tan
 
 from build123d import *
 
@@ -55,19 +55,33 @@ def slab(outer, inner, h, z0):
     return Pos(0, 0, z0) * extrude(f, h, dir=(0, 0, 1))
 
 
-def path(q):
-    """A closed outline from bracket.arcs: [x, y] a line to there, [x, y, mx, my] an arc there through m."""
-    at, edges = tuple(q[-1][:2]), []
-    for x, y, *mid in q:
-        edges.append(ThreePointArc(at, tuple(mid), (x, y)) if mid else Line(at, (x, y)))
-        at = (x, y)
-    return Wire(edges)
+def web(a, c, w, r, at=0, boss=0):
+    """A web along +x from a tube of radius a to a ring's inside at c, w thick, its corners filleted at r where a mill turns, round a screw's boss
+    at at. The end fillets run 0.12 mm into the round walls: a true tangent leaves the CAD kernel a sliver."""
+    a, c, h, y = a - 0.12, c + 0.12, w / 2, w / 2 + r
+    mid = lambda o, p, q: (lambda m: (o[0] + m[0] * r / hypot(*m), o[1] + m[1] * r / hypot(*m)))((p[0] + q[0] - 2 * o[0], p[1] + q[1] - 2 * o[1]))
+    xa, xc = sqrt((a + r) ** 2 - y * y), sqrt((c - r) ** 2 - y * y)
+    qa, qc = (xa * a / (a + r), y * a / (a + r)), (xc * c / (c - r), y * c / (c - r))
+    top = [(qa[0] - 0.2, qa[1]), qa, ((xa, h), mid((xa, y), qa, (xa, h)))]
+    if boss:
+        dx = sqrt((boss + r) ** 2 - y * y)
+        p0, p1 = (at - dx * boss / (boss + r), y * boss / (boss + r)), (at + dx * boss / (boss + r), y * boss / (boss + r))
+        top += [(at - dx, h), (p0, mid((at - dx, y), (at - dx, h), p0)), (p1, (at, boss)), ((at + dx, h), mid((at + dx, y), p1, (at + dx, h)))]
+    top += [(xc, h), (qc, mid((xc, y), (xc, h), qc)), (qc[0] + 0.2, qc[1])]
+    flat = [t if isinstance(t[0], tuple) else (t, None) for t in top]
+    pts = [q for q, _ in flat]
+    edges = [ThreePointArc(u, m, v) if m else Line(u, v) for u, (v, m) in zip(pts, flat[1:])]
+    under = [e.mirror(Plane.XZ) for e in edges]
+    lip = lambda q: Line((q[0], q[1]), (q[0], -q[1]))
+    return Face(Wire([*edges, *under, lip(pts[0]), lip(pts[-1])]))
 
 
 def windows(r0, r1, k, h, z0, share):
     """k openings between two radii, taking this share of the ring there."""
     a = pi / k * min(0.9, share)
-    f = Face(Wire(Polyline(*[at(r1, -a + 2 * a * q / 12) for q in range(13)], *[at(r0, a - 2 * a * q / 12) for q in range(13)], close=True)))
+    r0 = max(r0, 1.8 / a)                                          # no narrower than a 3 mm end mill turns in
+    f = Face(Wire([ThreePointArc(at(r1, -a), at(r1, 0), at(r1, a)), Line(at(r1, a), at(r0, a)), ThreePointArc(at(r0, a), at(r0, 0), at(r0, -a)), Line(at(r0, -a), at(r1, -a))]))
+    f = Pos(0, 0, 0) * fillet(f.vertices(), 1.56)
     return [Rot(0, 0, 360 * i / k) * Pos(0, 0, z0 - 1) * extrude(f, h + 2, dir=(0, 0, 1)) for i in range(k)]
 
 
@@ -120,19 +134,20 @@ for x in windows(p["hub"] + 1.5, p["skirt_i"] - 1.5, 6, p["cap"], p["zc"], p["be
 # ---- base: the carrier inside the stator, a plate, the bearing tube
 zb, plate = p["zb"], p["plate"]
 fit = p["ri"] - 0.02                                               # the joint to the stator: a line, not a clash
-ribs = p["bracket"]
-if ribs:                                                            # upright slabs from bracket.py
-    base = tube(*ribs["tubes"][0][:2], ribs["tubes"][0][3] - ribs["tubes"][0][2], ribs["tubes"][0][2])
-    base += [tube(a, c, z1 - z0, z0) for a, c, z0, z1 in ribs["tubes"][1:]] + [Pos(0, 0, a) * extrude(Face(path(outer), [path(h) for h in holes]), b - a, dir=(0, 0, 1)) for a, b, outer, holes in ribs["slabs"]]
-    for x, z in ribs["holes"]:
-        base -= Pos(x, -ribs["face"], z) * Rot(90, 0, 0) * Cylinder(ribs["hole"] / 2, 12)
+back = p.get("back")
+if back:                                                            # a flat back: bearing tube and ring, a web through each screw's boss
+    lo = back["low"]
+    base = tube(fit, p["ri"] - p["wall"], L / 2 - lo, lo) + tube(p["tube"], p["bear_od"] / 2, p["tall"], lo)
+    base += [Rot(0, 0, 360 * i / back["n"]) * Pos(0, 0, lo) * extrude(web(p["tube"], p["ri"] - p["wall"], back["web"], 1.56, back["circle"] / 2, back["boss"]), L / 2 - lo, dir=(0, 0, 1)) for i in range(back["n"])]
+    for i in range(back["n"]):
+        base -= Rot(0, 0, 360 * i / back["n"]) * Pos(back["circle"] / 2, 0, lo + back["deep"] / 2 - 1) * Cylinder(back["drill"] / 2, back["deep"] + 2)
 else:
     base = tube(fit, p["ri"] - p["wall"], L / 2 - zb, zb) + tube(fit, p["tube"] - 0.01, plate, zb - plate) + tube(p["tube"], p["bear_od"] / 2, p["tall"], zb - plate)
-for x in [] if ribs else windows(p["tube"] + 1.5, p["ri"] - p["wall"] - 1.0, 4 if p["drive"] else 6, plate, zb - plate, p["base_open"]):
+for x in [] if back else windows(p["tube"] + 1.5, p["ri"] - p["wall"] - 1.0, 4 if p["drive"] else 6, plate, zb - plate, p["base_open"]):
     base -= x
 k = p["drive"]
 low, high = zb - plate, zb - plate + p["tall"] - p["bear_w"]
-foot, tip = low - (k["stub"] if k else 0), top + p["hub_h"] - p["cap"]
+foot, tip = low - (k["stub"] if k else 0), top + p["hub_h"] - p["cap"] + p.get("shaft_out", 0)
 shaft = Pos(0, 0, (tip + foot) / 2) * (Cylinder(shaft_r, tip - foot) - Cylinder(shaft_r / 2, 999))
 bearings = tube(p["bear_od"] / 2, shaft_r, p["bear_w"], low) + tube(p["bear_od"] / 2, shaft_r, p["bear_w"], high)
 
@@ -145,10 +160,10 @@ if k:
     corners = [(sx * h, sy * h) for sx in (1, -1) for sy in (1, -1)]
     reach = hypot(h, h)
     for x, y in corners:
-        arm = Rot(0, 0, atan2(y, x) * 180 / pi) * Pos((p["tube"] + reach) / 2, 0, under + k["arm_h"] / 2) * Box(reach - p["tube"] + 0.4, k["arm"], k["arm_h"])
-        base += arm + Pos(x, y, (under + k["arm_h"] + face) / 2) * Cylinder(k["boss"], under + k["arm_h"] - face)
+        arm = Rot(0, 0, atan2(y, x) * 180 / pi) * Pos((p["tube"] + reach) / 2, 0, under + plate / 2) * Box(reach - p["tube"], k["arm"], plate)
+        base += arm + Pos(x, y, (under + plate + face) / 2) * Cylinder(k["boss"], under + plate - face)
     hole = lambda r, z0, z1: [Pos(x, y, (z0 + z1) / 2) * Cylinder(r, abs(z1 - z0)) for x, y in corners]
-    for c in hole(1.025, face - 1, under + k["arm_h"] + 1):
+    for c in hole(1.025, face - 1, under + plate + 1):
         base -= c
     a, b = k["size"]
     board = Pos(0, 0, face - k["pcb"] / 2) * Box(a, b, k["pcb"]) + Pos(0, 0, face - k["pcb"] - k["behind"] / 2) * Box(a * 0.6, b * 0.75, k["behind"])      # its parts as one block of about their volume
@@ -164,8 +179,8 @@ if k:
     screws = Compound(children=[s for x, y in corners for s in (Pos(x, y, face - k["pcb"] + 2) * Cylinder(1.02, 4 + k["pcb"]) + Pos(x, y, face - k["pcb"] - 1.0) * Cylinder(2.25, 2.0)).solids()])
     parts |= {"base": base, "drive": board, "sense_magnet": magnet, "leads": leads, "screws": screws}
 
-if ribs:                                                            # everything stands where the screws ask
-    parts = {q: Pos(0, 0, ribs["dz"]) * v for q, v in parts.items()}
+if back:                                                            # the back at z = 0
+    parts = {q: Pos(0, 0, -back["low"]) * v for q, v in parts.items()}
 
 # what verify() reads: each part's volume, unsound solids, and overlaps between parts that must not touch. The motor repeats,
 # so one coil and the first pole's magnets stand for all of them

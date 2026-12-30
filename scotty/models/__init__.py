@@ -69,9 +69,6 @@ def validate(decl: dict, spec: dict | None) -> tuple[dict, str | None]:
         if v is None:                                    # only a field whose default is null may be left out
             if f["default"] is not None:
                 return {}, f"{name} needs a value"
-        elif f.get("object"):                            # its fields are the model's own to check, in size()
-            if not isinstance(v, dict):
-                return {}, f"{name} is an object: {f['about']}"
         elif f.get("choices") == "materials":
             key = find(v) if isinstance(v, str) else None
             if key is None:

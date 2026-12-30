@@ -5,7 +5,9 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
-- New model `robot_motor`: a robot joint's motor designed on its own magnetic field. Each candidate is a nonlinear field solution, the teeth, stator and steel ring are as thick at each point as the flux there needs, magnets are plain or steered (Halbach), and it is sized to hold its torque with the arm still. It comes with a real drive board that fits, its position sensor, mounts, leads and a winding table
+- New model `robot_motor`: a robot joint's motor designed on its own magnetic field. Each candidate is a nonlinear field solution, the teeth, stator and steel ring are as thick at each point as the flux there needs, magnets are plain or steered (Halbach), and it is sized to hold its torque with the arm still. It comes with a real drive board that fits, its position sensor, mounts, leads and a winding table It can also be made with a flat back and a ring of tapped holes for the robot's maker to fasten (`back_screws`), in aluminium or AZ31B magnesium; that base is then solved in 3D as drawn, at the peak torque with a 20 g knock
+- Corrected: stress_and_modes stopped with "SPRING card without data" when a spring's stiffness came out as a whole number
+- New material: AZ31B-H24 magnesium sheet
 - check_design reports a motor nobody can run: a motor part with no wiring at all, phases that do not reach one controller, and a controller with no supply or no command. The motor and actuator models say what drive they need
 
 ## 0.46.0 (2026-12-30)

@@ -43,7 +43,6 @@ from . import drive as D
 
 HERE = Path(__file__).parent
 PKGS = ["numpy==2.3.5", "scipy==1.16.3", "shapely==2.1.2"]
-ROOT = 1.45                                             # bracket.PEAK
 CLASS_F, COERCIVE, TWO_WAYS, MASS_OFF = 155.0, 0.85, 0.03, 0.05
 LIB = json.loads((HERE / "library.json").read_text())      # published numbers with their sources
 MAGNET_WARMER = 10.0                                    # K the magnets are taken over the solved rotor (est)
@@ -52,8 +51,6 @@ MAGNET_WARMER = 10.0                                    # K the magnets are take
 def size(spec: dict, out_dir: str) -> dict:
     if spec["magnet_grade"] > (top := by_limit("strongest_grade", spec["magnet_max_c"])):
         return {"error": f"magnet_grade = {spec['magnet_grade']} is not made for {spec['magnet_max_c']:g} C: the strongest sold at that working limit is N{top}"}
-    if bad := no_mount(spec["mount"]):
-        return {"error": bad}
     uv = shutil.which("uv")
     if not uv:
         return {"error": "uv is not installed: see https://docs.astral.sh/uv/ (it fetches the field solver's scipy)"}
@@ -65,22 +62,18 @@ def size(spec: dict, out_dir: str) -> dict:
     r = uv_python(uv, str(HERE / "search.py"), PKGS, job, 1800, env=env)
     if "error" in r:
         return r
-    if spec["mount"]:
-        r = grown(spec, r, lambda more: uv_python(uv, str(HERE / "search.py"), PKGS, dict(job, **more), 900, env=env))
-        if "error" in r:
-            return r
     d, g, wd, L = r["d"], r["g"], r["wd"], r["L"]
     params, summary = drawing(spec, r)
-    b = r.get("bracket")
     metal = "AZ31B-H24" if spec["structure"] != "aluminium" else None
     M = r["mass"]
     summary["winding"] = D.coils(d["slots"], d["poles"], r["phases"])
+    summary["magnet_directions"] = directions(d["poles"], d["halbach"])
     kit = powered(spec, r)
     params["drive"], lay = kit["layout"] or 0, kit["layout"]
     if lay:
         summary["drive"], summary["length_with_drive_mm"] = lay["board"], round(g["zc"] + g["hub_h"] - (lay["z_pcb"] - lay["pcb"] - lay["behind"]), 2)
-    return dict(params=params, summary=summary, found=r, kit=kit, timeout_s=300, held=held(kit["board"], spec["iron"]), wiring=D.wiring(lay, wd["amps_peak"], b["dz"] if b else 0.0) if lay else UNDRIVEN,
-                materials=(kit_density(kit) if lay else {}) | dict(stator=round((8120 if spec["iron"] == "cobalt" else 7650) * .95, 1), winding=0, magnets=7550.0, back_iron=7850.0, bell=metal or "7075-T6", base=b["material"] if b else metal or "6061-T6",
+    return dict(params=params, summary=summary, found=r, kit=kit, timeout_s=300, held=held(kit["board"], spec["iron"]), wiring=D.wiring(lay, wd["amps_peak"]) if lay else UNDRIVEN,
+                materials=(kit_density(kit) if lay else {}) | dict(stator=round((8120 if spec["iron"] == "cobalt" else 7650) * .95, 1), winding=0, magnets=7550.0, back_iron=7850.0, bell=metal or "7075-T6", base=metal or "6061-T6",
                                shaft=7850.0, bearings=5100.0) | dict(winding=round(M["winding"] / coil_mm3(r) * 1e6, 1)))
 
 
@@ -99,61 +92,24 @@ def drawing(spec: dict, r: dict) -> tuple[dict, dict]:
                                         rm=g["rm"], arc=d["arc"], ring_h=g["ring_h"], coat=0.2, coil=r["coil"], end=g["end"], d_sh=d["d_sh"], bear_od=d["bear_od"], bear_w=d["bear_w"],
                                         zc=g["zc"], cap=g["cap"], zb=g["zb"], plate=g["plate"], wall=g["wall"], tube=g["tube"], tall=g["tall"], hub=g["hub"], hub_h=g["hub_h"],
                                         skirt_i=g["skirt_i"], skirt_o=g["skirt_o"], bell_open=r["window"], base_open=r["window"]).items()}
-    params |= dict(slots=d["slots"], poles=d["poles"], halbach=d["halbach"], bracket=0)
-    b = r.get("bracket")
-    if b:
-        params["bracket"] = dict(tubes=b["tubes"], slabs=b["slabs"], dz=round(b["dz"], 4), face=spec["mount"]["face_mm"], holes=[[x, round(z - b["dz"], 4)] for x, z in spec["mount"]["holes_mm"]], hole=spec["mount"]["hole_mm"])
-        summary["bracket"] = dict(material=b["material"], grams=round(b["grams"], 1), ribs_mm=b["ribs"], rib_height_mm=b["H"], webs=b["webs"], frames_solved=b["solved"], solved_in_3d=b.get("tries"), motor_centre_z_mm=round(b["dz"], 2))
+    params |= dict(slots=d["slots"], poles=d["poles"], halbach=d["halbach"])
+    if spec["back_screws"]:
+        params["back"] = dict(n=spec["back_screws"], circle=spec["back_circle_mm"], drill=SCREW[spec["back_screw"]][0], boss=SCREW[spec["back_screw"]][1], deep=2 * float(spec["back_screw"][1:]), web=p4(g["web"]), low=p4(g["low"]))
+        summary["back"] = dict(screws=f"{spec['back_screws']} x {spec['back_screw']} on a {spec['back_circle_mm']:g} mm circle, the first towards +x", web_mm=round(g["web"], 2), at_z=0.0)
+    params["shaft_out"] = spec["shaft_out_mm"]
     return params, summary
 
 
-def grown(spec: dict, r: dict, again) -> dict:
-    """The motor whose bracket holds when its drawing is solved in 3D: grown on beams, solved, and grown anew with what the solution taught
-    until it holds with little to spare. The lightest that held is kept; if none did, the last, and verify() says so."""
-    import tempfile
-    from ... import cad, fea
-    bare, root, give, kept, tries = r.pop("bare"), ROOT, 1.0, None, []
-    for turn in range(4):
-        params, _ = drawing(spec, r)
-        b = r["bracket"]
-        with tempfile.TemporaryDirectory(prefix="scotty-bracket-") as out:
-            built = cad.build(str(HERE / "bracket_build.py"), out, dict(bracket=params["bracket"]), timeout_s=120)
-            got = built if "error" in built else solved(Path(built["out_dir"]) / built["parts"][0]["step"], b["material"], params, spec, r["peak_nm"])
-        allowed = fea.TABLE[b["material"]]["yield_MPa"] / 1.5
-        tries.append(dict(grams=round(b["grams"], 1), **{k: got[k] for k in ("stress_MPa", "moves_mm", "error") if k in got}))
-        if "error" in got:
-            root *= 1.1                                                    # another shape: this one could not be drawn or meshed
-        else:
-            hard, soft = got["stress_MPa"] / allowed, got["moves_mm"] / spec["moves_max_mm"]
-            if hard <= 1 and soft <= 1 and (kept is None or b["grams"] < kept["bracket"]["grams"]): kept = r
-            if (hard <= 1 and soft <= 1 and max(hard, soft) > 0.88) or turn == 3: break
-            root = min(8.0, max(0.7, root * (hard * 1.05 if b["stress"] > 0.8 * b["allowed"] or hard > 1 else 1)))
-            give = min(4.0, max(0.5, give * soft * 1.05 if b["pinion"] > 0.6 * spec["moves_max_mm"] / give or soft > 1 else give))
-        nxt = again(dict(again=json.loads(json.dumps(bare)), root=root, give=give, near=[b["metal"], b["H"]]))
-        if "error" in nxt: break
-        nxt.update(looked=r["looked"], others=r["others"], seconds=r["seconds"])
-        r = nxt
-    out = kept or r
-    out["bracket"]["tries"] = tries
-    return out
-
-
+SCREW = {"M2.5": (2.05, 2.2), "M3": (2.5, 2.6), "M4": (3.3, 3.4), "M5": (4.2, 4.2)}      # search.SCREW: tap drill, boss radius
 UNDRIVEN = dict(devices={"motor": dict(part="winding", pins=dict(A="phase", B="phase", C="phase"))}, leads=[])
 
 
-def no_mount(m) -> str | None:
-    """What is wrong with the mount given, if anything."""
-    if m is None: return None
-    say = "mount is {face_mm: the face's distance from the motor's axis, holes_mm: [[x, z], ...] with 2 to 8 screws, hole_mm: 2 to 13}"
-    num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
-    if set(m) != {"face_mm", "holes_mm", "hole_mm"} or not (num(m["face_mm"]) and num(m["hole_mm"]) and 2 <= m["hole_mm"] <= 13 and 15 <= m["face_mm"] <= 500):
-        return say
-    h = m["holes_mm"]
-    if not isinstance(h, list) or not 2 <= len(h) <= 8 or not all(isinstance(q, (list, tuple)) and len(q) == 2 and all(num(x) and abs(x) <= 500 for x in q) for q in h):
-        return say
-    if sorted(q[0] for q in h) != sorted(-q[0] for q in h) or any((-x, z) not in {tuple(q) for q in map(tuple, h)} for x, z in h):
-        return "mount: the screws have to stand the same on both sides of the motor's axis (every [x, z] with its [-x, z])"
-    return None
+def directions(poles: int, halbach: bool) -> dict:
+    """Which way each block is magnetised: a pole pair of [where its middle is, where it points], degrees anticlockwise from +x seen from the front."""
+    a = 360 / poles
+    pair = [[0.0, 0.0], [a / 2, a / 2 + 90], [a, a + 180], [3 * a / 2, 3 * a / 2 - 90]]
+    pair = [[round(x, 4), round(y % 360, 4)] for x, y in (pair if halbach else pair[::2])]
+    return dict(first_pole_pair_at_and_points_deg=pair, then=f"the next pair {2 * a:.6g} degrees on, both angles, {poles // 2} pairs in all; seen from the shaft's end (+z)")
 
 
 def powered(spec: dict, r: dict) -> dict:
@@ -164,7 +120,7 @@ def powered(spec: dict, r: dict) -> dict:
                 electrical_hz=round(r["hz"], 1), pole_pairs=d["poles"] // 2)
     board, why = D.pick(need) if spec["drive"] == "auto" else (None, [])
     lead = D.lead_for(need["amps"], need["amps_peak"])
-    lay = D.layout(board, g, d, r["L"], r["phases"], lead, bool(spec["mount"])) if board else None
+    lay = D.layout(board, g, d, r["L"], r["phases"], lead) if board and not spec["back_screws"] else None
     return dict(need=need, board=board, why=why, lead_awg=lead[0], layout=lay, grams=D.extra_g(lay, g) if lay else {})
 
 
@@ -181,6 +137,8 @@ def undriven(spec: dict, kit: dict) -> dict | None:
     asks = f"{need['volts']:g} V, {need['amps']:.1f} A a phase for good and {need['amps_peak']:.0f} at the peak, {need['pole_pairs']} pole pairs, {need['electrical_hz']:.0f} Hz electrical, and the rotor's position"
     if spec["drive"] == "none":
         return finding("not_driven", "improve", "robot_motor", f"nothing powers or controls this motor yet (drive = none). It needs a three-phase drive for {asks}")
+    if board and spec["back_screws"]:
+        return finding("drive_to_place", "improve", "robot_motor", f"it runs on a {board['maker']} {board['id']}, which has to go in the arm: the back is flat for fastening. Its position sensor needs the magnet on the shaft's rear end; bring the three phase leads out past the stator")
     if not board:
         return finding("no_drive", "function", "robot_motor", f"no drive board Scotty knows runs this motor, so it can't be used as it is: {'; '.join(kit['why'])}. Change volts, peak_nm or rpm, "
                        f"or say drive = none and bring one for {asks}")
@@ -295,51 +253,35 @@ def verify(spec: dict, sized: dict, facts: dict) -> dict:
     if facts["bad"]:
         f.append(finding("geometry", "function", "robot_motor", f"{facts['bad']:.0f} parts are not valid closed solids"))
     out = dict(built=dict(mass_g=round(built, 1), against_sizing=round(off, 4), overlap_mm3=round(facts["overlap_mm3"], 2)))
-    if spec["mount"] and "built" in sized:
+    if spec["back_screws"] and "built" in sized:
         out["structure"], more = stressed(spec, sized)
         f += more
     return dict(checks=out, findings=f)
 
 
-def solved(step, metal: str, p: dict, spec: dict, peak: float) -> dict:
-    """The drawn bracket in 3D (stress_and_modes' solver): the side load at its place beyond the front face, across and towards the screws'
-    face, with the peak torque either way; the screws' holes held. The load is a weight held to the bearing seats and set off to one side
-    until its pull is the torque too, so the webs carry the torque as well, which in the motor goes from the stator straight to the ring."""
+def stressed(spec: dict, sized: dict) -> tuple[dict, list]:
+    """The drawn base in 3D (stress_and_modes' solver), held at its tapped holes: the peak torque, and with it a 20 g knock across and along the
+    axis on all that the base carries. The load is a weight held to the bearing seats, set off to one side until its pull is the torque too, so
+    the webs carry the torque from the tube as well, which in the motor goes from the stator straight to the ring."""
     from concurrent.futures import ThreadPoolExecutor
     from ... import fea
-    m = spec["mount"]
-    seen = fea.run(dict(step=str(step), material=metal, faces_only=True))
-    if "error" in seen: return seen
-    near = lambda f, r, axis: f["kind"] == "cylinder" and abs(f["radius_mm"] - r) < 0.03 and abs(f["axis"][axis]) > 0.99
-    bore, holes = ([f["id"] for f in seen["faces"] if near(f, r, a)] for r, a in ((p["bear_od"] / 2, 2), (m["hole_mm"] / 2, 1)))
-    if not bore or not holes: return dict(error="its bearing seats or screw holes were not found in the drawing")
-    F, z = max(spec["side_load_n"], 20.0), p["zc"] + p["hub_h"] + spec["side_load_mm"] + p["bracket"]["dz"]
-    g, arm = F / 0.1 / 9.80665, peak * 1e3 / F
-    r, (lo, hi) = p["bear_od"] / 2, (p["bracket"]["tubes"][1][k] + p["bracket"]["dz"] for k in (2, 3))
-    seats = [[x * r, y * r, h] for h in (lo, hi) for x, y in ((1, 0), (-1, 0), (0, 1), (0, -1))]          # the seats move as one: where they go, the shaft's end goes
-
-    def case(c):
-        return fea.run(dict(step=str(step), material=metal, modes=0, mesh_check=False, probes=seats, fixed=[dict(faces=holes)], accel_g=[g, 0, 0] if c[0] == "x" else [0, -g, 0],
-                            masses=[dict(faces=bore, mass_g=100.0, at=[0, c[1] * arm, z] if c[0] == "x" else [arm, 0, z])]))
-    with ThreadPoolExecutor(3) as pool:
-        got = list(pool.map(case, (("x", 1), ("x", -1), ("y", 1))))
-    if bad := next((r for r in got if "error" in r), None): return bad
-    top = max(got, key=lambda r: r["peak_away_MPa"]["von_mises"])
-    def end(r):
-        a, b = ([sum(q["deflection_mm"][k] for q in r["probes"][i:i + 4]) / 4 for k in (0, 1)] for i in (0, 4))
-        return math.hypot(*(u + (v - u) * (z - lo) / (hi - lo) for u, v in zip(a, b)))
-    return dict(stress_MPa=top["peak_away_MPa"]["von_mises"], at=top["peak_away_MPa"]["at"], moves_mm=round(max(map(end, got)), 4))
-
-
-def stressed(spec: dict, sized: dict) -> tuple[dict, list]:
-    from ... import fea
     from ...checks import finding
-    s = sized["sizing"]["bracket"]
-    step = next(q["step"] for q in sized["built"]["parts"] if q["id"] == "base")
-    r = solved(Path(sized["built"]["out_dir"]) / step, s["material"], sized["params"], spec, sized["checks"]["peak"]["nm"])
-    if "error" in r:
-        return r, [finding("structure", "function", "base", f"the bracket could not be solved in 3D: {r['error'][-300:]}")]
-    allowed = fea.TABLE[s["material"]]["yield_MPa"] / 1.5
-    num = dict(r, allowed_MPa=round(allowed, 1), safety=round(1.5 * allowed / r["stress_MPa"], 2))
-    return num, [finding("structure", "safety", "base", f"the bracket reaches {r['stress_MPa']:.0f} MPa under the side load and the peak torque, over the {allowed:.0f} MPa allowed "
-                         f"({s['material']}, yield / 1.5): raise wall_min_mm")] if r["stress_MPa"] > allowed else []
+    p, metal, peak = sized["params"], sized["materials"]["base"], sized["checks"]["peak"]["nm"]
+    step = str(Path(sized["built"]["out_dir"]) / next(q["step"] for q in sized["built"]["parts"] if q["id"] == "base"))
+    bad = lambda why: (dict(error=why), [finding("structure", "function", "base", f"the base could not be solved in 3D: {why[-300:]}")])
+    seen = fea.run(dict(step=step, material=metal, faces_only=True))
+    if "error" in seen: return bad(seen["error"])
+    find = lambda r: [f["id"] for f in seen["faces"] if f["kind"] == "cylinder" and abs(f["radius_mm"] - r) < 0.03 and abs(f["axis"][2]) > 0.99]
+    bore, holes = find(p["bear_od"] / 2), find(p["back"]["drill"] / 2)
+    if not bore or not holes: return bad("its bearing seats or screw holes were not found in the drawing")
+    F = sized["checks"]["mass_g"] * 1e-3 * 20 * 9.80665
+    arm, z = peak * 1e3 / F, p["ring_h"] / 2 - p["back"]["low"]
+    ways = {"across": ([1, 0, 0], [0, arm, z]), "between": ([0.5 ** .5, 0.5 ** .5, 0], [-arm * 0.5 ** .5, arm * 0.5 ** .5, z]), "along": ([0, 0, 1], [0, 0, z])}
+    run = lambda w: fea.run(dict(step=step, material=metal, modes=0, mesh_check=False, fixed=[dict(faces=holes)], accel_g=[x * F / 0.980665 for x in w[0]], masses=[dict(faces=bore, mass_g=100.0, at=w[1])]))
+    with ThreadPoolExecutor(3) as pool:
+        got = dict(zip(ways, pool.map(run, ways.values())))
+    if e := next((r["error"] for r in got.values() if "error" in r), None): return bad(e)
+    top = max((r["peak_away_MPa"] for r in got.values()), key=lambda q: q["von_mises"])
+    allowed = fea.TABLE[metal]["yield_MPa"] / 1.5
+    num = dict(stress_MPa=top["von_mises"], at=top["at"], allowed_MPa=round(allowed, 1), safety=round(1.5 * allowed / top["von_mises"], 2), moves_mm=max(r["max_deflection_mm"]["value"] for r in got.values()))
+    return num, [finding("structure", "safety", "base", f"the base reaches {top['von_mises']:.0f} MPa with the peak torque and a 20 g knock, over the {allowed:.0f} MPa allowed ({metal}, yield / 1.5): raise wall_min_mm")] if top["von_mises"] > allowed else []
