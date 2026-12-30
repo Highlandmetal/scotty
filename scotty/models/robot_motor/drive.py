@@ -63,7 +63,7 @@ def coils(slots, poles, phases) -> dict:
                      "joined together (star), the three first ends to the leads")
 
 
-def layout(board, g, d, L, phases, lead) -> dict:
+def layout(board, g, d, L, phases, lead, ribs=False) -> dict:
     """Where the board, its stand-offs, the sensor magnet and the leads go (mm), for build.py and for the design's wiring."""
     under = g["zb"] - g["plate"]                                          # the base's lower face
     magnet = under - STUB - MAGNET_H
@@ -79,7 +79,7 @@ def layout(board, g, d, L, phases, lead) -> dict:
         s = min(spots[p], key=lambda s: math.dist(q, s))
         runs["ABC"[p]] = [[round(x, 3) for x in v] for v in ((*s, top), (*s, pcb + turn), (*q, pcb + turn), (*q, pcb))]
     return dict(board=board["id"], size=board["size"], pcb=board["pcb"], behind=board["behind"], z_pcb=round(pcb, 3), z_magnet=round(magnet, 3), magnet=[MAGNET_D, MAGNET_H], stub=STUB,
-                hole=h, boss=BOSS_R, arm=ARM, under=round(under, 4), lead_od=lead[2], leads=runs)
+                hole=h, boss=BOSS_R, arm=2.5 if ribs else ARM, arm_h=round(min(3.0, g["plate"]) if ribs else g["plate"], 4), under=round(under, 4), lead_od=lead[2], leads=runs)
 
 
 def extra_g(lay, g) -> dict:
@@ -87,14 +87,15 @@ def extra_g(lay, g) -> dict:
     b = next(x for x in BOARDS if x["id"] == lay["board"])
     tall = lay["under"] - lay["z_pcb"]
     out = max(0.0, lay["hole"] * math.sqrt(2) - g["ri"])
-    mount = 4 * (math.pi * (BOSS_R ** 2 - 1.025 ** 2) * tall + out * ARM * g["plate"]) * 2700e-6
+    mount = 4 * (math.pi * (BOSS_R ** 2 - 1.025 ** 2) * tall + (max(0.0, lay["hole"] * math.sqrt(2) - g["tube"]) if lay["arm"] != ARM else out) * lay["arm"] * lay["arm_h"]) * 2700e-6
     lead = sum(math.dist(a, c) for run in lay["leads"].values() for a, c in zip(run, run[1:])) * math.pi / 4 * lay["lead_od"] ** 2 * D_LEAD * 1e-6
     return dict(board=b["mass_g"], magnet=math.pi / 4 * MAGNET_D ** 2 * MAGNET_H * 7550e-6, mount=mount, leads=lead, screws=4 * 0.35)
 
 
-def wiring(lay, amps) -> dict:
+def wiring(lay, amps, dz=0.0) -> dict:
     """The design's devices and leads. The supply and the bus are the robot's: check_design asks for them until they are wired."""
     b = next(x for x in BOARDS if x["id"] == lay["board"])
+    lay = dict(lay, leads={k: [[x, y, round(z + dz, 3)] for x, y, z in v] for k, v in lay["leads"].items()})
     return dict(devices={"motor": dict(part="winding", pins={k: dict(kind="phase", at=v[0]) for k, v in lay["leads"].items()}),
                          "drive": dict(part="drive", position_sensor="on the board, reads sense_magnet",
                                        pins={k: dict(kind="phase", at=v[-1]) for k, v in lay["leads"].items()} | {"V+": dict(kind="power"), "GND": "gnd", "CAN_H": "can_h", "CAN_L": "can_l"},

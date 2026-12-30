@@ -25,6 +25,17 @@
     "max_service_C": "est: 7xxx T6 loses strength quickly above about 120 C"
    }
   },
+  "AZ31B-H24": {
+   "kind": "metal", "aliases": ["AZ31B", "AZ31", "magnesium AZ31B", "magnesium"],
+   "E_GPa": 45, "nu": 0.35, "density": 1770, "yield_MPa": 200, "uts_MPa": 270,
+   "k_W_mK": 96, "cte_um_mK": 26, "max_service_C": 120,
+   "machinability": "The easiest metal to cut. Fine chips burn: sharp tools, no water on a fire, a class D extinguisher at the machine. Corrodes against steel and aluminium: anodise or coat it, and use coated screws.",
+   "sources": {
+    "density, yield_MPa": "Suppliers Online, AZ31B: 0.064 lb/in3; H24 sheet 31 ksi (214 MPa) at room temperature; 200 taken here because plate is weaker than sheet (ASTM B90). A stress-relieved or O temper is far weaker (105 MPa, Smiths Metal)",
+    "E_GPa, nu, uts_MPa, k_W_mK, cte_um_mK": "typical handbook values (MakeItFrom gives 100 W/m K) (unverified)",
+    "max_service_C": "est: the H24 temper softens above about 120 C"
+   }
+  },
   "Ti-6Al-4V": {
    "kind": "metal", "aliases": ["ti64", "ti 6al 4v", "titanium grade 5", "grade 5 titanium"],
    "E_GPa": 113.8, "nu": 0.34, "density": 4430, "yield_MPa": 880, "uts_MPa": 950,

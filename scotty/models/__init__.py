@@ -69,6 +69,9 @@ def validate(decl: dict, spec: dict | None) -> tuple[dict, str | None]:
         if v is None:                                    # only a field whose default is null may be left out
             if f["default"] is not None:
                 return {}, f"{name} needs a value"
+        elif f.get("object"):                            # its fields are the model's own to check, in size()
+            if not isinstance(v, dict):
+                return {}, f"{name} is an object: {f['about']}"
         elif f.get("choices") == "materials":
             key = find(v) if isinstance(v, str) else None
             if key is None:
@@ -196,7 +199,7 @@ def build(s: dict, out_dir: str) -> dict:
         from ..knowledge import PreBuildContext
         ctx = PreBuildContext.from_dict(s["prebuild"])
     if hasattr(mod, "verify"):                           # a model that measures its built shape: build.py's facts
-        seen = _call_verify(mod.verify, s["spec"], s, built.get("facts") or {}, ctx)
+        seen = _call_verify(mod.verify, s["spec"], dict(s, built=built), built.get("facts") or {}, ctx)
         s = dict(s, checks={**s["checks"], **seen["checks"]},
                  findings=sorted(s["findings"] + seen["findings"], key=lambda f: LEVELS.index(f["level"])))
         s["passed"] = not any(f["level"] in ("safety", "function") for f in s["findings"])

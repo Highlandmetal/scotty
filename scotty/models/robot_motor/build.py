@@ -55,6 +55,15 @@ def slab(outer, inner, h, z0):
     return Pos(0, 0, z0) * extrude(f, h, dir=(0, 0, 1))
 
 
+def path(q):
+    """A closed outline from bracket.arcs: [x, y] a line to there, [x, y, mx, my] an arc there through m."""
+    at, edges = tuple(q[-1][:2]), []
+    for x, y, *mid in q:
+        edges.append(ThreePointArc(at, tuple(mid), (x, y)) if mid else Line(at, (x, y)))
+        at = (x, y)
+    return Wire(edges)
+
+
 def windows(r0, r1, k, h, z0, share):
     """k openings between two radii, taking this share of the ring there."""
     a = pi / k * min(0.9, share)
@@ -111,8 +120,15 @@ for x in windows(p["hub"] + 1.5, p["skirt_i"] - 1.5, 6, p["cap"], p["zc"], p["be
 # ---- base: the carrier inside the stator, a plate, the bearing tube
 zb, plate = p["zb"], p["plate"]
 fit = p["ri"] - 0.02                                               # the joint to the stator: a line, not a clash
-base = tube(fit, p["ri"] - p["wall"], L / 2 - zb, zb) + tube(fit, p["tube"] - 0.01, plate, zb - plate) + tube(p["tube"], p["bear_od"] / 2, p["tall"], zb - plate)
-for x in windows(p["tube"] + 1.5, p["ri"] - p["wall"] - 1.0, 4 if p["drive"] else 6, plate, zb - plate, p["base_open"]):
+ribs = p["bracket"]
+if ribs:                                                            # upright slabs from bracket.py
+    base = tube(*ribs["tubes"][0][:2], ribs["tubes"][0][3] - ribs["tubes"][0][2], ribs["tubes"][0][2])
+    base += [tube(a, c, z1 - z0, z0) for a, c, z0, z1 in ribs["tubes"][1:]] + [Pos(0, 0, a) * extrude(Face(path(outer), [path(h) for h in holes]), b - a, dir=(0, 0, 1)) for a, b, outer, holes in ribs["slabs"]]
+    for x, z in ribs["holes"]:
+        base -= Pos(x, -ribs["face"], z) * Rot(90, 0, 0) * Cylinder(ribs["hole"] / 2, 12)
+else:
+    base = tube(fit, p["ri"] - p["wall"], L / 2 - zb, zb) + tube(fit, p["tube"] - 0.01, plate, zb - plate) + tube(p["tube"], p["bear_od"] / 2, p["tall"], zb - plate)
+for x in [] if ribs else windows(p["tube"] + 1.5, p["ri"] - p["wall"] - 1.0, 4 if p["drive"] else 6, plate, zb - plate, p["base_open"]):
     base -= x
 k = p["drive"]
 low, high = zb - plate, zb - plate + p["tall"] - p["bear_w"]
@@ -129,10 +145,10 @@ if k:
     corners = [(sx * h, sy * h) for sx in (1, -1) for sy in (1, -1)]
     reach = hypot(h, h)
     for x, y in corners:
-        arm = Rot(0, 0, atan2(y, x) * 180 / pi) * Pos((p["tube"] + reach) / 2, 0, under + plate / 2) * Box(reach - p["tube"], k["arm"], plate)
-        base += arm + Pos(x, y, (under + plate + face) / 2) * Cylinder(k["boss"], under + plate - face)
+        arm = Rot(0, 0, atan2(y, x) * 180 / pi) * Pos((p["tube"] + reach) / 2, 0, under + k["arm_h"] / 2) * Box(reach - p["tube"] + 0.4, k["arm"], k["arm_h"])
+        base += arm + Pos(x, y, (under + k["arm_h"] + face) / 2) * Cylinder(k["boss"], under + k["arm_h"] - face)
     hole = lambda r, z0, z1: [Pos(x, y, (z0 + z1) / 2) * Cylinder(r, abs(z1 - z0)) for x, y in corners]
-    for c in hole(1.025, face - 1, under + plate + 1):
+    for c in hole(1.025, face - 1, under + k["arm_h"] + 1):
         base -= c
     a, b = k["size"]
     board = Pos(0, 0, face - k["pcb"] / 2) * Box(a, b, k["pcb"]) + Pos(0, 0, face - k["pcb"] - k["behind"] / 2) * Box(a * 0.6, b * 0.75, k["behind"])      # its parts as one block of about their volume
@@ -147,6 +163,9 @@ if k:
     leads = Compound(children=[s for w in wires for s in w.solids()])
     screws = Compound(children=[s for x, y in corners for s in (Pos(x, y, face - k["pcb"] + 2) * Cylinder(1.02, 4 + k["pcb"]) + Pos(x, y, face - k["pcb"] - 1.0) * Cylinder(2.25, 2.0)).solids()])
     parts |= {"base": base, "drive": board, "sense_magnet": magnet, "leads": leads, "screws": screws}
+
+if ribs:                                                            # everything stands where the screws ask
+    parts = {q: Pos(0, 0, ribs["dz"]) * v for q, v in parts.items()}
 
 # what verify() reads: each part's volume, unsound solids, and overlaps between parts that must not touch. The motor repeats,
 # so one coil and the first pole's magnets stand for all of them

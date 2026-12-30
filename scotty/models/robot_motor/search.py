@@ -21,12 +21,14 @@ if __package__ in (None, ""):
 import numpy as np
 
 try:
-    from . import field as F
+    from . import bracket as K, field as F
 except ImportError:
+    import bracket as K
     import field as F
 from scotty.heat import EPS, film
 
-FAMILIES = [(12, 14), (18, 20), (24, 28), (36, 42), (36, 40), (42, 56), (48, 56), (60, 70), (72, 84)]              # slots, poles: all repeat at least twice a turn, or the pull is lopsided
+# slots, poles: all repeat at least twice a turn, or the pull is lopsided; six slots to seven poles and nine to ten run smoothly (three to four does not: 20 % ripple)
+FAMILIES = [(12, 14), (18, 20), (24, 28), (36, 42), (36, 40), (48, 56), (54, 60), (60, 70), (72, 84), (72, 80)]
 VARS = dict(ro=(0.72, 1.0),            # of the widest stator the envelope allows
             lm=(1.0, 4.5),             # mm, magnet thickness
             arc=(0.45, 0.94),          # radially magnetised share of the pole
@@ -36,7 +38,8 @@ VARS = dict(ro=(0.72, 1.0),            # of the widest stator the envelope allow
             shoe=(0.35, 1.6),          # mm
             open=(0.15, 0.5))          # slot opening / slot pitch
 RHO_CU, CU_TC = 1.724e-8, 0.00393
-D_CU, D_FE, D_CO, D_MAG, D_STEEL, D_BELL, D_BASE, D_BEARING = 8960, 7650, 8120, 7550, 7850, 2810, 2700, 5100   # kg/m3
+D_CU, D_FE, D_CO, D_MAG, D_STEEL, D_BEARING = 8960, 7650, 8120, 7550, 7850, 5100   # kg/m3
+METAL = dict(aluminium=(2810, 2700, 150.0), magnesium=(1770, 1770, 96.0), auto=(1770, 1770, 96.0))      # the bell's and the base's density, W/m K: both are as thin as they can be cut, so the lighter metal wins
 RESIN = 1.04                           # winding mass / copper mass: enamel and varnish (est)
 COAT = 0.2                             # mm, slot liner or epoxy coat
 AIR = 25.0
@@ -47,6 +50,8 @@ COBALT_W = 1.6                                                # x silicon's loss
 BUILT = LIB["iron_built"]                                     # built stator / its sheet
 SHAFTS = [(3, 7, 3), (4, 9, 4), (5, 11, 4), (6, 13, 5), (8, 16, 5), (10, 19, 5), (12, 21, 5), (15, 24, 5), (20, 32, 7), (25, 37, 7), (30, 42, 7)]
 SHAFT_TAU = 40e6
+HOLDS = [110, 200, 276, 440, 590, 840, 1040, 1250, 2500, 2900, 3400]        # N, each bearing's static rating (NSK: 276 for 5 x 11 x 4, 840 for 10 x 19 x 5; the rest typical)
+BEND = 250.0                                                  # MPa in a hardened shaft
 AWG = [(g, math.pi / 4 * (0.127 * 92 ** ((36 - g) / 39)) ** 2) for g in range(18, 37)]
 WINDOW = 0.45                                                 # share of the bell's and base's discs cut away
 MU0 = F.MU0
@@ -57,12 +62,23 @@ def remanence(grade, c):
     return 0.98 * 2 * math.sqrt(MU0 * F.MU_R * grade * 7957.7) * (1 - 0.0012 * (c - 20))
 
 
+def shaft(spec):
+    """Bore, outside and width of the smallest bearings, and with them the shaft, that carry the torque and the side load."""
+    F, T = spec["side_load_n"], (spec["peak_nm"] or 3 * spec["torque_nm"]) * 1e3
+    for (d, od, w), c0 in zip(SHAFTS, HOLDS):
+        out = spec["side_load_mm"] + 0.4 * d + 2 + w                         # from the front bearing's middle to the load
+        s = math.pi * d ** 3 / 32 * (1 - 0.5 ** 4)
+        if d >= (16 * spec["torque_nm"] / math.pi / SHAFT_TAU) ** (1 / 3) * 1e3 and (not F or (math.hypot(F * out, 0.87 * T) / s <= BEND and F * (1 + out / 12) <= c0)):
+            return d, od, w
+    return SHAFTS[-1]
+
+
 def cross_section(x, fam, halbach, spec):
     slots, poles = fam
     room = spec["max_diameter_mm"] / 2
     ro = x["ro"] * (room - 0.5 - x["lm"] - spec["ring_min_mm"])
     gap = spec["gap_mm"] or max(0.4, 0.25 + 0.006 * ro)
-    d_sh, od, bw = next((s for s in SHAFTS if s[0] >= (16 * spec["torque_nm"] / math.pi / SHAFT_TAU) ** (1 / 3) * 1e3), SHAFTS[-1])
+    d_sh, od, bw = shaft(spec)
     return dict(slots=slots, poles=poles, ro=ro, gap=gap, lm=x["lm"], arc=x["arc"], halbach=halbach, shoe=x["shoe"], ht=x["ht"] * ro,
                 open=max(1.0, x["open"] * 2 * math.pi * ro / slots), br=remanence(spec["magnet_grade"], spec["magnet_c"]), iron=spec["iron"],
                 b_tooth=x["b_tooth"] * (1.18 if spec["iron"] == "cobalt" else 1), b_yoke=x["b_yoke"] * (1.18 if spec["iron"] == "cobalt" else 1),
@@ -144,7 +160,7 @@ def stack(d, a_metre, torque):
     return (x + math.sqrt(x * x + 4 * x * c)) / 2
 
 
-def structure(d, s, L, coil):
+def structure(d, s, L, coil, spec):
     """The parts that hold the motor together, mm: one place for the search's mass and build.py's drawing."""
     rb = d["ro"] - d["shoe"] - d["ht"]
     ri, rm = rb - s["yoke"].max(), d["ro"] + d["gap"] + d["lm"]
@@ -153,6 +169,7 @@ def structure(d, s, L, coil):
     zc, cap, plate = L / 2 + end + 0.8, max(1.0, 0.013 * D), max(1.5, 0.018 * D)
     zb = -(L / 2 + end + 0.5)
     wall, tube = max(1.0, 0.03 * ri), d["bear_od"] / 2 + 1.0
+    if spec["mount"]: wall, plate = spec["wall_min_mm"], spec.get("ribs_mm", 7.0)          # the bracket's ribs stand where the plate would lie
     tall = max(2 * d["bear_w"] + 1.0, zc - 1.0 - (zb - plate))          # the bearing tube, plate included
     return dict(ri=ri, rb=rb, ra=d["ro"] - d["shoe"], rm=rm, rg=d["ro"] + d["gap"], D=D, end=end, zc=zc, cap=cap, plate=plate, zb=zb, wall=wall, tube=tube,
                 tall=tall, ring_h=L + 0.6, skirt_i=rm - min(0.8, 0.5 * d["lm"]), skirt_o=rm + min(0.8, float(s["ring"].min())),
@@ -169,12 +186,19 @@ def masses(d, s, L, side, turn, fill, g, spec):
              magnets=pi * (g["rm"] ** 2 - g["rg"] ** 2) * (1 if d["halbach"] else d["arc"]) * L * D_MAG,
              back_iron=bent(s["ring"], g["rm"]) * g["ring_h"] * D_STEEL,
              bell=(disc(g["skirt_i"], g["hub"], g["cap"], 1.5) + pi * (g["skirt_o"] ** 2 - g["skirt_i"] ** 2) * (g["zc"] + g["cap"] - L / 2 - 0.3)
-                   + pi * (g["hub"] ** 2 - d["d_sh"] ** 2 / 4) * g["hub_h"]) * D_BELL,
-             base=(disc(g["ri"], g["tube"], g["plate"], g["wall"] + 1) + pi * (g["ri"] ** 2 - (g["ri"] - g["wall"]) ** 2) * (L / 2 - g["zb"])
-                   + pi * (g["tube"] ** 2 - d["bear_od"] ** 2 / 4) * g["tall"]) * D_BASE,
+                   + pi * (g["hub"] ** 2 - d["d_sh"] ** 2 / 4) * g["hub_h"]) * METAL[spec["structure"]][0],
+             base=bracket_g(d, g, L, spec) if spec["mount"] else (disc(g["ri"], g["tube"], g["plate"], g["wall"] + 1) + pi * (g["ri"] ** 2 - (g["ri"] - g["wall"]) ** 2) * (L / 2 - g["zb"])
+                   + pi * (g["tube"] ** 2 - d["bear_od"] ** 2 / 4) * g["tall"]) * METAL[spec["structure"]][1],
              shaft=pi / 4 * d["d_sh"] ** 2 * 0.75 * g["length"] * D_STEEL,          # bored through at half its diameter
              bearings=2 * pi / 4 * (d["bear_od"] ** 2 - d["d_sh"] ** 2) * d["bear_w"] * D_BEARING)
     return {k: x * 1e-6 for k, x in v.items()}
+
+
+def bracket_g(d, g, L, spec):
+    """What bracket.py's part weighs, near enough to choose a motor by: tube, ring, six webs, two struts to the face. x 1e6."""
+    w, high = g["wall"], L / 2 - g["zb"] + g["plate"]
+    ribs = 6 * (g["ri"] - g["tube"]) * w * high + 2.5 * (spec["mount"]["face_mm"]) * w * 1.5 * g["plate"]
+    return (math.pi * (g["tube"] ** 2 - d["bear_od"] ** 2 / 4) * g["tall"] + 2 * math.pi * g["ri"] * w * high + ribs) * METAL[spec["structure"]][1]
 
 
 def heat(d, s, g, L, side, turn, fill, spec, amps_mm2, rpm, iron, copper_t=None):
@@ -196,12 +220,13 @@ def heat(d, s, g, L, side, turn, fill, spec, amps_mm2, rpm, iron, copper_t=None)
     for _ in range(80):
         p = RHO_CU * (1 + CU_TC * (min(tc, 400) - 20)) * (amps_mm2 * 1e6) ** 2 * vol
         # rotor to the room: its rim and the bell's face; the open back of the ring is left out
-        gr = film(rim + disc * (1 - WINDOW), g["D"] * m, w * g["D"] / 2 * m, disc * (1 - WINDOW), max(g["zc"] + L / 2, 5) * m, g["D"] / 4 * m, EPS, tr, AIR)
+        gr = still(spec, rim + 2 * disc * (1 - WINDOW), rim + disc, tr) or film(rim + disc * (1 - WINDOW), g["D"] * m, w * g["D"] / 2 * m, disc * (1 - WINDOW), max(g["zc"] + L / 2, 5) * m, g["D"] / 4 * m, EPS, tr, AIR)
         base = pi * g["ri"] ** 2 * (1 - WINDOW) * m * m
-        gb = film(2 * base + 2 * pi * g["ri"] * L * m * m * .5, 2 * g["ri"] * m, 0.0, base, 5e-3, g["ri"] / 2 * m, EPS, tb, AIR)
-        ge = film(ends, d["ht"] * m, air, 0.0, 2 * g["end"] * m, d["ht"] / 2 * m, 0.5 * EPS, tc, AIR) * OPEN
+        skin = g.get("skin") or 2 * (2 * pi * g["ri"] + 12 * (g["ri"] - g["tube"])) * (L + g["plate"]) * .6 if spec["mount"] else 0
+        gb = still(spec, skin * m * m or 2 * base + 2 * pi * g["ri"] * L * m * m * .5, disc, tb) or film(skin * m * m or 2 * base + 2 * pi * g["ri"] * L * m * m * .5, 2 * g["ri"] * m, 0.0, base, 5e-3, g["ri"] / 2 * m, EPS, tb, AIR)
+        ge = film(ends, d["ht"] * m, air, 0.0, 2 * g["end"] * m, d["ht"] / 2 * m, 0.5 * EPS, tc, AIR) * OPEN * (not spec["air_w_m2k"])
         gg = K_GAP / (d["gap"] * m) * 2 * pi * d["ro"] * L * m * m + K_GAP / 2e-3 * pi * (d["ro"] ** 2 - g["rb"] ** 2) * m * m
-        gc = 150 * 2 * pi * g["ri"] * g["wall"] / (L / 2 + g["end"]) * m                    # down the carrier into the plate
+        gc = METAL[spec["structure"]][2] * 2 * pi * g["ri"] * g["wall"] / (L / 2 + g["end"]) * m                    # down the carrier into the plate
         gc = 1 / (1 / gc + LIB["glue_gap_mm"] * 1e-3 / K_GAP / (2 * pi * g["ri"] * L * m * m))                 # and through its joint
         A = np.array([[1 / r_in + ge, -1 / r_in, 0, 0], [-1 / r_in, 1 / r_in + gg + gc, -gg, -gc], [0, -gg, gg + gr, 0], [0, -gc, 0, gc + gb]])
         n = np.linalg.solve(A, np.array([p + ge * AIR, iron, gr * AIR, gb * AIR]).astype(float) + np.array([0, 0, 0, 0]))
@@ -210,6 +235,13 @@ def heat(d, s, g, L, side, turn, fill, spec, amps_mm2, rpm, iron, copper_t=None)
         if abs(tc - was) < .02: break
     hot = tc if rpm else ts + 2 * (tc - ts)
     return float(hot), float(ts), float(tr), float(p)
+
+
+def still(spec, wet, seen, t):
+    """An outside surface's conductance (W/K) by the caller's own film: air_w_m2k over the wetted area, radiation from the outline seen."""
+    if not spec["air_w_m2k"]: return None
+    a, b = t + 273.15, AIR + 273.15
+    return spec["air_w_m2k"] * wet + EPS * 5.67e-8 * (a * a + b * b) * (a + b) * seen
 
 
 OPEN = 0.6                                                    # share of the end turns' film that reaches fresh air through the windows (est)
@@ -254,7 +286,7 @@ def judge(x, fam, halbach, spec, level="coarse", passes=2, plain=False, full=Fal
         j = at / math.sqrt(2) / spec["slot_fill"] / side
         L = stack(d, q["pull"], spec["torque_nm"])
         keep = end_loss(d, L)
-        g = structure(d, s, L, coil)
+        g = structure(d, s, L, coil, spec)
         wd = wind(d, side, turn, L, spec["slot_fill"], spec, q["flux0"] * keep, q["flux1"] * keep, at, 100.0)
         if wd is None: raise ValueError("no winding")
     except (ValueError, FloatingPointError, RuntimeError, ArithmeticError) as e:
@@ -376,6 +408,33 @@ STOPS = {"narrow": "its magnets come out narrower than magnet_min_mm. Raise max_
          "winding": "no whole number of turns reaches this speed on this supply. Raise volts or throttle, or lower rpm"}
 
 
+def carried(r, spec, pool):
+    """The motor r with the bracket grown for it in the base's place, its mass and heat taken again."""
+    d, g, M, L = r["d"], r["g"], r["mass"], r["L"]
+    b = K.shape(spec, g, d, L, r["peak_nm"], pool)
+    if "error" in b: return b
+    more = b["H"] - g["plate"]
+    g.update(plate=b["H"], tall=g["tall"] + more, skin=0.7 * b["skin"], wall=b["wall"])          # 0.7: the share of it with open air before it (est)
+    M["shaft"] += math.pi / 4 * d["d_sh"] ** 2 * 0.75 * more * D_STEEL * 1e-6
+    was = sum(M.values()) - math.pi / 4 * d["d_sh"] ** 2 * 0.75 * more * D_STEEL * 1e-6
+    M["base"] = b["grams"]
+    if r["plain_g"]: r["plain_g"] += sum(M.values()) - was                 # the same bracket under the plain motor
+    r["turning"] = heat(d, r["s"], g, L, r["side"], r["turn"], r["wd"]["fill"], spec, r["j"], max(spec["rpm"], 1), r["iron_w"])
+    r["still"] = heat(d, r["s"], g, L, r["side"], r["turn"], r["wd"]["fill"], spec, r["j"], 0, 0.0)
+    loss = r["turning"][3] + r["iron_w"]
+    r.update(bracket=b, total=sum(M.values()), loss=loss, eff=r["eff"] * r["loss"] / (r["eff"] * r["loss"] + (1 - r["eff"]) * loss))
+    return r
+
+
+def again(spec):
+    """The same motor with its bracket grown anew: spec root is the stress at a rib's root over the beam's, spec give the drawn part's softness over the beams'."""
+    from multiprocessing import get_context
+    r = spec["again"]
+    r["s"] = {k: np.array(v) for k, v in r["s"].items()}
+    with get_context("spawn").Pool(spec.pop("cores", 4)) as p:
+        return plainly(carried(r, spec, lambda f, jobs: p.map(f, jobs, chunksize=1)))
+
+
 def plainly(o):
     """numpy out of an answer, for JSON."""
     if isinstance(o, dict): return {k: plainly(v) for k, v in o.items()}
@@ -390,8 +449,12 @@ def main(spec):
     n = spec.pop("cores", 4)
     with get_context("spawn").Pool(n) as p:
         top, looked = design(spec, lambda jobs: p.map(job, jobs, chunksize=2))
-        done = p.starmap(finish, [(b, spec) for b in top])
-    done = sorted((r for r in done if "d" in r), key=lambda r: r["cost"])
+        done = sorted((r for r in p.starmap(finish, [(b, spec) for b in top]) if "d" in r), key=lambda r: r["cost"])
+        if spec["mount"] and done and top[0][0] < 1e5:
+            bare = plainly(done[0])
+            done[0] = carried(done[0], spec, lambda f, jobs: p.map(f, jobs, chunksize=1))
+            if "error" in done[0]: return done[0]
+            done[0]["bare"] = bare
     if not done or top[0][0] >= 1e5:
         _, (fam, h), x = top[0]
         why = judge(dict(zip(VARS, x)), fam, h, spec).get("why", "")
@@ -401,4 +464,5 @@ def main(spec):
 
 
 if __name__ == "__main__":
-    print(json.dumps(main(json.loads(sys.stdin.read()))))
+    job_ = json.loads(sys.stdin.read())
+    print(json.dumps(again(job_) if "again" in job_ else main(job_)))

@@ -625,7 +625,7 @@ def main():
             e_no += 6
             for d in (1, 2, 3):
                 lines += [f"*ELEMENT, TYPE=SPRING2, ELSET=ES{k}_{d}"] + [f"{e_no + i},{b + 3 + i},{b + 9 + i}" for i in range(6)]
-                lines += [f"*SPRING, ELSET=ES{k}_{d}", f"{d},{d}", f"{mu * (2 * math.pi * 1e5) ** 2:.6g}"]
+                lines += [f"*SPRING, ELSET=ES{k}_{d}", f"{d},{d}", f"{mu * (2 * math.pi * 1e5) ** 2:.6e}"]          # 328987 without a point is not a number to CalculiX
                 e_no += 6
         lines += fixsets
         carried = set(np.concatenate(mount).tolist()) if mount else set()
