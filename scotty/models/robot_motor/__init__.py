@@ -89,13 +89,13 @@ def drawing(spec: dict, r: dict) -> tuple[dict, dict]:
     lap = d["ro"] - d["shoe"] - d["ht"]
     p4 = lambda v: [round(x, 4) for x in v] if isinstance(v, list) else round(v, 4)
     params = {k: p4(v) for k, v in dict(stack=L, ro=d["ro"], ra=g["ra"], rb=lap, ri=g["ri"], open=d["open"], tooth=s["tooth"], yoke=s["yoke"], ring=s["ring"], rg=g["rg"],
-                                        rm=g["rm"], arc=d["arc"], ring_h=g["ring_h"], coat=0.2, coil=r["coil"], end=g["end"], d_sh=d["d_sh"], bear_od=d["bear_od"], bear_w=d["bear_w"],
+                                        rm=g["rm"], arc=d["arc"], ring_h=g["ring_h"], coat=spec["coat_mm"], coil=r["coil"], end=g["end"], d_sh=d["d_sh"], bear_od=d["bear_od"], bear_w=d["bear_w"],
                                         zc=g["zc"], cap=g["cap"], zb=g["zb"], plate=g["plate"], wall=g["wall"], tube=g["tube"], tall=g["tall"], hub=g["hub"], hub_h=g["hub_h"],
                                         skirt_i=g["skirt_i"], skirt_o=g["skirt_o"], bell_open=r["window"], base_open=r["window"]).items()}
     params |= dict(slots=d["slots"], poles=d["poles"], halbach=d["halbach"])
     if spec["back_screws"]:
-        params["back"] = dict(n=spec["back_screws"], circle=spec["back_circle_mm"], drill=SCREW[spec["back_screw"]][0], boss=SCREW[spec["back_screw"]][1], deep=2 * float(spec["back_screw"][1:]), web=p4(g["web"]), low=p4(g["low"]))
-        summary["back"] = dict(screws=f"{spec['back_screws']} x {spec['back_screw']} on a {spec['back_circle_mm']:g} mm circle, the first towards +x", web_mm=round(g["web"], 2), at_z=0.0)
+        params["back"] = dict(n=spec["back_screws"], circle=spec["back_circle_mm"], drill=SCREW[spec["back_screw"]][0], boss=SCREW[spec["back_screw"]][1], deep=2 * float(spec["back_screw"][1:]), web=p4(g["web"]), low=p4(g["low"]), fins=g["fins"] and {k: p4(v) if k != "k" else v for k, v in g["fins"].items()})
+        summary["back"] = dict(screws=f"{spec['back_screws']} x {spec['back_screw']} on a {spec['back_circle_mm']:g} mm circle, the first towards +x", web_mm=round(g["web"], 2), cooling_webs=spec["back_screws"] * g["fins"]["k"] if g["fins"] else 0, at_z=0.0)
     params["shaft_out"] = spec["shaft_out_mm"]
     return params, summary
 
@@ -167,7 +167,7 @@ def by_limit(name: str, max_c: float) -> float:
 
 def coil_mm3(r: dict) -> float:
     """The volume build.py's coil blocks take: the copper's mass is spread over it."""
-    d, g, L, w, coat, coil, end = r["d"], r["g"], r["L"], r["s"]["tooth"], 0.2, r["coil"], r["g"]["end"]
+    d, g, L, w, coat, coil, end = r["d"], r["g"], r["L"], r["s"]["tooth"], r["d"]["coat"], r["coil"], r["g"]["end"]
     n, tall, v = len(w) - 1, g["ra"] - g["rb"] - 2 * coat, 0.0
     for q, x in enumerate(w):                                                    # trapezoids up the tooth, as the drawing has it
         rq = g["rb"] + coat + tall * q / n

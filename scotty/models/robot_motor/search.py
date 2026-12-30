@@ -35,20 +35,20 @@ VARS = dict(ro=(0.72, 1.0),            # of the widest stator the envelope allow
             j=(2.0, 20.0),             # A/mm2 RMS in the copper
             b_tooth=(1.1, 1.95), b_yoke=(0.9, 1.8), b_ring=(1.2, 2.0),       # T the iron is shaped to
             shoe=(0.35, 1.6),          # mm
-            open=(0.15, 0.5))          # slot opening / slot pitch
+            open=(0.15, 0.5),          # slot opening / slot pitch
+            fins=(0.0, 1.0))           # cooling webs between the screws' own, share of the most that leave air room between them
 RHO_CU, CU_TC = 1.724e-8, 0.00393
 D_CU, D_FE, D_CO, D_MAG, D_STEEL, D_BEARING = 8960, 7650, 8120, 7550, 7850, 5100   # kg/m3
 METAL = dict(aluminium=(2810, 2700, 150.0, 503), magnesium=(1770, 1770, 96.0, 200), auto=(1770, 1770, 96.0, 200))      # the bell's and the base's density, W/m K, the bell's yield MPa: both are as thin as they can be cut, so the lighter metal wins
 RESIN = 1.04                           # winding mass / copper mass: enamel and varnish (est)
-COAT = 0.2                             # mm, slot liner or epoxy coat
 AIR = 25.0
 LIB = {k: v["value"] for k, v in json.loads((Path(__file__).parent / "library.json").read_text()).items() if k != "note"}     # published numbers, with their sources
 K_GAP, K_COAT, K_COIL = 0.028, 0.2, LIB["coil_k"]              # W/m K: air, the coat (est), a coil across its wires
 IRON_W, EDDY_W, IRON_F = 12.0, 2.6, 400.0                     # W/kg at 1 T and 400 Hz, 0.2 mm steel [IEC 60404-8-4 NO20-1200]
 COBALT_W = 1.6                                                # x silicon's loss at the same field, 0.2 mm 49 % Co (est from data sheets)
 BUILT = LIB["iron_built"]                                     # built stator / its sheet
-SHAFTS = [(3, 7, 3), (4, 9, 4), (5, 11, 4), (6, 13, 5), (8, 16, 5), (10, 19, 5), (12, 21, 5), (15, 24, 5), (20, 32, 7), (25, 37, 7), (30, 42, 7)]
-SHAFT_TAU = 40e6
+SHAFTS = [(3, 6, 2.5), (4, 7, 2.5), (5, 8, 2.5), (6, 10, 3), (8, 12, 3.5), (10, 15, 4), (12, 18, 4), (15, 24, 5), (20, 32, 7), (25, 37, 7), (30, 42, 7)]
+SHAFT_TAU = 100e6                                             # shear at the peak torque, Pa: hardened steel shafting, yield over 800 MPa (est)
 AWG = [(g, math.pi / 4 * (0.127 * 92 ** ((36 - g) / 39)) ** 2) for g in range(18, 37)]
 SCREW = {"M2.5": (2.05, 2.2), "M3": (2.5, 2.6), "M4": (3.3, 3.4), "M5": (4.2, 4.2)}      # tap drill, the boss round it (radius), mm
 WINDOW = 0.45                                                 # share of the bell's and base's discs cut away
@@ -65,17 +65,19 @@ def cross_section(x, fam, halbach, spec):
     room = spec["max_diameter_mm"] / 2
     ro = x["ro"] * (room - 0.5 - x["lm"] - spec["ring_min_mm"])
     gap = spec["gap_mm"] or max(0.4, 0.25 + 0.006 * ro)
-    d_sh, od, bw = next((s for s in SHAFTS if s[0] >= (16 * spec["torque_nm"] / math.pi / SHAFT_TAU) ** (1 / 3) * 1e3), SHAFTS[-1])
+    d_sh, od, bw = next((s for s in SHAFTS if s[0] >= (17 * (spec["peak_nm"] or 3 * spec["torque_nm"]) / math.pi / SHAFT_TAU) ** (1 / 3) * 1e3), SHAFTS[-1])
     return dict(slots=slots, poles=poles, ro=ro, gap=gap, lm=x["lm"], arc=x["arc"], halbach=halbach, shoe=x["shoe"], ht=x["ht"] * ro,
                 open=max(1.0, x["open"] * 2 * math.pi * ro / slots), br=remanence(spec["magnet_grade"], spec["magnet_c"]), iron=spec["iron"],
                 b_tooth=x["b_tooth"] * (1.18 if spec["iron"] == "cobalt" else 1), b_yoke=x["b_yoke"] * (1.18 if spec["iron"] == "cobalt" else 1),
-                b_ring=x["b_ring"], ring_min=spec["ring_min_mm"], yoke_min=spec["yoke_min_mm"], d_sh=d_sh, bear_od=od, bear_w=bw, j=x["j"])
+                b_ring=x["b_ring"], ring_min=spec["ring_min_mm"], yoke_min=spec["yoke_min_mm"], d_sh=d_sh, bear_od=od, bear_w=bw, j=x["j"],
+                coat=spec["coat_mm"], fins=x["fins"])
 
 
 def slot(d, s):
     """Copper of one coil side (mm2), the coil side's width, the mean turn's length without the stack's two sides (mm)."""
     ra, rb = d["ro"] - d["shoe"], d["ro"] - d["shoe"] - d["ht"]
     wt = s["tooth"].mean()
+    COAT = d.get("coat", 0.2)
     room = math.pi * (ra * ra - rb * rb) / d["slots"] - wt * d["ht"]
     edge = 2 * d["ht"] + max(0, 2 * math.pi * rb / d["slots"] - s["tooth"][0]) + max(0, 2 * math.pi * ra / d["slots"] - s["tooth"][-1] - d["open"])
     side = (room - COAT * edge) / 2
@@ -152,15 +154,15 @@ def structure(d, s, L, coil, spec):
     rb = d["ro"] - d["shoe"] - d["ht"]
     ri, rm = rb - s["yoke"].max(), d["ro"] + d["gap"] + d["lm"]
     D = 2 * (rm + s["ring"].max())
-    end = COAT + coil + 0.3                                             # the end turns stand this far over the stack
-    zc, cap, plate = L / 2 + end + 0.8, max(1.0, 0.013 * D), max(1.5, 0.018 * D)
+    end = d.get("coat", 0.2) + coil + 0.3                                             # the end turns stand this far over the stack
+    zc, cap, plate = L / 2 + end + 0.8, max(spec["bell_min_mm"], 0.013 * D), max(1.5, 0.018 * D)
     zb = -(L / 2 + end + 0.5)
     hub = d["d_sh"] / 2 + max(2.0, 0.35 * d["d_sh"])
     # six spokes carry the peak torque into the hub in bending, each root as wide as WINDOW leaves it (est: 0.7 of the moment at the root)
     root = (1 - WINDOW) * 2 * math.pi * (hub + 1.5) / 6
     cap = max(cap, 0.7 * (spec["peak_nm"] or 3 * spec["torque_nm"]) * 1e3 / 6 * 6 / root ** 2 / (0.6 * METAL[spec["structure"]][3]))
     wall, tube = max(1.0, 0.03 * ri), d["bear_od"] / 2 + 1.0
-    web = 0.0
+    web, fins = 0.0, None
     if n := spec["back_screws"]:                                        # no plate: webs from ring to tube, one through each screw's boss, all ending in the flat back
         boss, at, y = SCREW[spec["back_screw"]][1], spec["back_circle_mm"] / 2, METAL[spec["structure"]][3]
         wall, plate = spec["wall_min_mm"], 0.5
@@ -168,10 +170,28 @@ def structure(d, s, L, coil, spec):
         # the peak torque bends each web between its screw and the ring (est: held stiffly at both ends, 1.5 for the corners)
         bend = 1.5 * (spec["peak_nm"] or 3 * spec["torque_nm"]) * 1e3 / n / ri * (ri - at) / 2
         web = max(wall, math.sqrt(6 * bend / (L / 2 - zb + plate) / (y / 1.5)))
+        fins = finned(ri - wall, wall, tube, at, boss, n, d.get("fins", 0.0), zb - plate, zc - AIRWAY - 0.5)
     tall = max(2 * d["bear_w"] + 1.0, zc - 1.0 - (zb - plate))          # the bearing tube, plate included
-    return dict(ri=ri, rb=rb, ra=d["ro"] - d["shoe"], rm=rm, rg=d["ro"] + d["gap"], D=D, end=end, zc=zc, cap=cap, plate=plate, zb=zb, low=zb - plate, web=web, wall=wall, tube=tube,
+    return dict(ri=ri, rb=rb, ra=d["ro"] - d["shoe"], rm=rm, rg=d["ro"] + d["gap"], D=D, end=end, zc=zc, cap=cap, plate=plate, zb=zb, low=zb - plate, web=web, fins=fins, wall=wall, tube=tube,
                 tall=tall, ring_h=L + 0.6, skirt_i=rm - min(0.8, 0.5 * d["lm"]), skirt_o=rm + min(0.8, float(s["ring"].min())),
                 hub=hub, hub_h=cap + max(2.0, 0.4 * d["d_sh"]), length=zc + cap + max(2.0, 0.4 * d["d_sh"]) - (zb - plate))
+
+
+AIRWAY = 5.0                                                  # mm, least width of a passage the air is counted on to use
+
+
+def finned(ri, t, tube, at, boss, n, share, lo, top):
+    """Cooling webs from the ring's inside (ri) inward between the n screws' webs: how many in each gap, the radius they stop at so that the
+    air keeps AIRWAY on both sides of each and round the screws' bosses, and their top, that far under the bell so air crosses over them."""
+    most = int(2 * math.pi * ri / (AIRWAY + 0.5 + t) / n) - 1
+    k = min(most, int(share * (most + 1)))
+    if k < 1 or top - lo < 5: return None
+    N, clear = n * (k + 1), AIRWAY + 0.3
+    a = max((clear + t) / 2 / math.sin(math.pi / N), tube + clear)
+    off = 2 * math.pi / N                                      # the nearest one to a screw's web
+    reach = boss + clear + t / 2
+    if at * math.sin(off) < reach: a = max(a, at * math.cos(off) + math.sqrt(max(reach ** 2 - (at * math.sin(off)) ** 2, 0)))
+    return dict(k=k, a=a, h=top - lo, long=ri - a) if ri - a > 3 else None
 
 
 def masses(d, s, L, side, turn, fill, g, spec):
@@ -197,6 +217,7 @@ def webbed(d, g, L, spec):
     n, (_, boss) = spec["back_screws"], SCREW[spec["back_screw"]]
     high = L / 2 - g["low"]
     return (math.pi * (g["tube"] ** 2 - d["bear_od"] ** 2 / 4) * g["tall"] + math.pi * (g["ri"] ** 2 - (g["ri"] - g["wall"]) ** 2) * high
+            + (n * g["fins"]["k"] * g["fins"]["long"] * g["fins"]["h"] * g["wall"] if g["fins"] else 0)
             + n * ((g["ri"] - g["wall"] - g["tube"] - 2 * boss) * g["web"] + math.pi * boss ** 2 + 5) * high - n * math.pi / 4 * SCREW[spec["back_screw"]][0] ** 2 * tapped(spec))
 
 
@@ -215,7 +236,8 @@ def heat(d, s, g, L, side, turn, fill, spec, amps_mm2, rpm, iron, copper_t=None)
     w = rpm * pi / 30
     vol = d["slots"] * fill * side * (2 * L + turn) * 1e-9
     area_c = d["slots"] * (2 * d["ht"] + max(0, 2 * pi * g["rb"] / d["slots"] - s["tooth"][0])) * L * m * m
-    r_in = (COAT * m / K_COAT + side / d["ht"] * m / 3 / K_COIL) / area_c
+    r_in = (d.get("coat", 0.2) * m / K_COAT + side / d["ht"] * m / 3 / (spec["coil_w_mk"] or K_COIL)) / area_c
+    joint = (spec["joint_w_m2k"] or K_GAP / LIB["glue_gap_mm"] * 1e3) * 2 * pi * g["ri"] * L * m * m
     rim = pi * g["D"] * (g["zc"] + g["cap"] + L / 2 + .3) * m * m
     disc = pi / 4 * g["D"] ** 2 * m * m
     ends = d["slots"] * turn * (side / d["ht"] + 2 * d["ht"] * 0.5) * m * m                 # the end turns' outer faces, both ends
@@ -226,12 +248,17 @@ def heat(d, s, g, L, side, turn, fill, spec, amps_mm2, rpm, iron, copper_t=None)
         # rotor to the room: its rim and the bell's face; the open back of the ring is left out
         gr = still(spec, rim + 2 * disc * (1 - WINDOW), rim + disc, tr) or film(rim + disc * (1 - WINDOW), g["D"] * m, w * g["D"] / 2 * m, disc * (1 - WINDOW), max(g["zc"] + L / 2, 5) * m, g["D"] / 4 * m, EPS, tr, AIR)
         base = pi * g["ri"] ** 2 * (1 - WINDOW) * m * m
-        skin = (2 * pi * g["ri"] + 2 * spec["back_screws"] * (g["ri"] - g["tube"])) * (L / 2 - g["low"]) if spec["back_screws"] else 0       # the pockets between the webs, open to the front
+        skin = 0
+        if n := spec["back_screws"]:                                       # the pockets between the webs, open to the front; a web is cooler towards its far end
+            high, k, u = L / 2 - g["low"], METAL[spec["structure"]][2], math.sqrt(2 * (spec["air_w_m2k"] or 6) / METAL[spec["structure"]][2] / m)
+            good = lambda t, long: 2 * long * math.tanh(u / math.sqrt(t) * long * m) / (u / math.sqrt(t) * long * m)
+            skin = 2 * pi * g["ri"] * high + n * good(g["web"], g["ri"] - g["wall"] - g["tube"]) * high + (n * g["fins"]["k"] * good(g["wall"], g["fins"]["long"]) * g["fins"]["h"] if g["fins"] else 0)
         gb = still(spec, skin * m * m or 2 * base + 2 * pi * g["ri"] * L * m * m * .5, 0 if spec["back_screws"] else disc, tb) or film(skin * m * m or 2 * base + 2 * pi * g["ri"] * L * m * m * .5, 2 * g["ri"] * m, 0.0, base, 5e-3, g["ri"] / 2 * m, EPS, tb, AIR)
-        ge = film(ends, d["ht"] * m, air, 0.0, 2 * g["end"] * m, d["ht"] / 2 * m, 0.5 * EPS, tc, AIR) * OPEN * (not spec["air_w_m2k"])
+        ge = film(ends, d["ht"] * m, air, 0.0, 2 * g["end"] * m, d["ht"] / 2 * m, 0.5 * EPS, tc, AIR) * OPEN if not spec["air_w_m2k"] else spec["air_w_m2k"] * WINDOW * pi * (g["ra"] ** 2 - g["rb"] ** 2) * m * m      # with a given film, what the bell's windows show
         gg = K_GAP / (d["gap"] * m) * 2 * pi * d["ro"] * L * m * m + K_GAP / 2e-3 * pi * (d["ro"] ** 2 - g["rb"] ** 2) * m * m
-        gc = METAL[spec["structure"]][2] * 2 * pi * g["ri"] * g["wall"] / (L / 2 + g["end"]) * m                    # down the carrier into the plate
-        gc = 1 / (1 / gc + LIB["glue_gap_mm"] * 1e-3 / K_GAP / (2 * pi * g["ri"] * L * m * m))                 # and through its joint
+        gc = joint                                                          # into webs that stand on the ring all along the stack
+        if not spec["back_screws"]:                                        # or down the carrier into the plate
+            gc = 1 / ((L / 2 + g["end"]) / (METAL[spec["structure"]][2] * 2 * pi * g["ri"] * g["wall"] * m) + 1 / joint)
         A = np.array([[1 / r_in + ge, -1 / r_in, 0, 0], [-1 / r_in, 1 / r_in + gg + gc, -gg, -gc], [0, -gg, gg + gr, 0], [0, -gc, 0, gc + gb]])
         n = np.linalg.solve(A, np.array([p + ge * AIR, iron, gr * AIR, gb * AIR]).astype(float) + np.array([0, 0, 0, 0]))
         was, (tc, ts, tr, tb) = tc, (0.5 * np.array([tc, ts, tr, tb]) + 0.5 * n)
@@ -298,7 +325,7 @@ def judge(x, fam, halbach, spec, level="coarse", passes=2, plain=False, full=Fal
     fill, j = wd["fill"], j * spec["slot_fill"] / wd["fill"]
     M = masses(d, s, L, side, turn, fill, g, spec)
     hz = d["poles"] / 2 * spec["rpm"] / 60
-    rate = ((IRON_W - EDDY_W) * hz / IRON_F + EDDY_W * (hz / IRON_F) ** 2) * BUILT * (COBALT_W if spec["iron"] == "cobalt" else 1)
+    rate = ((IRON_W - EDDY_W) * hz / IRON_F + EDDY_W * (hz / IRON_F) ** 2) * (spec["iron_built"] or BUILT) * (COBALT_W if spec["iron"] == "cobalt" else 1)
     rb = g["rb"]
     yoke_g = bent(s["yoke"], -rb) * L * D_FE * F.K_STACK * 1e-6
     iron_w = rate * ((M["stator"] - yoke_g) * q["b_tooth"] ** 2 + yoke_g * q["b_yoke"] ** 2) * 2e-3 / F.K_STACK ** 2      # b is the RMS over the teeth's phases, the sheet's loss is at a peak

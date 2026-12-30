@@ -45,7 +45,7 @@ for fam in R.FAMILIES:
 x = dict(zip(R.VARS, (.97, 1.6, .85, .2, 11., 1.5, 1.4, 1.7, .7, .3)))
 spec = dict(torque_nm=.814, rpm=1146, volts=48, throttle=.9, max_diameter_mm=90, max_length_mm=None, peak_nm=None, hold_still=True, winding_max_c=120, magnet_grade=48, magnet_c=70, iron="silicon",
             slot_fill=.42, gap_mm=None, magnet_min_mm=1.5, ring_min_mm=.5, yoke_min_mm=.8, max_loss_w=None, grams_per_watt=0, structure="aluminium", back_screws=0, back_screw="M3",
-            back_circle_mm=40, shaft_out_mm=0, wall_min_mm=1, air_w_m2k=None)
+            back_circle_mm=40, shaft_out_mm=0, wall_min_mm=1, air_w_m2k=None, coil_w_mk=None, joint_w_m2k=None, iron_built=None, coat_mm=.2, bell_min_mm=1.)
 a, b = (R.judge(x, (60, 70), False, spec, "coarse", 3, plain=p, full=True) for p in (False, True))
 out["shaped"], out["plain"] = ([r["total"], r["mass"]["back_iron"], r["loss"]] for r in (a, b))
 # T-Motor U8 held still at 15.7 W of copper: winding to air, K/W

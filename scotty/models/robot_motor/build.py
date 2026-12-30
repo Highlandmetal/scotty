@@ -139,6 +139,10 @@ if back:                                                            # a flat bac
     lo = back["low"]
     base = tube(fit, p["ri"] - p["wall"], L / 2 - lo, lo) + tube(p["tube"], p["bear_od"] / 2, p["tall"], lo)
     base += [Rot(0, 0, 360 * i / back["n"]) * Pos(0, 0, lo) * extrude(web(p["tube"], p["ri"] - p["wall"], back["web"], 1.56, back["circle"] / 2, back["boss"]), L / 2 - lo, dir=(0, 0, 1)) for i in range(back["n"])]
+    if fin := back.get("fins"):                                      # cooling webs between them, free at their inner ends
+        blade = web(fin["a"] - 1.2, p["ri"] - p["wall"], p["wall"], 1.56) & Pos((fin["a"] + p["ri"] + 1) / 2, 0) * Rectangle(p["ri"] + 1 - fin["a"], 40)
+        step = 360 / back["n"] / (fin["k"] + 1)
+        base += [Rot(0, 0, 360 * i / back["n"] + step * j) * Pos(0, 0, lo) * extrude(blade, fin["h"], dir=(0, 0, 1)) for i in range(back["n"]) for j in range(1, fin["k"] + 1)]
     for i in range(back["n"]):
         base -= Rot(0, 0, 360 * i / back["n"]) * Pos(back["circle"] / 2, 0, lo + back["deep"] / 2 - 1) * Cylinder(back["drill"] / 2, back["deep"] + 2)
 else:
