@@ -1,0 +1,14 @@
+{
+  "note": "The numbers the engine takes from published work, each with its source; read by search.py and __init__.py. tested: measured on hardware. judged: our own choice inside what the sources allow",
+  "slot_fill": {"value": 0.42, "range": [0.35, 0.59], "what": "copper / slot, wound by hand; pressed windings reach 0.75", "basis": "tested", "doi": ["10.1109/tec.2014.2313642"]},
+  "coil_k": {"value": 0.2, "range": [0.18, 0.5], "unit": "W/m K", "what": "heat across a tooth-wound coil", "basis": "tested", "doi": ["10.1109/ecce.2016.7855511"]},
+  "glue_gap_mm": {"value": 0.035, "range": [0.030, 0.037], "what": "air-equivalent gap of a pressed stator joint", "basis": "tested", "doi": ["10.1109/tec.2005.847979"]},
+  "iron_built": {"value": 1.6, "range": [1.1, 1.7], "what": "iron loss of a small punched stator / the sheet's own", "basis": "tested 1.10-1.32 on larger stators, simulated 1.5-1.7 on small ones", "doi": ["10.1109/tmag.2018.2877995", "10.1109/tec.2022.3158394"]},
+  "end_leak": {"value": 0.35, "range": [0.15, 0.8], "what": "length lost at the stack's two ends / (gap + magnet)", "basis": "judged: about 10 % on a 6 mm stack; nobody has measured it for outrunners this short", "doi": []},
+  "coercivity_kA_m": {"value": {"80": 875, "100": 1114, "120": 1273, "150": 1592, "180": 1990, "200": 2387}, "what": "least intrinsic coercivity at 20 C by the grade's working limit", "basis": "maker's catalogue (Arnold), the lower of its two figures", "doi": []},
+  "coercivity_per_k": {"value": 0.006, "range": [0.0051, 0.0062], "what": "of it lost a kelvin", "basis": "maker's catalogue (Arnold)", "doi": []},
+  "strongest_grade": {"value": {"80": 52, "100": 50, "120": 50, "150": 48, "180": 42, "200": 38}, "what": "strongest NdFeB sold at each working limit", "basis": "maker's catalogues", "doi": []},
+  "motor_constant_per_kg": {"value": [["T-Motor U8, 87 mm, 240 g", 0.95], ["RI50 frameless", 0.61], ["QM5006, 47 mm, 87 g", 0.64]], "unit": "N m / sqrt(W) / kg", "what": "real motors measured by others", "basis": "tested", "doi": ["10.48550/arxiv.2202.12365", "10.1109/iros47612.2022.9981940", "10.24425/bpasts.2022.141008"]},
+  "heat_check": {"value": 4.7, "unit": "K/W", "what": "T-Motor U8 stalled in still air, winding to air (0.5 to the housing, 4.2 on): this model's network says 5.6 for a motor of its size, about a fifth hotter than measured", "basis": "tested", "doi": ["10.1109/IROS40897.2019.8967626"]},
+  "field_shaped_iron": {"value": 0.39, "range": [0.257, 0.393], "what": "rotor back iron saved at equal torque by one solve and thickness from the local flux, 85 mm outrunner", "basis": "simulated, and a printed rotor run 5 % above the simulation", "doi": ["10.23658/taltech.80/2026"]}
+}

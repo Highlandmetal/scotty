@@ -47,6 +47,7 @@ It runs on your own machine. Your design files never leave it.
   `build_cad`, and findings for blade stress (centrifugal + thrust bending, safety factor 4 at hover) and thicknesses
   that print. Its method and limits: [docs/models.md](docs/models.md). Not yet checked against a printed propeller.
   `actuator` turns a robot joint's torque and speed into a planetary-geared actuator, every gear and bearing its own solid.
+  `robot_motor` designs a joint's motor on its own magnetic field, iron shaped by the flux, with a drive board that runs it.
   `sweep_model` runs a model over a grid of specs on this computer and ranks the table: every variant sized and checked, the best few built.
 - **Drawings** (`make_drawing`): a part's STEP as a dimensioned A3 drawing (SVG, PDF, PNG): three views with hidden
   lines and an iso view, baseline sizes, hole callouts, datums A, B, C, flatness and hole position frames, and a title

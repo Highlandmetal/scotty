@@ -183,6 +183,10 @@ def check(spec: dict, sized: dict) -> dict:
              "the turns are a star winding's, the phase's coils in series: " + f"{wd['turns']} turns of "
              + (f"{wd['strands']} x " if wd["strands"] > 1 else "") + f"AWG {wd['awg']} ({wd['wire_mm']:g} mm) on each of "
              f"{g['slots']} teeth"]
+    peak_a = checks.get("peak", {}).get("current_A")
+    notes.append(f"drawn without what runs it: a three-phase controller (ESC or FOC drive) for {spec['volts']:g} V and {checks['current_A']:.0f} A or more"
+                 + (f" ({peak_a:.0f} A at the peak)" if peak_a else "") + f", {g['poles'] // 2} pole pairs, three phase leads, and a position sensor if it must hold still or start "
+                 "under load. check_design reports a motor with none; robot_motor brings a board that has both")
     if g["stack"] < STACK_REAL * g["ds"]:
         notes.append(f"a {g['stack']:g} mm stack on a {g['ds']:g} mm stator is thinner than any real motor the model was "
                      "compared with: set max_diameter_mm for a narrower, longer one")

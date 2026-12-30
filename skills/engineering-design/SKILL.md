@@ -43,6 +43,8 @@ List the parts in build order: a part comes after the part it mounts on.
 
 1. **Wiring is complete end to end.** Every lead goes from the right pin on one device to the right pin on the other.
    Every device has power and ground. Take pin names from the maker's manual, not from memory.
+   Every motor has what runs it: a controller that carries its volts and amps, a supply, a command from the main board,
+   and a position sensor when it must hold still or start under load. A motor drawn alone is not a design.
 2. **The layout is clean.** Leads are short, tied down, inside the body, clear of hot and moving parts.
 3. **Every part is held.** By a screw, a bond, a press fit, a clip or a strap, to a part that is itself held.
 

@@ -12,7 +12,8 @@ from scotty.record import sha
 def design(tmp_path, **extra):
     d = dict(name="pod", requirements=dict({"for": "survey crews", "must_keep": ["tilt"], "mass_limit_g": 50, "cost_limit": 100,
                                             "drop": {"height_m": 2}, "noise_dB": 60}),
-             parts=[dict(id="frame", kind="made", root=True, material="PETG", process="printed", mass_g=30),
+             devices=dict(servo=dict(needs=[], pins=dict(SIG="pwm"))),        # wired elsewhere: this file is about the FMEA
+              parts=[dict(id="frame", kind="made", root=True, material="PETG", process="printed", mass_g=30),
                     dict(id="servo", kind="bought", features=["tilt"], maker="m", url="https://x", price=20,
                          checked="2026-12-01", mass_g=30, held_by=[dict(to="frame", how="screw", count=2)])], **extra)
     p = tmp_path / "design.json"

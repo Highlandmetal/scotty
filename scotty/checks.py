@@ -1,4 +1,4 @@
-"""Design checks that need no geometry: wiring, circuits and links, fastening, parts list, requirements.
+"""Design checks that need no geometry: wiring, circuits and links, motors that can be run, fastening, parts list, requirements.
 
 Each check returns findings: dicts with code, level (safety | function | improve), where, msg.
 Run: python -m scotty.checks design.json
@@ -277,6 +277,48 @@ def circuits(d):
     return out
 
 
+MOTOR = {"motor", "motors", "servo", "winding", "outrunner", "bldc", "gearmotor", "actuator"}
+NOT_MOTOR = {"mount", "mounts", "screw", "screws", "bolt", "bolts", "nut", "plate", "housing", "bracket", "cover", "lid", "cap", "lead", "leads", "wire", "wires", "shaft", "bell", "magnet",
+             "magnets", "ring", "stator", "controller", "driver", "drive", "board", "esc", "tape", "pad", "clip", "arm", "adapter", "spacer", "bearing", "horn", "fan", "base", "tie", "guard"}
+
+
+def drives(d):
+    """Every motor can be powered and controlled: it is on the wiring list, its phases reach one controller, and that has a
+    supply and something that tells it what to do. A whole motor was once designed, drawn and shown with no way to run it."""
+    out, devices = [], d.get("devices", {})
+    pins = {dev: {p: _pin(devices, f"{dev}.{p}")[2] for p in v.get("pins", {})} for dev, v in devices.items() if not passes(v)}
+    having = lambda dev, kind: [p for p, spec in pins[dev].items() if kind in kinds(spec)]
+    # -- parts that are motors and no device stands for
+    wired = {v.get("part", k) for k, v in devices.items()} | set(devices)
+    words = lambda p: set(f'{p["id"]} {p.get("name", "")}'.lower().replace("_", " ").replace("-", " ").replace(",", " ").split())
+    for p in d.get("parts", []):
+        w = {x.rstrip("0123456789") for x in words(p)}
+        if (p.get("role") == "motor" or w & MOTOR and not w & NOT_MOTOR) and not p.get("fastener") and p["id"] not in wired:
+            out.append(finding("motor_not_wired", "function", p["id"], "nothing powers or controls this motor: give it a device with its pins, a controller that carries its volts and amps, "
+                               "a supply, and a command from the board that runs the machine"))
+    # -- brushless motors: phases to one controller, and that to a supply and a command
+    net = {}
+    for g in nets(d):
+        real = {x for x in g if x.partition(".")[0] in pins}
+        for x in real: net[x] = real
+    others = lambda dev, p: {x.partition(".")[0] for x in net.get(f"{dev}.{p}", ())} - {dev}
+    motors = [k for k in pins if len(having(k, "phase")) > 1 and not having(k, "power")]
+    runs = {k for k in pins if having(k, "phase") and having(k, "power")}
+    for m in motors:
+        reach = [others(m, p) & runs for p in having(m, "phase")]
+        if not set.intersection(*reach):
+            out.append(finding("motor_no_controller", "function", m, "its phases do not all reach one controller (a device with phase and power pins), so nothing can turn it"))
+    for c in sorted(runs):
+        need = devices[c].get("needs", pins[c])
+        said = lambda ps: any(p in need and f"{c}.{p}" in net and not others(c, p) for p in ps)          # wiring() reports an empty pin it needs
+        power, rest = having(c, "power"), [p for p, spec in pins[c].items() if not kinds(spec) & {"phase", "power", "gnd"}]
+        if not any(others(c, p) for p in power) and not said(power):
+            out.append(finding("motor_no_supply", "function", c, "no supply reaches this controller's power pins"))
+        if not any(others(c, p) for p in rest) and not said(rest):
+            out.append(finding("motor_no_command", "function", c, "nothing tells this controller what to do: wire its command pins (PWM, CAN, UART...) to the board that runs the machine"))
+    return out
+
+
 def stacks(d):
     """Tolerance stacks (the Scout's latch): each gap from its dimensions, as drawn, at root-sum-square and worst case."""
     out = []
@@ -500,7 +542,7 @@ def scorecard(d):
 
 
 def check(d, today=None):
-    f = wiring(d) + crossings(d) + circuits(d) + compass(d) + stacks(d) + ratings(d) + fastening(d) + parts_list(d, today) + requirements(d)
+    f = wiring(d) + crossings(d) + circuits(d) + drives(d) + compass(d) + stacks(d) + ratings(d) + fastening(d) + parts_list(d, today) + requirements(d)
     return sorted(f, key=lambda x: LEVELS.index(x["level"]))
 
 

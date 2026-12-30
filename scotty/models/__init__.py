@@ -7,7 +7,7 @@ A model is a folder here, scotty/models/<name>/, holding three things:
   __init__.py   size(spec, out_dir) -> dict with "params" for the build script and a short "summary" (pure Python, the
                 same spec always giving the same answer, no network; "materials" {part id: material or kg/m3} when the
                 parts are not all the spec's material; "held" {part id: what design.json says of it, such as role, kind
-                and held_by} for a model of an assembly). size() may take a third argument, context, a
+                and held_by} for a model of an assembly; "wiring" {devices, leads} for one with wires). size() may take a third argument, context, a
                 knowledge.PreBuildContext asked before sizing: alloy DFM limits, cited numbers and correlations. A
                 size() that does not name it is called as before. check(spec, sized) -> dict with
                 "checks" (the numbers) and "findings" (safety / function / improve, as check_design's)
@@ -169,7 +169,7 @@ def size(model: str, spec: dict | None, out_dir: str) -> dict:
     findings = sorted(res["findings"], key=lambda f: LEVELS.index(f["level"]))
     return dict(model=model, spec=clean, sizing=sized["summary"], params=sized["params"], checks=res["checks"],
                 findings=findings, passed=not any(f["level"] in ("safety", "function") for f in findings),
-                notes=res.get("notes", []), materials=sized.get("materials"), held=sized.get("held"),
+                notes=res.get("notes", []), materials=sized.get("materials"), held=sized.get("held"), wiring=sized.get("wiring"),
                 timeout_s=sized.get("timeout_s"), prebuild=pre)
 
 
@@ -188,6 +188,7 @@ def build(s: dict, out_dir: str) -> dict:
         d["parts"] = [{**p, **s["held"].get(p["id"], {})} for p in d["parts"]]
         for p in d["parts"][1:]:                         # the build's sizes once, not in each of fifty parts
             p.pop("params", None)
+        d.update(s.get("wiring") or {})
         f.write_text(json.dumps(d, indent=1))
     mod = importlib.import_module(f"{__name__}.{s['model']}")
     ctx = None

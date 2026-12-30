@@ -5,6 +5,9 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+- New model `robot_motor`: a robot joint's motor designed on its own magnetic field. Each candidate is a nonlinear field solution, the teeth, stator and steel ring are as thick at each point as the flux there needs, magnets are plain or steered (Halbach), and it is sized to hold its torque with the arm still. It comes with a real drive board that fits, its position sensor, mounts, leads and a winding table
+- check_design reports a motor nobody can run: a motor part with no wiring at all, phases that do not reach one controller, and a controller with no supply or no command. The motor and actuator models say what drive they need
+
 ## 0.46.0 (2026-12-30)
 
 - Corrected: the metal print rules said every limit came from a peer-reviewed paper; most were our estimates. 48 of 56 now carry their paper or print shop guide with the sentence (scotty/dfm/print_evidence.json), and most gaps and some powder drains got stricter; the overhang limit is 45 degrees for AlSi10Mg, IN718 and copper alloys. The other 8, how fast a layer's area may jump, are marked as estimates. New: how much strength a thin printed wall keeps (wall_strength)

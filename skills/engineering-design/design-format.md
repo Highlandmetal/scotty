@@ -92,6 +92,10 @@ several bodies), or a stand-in box size; optional offset. A sealed hollow inside
 - A lead may end on another lead, a branch spliced onto it or leaving its bundle: `"to": "lead:<id>"`.
 - A device that is a separate part from its pins' board names it: `"part": "fc_board"` (default: the same id).
 
+- Motors: a brushless motor is a device with three `phase` pins (`"part"` names its part, or its winding); its controller has
+  `phase` pins and a `power` pin. `check_design` reports a motor part with no device (`motor_not_wired`), phases that do not
+  reach one controller, and a controller with no supply or no command. A servo's device has power, ground and a signal.
+
 ## Plugs, junctions and links
 
 - A connector names its `mate`: pin "1" carries through to the mate's pin "1". Give both halves their contacts as pins

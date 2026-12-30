@@ -1,0 +1,42 @@
+{
+  "name": "robot_motor",
+  "makes": "A robot joint's outrunner motor designed on its own magnetic field: every candidate is a nonlinear field solution, the stator, teeth and steel ring are as thick at each point as the flux there needs, magnets are plain or steered (Halbach), and it is sized to hold its torque with the arm still. Eight parts, and a drive board with its position sensor, mounts and leads so it can be run",
+  "spec": [
+    {"name": "torque_nm", "unit": "N m", "default": 1.0, "min": 0.05, "max": 30,
+     "about": "Torque at the motor's shaft held for good (the joint's torque / gear ratio / gear efficiency)"},
+    {"name": "rpm", "unit": "rpm", "default": 1000, "min": 20, "max": 6000, "about": "Motor speed at that torque (the joint's speed x gear ratio). Above 6000 use the motor model"},
+    {"name": "volts", "unit": "V", "default": 48, "min": 6, "max": 100, "about": "Supply voltage"},
+    {"name": "throttle", "unit": "", "default": 0.9, "min": 0.3, "max": 0.95, "about": "Share of the supply the design point may use"},
+    {"name": "max_diameter_mm", "unit": "mm", "default": 90, "min": 30, "max": 250, "about": "Outer diameter limit. The lightest motor nearly always fills it"},
+    {"name": "max_length_mm", "unit": "mm", "default": null, "min": 8, "max": 250, "about": "Length limit of the motor, without the drive board behind it. Left out: no limit"},
+    {"name": "peak_nm", "unit": "N m", "default": null, "min": 0.05, "max": 100, "about": "Short peak torque the iron and magnets must still give. Left out: 3 x torque_nm"},
+    {"name": "hold_still", "unit": "", "default": "yes", "choices": ["yes", "no"], "about": "yes: it must hold torque_nm for good with the arm still, no air moved by the rotor and one phase carrying the peak current; no: only while turning"},
+    {"name": "winding_max_c", "unit": "C", "default": 120, "min": 60, "max": 180, "about": "Hottest the winding may be in 25 C still air, no heat into the mount"},
+    {"name": "magnets", "unit": "", "default": "auto", "choices": ["auto", "radial", "halbach"], "about": "radial: one block a pole, easy to glue in; halbach: two blocks a pole, the second magnetised along the rim, lighter and harder to assemble; auto: whichever comes out lighter"},
+    {"name": "magnet_grade", "unit": "", "default": 48, "min": 35, "max": 52, "integer": true, "about": "NdFeB grade number (N48 is 48)"},
+    {"name": "magnet_max_c", "unit": "C", "default": 120, "min": 80, "max": 200, "about": "The grade's working limit: 80 plain, 100 M, 120 H, 150 SH, 180 UH. Sets how much reverse field it stands"},
+    {"name": "iron", "unit": "", "default": "silicon", "choices": ["silicon", "cobalt"], "about": "Stator laminations, 0.2 mm: silicon steel, or 49 % cobalt iron (more flux, about ten times the price)"},
+    {"name": "slot_fill", "unit": "", "default": 0.42, "min": 0.2, "max": 0.7, "about": "Copper / slot area inside the coat: 0.42 measured on hand-wound outrunners, 0.6 for pressed or flat wire"},
+    {"name": "gap_mm", "unit": "mm", "default": null, "min": 0.25, "max": 2, "about": "Air gap. Left out: 0.25 mm + 0.6 % of the stator's radius, at least 0.4"},
+    {"name": "magnet_min_mm", "unit": "mm", "default": 1.5, "min": 0.8, "max": 20, "about": "Narrowest magnet block worth handling. Steered magnets need two sorts a pole, so this limits their pole count"},
+    {"name": "ring_min_mm", "unit": "mm", "default": 0.5, "min": 0.3, "max": 5, "about": "Thinnest the steel ring may be made"},
+    {"name": "yoke_min_mm", "unit": "mm", "default": 0.8, "min": 0.5, "max": 10, "about": "Thinnest the stator's inner ring may be made (0.79 mm has been built and run on a 44 mm stator, doi 10.3390/biomimetics11060412)"},
+    {"name": "max_loss_w", "unit": "W", "default": null, "min": 0.1, "max": 1000, "about": "Heat it may make at the design point. Left out: only the temperature limits it"},
+    {"name": "grams_per_watt", "unit": "g/W", "default": 0, "min": 0, "max": 100, "about": "What saving a watt is worth in motor weight (battery, cooling). 0: the lightest motor; 5 to 10 buys a cooler, more efficient one"},
+    {"name": "drive", "unit": "", "default": "auto", "choices": ["auto", "none"], "about": "auto: a real drive board that fits, with its position sensor, mounts, sensor magnet and phase leads, so the motor can be run; none: you bring the drive (its needs are in checks.drive)"},
+    {"name": "effort", "unit": "", "default": "normal", "choices": ["glance", "quick", "normal", "long"], "about": "How many motors it tries, each on its own field: about 300 (does anything fit?), 1,000, 2,000 or 5,000"}
+  ],
+  "checks": [
+    {"name": "winding temperature", "passes": "the winding, turning and (with hold_still) with the arm still, is at or under winding_max_c (function; safety over 155 C)"},
+    {"name": "peak torque", "passes": "peak_nm is reached before the iron gives out, at under 8 x the working current (function)"},
+    {"name": "magnets", "passes": "the field against the magnets at the peak is under 85 % of the grade's coercivity at the rotor's temperature (function)"},
+    {"name": "voltage", "passes": "back EMF, resistance and the armature's flux fit in throttle x volts (function)"},
+    {"name": "envelope", "passes": "inside max_diameter_mm, max_length_mm and max_loss_w (function)"},
+    {"name": "field solution", "passes": "torque by flux linkage and by the gap's stress agree within 3 % on the fine mesh (function)"},
+    {"name": "drive", "passes": "a drive board carries its volts, held and peak current, power and electrical frequency, by the maker's figures (function; with drive none it says what to bring)"},
+    {"name": "geometry", "passes": "every built part is a closed solid, nothing overlaps, and the built mass is within 5 % of the sizing (function)"}
+  ],
+  "numbers": {"mass_g": "checks.mass_g", "mass_with_drive_g": "checks.mass_with_drive_g", "loss_w": "checks.loss_W", "efficiency": "checks.efficiency", "motor_constant": "checks.motor_constant",
+              "constant_per_kg": "checks.constant_per_kg", "torque_per_kg": "checks.torque_per_kg", "winding_turning_c": "checks.winding_turning_C",
+              "winding_still_c": "checks.winding_still_C", "ripple": "checks.ripple", "outer_diameter_mm": "sizing.outer_diameter_mm", "length_mm": "sizing.length_mm"}
+}

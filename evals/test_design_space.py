@@ -35,6 +35,9 @@ def draw(decl, rng):
     return s
 
 
+GLANCE = {"robot_motor": dict(effort="glance", drive="none")}     # its search solves fields, 20 s a spec at the least; no board on sale takes 6 V
+
+
 def not_numbers(o, at=""):
     if isinstance(o, float) and not math.isfinite(o):
         yield at
@@ -67,8 +70,8 @@ def closed(out, r):
 def test_every_spec_in_the_declared_range_is_sized_or_refused_with_a_reason(model, tmp_path):
     decl, rng = models.declaration(model), random.Random(71)
     seen = Counter()
-    for _ in range(max(4, N // {"propeller": 15, "actuator": 3}.get(model, 1))):     # rotor_hover 4 s, a train search 1 s
-        spec = draw(decl, rng)
+    for _ in range(max(4, N // {"propeller": 15, "actuator": 3, "robot_motor": 60}.get(model, 1))):     # rotor_hover 4 s, a train search 1 s, a field search 20 s
+        spec = draw(decl, rng) | GLANCE.get(model, {})
         r = models.size(model, spec, str(tmp_path))                      # raising here is the failure
         if "error" in r:
             assert len(r["error"]) > 20, (spec, r)                       # says what is wrong, not just no
@@ -96,7 +99,7 @@ def test_what_is_built_across_the_range_is_closed_and_holds_its_volume(model, tm
     decl, rng, built = models.declaration(model), random.Random(1971), 0
     want = max(4, N // 15)
     for i in range(40 * want):
-        s = models.size(model, draw(decl, rng), str(tmp_path))
+        s = models.size(model, draw(decl, rng) | GLANCE.get(model, {}), str(tmp_path))
         if "error" in s or not s["passed"]:
             continue
         out = tmp_path / str(built)

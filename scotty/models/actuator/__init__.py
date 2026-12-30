@@ -228,7 +228,7 @@ def check(spec: dict, sized: dict) -> dict:
              "the drive board's mass",
              "not checked: side load and bending moment at the output (not in the spec), shock, scuffing, wear, stiffness, output backlash, "
              "resonance, the motor's own bearings, the screws' threads, the motor inside a closed housing (the motor model has it in open air)",
-             "not drawn: seals, thrust washers, retaining rings, fillets, wires, encoder; the drive board is an envelope, not a circuit"]
+             "not drawn: seals, thrust washers, retaining rings, fillets, wires, encoder; the drive board is an envelope, not a circuit: until a real drive, its supply, bus and a position sensor are on the wiring list, check_design reports the motor as one nothing can run"]
     if out_w / tr["eta"] < 10:
         notes.append("the motor model starts at 10 W: the motor is larger than this joint needs")
     return dict(checks=checks, findings=f, notes=notes)

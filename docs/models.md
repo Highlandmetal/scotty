@@ -634,6 +634,63 @@ How to read it:
 A model of several materials, as this one, puts `materials` ({part id: a material's name or a density in kg/m3}) in the
 `params` its `size()` returns; `run_model` weighs each part by it.
 
+## The robot motor
+
+`robot_motor`: a robot joint's outrunner, designed on its own magnetic field. It is for slow, strong, short motors that have to
+hold still (joints, gimbals); the [motor model](#the-motor), all formulas, is for fast ones. From a torque held for good, a speed,
+a supply and an envelope it returns the lightest motor that stays cool, as solids, with a drive board that runs it.
+**No motor from this model has been built or run.**
+
+| Field | Unit | Default | Range | |
+|---|---|---|---|---|
+| `torque_nm` | N m | 1 | 0.05 to 30 | At the motor's shaft, held for good |
+| `rpm` | rpm | 1,000 | 20 to 6,000 | At that torque |
+| `volts`, `throttle` | V | 48, 0.9 | 6 to 100, 0.3 to 0.95 | Supply, and the share of it the design point may use |
+| `max_diameter_mm`, `max_length_mm` | mm | 90, none | 30 to 250, 8 to 250 | The motor's; the drive board adds about 13 mm behind it |
+| `peak_nm` | N m | 3 x the torque | 0.05 to 100 | What the iron and magnets must still give |
+| `hold_still` | | yes | yes, no | Sized for the arm standing still, one phase carrying the peak |
+| `winding_max_c` | C | 120 | 60 to 180 | In 25 C still air, no heat into the mount |
+| `magnets` | | auto | radial, halbach | One block a pole, or a second one magnetised along the rim |
+| `magnet_grade`, `magnet_max_c` | | 48, 120 | 35 to 52, 80 to 200 | A grade not sold for that temperature is refused |
+| `iron` | | silicon | cobalt | 0.2 mm sheets |
+| `slot_fill` | | 0.42 | 0.2 to 0.7 | 0.42 measured on hand-wound outrunners; about 0.6 pressed |
+| `gap_mm`, `magnet_min_mm`, `ring_min_mm`, `yoke_min_mm` | mm | auto, 1.5, 0.5, 0.8 | | What can be made |
+| `max_loss_w`, `grams_per_watt` | W, g/W | none, 0 | | A limit on the heat, or what a watt saved is worth in weight |
+| `drive` | | auto | none | none: you bring the drive |
+| `effort` | | normal | glance, quick, long | About 2,000 motors tried; 300, 1,000 or 5,000 |
+
+### Method
+
+1. **Field** (`field.py`). Each candidate is a 2D nonlinear magnetostatic solution (vector potential, Newton's method) on its smallest
+   repeating sector. The mesh lines lie on the teeth, magnets and iron, and the rotor turns by whole columns, so nothing is meshed again.
+2. **Iron shaped by the field.** The flux through any cut is the difference of the vector potential across it, so the solution says
+   how thick the iron must be at each point: the steel ring is thick between magnets, where the flux turns, and thin behind their
+   middles; the stator's bore is scalloped the same way. The candidate is solved again on its new shape. TalTech published the
+   same step for a printed 85 mm outrunner: 39 % less rotor back iron in simulation (doi 10.23658/taltech.80/2026).
+3. **Length, winding, heat.** The stack is as long as the torque needs, less what leaks out of its ends. Turns and strands are
+   whole. Heat goes through four lumps: winding, stator, base, rotor.
+4. **Search.** Differential evolution over ten numbers in each of up to nine slot and pole families, plain and steered magnets.
+5. **The winner** is solved again on a fine mesh: ripple, cogging, the peak torque, the magnets' margin.
+6. **What runs it** (`drive.py`). The lightest board of `drives.json` that carries the volts, the held and peak current, the power and the
+   electrical frequency, by its maker's figures. The base gets its stand-offs, the shaft the sensor's magnet, the coils three leads.
+   `sizing.winding` says how to wind every tooth. The supply and the bus are left to the robot, and `check_design` asks for them.
+
+The numbers it takes from published work are in `library.json`, each with its source, its range, and whether it was tested,
+simulated or judged.
+
+### Limits
+
+- **2D.** The leak at the stack's two ends is a judged factor (about 7 to 9 % here); nobody has measured it on outrunners this short.
+- **The bell, base and shaft come from proportions.** Run `check_strength` on them, with the magnets' pull on a rotor off centre.
+- **Edges.** Cutting makes the sheets worse along the cut, which narrow teeth feel most; only the loss carries a factor for it.
+- **No clear lead over a careful hand-written design.** On one elbow motor (0.81 N m, 1,146 rpm, 90 mm) a separate simulation put this
+  model's motors at 1.29 to 1.46 N m/sqrt(W) a kilogram, where six an AI agent designed with field solvers it wrote came to 1.25 to 1.48.
+  The 1.46 took cobalt iron, pressed coils and 1.2 mm steered magnets, and ran past its temperature there. What it saves is the
+  writing of a solver each time.
+- **Two boards** are known, mjbots' moteus-c1 and n1, from their makers' figures; the board is drawn as an outline and a block.
+- **Not drawn:** the joins between coils, connectors, fillets, the wires past the board.
+- Checked against other people's numbers in [docs/validation.md](validation.md#the-robot-motors-field-and-heat).
+
 ## The actuator
 
 A robot joint's actuator with every part its own solid: the motor model's outrunner, one to four planetary gear stages,

@@ -1,0 +1,13 @@
+{
+  "note": "Drive boards that bolt behind a motor with their position sensor on its axis, every figure the maker's. Lightest first. Read by drive.py. checked: the day the figures were read",
+  "checked": "2026-12-30",
+  "sources": ["https://github.com/mjbots/moteus (README table: volts, currents, mass, size)", "https://mjbots.github.io/moteus/reference/hardware/ (power against supply volts)",
+              "https://mjbots.github.io/moteus/guides/mechanical-setup/ (sensor magnet on the rotor, about 2 mm of air)", "https://mjbots.com/products/moteus-c1 (2 kHz, magnet, connectors, price)",
+              "hw/c1/r1.2/20240305-moteus-c1-r1_2.pdf and moteus_c1.kicad_pcb, hw/n1/r1.3/20230523-moteus-n1-r1_3-mechanical.pdf in the maker's repository (outline, holes, sensor at the centre, pads)"],
+  "boards": [
+    {"id": "moteus-c1", "maker": "mjbots", "url": "https://mjbots.com/products/moteus-c1", "price": 69.0, "volts": [10, 51], "amps": 5, "amps_cooled": 14, "amps_peak": 20,
+     "watts": [[28, 250], [41, 150]], "electrical_hz": 2000, "mass_g": 8.9, "size": [38, 38], "pcb": 1.6, "behind": 5.05, "toward": 2.2, "chip": 1.24, "holes": 32, "row": 16.62, "bus": "CAN-FD, JST PH-3", "power": "XT30"},
+    {"id": "moteus-n1", "maker": "mjbots", "url": "https://mjbots.com/products/moteus-n1", "price": null, "volts": [10, 54], "amps": 9, "amps_cooled": 26, "amps_peak": 100,
+     "watts": [[36, 1333], [44, 667]], "electrical_hz": null, "mass_g": 14.6, "size": [46, 46], "pcb": 1.6, "behind": 5.6, "toward": 1.8, "chip": 1.24, "holes": 40, "row": 20.83, "bus": "CAN-FD, JST PH-3", "power": "XT30"}
+  ]
+}

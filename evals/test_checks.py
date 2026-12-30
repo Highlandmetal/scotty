@@ -69,6 +69,25 @@ def with_plug(d):
     return d
 
 
+def with_motor(d):
+    """A brushless motor on a drive board, its supply and its bus: nothing missing."""
+    phase = {k: "phase" for k in "ABC"}
+    d["parts"].append(dict(id="joint_motor", name="joint motor", kind="bought", maker="Example", url="https://example.com/part", checked="2026-12-01", price=1.0, mass_g=1.0,
+                           held_by=[dict(to="frame", how="screw", count=4)]))
+    d["devices"].update(joint_motor=dict(pins=dict(phase)), pack=dict(pins={"+": dict(kind="power", volts=48), "-": "gnd"}), host=dict(pins=dict(H="can_h", L="can_l")),
+                        drive=dict(pins=dict(phase, **{"V+": dict(kind="power", volts=48), "GND": "gnd", "H": "can_h", "L": "can_l"})))
+    d["leads"] += [dict(id=i, **{"from": a, "to": b}, pts=[[0, 0, 0], [30, 0, 0]], bought_mm=60) for i, a, b in
+                   [(f"ph_{k}", f"joint_motor.{k}", f"drive.{k}") for k in "ABC"] + [("m_pos", "pack.+", "drive.V+"), ("m_neg", "pack.-", "drive.GND"), ("m_h", "host.H", "drive.H"), ("m_l", "host.L", "drive.L")]]
+    return d
+
+
+def undriven(d):
+    """The motor alone: drawn, held, and nothing to run it."""
+    with_motor(d)
+    for k in ("joint_motor", "drive", "pack", "host"): del d["devices"][k]
+    d["leads"] = [l for l in d["leads"] if not l["id"].startswith(("ph_", "m_"))]
+
+
 def no_servo(d):
     d["parts"] = [p for p in d["parts"] if p["id"] != "servo"]
     del d["devices"]["servo"]
@@ -115,6 +134,12 @@ CASES = [  # name, the real fault it repeats, the change, the codes that must co
      lambda d: (with_plug(d), drop_leads(d, "esc_pos", "esc_neg")), {"link_missing", "pin_unconnected"}),
     ("link_to_a_part_not_drawn", "a link to a part left out of the model",
      lambda d: (with_plug(d), d["links"].append(dict(id="S1", **{"from": "fc", "to": "gimbal"}))), {"link_part_missing"}),
+    ("motor_with_nothing_to_run_it", "a robot joint's motor drawn with no leads, controller or supply", undriven, {"motor_not_wired"}),
+    ("motor_without_controller", "phases wired out of the motor to nowhere",
+     lambda d: (with_motor(d), drop_leads(d, "ph_B")), {"motor_no_controller", "pin_unconnected"}),
+    ("controller_spare_pins", "a controller whose board lists no needs, with no supply and no command",
+     lambda d: (with_motor(d), drop_leads(d, "m_pos", "m_neg", "m_h", "m_l"), [d["devices"].pop(k) for k in ("pack", "host")], d["devices"]["drive"].update(needs=[])),
+     {"motor_no_supply", "motor_no_command"}),
     ("lead_hangs_free", "a 300 mm lead with no tie mounts on a vibrating airframe",
      lambda d: lead(d, "servo_sig").update(pts=[[0, 0, 0], [300, 0, 0]], bought_mm=400), {"lead_unsupported"}),
     ("radio_without_cert", "the Scout's receiver picked before checking it has an ISED number",
@@ -138,6 +163,13 @@ def test_case(name, about, change, expect):
     change(d)
     found = checks.check(d, TODAY)
     assert {f["code"] for f in found} == expect, found
+
+
+def test_a_motor_with_its_drive_supply_and_bus_is_clean():
+    assert checks.check(with_motor(clean()), TODAY) == []
+    d = with_motor(clean())
+    d["parts"] += [dict(p, id=i, name=n) for p in [part(d, "gps")] for i, n in (("motor_mount", "motor mount"), ("m3", "motor screw"), ("esc", "motor controller"))]
+    assert not [f for f in checks.check(d, TODAY) if f["code"] == "motor_not_wired"]                 # a mount is not a motor
 
 
 def test_pad_with_two_jobs():

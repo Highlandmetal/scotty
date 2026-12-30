@@ -138,7 +138,8 @@ def looks_up(fn):
 @looks_up
 @recorded
 def check_design(design_path: str) -> dict:
-    """Check a design.json without geometry: every lead pin by pin and its route, what holds each part, the parts list
+    """Check a design.json without geometry: every lead pin by pin and its route, that every motor has a controller, a supply
+    and a command, what holds each part, the parts list
     (real parts, prices, stand-ins) and the requirements. Returns findings (safety, function, improve) and a scorecard.
     Run it after every change to the design."""
     d = checks.load(design_path)
@@ -675,8 +676,8 @@ from . import models  # noqa: E402 (here, with its tools, as cad above)
 def list_models() -> dict:
     """The models Scotty holds: fixed code that turns a spec into a part and its checks, the same spec always giving the
     same part, with no language model in the loop. For each: its name, what it makes, its spec fields (name, unit,
-    default, min, max, what it means) and the checks it must pass. Build one with run_model. So far: propeller (a
-    hover propeller sized for a thrust) and motor (an outrunner brushless motor sized for a shaft power at a speed)."""
+    default, min, max, what it means) and the checks it must pass. Build one with run_model. Among them: motor (an
+    outrunner sized for a shaft power at a speed) and robot_motor (a joint's motor designed on its own magnetic field)."""
     return models.listing()
 
 
@@ -715,6 +716,13 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
     efficiency, winding and magnet temperatures and mass, by formula (no field solution), with voltage, temperature,
     current-density, slot-fill and bell-stress checks. About 3 s. None has been built: docs/models.md shows how far it
     is from one real motor's published figures.
+
+    robot_motor: torque_nm held for good, rpm, volts and an envelope give a slow, strong, short outrunner for a robot joint or a
+    gimbal, each candidate a solved magnetic field: slots, poles, plain or steered (Halbach) magnets, and iron as thick at each
+    point as the flux there needs. It comes with a real drive board that fits, its position sensor, mounts, leads and the winding
+    table, so it can be run. 1 to 5 minutes (effort glance: 20 s, to see whether anything fits). Use it, not motor, under 6,000 rpm
+    or when the motor must hold still. Better numbers come from asking for them: iron cobalt, slot_fill 0.6 (pressed coils) and
+    magnet_min_mm 1.2 each make it lighter and harder to make; grams_per_watt 5 to 10 buys a cooler one. None has been built.
 
     actuator: a robot joint's continuous_nm, peak_nm and speed_rad_s, with volts, max_diameter_mm and max_mass_g, give the
     lightest planetary-geared actuator that fits, 30 to 80 parts with what holds each, ready for assemble_in_blender: teeth

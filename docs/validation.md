@@ -1010,6 +1010,23 @@ set honestly. The winding temperature decides the motor's size, so the size is u
 errs towards a larger motor for small fast ones. The next step is a thermocouple in a winding on a thrust stand,
 logged with log_test.
 
+## The robot motor's field and heat
+
+run_model's `robot_motor` (docs/models.md) on other people's motors, 30 Dec 2026. No motor of its own has been built.
+`evals/test_model_robot_motor.py` runs all of these.
+
+| What | Against | Theirs | Scotty | |
+|---|---|---|---|---|
+| Torque, 2D field | A 24-slot, 28-pole wrist motor, 49 mm (doi 10.3390/biomimetics11060412), its own dimensions, 17 W of copper loss | 0.488 N m, their 2D field solution | 0.480 | -2 % |
+| Torque with the ends' leak off | The same: their test bench read about 0.9 of the simulation, through a planetary gearbox | about 0.44 | 0.454 | +3 %, the gearbox's friction in theirs |
+| Heat held still, winding to air | T-Motor U8, measured stalled (doi 10.1109/IROS40897.2019.8967626) | 4.7 K/W | 5.6 | 19 % hotter than measured |
+| Torque two ways | Flux linkage against the stress in the gap, fine mesh | | | within 1 % |
+
+How to read it: the torque agrees with another simulation, which is weaker than agreeing with a bench. The paper does not give its
+magnets' strength (1.30 T taken) or the temperature of its copper (20 C taken, which its current density and loss imply); with the
+copper at 100 C the same 17 W gives 0.36. The U8's inside is not published, so its stator, teeth and iron are estimates from its
+outside. The next step is one motor from this model on a bench: torque against current, and a thermocouple in the winding.
+
 ## run_model's pack (flight_sim's Pack)
 
 13 Dec 2026. One cell or pack through `flight_sim.Pack` at constant current to the cut-off, as the pack model steps

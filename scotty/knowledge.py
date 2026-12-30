@@ -188,7 +188,7 @@ WORDS = {"heat_exchanger": "heat exchanger", "manifold_block": "cooling manifold
          "grown_limb": "robot limb structure", "grown_hand": "robot hand", "grown_quad": "quadruped robot leg",
          "grown_torso": "humanoid robot torso", "grown_foot": "prosthetic foot", "lift_frame": "drone frame",
          "nano_heli": "small helicopter rotor", "propeller": "propeller blade", "heatsink": "heat sink",
-         "motor": "brushless motor", "actuator": "robot joint actuator gearbox", "pack": "battery pack"}
+         "motor": "brushless motor", "robot_motor": "robot joint outrunner motor electromagnetic design", "actuator": "robot joint actuator gearbox", "pack": "battery pack"}
 ASK_S = 12                                          # the longest a build waits for the store
 MATERIAL_KEYS = ("material", "alloy", "metal")
 PROCESS_KEYS = ("process", "manufacturing", "method")
