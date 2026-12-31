@@ -617,6 +617,18 @@ def _cores(n):
     return cores, why
 
 
+def _share(cores):
+    os.environ["SCOTTY_CORES"] = str(cores)
+
+
+def _pool(n):
+    """The sweep's workers, each told its own share of the cores: a model that starts workers itself (robot_motor's search,
+    CalculiX's threads) would else start a whole computer's worth in every one of them."""
+    cores, why = _cores(n)
+    total = cores if cores < n else _cores(os.cpu_count() or 1)[0]
+    return ProcessPoolExecutor(cores, initializer=_share, initargs=(max(1, total // cores),)), why
+
+
 def _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s):
     """The original two-pass Cartesian sweep. Default calls land here and match the previous answers."""
     from .. import cad, record
@@ -630,11 +642,11 @@ def _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s)
     def cells(r):
         return _cells_from(record, shown, r)
 
-    cores, why = _cores(len(combos))
     deadline, rows = t0 + time_limit_s, []
     _prebuild(model, decl, spec, combos, deadline)
     out.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(cores) as ex:
+    pool, why = _pool(len(combos))
+    with pool as ex:
         got = [answer(f) for f in [ex.submit(sized, model, {**(spec or {}), **c}, str(out), deadline) for c in combos]]
         for n, (c, r) in enumerate(zip(combos, got), 1):
             rows.append(_row_from_size(n, c, r, shown, cells))
@@ -708,7 +720,7 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
     def cells(r):
         return _cells_from(record, shown, r)
 
-    cores, why = _cores(min(n_space, budget if use == "bo" else n_space))
+    pool, why = _pool(min(n_space, budget if use == "bo" else n_space))
     deadline = t0 + time_limit_s
     out.mkdir(parents=True, exist_ok=True)
     counts = dict(size=0, coarse=0, full=0, refused=0)
@@ -718,7 +730,7 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         v = row.get(name0)
         return None if v is None else sign0 * v
 
-    with ProcessPoolExecutor(cores) as ex:
+    with pool as ex:
         def size_one(combo):
             key = combo_key(combo, axes)
             if key in cache_size:

@@ -6,6 +6,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 ## Unreleased
 
 - New model `robot_motor`: a robot joint's motor designed on its own magnetic field. Each candidate is a nonlinear field solution, the teeth, stator and steel ring are as thick at each point as the flux there needs, magnets are plain or steered (Halbach), and it is sized to hold its torque with the arm still. It comes with a real drive board that fits, its position sensor, mounts, leads and a winding table It can also be made with a flat back and a ring of tapped holes for the robot's maker to fasten (`back_screws`), in aluminium or AZ31B magnesium; that base is then solved in 3D as drawn, at the peak torque with a 20 g knock, with cooling webs where they pay, and the bell with its magnets so the air gap stays open. Its search starts from the best motors of six other joints (seeds.json); on four joints it had not seen, a quick search with them came within 1 % of a normal one without. It takes your own numbers for the coil, the joint, the film and the iron
+- Corrected: a sweep of a model that starts workers of its own (robot_motor) started a whole computer's worth in every one of its own workers, up to 48 threads on 4 cores; each worker now gets its share
 - Corrected: stress_and_modes failed on thin discs and walls whose curved elements turned inside out; it now goes on with straight ones
 - Corrected: stress_and_modes stopped with "SPRING card without data" when a spring's stiffness came out as a whole number
 - New material: AZ31B-H24 magnesium sheet
