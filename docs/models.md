@@ -106,21 +106,32 @@ far each try came inside or outside every limit, not only pass or fail. The best
 runs read from quick ones corrects the rest of the search, and the best three left are run in full again. `best` is only
 ever a design whose full run held every limit. A row that says `looks good` had a quick run only.
 
-Its tries are kept on this computer like a sweep's, for the same script (any change to it starts afresh) and the same
-tools.
+Its tries are kept on this computer like a sweep's, for the same script and tools. A change to the script, or a version of
+Scotty that simulates differently, starts afresh.
 
-Measured on 2026-12-30 on a bracket (six sizes, 41.5 million combinations, 6061-T6, safety factor 2 and 1 mm at most
-under 600 N): the lightest design that held in a full run after 40 quick tries, for four different starts.
+The guesses are climbed: from the most promising sizes drawn, the search steps on to better ones before it tries any, and
+every other try stays close to the best so far. A limit with cliffs in it (a hole that just grazes an edge) otherwise
+keeps a search gambling on light designs that fail.
+
+Measured on 2026-12-31 on a bracket (six sizes, 41.5 million combinations, 6061-T6, safety factor 2 and 1 mm at most
+under 600 N): the lightest design that held in a full run after 80 quick tries, for four different starts.
 
 | | Start 1 | Start 2 | Start 3 | Start 4 |
 |---|---|---|---|---|
-| Random picks | 79.4 g | 91.5 g | 64.1 g | 87.4 g |
-| Search | 41.7 g | 42.2 g | 44.6 g | 42.6 g |
-| Search, after one for a 900 N job | 37.1 g | 36.6 g | 51.8 g | not run |
+| Random picks | 91.5 g | 64.1 g | 59.5 g | 76.8 g |
+| Search | 36.4 g | 36.4 g | 36.4 g | 36.5 g |
+| Search, after one for a 900 N job | 36.4 g | 36.4 g | 36.4 g | 36.5 g |
 
-Each took 40 to 85 s on four worker processes, full runs included. An earlier search of the script helped twice and hurt
-once, and the best found (36.6 g) shows 40 tries alone stop some way short of the best there is: give more tries when it
-matters. Airflow is far slower: four quick runs of a plain pod and one full one took most of 25 minutes.
+Each took 2 to 6 minutes on a busy laptop, on four worker processes, full runs included. An earlier search of the script
+gets it there in fewer tries: on five textbook problems with a known load, the average miss after half the tries was
+smaller with one than without in every case.
+
+`heat_check` needs to know what is warm: give its study a `design`, what each try's design.json starts from, as
+`{"parts": [{"id": "case", "heat_W": 8}]}` with the script's part ids. It judges a part by the box around it, so fins
+and ribs count as mass but not as cooling surface: use it for the size of a case, and the `heatsink` model for fins.
+
+An airflow try is one steady run on the coarse mesh, about a minute on one core. The full runs keep their mesh check and
+go on in time when the drag swings, so those take far longer.
 
 Limits: it runs on this computer only, one objective steers it, and a full run is no better than the loads and limits you
 gave it. Pick held and loaded faces by `box`: face ids change with the shape.
