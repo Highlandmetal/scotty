@@ -541,9 +541,10 @@ aluminium bell and base, the shaft and two bearings. It is sized by formula for 
 | `magnet_grade` | | 42 | 35 to 52 | NdFeB grade number (N42 is 42) |
 | `magnet_max_c` | °C | 150 | 80 to 200 | The grade's working limit: 80 plain, 120 H, 150 SH, 180 UH |
 | `peak_nm` | N m | none | 0.001 to 200 | Shaft torque held for 1 s at the design speed, from the working temperature: a robot joint's peak. At least power / speed |
+| `hold_still` | | no | yes, no | yes for a robot joint or a gimbal: the same torque is also held for good with the rotor stopped, where it moves no air. no for a propeller, a fan or a wheel; `winding_still_C` is reported either way |
 | `airflow_m_s` | m/s | 5 | 0 to 40 | Air speed over the motor: 0 is still air, a propeller's wash is 5 to 12 |
 
-Its numbers for `sweep_model`: `kv`, `resistance_ohm`, `efficiency`, `loss_w`, `current_a`, `winding_c`, `mass_g`,
+Its numbers for `sweep_model`: `kv`, `resistance_ohm`, `efficiency`, `loss_w`, `current_a`, `winding_c`, `winding_still_c`, `mass_g`,
 `stator_diameter_mm`, `stack_mm`, `outer_diameter_mm`, `length_mm`. All of them come from the sizing, so a sweep ranks
 by any of them without building.
 
@@ -588,6 +589,9 @@ Two constants come from twelve makers' motors (seven fit, five held out; see [Ag
    0.409 Ta^0.241), and the bell loses it to the air at its rim speed. Losses and temperatures are solved together.
 8. **The motor** is the lightest candidate inside the envelope that passes every check below, with the winding at or
    under 120 °C. The candidates never move with the spec, so a wider envelope never gives a heavier motor.
+   With `hold_still` it also stays at or under 120 °C with the rotor stopped at the same torque: no iron loss, and no air but
+   `airflow_m_s`'s. An elbow (0.81 N m, 1,146 rpm, still air) that turns at 119 °C reaches 231 °C held still; sized to hold still it
+   is 246 g in place of 198 g.
    With `peak_nm` the motor is sized for that too: its copper heats alone, with no more heat leaving it than before, from
    the working temperature to 155 °C (class F) in no less than 1 s, and the turns are few enough for the design speed at
    that torque. `sizing.set_by` names what stops a smaller one: the limit a stack 0.5 mm shorter breaks, and `max_diameter_mm` or
@@ -609,6 +613,7 @@ Two constants come from twelve makers' motors (seven fit, five held out; see [Ag
 | Current density | At most 40 A/mm² RMS in the wire, under the median of makers' 10-minute full-throttle points | function |
 | Slot fill | The turns fit at 40 % copper inside the stator's coat with wire no thinner than AWG 38 (0.1 mm) | function |
 | Bell | Hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa | function; under 1, safety |
+| Held still | With `hold_still`: winding and magnets inside the same limits with the rotor stopped at the same torque | function; winding over 155 °C, safety |
 | Peak torque | With `peak_nm`: 1 s or more to 155 °C, and the design speed reached on 95 % of the supply | function |
 | | Efficiency over 75 %; more than 2 turns a coil | improve |
 
@@ -688,6 +693,8 @@ How to read it:
   and stray loss that grows with load are left out.
 - **Heat is two lumped nodes** with estimated films, an open bell, 25 °C air, steady state, nothing into the mount.
   The winding's hot spot is above its node.
+- **Held still, the heat is spread over the three phases.** At a standstill one can carry up to twice its share, which is not
+  counted here; [`robot_motor`](#the-robot-motor) counts it. No held-still temperature has been measured.
 - **The peak is a second of copper heating.** Its 155 °C is 25 K over the steady limit, which keeps that for the hot spot
   over a lifetime; 100,000 such seconds take under 1 % of a class F winding's 20,000 h. Nothing saturates in the model, so
   the current at 3 x the continuous torque is low. Longer or closer bursts are not worked out.
@@ -775,6 +782,7 @@ torque and speed at the joint it returns the lightest that fits the diameter, or
 | `stages` | | chosen | 1 to 4 | Planetary stages |
 | `max_length_mm` | mm | none | 10 to 400 | Back face to output face |
 | `gear_material` | | 8620 carburised | or 17-4 PH H900 | The stainless is easier to have made; its gears come out wider and heavier |
+| `hold_still` | | yes | yes, no | The motor also holds `continuous_nm` for good without moving, as an arm held out does; no: only while it turns |
 | `airflow_m_s` | m/s | 0 | 0 to 40 | Over the motor and the housing; 0 is still air |
 
 Its numbers for `sweep_model`: `mass_g`, `diameter_mm`, `length_mm`, `gear_ratio`, `bending_sf`, `contact_sf`,
@@ -786,7 +794,7 @@ output, bearing or board. Bought bearings carry their standard size's name; no m
 
 ### Method
 
-`scotty/models/actuator/size.py` and `gears.py`, plain Python and numpy, 0.1 to 3 s, 4 to 6 s with the ratio left open.
+`scotty/models/actuator/size.py` and `gears.py`, plain Python and numpy, 0.3 to 9 s.
 
 1. **Stages.** The ring is held, the sun driven, the carrier is the output: ratio 1 + ring / sun. Every sun from 18 to
    42 teeth, planet, planet count from 3 to 6 and module from 0.12 to 3 mm is tried at once. Only sets that go together
@@ -799,14 +807,14 @@ output, bearing or board. Bought bearings carry their standard size's name; no m
 3. **Planets' bearings.** The lightest needle cage (SKF's K sizes) that lasts 5,000 h and stands the peak, or a plain
    greased pin. Then the pin's bending, the carrier's plates and webs.
 4. **Trains.** Built from the joint back to the motor, the lightest kept for each ratio reached.
-5. **Motor.** The [motor model](#the-motor) itself, asked for the continuous torque for good and the peak for 1 s at the
-   joint's full speed: both are hard limits, as a joint that fades in a stumble is not lighter but too small. The lightest
+5. **Motor.** The [motor model](#the-motor) itself, asked for the continuous torque for good, turning and held still, and the peak for 1 s at the
+   joint's full speed: all are hard limits, as a joint that fades in a stumble is not lighter but too small. The lightest
    inside the housing is tried, then the lightest in each 7 % narrower limit up to 1.3 x its mass, as a narrower housing
    may save more.
 6. **Layout.** Every motor with every kept train, part by part, with the output's two thin ball bearings (618 series),
    mounting screws and bonds. The lightest wins; a further stage has to save 10 %. Walls and clearances go with the
    envelope, so it is worked out again inside its own diameter until it stops getting lighter: more room allowed does not
-   make it heavier (within 1 %).
+   make it heavier (within about 1 %).
 7. **Ratio left open.** Eight ratios with one motor each, then the best three in full. It picks on mass alone, which
    favours high ratios (110:1 for a hip roll): a leg that must give when it lands wants a low one, so ask for it.
 
@@ -819,7 +827,7 @@ output, bearing or board. Bought bearings carry their standard size's name; no m
 | Teeth | 1.5 in bending and 1.1 in contact, every gear | function; under 1, safety |
 | Bonds | 1.5 on 15 MPa at the peak torque | function |
 | Heat | The housing sheds the loss at 80 °C on its own | improve, with the watts the limb must take |
-| Motor | The motor model's own, the peak torque for 1 s at full speed with them | refused when no motor passes |
+| Motor | The motor model's own, held still at the continuous torque and the peak torque for 1 s at full speed with them | refused when no motor passes |
 
 Bearings, pins, carriers and the output's hub are sized to pass, and their factors are in `checks`.
 
@@ -827,10 +835,10 @@ Four joints, in still air:
 
 | Joint | Asked | Comes out as |
 |---|---|---|
-| Knee | 80 N m, 240 peak, 12 rad/s, 25:1, 115 mm, 2,000 g | 1,619 g, 103.7 x 91.7 mm, two stages, 24.8:1; bending 1.53, contact 1.11; 116 A at the peak; the limb must take 158 W |
-| Hip yaw | 40 N m, 120 peak, 8 rad/s, 36:1, 90 mm, 1,200 g | 747 g, 74.9 x 91.3 mm, three stages, 36.0:1; bending 1.52, contact 1.12; the limb must take 70 W |
-| Hip roll | 70 N m, 200 peak, 8 rad/s, 110 mm, 1,900 g, ratio open | 977 g, 69.6 x 98.3 mm, three stages, 110:1; bending 1.50, contact 1.15; the limb must take 106 W |
-| Finger | 1.5 N m, 4 peak, 6 rad/s, 150:1, 22 mm, 60 g | 45 g, 21.9 x 50.9 mm, four stages, 151:1; bending 1.56, contact 1.16 |
+| Knee | 80 N m, 240 peak, 12 rad/s, 25:1, 115 mm, 2,000 g | 1,803 g, 105.3 x 100.7 mm, two stages, 24.8:1; bending 1.53, contact 1.11; 124 A at the peak; the limb must take 153 W |
+| Hip yaw | 40 N m, 120 peak, 8 rad/s, 36:1, 90 mm, 1,200 g | 826 g, 89.8 x 93.0 mm, three stages, 36.0:1; bending 1.52, contact 1.12; the limb must take 58 W |
+| Hip roll | 70 N m, 200 peak, 8 rad/s, 110 mm, 1,900 g, ratio open | 945 g, 80.8 x 99.6 mm, four stages, 158:1; bending 1.53, contact 1.13; the limb must take 137 W |
+| Finger | 1.5 N m, 4 peak, 6 rad/s, 150:1, 22 mm, 60 g | 45 g, 21.9 x 51.4 mm, four stages, 151:1; bending 1.56, contact 1.16 |
 
 The finger is refused at 20 mm: no train of these teeth carries 4 N m inside it.
 
@@ -846,15 +854,16 @@ The finger is refused at 20 mm: no train of these teeth carries 4 N m inside it.
 
   | Actuator | Rated, peak, ratio | Maker | Model | Mass |
   |---|---|---|---|---|
-  | AK80-64 | 48, 120 N m, 64:1 | 850 g, 98 x 61.9 mm | 658 g, 68 x 87 mm | **-23 %** |
-  | AK60-39 V3 | 24, 72 N m, 39:1 | 750 g, 79 x 67 mm | 503 g, 65 x 91 mm | **-33 %** |
-  | AK80-9 V3 | 9, 22 N m, 9:1 | 490 g, 98 x 38.5 mm | 397 g, 70 x 67 mm | **-19 %** |
-  | AK10-9 V3 | 18, 53 N m, 9:1 | 940 g, 98 x 61.7 mm | 699 g, 95 x 80 mm | **-26 %** |
+  | AK80-64 | 48, 120 N m, 64:1 | 850 g, 98 x 61.9 mm | 757 g, 90 x 88 mm | **-11 %** |
+  | AK60-39 V3 | 24, 72 N m, 39:1 | 750 g, 79 x 67 mm | 549 g, 64 x 96 mm | **-27 %** |
+  | AK80-9 V3 | 9, 22 N m, 9:1 | 490 g, 98 x 38.5 mm | 491 g, 89 x 68 mm | **0 %** |
+  | AK10-9 V3 | 18, 53 N m, 9:1 | 940 g, 98 x 61.7 mm | 807 g, 97 x 84 mm | **-14 %** |
 
-  All four come out lighter than the maker's, by 19 to 33 %, narrower and longer. The first version of this model, before
+  They come out 0 to 27 % lighter than the maker's, narrower and longer; sized only for turning, as before 31 Dec 2026, they were
+  19 to 33 % lighter and too hot held still. The first version of this model, before
   the motor model found its lightest motor, read -24 to +30 %: closer on three of the four, but partly because its motors were
   heavier than they had to be. What a product has and this does not (encoders, leads, connectors, seals, screws, a motor cooled through a
-  closed housing, walls thick enough to be handled) is all mass, so **plan on 1.25 to 1.5 times the model's mass**.
+  closed housing, walls thick enough to be handled) is all mass, so **plan on 1.2 to 1.4 times the model's mass**.
 - **Its own solids.** Built masses are within 2 % of the sizing's for every part, and Blender finds no two parts in the
   same place.
 

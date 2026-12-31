@@ -19,6 +19,8 @@
      "about": "The grade's working limit: 80 plain, 120 H, 150 SH, 180 UH"},
     {"name": "peak_nm", "unit": "N m", "default": null, "min": 0.001, "max": 200,
      "about": "Torque at the shaft held for 1 s at the design speed, from the working temperature: a robot joint's peak. No less than power / speed. Left out: no peak"},
+    {"name": "hold_still", "unit": "", "default": "no", "choices": ["yes", "no"],
+     "about": "yes for a robot joint or a gimbal: it must also hold the torque (power / speed) for good with the rotor stopped, where it moves no air of its own. no for a propeller, a fan or a wheel, which never do"},
     {"name": "airflow_m_s", "unit": "m/s", "default": 5, "min": 0, "max": 40,
      "about": "Air speed over the motor: 0 for still air, a propeller's wash is 5 to 12"}
   ],
@@ -29,10 +31,11 @@
     {"name": "current density", "passes": "RMS phase current over the wire's copper is at most 40 A/mm2, under the median of makers' 10-minute full-throttle points (function)"},
     {"name": "slot fill", "passes": "the turns fit at no more than 40 % copper in the slot, inside the stator's coat, with wire no thinner than AWG 38 (function)"},
     {"name": "bell", "passes": "hoop stress in the flux ring, carrying the magnets, at the no-load speed on the full supply: safety factor 2 on 250 MPa (function; under 1, safety); the bell's rim speed is reported"},
-    {"name": "peak torque", "passes": "with peak_nm: the winding takes 1 s of it from its working temperature to 155 C with no more heat leaving it, and the design speed is still reached on 95 % of the supply (function)"}
+    {"name": "held still", "passes": "with hold_still: the winding and the magnets stay inside the same limits with the rotor stopped at the same torque (function; winding over 155 C, safety). Without it the temperature is reported"},
+    {"name": "peak torque", "passes": "with peak_nm: the winding takes 1 s of it from its working temperature (the hotter of turning and, with hold_still, held still) to 155 C with no more heat leaving it, and the design speed is still reached on 95 % of the supply (function)"}
   ],
   "numbers": {"kv": "checks.kv", "resistance_ohm": "checks.resistance_ohm", "efficiency": "checks.efficiency",
-              "loss_w": "checks.loss_W", "current_a": "checks.current_A", "winding_c": "checks.winding_C",
+              "loss_w": "checks.loss_W", "current_a": "checks.current_A", "winding_c": "checks.winding_C", "winding_still_c": "checks.winding_still_C",
               "mass_g": "checks.mass_g", "stator_diameter_mm": "sizing.stator_diameter_mm", "stack_mm": "sizing.stack_mm",
               "outer_diameter_mm": "sizing.outer_diameter_mm", "length_mm": "sizing.length_mm"}
 }

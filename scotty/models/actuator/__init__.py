@@ -48,6 +48,7 @@ import math
 import numpy as np
 
 from . import gears as G
+from ..motor import WINDING_MAX
 from .size import (AL_SHEAR, BOND, D_BOARD, HOUSING_SHEAR, MU, NEEDLES, P_PLAIN, PIN_OK, PV_PLAIN, SF_BEND, SF_CONTACT, SF_GRIP,
                    design, web_stress)
 
@@ -136,7 +137,7 @@ def size(spec: dict, out_dir: str) -> dict:
         ratio=round(tr["i"], 4), diameter_mm=round(lay["diameter"], 2), length_mm=round(lay["length"], 2),
         gears=[dict(sun=s["s"], planet=s["p"], ring=s["r"], planets=s["n"], module_mm=s["m"], face_mm=s["b"], material=spec["gear_material"])
                for s in stages],
-        motor=dict({q: mspec[q] for q in ("power_w", "rpm", "volts", "max_diameter_mm", "peak_nm", "airflow_m_s")},
+        motor=dict({q: mspec[q] for q in ("power_w", "rpm", "volts", "max_diameter_mm", "peak_nm", "hold_still", "airflow_m_s")},
                    **{q: k[q] for q in ("outer_diameter_mm", "stack_mm", "stator_diameter_mm", "slots", "poles", "turns", "kv", "shaft_mm")}),
         output_bearing=f"2 x {ob['name']}", mount=dict(zip(("screw", "count", "radius_mm"), (f"M{lay['bolt_back'][0]:g}", lay["bolt_back"][1], round(lay["bolt_back"][2], 2)))),
         output_mount=dict(zip(("screw", "count", "radius_mm"), (f"M{lay['bolt_out'][0]:g}", lay["bolt_out"][1], round(lay["bolt_out"][2], 2)))),
@@ -192,7 +193,7 @@ def check(spec: dict, sized: dict) -> dict:
     checks = dict(mass_g=round(d["mass"], 1), diameter_mm=round(d["diameter"], 2), length_mm=round(d["length"], 2), ratio=round(tr["i"], 4),
                   stages=rows, bending_sf=bend, contact_sf=cont, gear_efficiency=round(tr["eta"], 4),
                   efficiency=round(out_w / (out_w + loss), 4), gear_loss_W=round(gear_loss, 1), loss_W=round(loss, 1),
-                  motor={q: mc["checks"][q] for q in ("mass_g", "loss_W", "winding_C", "magnet_C", "current_A", "efficiency", "supply_share")},
+                  motor={q: mc["checks"][q] for q in ("mass_g", "loss_W", "winding_C", "winding_still_C", "magnet_C", "current_A", "efficiency", "supply_share")},
                   peak_current_A=hot["current_A"], peak_seconds=hot["seconds"], speed_at_peak_rad_s=round(hot["rpm_reached"] * math.pi / 30 / tr["i"], 2),
                   hub_torsion_sf=round(AL_SHEAR / tau_hub, 1), housing_torsion_sf=round(HOUSING_SHEAR / tau_shell, 1),
                   bond=dict(weakest=bond, shear_MPa=round(d["weld"][bond], 1), safety_factor=round(BOND / d["weld"][bond], 2), needed=SF_GRIP),
@@ -223,12 +224,15 @@ def check(spec: dict, sized: dict) -> dict:
                          f"other {loss - sheds:.0f} W, or the continuous torque holds only for part of the time"))
     f += [dict(x, where="motor") for x in mc["findings"] if x["code"] != "few_turns"]
     notes = ["est: no actuator from this model has been built. docs/models.md shows it against an AGMA worked example, AGMA's tables and "
-             "four makers' actuators on sale: those weigh 1.2 to 1.5 times what it says",
+             "four makers' actuators on sale: those weigh 1.0 to 1.4 times what it says",
              f"est: 1e5 tooth loads at peak torque, friction {MU:g}, bonds at {BOND:g} MPa, plain pins at {P_PLAIN:g} MPa and {PV_PLAIN:g} MPa m/s, "
              "the drive board's mass",
              "not checked: side load and bending moment at the output (not in the spec), shock, scuffing, wear, stiffness, output backlash, "
              "resonance, the motor's own bearings, the screws' threads, the motor inside a closed housing (the motor model has it in open air)",
              "not drawn: seals, thrust washers, retaining rings, fillets, wires, encoder; the drive board is an envelope, not a circuit: until a real drive, its supply, bus and a position sensor are on the wiring list, check_design reports the motor as one nothing can run"]
+    if spec["hold_still"] == "no" and mc["checks"]["winding_still_C"] > WINDING_MAX:
+        f.append(finding("held_still", "improve", "motor", f"held still at {spec['continuous_nm']:g} N m the motor's winding would reach "
+                         f"{mc['checks']['winding_still_C']:.0f} C, over {WINDING_MAX:g}: hold_still yes sizes for it"))
     if out_w / tr["eta"] < 10:
         notes.append("the motor model starts at 10 W: the motor is larger than this joint needs")
     return dict(checks=checks, findings=f, notes=notes)

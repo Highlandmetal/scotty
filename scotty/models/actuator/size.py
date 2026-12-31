@@ -255,10 +255,11 @@ def trains(spec, d_max, ratio, counts=(1, 2, 3, 4), keep=5) -> list[dict]:
 
 # ------------------------------------------------------------------------------------------------ the motor
 @lru_cache(maxsize=256)
-def motor_at(power, rpm, volts, airflow, d, peak):
+def motor_at(power, rpm, volts, airflow, d, peak, still):
     """The motor model's own motor inside d mm, checked by it: (spec, sized, its check), or its reason."""
     from .. import declaration, motor, validate
-    clean, bad = validate(declaration("motor"), dict(power_w=power, rpm=rpm, volts=volts, airflow_m_s=airflow, max_diameter_mm=d, peak_nm=peak))
+    clean, bad = validate(declaration("motor"), dict(power_w=power, rpm=rpm, volts=volts, airflow_m_s=airflow, max_diameter_mm=d, peak_nm=peak,
+                                                      hold_still=still))
     if bad:
         return bad
     s = motor.size(clean, "")
@@ -273,7 +274,7 @@ def motors(spec, ratio, eta, d, most) -> tuple[list, str]:
     peak = float(f"{max(power / (rpm * pi / 30), spec['peak_nm'] / (ratio * eta)):.6g}")
     got, why = [], ""
     while True:
-        m = motor_at(power, rpm, spec["volts"], spec["airflow_m_s"], round(max(12.0, d), 1), peak)
+        m = motor_at(power, rpm, spec["volts"], spec["airflow_m_s"], round(max(12.0, d), 1), peak, spec["hold_still"])
         if isinstance(m, str):
             why = m
         else:
@@ -574,8 +575,8 @@ def design(spec) -> dict:
             "ratio, the torque, the speed or the voltage")}
     best, d = min(got, key=better), d_max
     while True:                                           # walls and clearances go with the envelope: a closer one may be lighter
-        d = min(best["diameter"], NARROWER * d)
-        less = min(attempt(spec, d, [best["asked"]])[0], key=better, default=None)
-        if less is None or better(less) >= better(best):
+        got = [(better(x), -e, i, x) for e in {min(best["diameter"], d), NARROWER * d} for i, x in enumerate(attempt(spec, e, [best["asked"]])[0])]
+        less = min(got, default=None)                     # its own diameter and a step narrower: the step alone jumped over the lightest
+        if less is None or less[0] >= better(best):
             return best
-        best = less
+        d, best = -less[1], less[3]

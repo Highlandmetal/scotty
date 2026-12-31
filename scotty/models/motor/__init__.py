@@ -30,6 +30,8 @@ Losses
   magnets and the bell, punching damage, PWM ripple): the median of seven makers' idle currents over this iron loss.
   Five motors held out read 0.76 to 2.3 x their idle current, median 1.37 (docs/validation.md).
 - Bearing friction (the rotor's weight only) and windage are computed: milliwatts, a few percent of the idle loss.
+- Held still (hold_still, for joints): the same torque with the rotor stopped, so no iron loss and only airflow_m_s's air.
+  Its heat is spread over the three phases; at a standstill one can carry up to twice its share, which is not counted.
 - Peak torque, when asked for: the copper heats alone from the working temperature, with no more heat leaving it than
   before, for 1 s to 155 C (both est). The steady limit, 130 C, is not used here: the 25 K it keeps for the hot spot is
   for a lifetime, and seconds at 25 K over class F take under 1 % of it. Nothing saturates in this model, so the current
@@ -70,7 +72,7 @@ from __future__ import annotations
 import math
 
 from .size import AWG_THIN, BELL_SF, BELL_YIELD, FILL, J_MAX, MAGNET_MARGIN, PEAK_C, PEAK_S, SHARE_MAX, STACK_REAL, T_TARGET, bell, design, \
-    kv_cold, peak
+    hotter, kv_cold, peak, settle
 
 WINDING_MAX, WINDING_RATED = 130.0, 155.0    # C: the lumped node's limit, and class F (IEC 60085)
 LOW_EFFICIENCY = 0.75
@@ -104,6 +106,7 @@ def check(spec: dict, sized: dict) -> dict:
     d = sized["design"]
     g, wd, op, where = d["g"], d["wd"], d["op"], "motor"
     loss = op["copper"] + op["iron"] + op["friction"]
+    st, holds = settle(g, wd, spec, d["torque"], still=True), spec["hold_still"] == "yes"
     fill = wd["turns"] * wd["copper_mm2"] / (g["room"] / 2)
     free_rpm = sized["kv20"] * spec["volts"]             # no load, full supply, cold magnets: the fastest it turns
     rim = free_rpm * math.pi / 30 * g["rbo"] / 1000
@@ -115,12 +118,13 @@ def check(spec: dict, sized: dict) -> dict:
                   friction_W=round(op["friction"], 3),
                   loss_W=round(loss, 2), efficiency=round(spec["power_w"] / (spec["power_w"] + loss), 4),
                   electrical_hz=round(op["hz"], 1), winding_C=round(op["winding_c"], 1), magnet_C=round(op["magnet_c"], 1),
+                  winding_still_C=round(st["winding_c"], 1), magnet_still_C=round(st["magnet_c"], 1),
                   to_air_W_K=round(op["to_air_W_K"], 3), current_density_A_mm2=round(op["j"], 1), slot_fill=round(fill, 3),
                   no_load_rpm=round(free_rpm), rim_m_s=round(rim, 1),
                   bell=dict(hoop_MPa=round(hoop / 1e6, 2), strength_MPa=BELL_YIELD / 1e6, safety_factor=round(sf, 1), needed=BELL_SF),
                   mass_g=round(d["mass"]["total"], 1))
     if spec["peak_nm"]:
-        pk = peak(g, wd, op, spec)
+        pk = peak(g, wd, hotter(op, st if holds else None), spec)
         reach = max(0.0, (SHARE_MAX * spec["volts"] - pk["amps"] * pk["r"]) / pk["ke"]) * 30 / math.pi
         checks["peak"] = dict(seconds=round(pk["seconds"], 2), current_A=round(pk["amps"], 1), current_density_A_mm2=round(pk["j"], 1),
                               rpm_reached=round(reach, 1))
@@ -143,6 +147,15 @@ def check(spec: dict, sized: dict) -> dict:
                          f"the magnets reach {op['magnet_c']:.0f} C, inside {MAGNET_MARGIN:g} K of the grade's "
                          f"{spec['magnet_max_c']:g} C limit, past which they lose flux for good: use a higher-temperature "
                          "grade or more airflow"))
+    still_msg = ("the winding runs away: over 600 C" if st["winding_c"] >= 600 else f"the winding settles at {st['winding_c']:.0f} C") \
+        + f" held still at {d['torque']:.3g} N m, with no air moved by the rotor"
+    if holds and st["winding_c"] > WINDING_MAX:
+        hot = st["winding_c"] > WINDING_RATED
+        f.append(finding("winding_held_still", "safety" if hot else "function", where, still_msg + f", over the {WINDING_MAX:g} C kept for a "
+                         f"class F ({WINDING_RATED:g} C) winding" + (": the insulation burns." if hot else ".") + limit))
+    if holds and st["magnet_c"] > spec["magnet_max_c"] - MAGNET_MARGIN:
+        f.append(finding("magnets_held_still", "function", where, f"held still the magnets reach {st['magnet_c']:.0f} C, inside {MAGNET_MARGIN:g} K "
+                         f"of the grade's {spec['magnet_max_c']:g} C limit: use a higher-temperature grade or more airflow"))
     if op["j"] > J_MAX:
         f.append(finding("current_density", "function", where,
                          f"{op['j']:.0f} A/mm2 RMS in the wire is over {J_MAX:g}: hot spots between turns that the lumped "
@@ -183,6 +196,11 @@ def check(spec: dict, sized: dict) -> dict:
              "the turns are a star winding's, the phase's coils in series: " + f"{wd['turns']} turns of "
              + (f"{wd['strands']} x " if wd["strands"] > 1 else "") + f"AWG {wd['awg']} ({wd['wire_mm']:g} mm) on each of "
              f"{g['slots']} teeth"]
+    if not holds and st["winding_c"] > WINDING_MAX:
+        notes.append(still_msg + f", over the {WINDING_MAX:g} C kept for it. Fine for a propeller, a fan or a wheel; a robot joint or a gimbal needs hold_still yes, "
+                     "which sizes for it")
+    if holds:
+        notes.append("held still, one phase may carry more than its share of the heat, and that phase's extra is not counted; robot_motor counts it")
     peak_a = checks.get("peak", {}).get("current_A")
     notes.append(f"drawn without what runs it: a three-phase controller (ESC or FOC drive) for {spec['volts']:g} V and {checks['current_A']:.0f} A or more"
                  + (f" ({peak_a:.0f} A at the peak)" if peak_a else "") + f", {g['poles'] // 2} pole pairs, three phase leads, and a position sensor if it must hold still or start "
