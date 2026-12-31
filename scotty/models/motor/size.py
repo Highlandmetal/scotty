@@ -300,13 +300,14 @@ def links(g: dict, rpm: float, airflow: float, ts: float, tr: float) -> tuple[fl
     return g_in + g_base, g_bell, g_gap
 
 
-def settle(g: dict, wd: dict, spec: dict, torque: float) -> dict:
-    """The design point with its own temperatures: losses heat the two nodes, and the nodes move the losses."""
-    ts, tr = 80.0, 40.0
-    for _ in range(40):
+def settle(g: dict, wd: dict, spec: dict, torque: float, still: bool = False) -> dict:
+    """The design point with its own temperatures: losses heat the two nodes, and the nodes move the losses. still: the
+    same torque with the rotor stopped, so no iron loss, and no air but airflow_m_s's."""
+    ts, tr, rpm = 80.0, 40.0, 0.0 if still else spec["rpm"]
+    for _ in range(200 if still else 40):                                           # near a runaway it creeps up
         was = ts, tr
-        op = operate(g, wd, spec, torque, spec["rpm"], ts, tr)
-        gs, gr, gg = links(g, spec["rpm"], spec["airflow_m_s"], ts, tr)
+        op = operate(g, wd, spec, torque, rpm, ts, tr)
+        gs, gr, gg = links(g, rpm, spec["airflow_m_s"], ts, tr)
         q = op["copper"] + op["iron"] + op["friction"]
         # stator: q = gs (ts - ta) + gg (ts - tr); bell: gg (ts - tr) = gr (tr - ta)
         rise = q / (gs + gg * gr / (gg + gr))
@@ -348,15 +349,22 @@ def peak(g: dict, wd: dict, op: dict, spec: dict) -> dict:
     return dict(hot, seconds=max(0.0, PEAK_C - op["winding_c"]) * copper * CU_HEAT / max(hot["copper"] - op["copper"], 1e-9))
 
 
+def hotter(op: dict, still: dict | None) -> dict:
+    """Where a peak starts from: the hotter of turning and, for a motor that holds still, held still."""
+    return still if still and still["winding_c"] > op["winding_c"] else op
+
+
 def limits(g: dict, wd: dict, op: dict, spec: dict) -> dict:
     """What check() fails a motor on, each as used / allowed: over 1 is over the limit."""
-    pk = peak(g, wd, op, spec) if spec.get("peak_nm") else None
+    st = settle(g, wd, spec, spec["power_w"] / (spec["rpm"] * math.pi / 30), still=True) if spec.get("hold_still") == "yes" else None
+    pk = peak(g, wd, hotter(op, st), spec) if spec.get("peak_nm") else None
     return {"winding temperature": op["winding_c"] / T_TARGET, "current density": op["j"] / J_MAX,
             "voltage": op["share"] / SHARE_MAX,
             "magnet temperature": op["magnet_c"] / (spec["magnet_max_c"] - MAGNET_MARGIN),
             "wire": awg_mm2(AWG_THIN) / wd["copper_mm2"],
             "bell stress": BELL_SF / bell(g, kv_cold(g, wd, spec["magnet_grade"]) * spec["volts"])[1]} | (
-                {"peak torque": PEAK_S / max(pk["seconds"], 1e-9), "voltage at the peak": pk["share"] / SHARE_MAX} if pk else {})
+                {"peak torque": PEAK_S / max(pk["seconds"], 1e-9), "voltage at the peak": pk["share"] / SHARE_MAX} if pk else {}) | (
+                {"winding held still": st["winding_c"] / T_TARGET, "magnets held still": st["magnet_c"] / (spec["magnet_max_c"] - MAGNET_MARGIN)} if st else {})
 
 
 def hopeless(lo: dict, hi: dict, spec: dict, torque: float, heeded: tuple) -> bool:
@@ -377,6 +385,13 @@ def hopeless(lo: dict, hi: dict, spec: dict, torque: float, heeded: tuple) -> bo
     cu = b["copper"] - b["i0"] ** 2 * b["r"]
     if cu + a["iron"] > SHED_SLACK * shed or torque / b["ke"] * b["j"] / b["amps"] > J_MAX:
         return True
+    if "winding held still" in heeded:                   # the same bound with the rotor stopped: hi's copper alone against what hi sheds
+        trs = 40.0
+        for _ in range(2):
+            gs0, gr0, gg0 = links(hi, 0.0, spec["airflow_m_s"], T_TARGET, trs)
+            trs = AMBIENT_C + (T_TARGET - AMBIENT_C) * gg0 / (gg0 + gr0)
+        if operate(hi, full_slot(hi), spec, torque, 0.0, T_TARGET, trs)["copper"] > SHED_SLACK * (gs0 + gg0 * gr0 / (gg0 + gr0)) * (T_TARGET - AMBIENT_C):
+            return True
     if "peak torque" not in heeded:
         return False
     # the coolest it can work at (copper loss falls with its own temperature and with cold magnets), and the least its
@@ -461,9 +476,9 @@ def design(spec: dict) -> dict:
                                                  if fits(draw(ds, fam, n)))))
         return min(got.values(), key=lambda m: max(m[4].values()), default=None)
 
-    cool = ("winding temperature", "current density")
+    cool = ("winding temperature", "current density") + (("winding held still",) if spec.get("hold_still") == "yes" else ())
     every = cool + ("voltage", "magnet temperature", "wire", "bell stress") + (
-        ("peak torque", "voltage at the peak") if spec.get("peak_nm") else ())
+        ("peak torque", "voltage at the peak") if spec.get("peak_nm") else ()) + (("magnets held still",) if spec.get("hold_still") == "yes" else ())
     passing = lightest(every)
     best = passing or lightest(cool) or largest()
     if best is None:

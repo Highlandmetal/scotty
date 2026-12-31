@@ -15,6 +15,8 @@
      "about": "Length limit, back face to output face. Left out: no limit"},
     {"name": "gear_material", "default": "8620 carburised", "choices": ["8620 carburised", "17-4 PH H900"],
      "about": "Case-carburised gear steel (HRC 58 to 62), or precipitation-hardened stainless: easier to have made, and its gears come out wider and heavier"},
+    {"name": "hold_still", "unit": "", "default": "yes", "choices": ["yes", "no"],
+     "about": "yes: the joint must also hold continuous_nm for good without moving, as an arm held out does; no: only while it turns (a wheel, a drum)"},
     {"name": "airflow_m_s", "unit": "m/s", "default": 0, "min": 0, "max": 40, "about": "Air speed over the motor and the housing; 0 for still air"}
   ],
   "checks": [
@@ -26,7 +28,7 @@
     {"name": "length", "passes": "the lightest that fits max_length_mm is taken; when none does, the shortest is returned and this fails (function)"},
     {"name": "bonds", "passes": "every bonded joint carries the peak torque with safety factor 1.5 on 15 MPa (function)"},
     {"name": "heat", "passes": "the housing sheds the motor's and gears' loss at 80 C in the given air; else the watts the frame must take are given (improve)"},
-    {"name": "motor", "passes": "every check of the motor model passes, the peak torque for 1 s at the joint's full speed with them; a spec no motor meets is refused"}
+    {"name": "motor", "passes": "every check of the motor model passes, held still at the continuous torque (with hold_still) and the peak torque for 1 s at the joint's full speed with them; a spec no motor meets is refused"}
   ],
   "numbers": {"mass_g": "checks.mass_g", "diameter_mm": "checks.diameter_mm", "length_mm": "checks.length_mm", "gear_ratio": "checks.ratio",
               "bending_sf": "checks.bending_sf", "contact_sf": "checks.contact_sf", "efficiency": "checks.efficiency", "loss_w": "checks.loss_W",

@@ -4,6 +4,7 @@ The build makes ~/.cache/scotty/cad with uv the first time."""
 import importlib
 import json
 import math
+import random
 import shutil
 from pathlib import Path
 
@@ -28,10 +29,10 @@ def test_the_motor_is_listed_with_its_spec():
     m = [x for x in server.list_models()["models"] if x["model"] == "motor"][0]
     fields = {f["name"]: f for f in m["spec"]}
     assert list(fields) == ["power_w", "rpm", "volts", "throttle", "max_diameter_mm", "max_length_mm", "magnet_grade",
-                            "magnet_max_c", "peak_nm", "airflow_m_s"]
-    assert all(f["about"] and f["min"] < f["max"] for f in fields.values())
+                            "magnet_max_c", "peak_nm", "hold_still", "airflow_m_s"]
+    assert all(f["about"] and (f.get("choices") or f["min"] < f["max"]) for f in fields.values())
     assert (fields["power_w"]["min"], fields["power_w"]["max"], fields["volts"]["max"]) == (10, 5000, 50.4)
-    assert len(m["checks"]) == 7 and {"kv", "resistance_ohm", "efficiency", "mass_g", "winding_c"} <= set(m["numbers"])
+    assert len(m["checks"]) == 8 and {"kv", "resistance_ohm", "efficiency", "mass_g", "winding_c"} <= set(m["numbers"])
 
 
 @pytest.mark.parametrize("spec, says", [
@@ -91,6 +92,8 @@ def test_a_fast_motor_takes_fewer_poles():
     (dict(power_w=10, rpm=500), "efficiency", "improve"),
     (dict(peak_nm=2.4, max_diameter_mm=40, max_length_mm=30), "peak_torque", "function"),
     (dict(power_w=3000, rpm=20000, volts=3, peak_nm=4), "peak_speed", "function"),
+    (dict(power_w=97.7, rpm=1146, volts=48, airflow_m_s=0, max_diameter_mm=60, max_length_mm=30, hold_still="yes"), "winding_held_still", "safety"),
+    (dict(power_w=97.7, rpm=1146, volts=48, airflow_m_s=0, max_diameter_mm=60, max_length_mm=30, hold_still="yes", magnet_max_c=80), "magnets_held_still", "function"),
 ])
 def test_each_check_can_fail(spec, code, level):
     _, _, c = sized(**spec)
@@ -158,12 +161,48 @@ def test_a_peak_torque_is_held_for_a_second_at_full_speed():
     assert plain["design"]["mass"]["total"] < d["mass"]["total"] < 1.1 * plain["design"]["mass"]["total"]
 
 
+# A robot's elbow, 0.81 N m: until 31 Dec 2026 the model passed it at 119 C turning and never said it reaches 231 C with the arm held out.
+ELBOW = dict(power_w=97.7, rpm=1146, volts=48, magnet_grade=52, max_diameter_mm=90, max_length_mm=45, airflow_m_s=0)
+
+
+def test_a_motor_that_holds_still_is_sized_for_it():
+    """The heat it holds still at is worked out here from its resistance and torque, not taken from the model's own sum."""
+    _, _, turns = sized(**ELBOW)
+    spec, s, holds = sized(**ELBOW, hold_still="yes")
+    a, b, d = turns["checks"], holds["checks"], s["design"]
+    assert a["winding_C"] < 120 and a["winding_still_C"] > 200 and any("hold_still yes" in n for n in turns["notes"])
+    assert not {f["code"] for f in turns["findings"] + holds["findings"]} - {"efficiency"}
+    assert b["winding_still_C"] <= 120 and a["mass_g"] < b["mass_g"] < 1.4 * a["mass_g"] and s["summary"]["set_by"] == ["winding held still"]
+    amps = d["torque"] / (b["kt_Nm_A"] * (1 - 0.0012 * (b["magnet_still_C"] - b["magnet_C"])))                  # no iron loss at a standstill
+    watts = amps ** 2 * b["resistance_ohm"] * (1 + 0.00393 * (b["winding_still_C"] - 20))
+    gs, gr, gg = S.links(d["g"], 0.0, 0.0, b["winding_still_C"], b["magnet_still_C"])
+    assert watts == pytest.approx((b["winding_still_C"] - 25) * (gs + gg * gr / (gg + gr)), rel=0.01)
+    # a peak starts from the hotter of the two
+    peak = sized(**ELBOW, hold_still="yes", peak_nm=2.4)[2]["checks"]["peak"]["seconds"]
+    assert peak >= 1
+    assert sized()[2]["checks"]["mass_g"] == sized(hold_still="yes")[2]["checks"]["mass_g"]                     # in a wash of air it was already cool enough
+
+
+def test_no_motor_sized_to_hold_still_passes_hot():
+    """The sweep that found the fault: random joints of 0.1 to 4 N m in still air. 58 of 60 passed, all of them over 130 C held still."""
+    rng, passed = random.Random(3), 0
+    for _ in range(12):
+        torque, rpm = math.exp(rng.uniform(math.log(.1), math.log(4))), rng.uniform(800, 4000)
+        _, _, c = sized(power_w=max(10, torque * rpm * math.pi / 30), rpm=rpm, volts=48, magnet_grade=52, airflow_m_s=0,
+                        max_diameter_mm=rng.choice([60, 75, 90, 120, 150]), max_length_mm=60, hold_still="yes")
+        ok = not [f for f in c["findings"] if f["level"] != "improve"]
+        passed += ok
+        assert not ok or c["checks"]["winding_still_C"] <= 130, c["checks"]
+    assert passed >= 8
+
+
 @pytest.mark.parametrize("spec", [
     dict(power_w=15, rpm=9000, volts=44.4, airflow_m_s=0, max_diameter_mm=20),             # a finger
     dict(),
     dict(power_w=250, rpm=25000, volts=22.2, throttle=0.6, max_length_mm=30),              # iron loss, bell stress
     dict(power_w=60, rpm=5000, volts=11.1, airflow_m_s=0, max_diameter_mm=45, max_length_mm=24),
     dict(power_w=410, rpm=2750, volts=44.4, airflow_m_s=0, max_diameter_mm=70, peak_nm=4.3),                         # a hip's peak torque
+    dict(ELBOW, hold_still="yes"),
 ])
 def test_nothing_lighter_passes(spec):
     """The search leaves ranges of stacks unsolved: here every lighter motor on the grid is solved, and fails."""
