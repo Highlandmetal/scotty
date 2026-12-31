@@ -90,3 +90,40 @@ def test_past_the_time_limit_every_variant_is_a_row_that_says_so(tmp_path):
     r = server.sweep_model("propeller", {}, dict(blades=[2, 3, 4]), str(tmp_path / "out"), "min power_w", time_limit_s=0)
     assert r["best"] is None and r["errors"] == 3 and all("time limit" in x["worst"] for x in r["rows"]), r
     assert "3 variants not run" in " ".join(r["notes"])
+
+
+@pytest.mark.parametrize("how", [{}, dict(strategy="bo", budget=9)])
+@pytest.mark.parametrize("bad", [(60.0, 80.0), (60.0, 80.0, 100.0)])
+def test_a_built_shape_that_fails_its_own_checks_is_no_pass_no_best_and_not_learned_from(tmp_path, monkeypatch, how, bad):
+    """heat_exchanger checks its built shape too. Here every size passes, and the shapes of the lighter ones fail."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    from scotty import cad
+    from scotty.models import memory, sweep
+    say = [dict(level="function", msg="the built shape leaks")]
+
+    def sized(model, spec, out, deadline):
+        return dict(model=model, spec=spec, passed=True, findings=[], checks=dict(pressure_drop_pa=spec["core_max_mm"]))
+
+    def built(s, folder, deadline):
+        fails = s["spec"]["core_max_mm"] in bad
+        return dict(t0=0, out=dict(s, passed=not fails, findings=say if fails else [], mass_g=1.0))
+    monkeypatch.setattr(sweep, "sized", sized)
+    monkeypatch.setattr(sweep, "built", built)
+    monkeypatch.setattr(sweep, "_pool", lambda n: (ThreadPoolExecutor(2), "test"))
+    monkeypatch.setattr(sweep, "_prebuild", lambda *a: None)
+    monkeypatch.setattr(cad, "python", lambda: "")
+    monkeypatch.setenv("SCOTTY_SWEEPS", str(tmp_path / "kept"))
+    r = sweep.run("heat_exchanger", {}, dict(core_max_mm=[60, 80, 100]), str(tmp_path / "out"), "min pressure_drop_pa", n_build=2,
+                  **how)
+    rows = {x["core_max_mm"]: x for x in r["rows"]}
+    assert all(rows[k]["result"] == "fail" and "leaks" in rows[k]["worst"] for k in (60, 80)), r
+    kept = {k["spec"]["core_max_mm"]: k["ok"] for k in memory.last(memory.file("heat_exchanger"))}
+    if len(bad) == 3:
+        assert r["best"] is None and (r["passed"], r["failed"]) == (0, 3) and any("no variant passed" in n for n in r["notes"]), r
+    else:                                                # the two best failed, so the next one was built too
+        assert r["best"]["core_max_mm"] == 100 and r["best"]["built"] and r["passed"] == 1, r
+    assert kept == {60: False, 80: False, 100: len(bad) == 2}
+    r = sweep.run("heat_exchanger", {}, dict(core_max_mm=[60, 80, 100]), str(tmp_path / "none"), "min pressure_drop_pa", n_build=0, **how)
+    assert r["best"] is None and any("3 rows pass on their sizes only" in n for n in r["notes"]), r
+    assert len(list(memory.last(memory.file("heat_exchanger")))) == 3               # nothing learned from those

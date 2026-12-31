@@ -780,7 +780,9 @@ def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, 
 
     Returns rows, best first (passing before failing), capped to `top`: n, the varied values, the model's numbers,
     result (pass, fail, or error for a variant that was refused or broke: a row with its reason, never a stopped sweep),
-    worst (its worst finding or the reason) and built (its folder). best is the first passing row; pareto (two
+    worst (its worst finding or the reason) and built (its folder). A model may check the built shape too (robot_motor,
+    heat_exchanger): a variant that fails there is a fail and the next best is built instead. best is the first passing row, for
+    those models the first one built; pareto (two
     objectives) the passing rows no other beats on both. The whole table is out_dir/sweep.csv (csv_sha256 pins it in the
     record)."""
     from .models import sweep

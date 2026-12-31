@@ -20,6 +20,7 @@ Optional, off by default so a call with no extra arguments is the same grid as b
 from __future__ import annotations
 
 import csv
+import importlib
 import itertools
 import math
 import os
@@ -656,7 +657,8 @@ def _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_l
         return {**r, "worst": r["worst"] if len(r["worst"]) <= SHOWN else r["worst"][:SHOWN] + "..."}
 
     count, top = Counter(r["result"] for r in rows), max(1, top)
-    best = short(rows[0]) if rows[0]["result"] == "pass" else None
+    checked = _measured(model)                           # its built shape has checks of its own: a size alone proves nothing
+    best = next((short(r) for r in rows if r["result"] == "pass" and (r["built"] or not checked)), None)
     done = [r["built"] for r in rows if r["built"]]
     notes = [f"built: {', '.join(done) or 'none'} (folders in out_dir, each as run_model writes it). Every other row is "
              f"sized and checked, not built: run_model with its values builds it"]
@@ -666,7 +668,10 @@ def _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_l
         notes.append(f"the time limit of {time_limit_s:g} s passed with {late} variants not run or not built")
     if best and not best["built"]:
         notes.append("the best variant is not built")
-    if not best:
+    if checked and (sure := sum(r["result"] == "pass" and not r["built"] for r in rows)):
+        notes.append(f"{sure} rows pass on their sizes only: this model checks the built shape too, and theirs was not built. "
+                     f"best is only ever a built one")
+    if not best and not (checked and count["pass"]):
         notes.append("no variant passed: worst says why for each")
     if len(rows) > top:
         notes.append(f"rows holds the best {top} of {len(rows)}: the rest are in the CSV")
@@ -704,6 +709,53 @@ def _share(cores):
     os.environ["SCOTTY_CORES"] = str(cores)
 
 
+def _measured(model):
+    """Does the model check its built shape as well (a verify in its code)?"""
+    return hasattr(importlib.import_module(f"{__package__}.{model}"), "verify")
+
+
+def _built_row(row, res, cells, name):
+    """What a variant's build does to its row: the built shape's numbers, and a fail when its own checks (a model's verify) found one."""
+    if "error" in res:
+        row.update(result="error", worst=f"not built: {res['error']}")
+        return
+    row.update(cells(res), built=name)
+    if res.get("passed") is False:
+        w = (res.get("findings") or [])[:1]
+        row.update(result="fail", worst=f"{w[0]['level']}: {w[0]['msg']}" if w else "the built shape did not pass")
+
+
+def _build_best(ex, model, got, ranked, need, out, deadline, cells, t0):
+    """Builds the best of ranked until `need` built shapes pass or the time is up: one that fails its own checks is no pass, and
+    the next best is built instead. Returns the rows it tried. got[n - 1] is row n's size() answer."""
+    from .. import cad, record
+    todo, recs = [], record.folder(dict(out_dir=str(out)))
+    if ranked and need > 0 and time.time() <= deadline:
+        try:                                             # made once, here: workers making it at the same moment (a first
+            cad.python()                                 # sweep, every rented machine) would clear each other's
+        except RuntimeError:
+            pass                                         # each build says why
+    while need > 0 and len(todo) < len(ranked):
+        batch = ranked[len(todo):len(todo) + need]
+        todo += batch
+        futs = [ex.submit(built, got[r["n"] - 1], str(out / f"{model}-{r['n']:03d}"), deadline) for r in batch]
+        for r, f in zip(batch, futs):
+            b = answer(f)
+            if b is None:
+                continue
+            name, res = f"{model}-{r['n']:03d}", b.get("out", b)
+            try:                                         # here, one after another: a records folder is one chain
+                record.write("run_model", dict(model=model, spec=got[r["n"] - 1]["spec"], out_dir=str(out / name)),
+                             res, b.get("t0", t0), recs)
+            except OSError:
+                pass
+            _built_row(r, res, cells, name)
+            need -= r["result"] == "pass"
+        if time.time() > deadline:
+            break
+    return todo
+
+
 def _pool(n):
     """The sweep's workers, each told its own share of the cores: a model that starts workers itself (robot_motor's search,
     CalculiX's threads) would else start a whole computer's worth in every one of them."""
@@ -735,29 +787,8 @@ def _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s)
             rows.append(_row_from_size(n, c, r, shown, cells))
         passing = [r for r in _ranked(rows, want) if r["result"] == "pass"]
         by_build = [k for k, _ in want if passing and all(r[k] is None for r in passing)]   # only the solid gives it
-        todo = passing if by_build else passing[:max(0, n_build)]
-        if todo:
-            try:                                         # made once, here: workers making it at the same moment (a first
-                cad.python()                             # sweep, every rented machine) would clear each other's
-            except RuntimeError:
-                pass                                     # each build says why
-        futs = [ex.submit(built, got[r["n"] - 1], str(out / f"{model}-{r['n']:03d}"), deadline) for r in todo]
-        recs = record.folder(dict(out_dir=str(out)))
-        for r, f in zip(todo, futs):
-            b = answer(f)
-            if b is None:
-                continue
-            name, res = f"{model}-{r['n']:03d}", b.get("out", b)
-            try:                                         # here, one after another: a records folder is one chain
-                record.write("run_model", dict(model=model, spec=got[r["n"] - 1]["spec"], out_dir=str(out / name)),
-                             res, b.get("t0", t0), recs)
-            except OSError:
-                pass
-            if "error" in res:
-                r.update(result="error", worst=f"not built: {res['error']}")
-            else:
-                r.update(cells(res), built=name)
-    memory.keep(model, decl, spec, vary, rows)
+        todo = _build_best(ex, model, got, passing, len(passing) if by_build else n_build, out, deadline, cells, t0)
+    memory.keep(model, decl, spec, vary, [r for r in rows if r["built"] or r["result"] != "pass" or not _measured(model)])
     return _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_limit_s, why, top)
 
 
@@ -849,20 +880,6 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
                 new.append((row, observations[-1]))
             return new
 
-        def apply_build(row, res, built_name=None):
-            if "error" in res:
-                row.update(result="error", worst=f"not built: {res['error']}")
-                return False
-            row.update(cells(res))
-            if built_name:
-                row["built"] = built_name
-            if res.get("passed") is False:
-                w = (res.get("findings") or [])[:1]
-                row.update(result="fail",
-                           worst=f"{w[0]['level']}: {w[0]['msg']}" if w else "the built shape did not pass")
-                return False
-            return True
-
         def score(new):
             """Rows whose number only the solid gives, built now: the next guess needs it."""
             new = [(r, o) for r, o in new if r["result"] == "pass" and y_of(r) is None]
@@ -877,7 +894,7 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
                 if (b := answer(f)) is None:
                     continue
                 counts["full"] += 1
-                apply_build(r, b.get("out", b), f"{model}-{r['n']:03d}")
+                _built_row(r, b.get("out", b), cells, f"{model}-{r['n']:03d}")
                 r["fidelity"] = "full"
                 o["refused"] = r["result"] != "pass"
                 o["y"] = None if o["refused"] else y_of(r)
@@ -964,26 +981,13 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
             built_todo = passing if by_build else passing[:max(0, n_build)]
 
         built_todo = [r for r in built_todo if not r.get("built")]
-        recs = record.folder(dict(out_dir=str(out)))
-        if built_todo and time.time() <= deadline:
-            try:
-                cad.python()
-            except RuntimeError:
-                pass
-        futs = [ex.submit(built, got_size[r["n"]], str(out / f"{model}-{r['n']:03d}"), deadline) for r in built_todo]
-        for r, f in zip(built_todo, futs):
-            b = answer(f)
-            if b is None:
-                continue
-            counts["full"] += 1
-            name, res = f"{model}-{r['n']:03d}", b.get("out", b)
-            try:
-                record.write("run_model", dict(model=model, spec=got_size[r["n"]]["spec"], out_dir=str(out / name)),
-                             res, b.get("t0", t0), recs)
-            except OSError:
-                pass
-            apply_build(r, res, name)
-            r["fidelity"] = "full"
+        rest = [] if multifidelity or by_build else [r for r in passing[max(0, n_build):] if not r.get("built")]
+        built_todo = _build_best(ex, model, [got_size[k] for k in sorted(got_size)], built_todo + rest, len(built_todo), out,
+                                 deadline, cells, t0)
+        for r in built_todo:
+            if r["built"] or r["worst"].startswith("not built:"):
+                counts["full"] += 1
+                r["fidelity"] = "full"
 
     extra = dict(strategy=use, multifidelity=bool(multifidelity and res_name),
                  evaluations=counts, space=n_space, budget=budget if use == "bo" else len(rows),
@@ -997,7 +1001,7 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         extra["notes_extra"] = extra.get("notes_extra", notes_extra) + [
             f"multi-fidelity: coarse {res_name} first, top {promote:g} promoted to full resolution "
             f"({counts['coarse']} coarse, {counts['full']} full)"]
-    memory.keep(model, decl, spec, vary, rows)
+    memory.keep(model, decl, spec, vary, [r for r in rows if r["built"] or r["result"] != "pass" or not _measured(model)])
     return _finish(model, spec, vary, out, decl, want, rows, built_todo, by_build, t0, time_limit_s, why, top, extra)
 
 
