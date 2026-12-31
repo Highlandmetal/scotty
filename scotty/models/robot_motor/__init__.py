@@ -59,7 +59,7 @@ def size(spec: dict, out_dir: str) -> dict:
     import os
     job = dict(spec, hold_still=spec["hold_still"] == "yes", magnet_c=70.0, cores=_cores(os.cpu_count() or 4)[0])
     env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1")
-    r = uv_python(uv, str(HERE / "search.py"), PKGS, job, 1800, env=env)
+    r = uv_python(uv, str(HERE / "search.py"), PKGS, job, 1800, python="3.12", env=env)     # the pinned builds stop at 3.14
     if "error" in r:
         return r
     d, g, wd, L = r["d"], r["g"], r["wd"], r["L"]

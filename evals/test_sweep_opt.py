@@ -3,6 +3,7 @@ synthetic refusal-region benchmark. Default grid calls stay in test_sweep.py."""
 import math
 
 import numpy as np
+import os
 import pytest
 
 from scotty.models import sweep
@@ -267,6 +268,6 @@ def test_memory_leaves_out_what_does_not_compare_and_can_be_switched_off(tmp_pat
         f.write('{"spec": {"wid')
     job, past = memory.recall("heatsink", decl, dict(heat_w=20), axes, "mass_g", -1)
     assert job["heat_w"] == 20 and [(o["combo"]["heat_w"], o["y"], o["refused"]) for o in past] == [(10, -50.0, False)]
-    assert memory.file("heatsink").stat().st_mode & 0o077 == 0
+    assert os.name == "nt" or memory.file("heatsink").stat().st_mode & 0o077 == 0      # Windows has no such modes
     monkeypatch.setenv("SCOTTY_SWEEPS", "off")
     assert memory.file("heatsink") is None and memory.recall("heatsink", decl, {}, axes, "mass_g", 1)[1] == []

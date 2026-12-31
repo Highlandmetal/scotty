@@ -65,7 +65,7 @@ print(json.dumps(out))
 def bench(tmp_path_factory):
     f = tmp_path_factory.mktemp("bench") / "bench.py"
     f.write_text(BENCH, encoding="utf-8")
-    r = uv_python(shutil.which("uv"), str(f), M.PKGS, dict(path=[str(M.HERE), str(M.HERE.parents[2])]), 300)
+    r = uv_python(shutil.which("uv"), str(f), M.PKGS, dict(path=[str(M.HERE), str(M.HERE.parents[2])]), 300, python="3.12")
     assert "error" not in r, r
     return r
 
@@ -208,6 +208,7 @@ def test_a_sweep_shares_the_cores_out_among_its_workers(monkeypatch, variants, e
     import os
     from scotty.models import sweep
     monkeypatch.setenv("SCOTTY_CORES", "4")
+    monkeypatch.setattr(os, "cpu_count", lambda: 4)      # GitHub's Mac has three
     with sweep._pool(variants)[0] as ex:
         assert ex.submit(os.getenv, "SCOTTY_CORES").result() == each
     assert os.environ["SCOTTY_CORES"] == "4"

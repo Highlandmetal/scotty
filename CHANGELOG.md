@@ -15,6 +15,7 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 - Corrected: sweep_model called a variant a pass when its size passed but its built shape failed the model's own checks. It read "4 passed" where all four had failed. Such a variant is now a fail with its reason, the next best is built instead, and best is only ever one whose built shape passed. Models that check the built shape: `robot_motor`, and `heat_exchanger`, whose sweeps in 0.46.0 had the same fault
 - Corrected: `actuator` skipped its own diameter when it looked for a lighter one, so a hip allowed 100 mm came out 4 % heavier than one allowed 90
 - Corrected: a sweep of a model that starts workers of its own (robot_motor) started a whole computer's worth in every one of its own workers, up to 48 threads on 4 cores; each worker now gets its share
+- Corrected: the tool path tool failed on a computer whose own Python is 3.15, which its libraries have no builds for; it and `robot_motor` now ask uv for Python 3.12
 - Corrected: stress_and_modes failed on thin discs and walls whose curved elements turned inside out; it now goes on with straight ones
 - Corrected: stress_and_modes stopped with "SPRING card without data" when a spring's stiffness came out as a whole number
 - Corrected: heat_check gave a part with a mesh and no box (as build_cad leaves one) no outside to lose heat through, and read 1,900 C; it now has its mesh's size

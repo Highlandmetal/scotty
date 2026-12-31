@@ -3,6 +3,7 @@ faked by formulas here, except in the last test, which builds and solves a real 
 import csv
 import json
 import math
+import os
 import shutil
 import time
 from pathlib import Path
@@ -145,7 +146,7 @@ def test_how_far_inside_a_limit():
 def test_a_file_of_tries_with_a_broken_line_still_teaches(faked, tmp_path):
     go(faked, tmp_path / "a", tries=16)
     f, = Path(memory.os.environ["SCOTTY_SWEEPS"]).glob("script-*.jsonl")
-    assert f.stat().st_mode & 0o777 == 0o600
+    assert os.name == "nt" or f.stat().st_mode & 0o777 == 0o600      # Windows has no such modes
     f.write_text(f.read_text() + '{"spec": {"w": 1\n[1]\n')
     r = go(faked, tmp_path / "b", tries=16)
     assert any("16 tries of earlier searches" in n for n in r["notes"])
