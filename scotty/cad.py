@@ -98,7 +98,10 @@ def read_with(cmd, timeout, env=None):
         return subprocess.run(jail(cmd, Path(d))[0], capture_output=True, text=True, timeout=timeout, env=env, stdin=subprocess.DEVNULL)
 
 
-THREADS = min(4, os.cpu_count() or 1)
+def threads():
+    return min(4, int(os.environ.get("SCOTTY_CORES") or os.cpu_count() or 1))        # a sweep's worker gets its share
+
+
 
 
 def stuck(err: str) -> str:
@@ -122,7 +125,7 @@ def child(job: dict, out: Path, timeout_s: float) -> dict:
     env = {"PATH": os.environ.get("PATH", ""), "TMPDIR": str(tmp), "TEMP": str(tmp), "TMP": str(tmp),
            "MPLCONFIGDIR": str(tmp), "HOME": str(tmp)}         # the user's keys and tokens stay out of it
     # one part needs few threads; one per core of a 128-core rented host, each with its own malloc arena, meets RLIMIT_AS
-    env.update(dict.fromkeys(("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), str(THREADS)), MALLOC_ARENA_MAX="2")
+    env.update(dict.fromkeys(("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"), str(threads())), MALLOC_ARENA_MAX="2")
     job = dict(job, dump_s=max(1.0, timeout_s - 2))           # the child prints where it is just before it is stopped
     if os.name == "nt":
         env["SYSTEMROOT"] = os.environ.get("SYSTEMROOT", "")
@@ -368,7 +371,7 @@ def where(e: BaseException, script: str) -> dict:
 def run_build(job):
     import build123d as bd
     from OCP.OSD import OSD_ThreadPool
-    OSD_ThreadPool.DefaultPool_s(THREADS)                # OCCT's own pool is one thread per core unless made first
+    OSD_ThreadPool.DefaultPool_s(int(os.environ["OMP_NUM_THREADS"]))                # OCCT's own pool is one thread per core unless made first
     out, script = Path(job["out"]), job["script"]
     if sys.platform.startswith("linux"):
         import resource

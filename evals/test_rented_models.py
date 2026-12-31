@@ -3,11 +3,13 @@ goes, only the model's name and spec sent, the machine's side run in a temp fold
 the table and the built variants unpacked back here. The site is faked: no network, nothing rented, nothing paid."""
 import csv
 import json
+import os
 from pathlib import Path
 
 import pytest
 
-from scotty import record, remote, server
+from scotty import models, record, remote, server
+from scotty.models import memory
 from test_remote import case_job, machine, names, needs_uv, sent, site  # noqa: F401 (site is a fixture)
 
 
@@ -99,8 +101,12 @@ def test_a_sweep_runs_there_and_its_table_and_built_variant_come_back(site, tmp_
                            "min power_w", build=1)
     assert r["status"] == "started" and r["tool"] == "sweep_model", r
     monkeypatch.setenv("SCOTTY_CORES", "2")                              # as the machine's script sets it (nproc)
+    here = os.environ["SCOTTY_SWEEPS"]
+    monkeypatch.setenv("SCOTTY_SWEEPS", "off")                           # the machine's own memory is not this computer's
     site["result"] = machine(site["cases"][0], tmp_path)
+    monkeypatch.setenv("SCOTTY_SWEEPS", here)
     there = server.highland_run_status(r["run_dir"])
+    server.highland_run_status(r["run_dir"])                             # asked twice, kept once
     assert there["variants"] == 4 and there["errors"] == 0 and there["cores"] == "SCOTTY_CORES: 2 worker processes", there
     files = Path(r["run_dir"]) / "files" / "s0"
     assert Path(there["csv"]) == files / "sweep.csv" and record.sha(files / "sweep.csv") == there["csv_sha256"]
@@ -112,6 +118,20 @@ def test_a_sweep_runs_there_and_its_table_and_built_variant_come_back(site, tmp_
     design = json.loads((files / built[0] / "design.json").read_bytes())
     assert (files / built[0] / design["parts"][0]["cad"]).stat().st_size > 10_000
     assert not (tmp_path / "sweep" / "sweep.csv").exists()
+    decl = models.declaration("propeller")                               # and the next search here starts from its four
+    axes = dict(diameter_mm=[230, 280], blades=[2, 3])
+    assert len(memory.recall("propeller", decl, {}, axes, "power_w", 1)[1]) == 4
+
+
+@pytest.mark.parametrize("change, kept", [(dict(), 2), (dict(model_code="an older one"), 0), (dict(model_code=None), 0)])
+def test_a_rented_table_is_kept_only_from_the_same_model_code_and_as_numbers(tmp_path, change, kept):
+    vary = dict(diameter_mm=[230, 280], blades=[2, 3])
+    (tmp_path / "case.json").write_text(json.dumps(dict(tool="sweep_model", args=dict(model="propeller", spec={}, vary=vary))))
+    head = "n,diameter_mm,blades,power_w,mass_g,result,worst,built"
+    (tmp_path / "sweep.csv").write_text("\n".join([head, "1,230,2,31.5,,pass,,", "2,280,2,nan,,fail,weak,", "3,99999,2,1,,pass,,", "4,__import__,2,1,,pass,,"]))
+    memory.keep_rented(tmp_path, {"csv": str(tmp_path / "sweep.csv"), "model_code": memory.code("propeller"), **change})
+    past = memory.recall("propeller", models.declaration("propeller"), {}, vary, "power_w", 1)[1]
+    assert len(past) == kept and [p["y"] for p in past] == [31.5, None][:kept], past
 
 
 def test_the_machine_takes_only_a_model_by_name(tmp_path, monkeypatch):

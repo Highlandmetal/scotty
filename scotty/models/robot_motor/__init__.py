@@ -287,6 +287,7 @@ def stressed(spec: dict, sized: dict) -> tuple[dict, list]:
     """The drawn base in 3D (stress_and_modes' solver), held at its tapped holes: the peak torque, and with it a 20 g knock across and along the
     axis on all that the base carries. The load is a weight held to the bearing seats, set off to one side until its pull is the torque too, so
     the webs carry the torque from the tube as well, which in the motor goes from the stator straight to the ring."""
+    import os
     from concurrent.futures import ThreadPoolExecutor
     from ... import fea
     from ...checks import finding
@@ -302,7 +303,7 @@ def stressed(spec: dict, sized: dict) -> tuple[dict, list]:
     arm, z = peak * 1e3 / F, p["ring_h"] / 2 - p["back"]["low"]
     ways = {"across": ([1, 0, 0], [0, arm, z]), "between": ([0.5 ** .5, 0.5 ** .5, 0], [-arm * 0.5 ** .5, arm * 0.5 ** .5, z]), "along": ([0, 0, 1], [0, 0, z])}
     run = lambda w: fea.run(dict(step=step, material=metal, modes=0, mesh_check=False, fixed=[dict(faces=holes)], accel_g=[x * F / 0.980665 for x in w[0]], masses=[dict(faces=bore, mass_g=100.0, at=w[1])]))
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(1 if os.environ.get("SCOTTY_CORES") else 3) as pool:   # a set share goes to CalculiX itself, one solve after another
         got = dict(zip(ways, pool.map(run, ways.values())))
     if e := next((r["error"] for r in got.values() if "error" in r), None): return bad(e)
     more, spin = turning_part(spec, sized)

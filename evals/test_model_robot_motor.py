@@ -200,3 +200,14 @@ def test_with_a_flat_back_the_arm_holds_it(tmp_path):
     assert hold["rotor"]["gap_closes_mm"] < s["sizing"]["gap_mm"] / 4 and hold["rotor"]["stress_MPa"] < hold["rotor"]["allowed_MPa"]          # the rule that sizes the bell, against the bell solved
     assert hold["stress_MPa"] < hold["allowed_MPa"] and "drive" not in {p["id"] for p in r["parts"]}
     assert "drive_to_place" in {f["code"] for f in r["findings"]}
+
+
+@pytest.mark.parametrize("variants, each", [(8, "1"), (2, "2")])
+def test_a_sweep_shares_the_cores_out_among_its_workers(monkeypatch, variants, each):
+    """Four motors at once on four cores: one search worker and one solver thread in each, not four."""
+    import os
+    from scotty.models import sweep
+    monkeypatch.setenv("SCOTTY_CORES", "4")
+    with sweep._pool(variants)[0] as ex:
+        assert ex.submit(os.getenv, "SCOTTY_CORES").result() == each
+    assert os.environ["SCOTTY_CORES"] == "4"

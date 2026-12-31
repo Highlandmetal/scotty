@@ -50,6 +50,7 @@ It runs on your own machine. Your design files never leave it.
   `robot_motor` designs a joint's motor on its own magnetic field, iron shaped by the flux, with a drive board that runs it.
   `sweep_model` runs a model over a grid of specs on this computer and ranks the table: every variant sized and checked, the best few built.
   With `tries` it searches spaces too big for a grid, and learns from this computer's earlier sweeps.
+  `search_design` does that for your own part, judged by simulation: quick runs explore, full runs confirm the best.
 - **Drawings** (`make_drawing`): a part's STEP as a dimensioned A3 drawing (SVG, PDF, PNG): three views with hidden
   lines and an iso view, baseline sizes, hole callouts, datums A, B, C, flatness and hole position frames, and a title
   block with the ISO 2768 class. The GD&T is a starting point for an engineer to check; one part a sheet, no assembly

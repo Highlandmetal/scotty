@@ -348,7 +348,8 @@ def untried(axes, seen, good, rng) -> list[dict]:
 def propose(axes, seen, observations, rng, acquisition="ei", k=1, job=None, past=()) -> list[dict]:
     """The k untried variants worth trying next: the expected gain on the best so far, times the chance to pass.
     job: the fields held fixed; past: observations of the model's earlier sweeps, whose combo is the whole spec, so what
-    another job taught counts here as far as the jobs are alike."""
+    another job taught counts here as far as the jobs are alike. An observation may hold slack: how far inside each of
+    the limits it came out (below 0: outside), None where nothing came out. A near miss then teaches more than a fail."""
     tried = sorted((o for o in observations if o["y"] is not None and not o["refused"]), key=lambda o: o["y"])
     draw = untried(axes, seen, [o["combo"] for o in tried[:8]], rng)
     if not draw:
@@ -373,7 +374,17 @@ def propose(axes, seen, observations, rng, acquisition="ei", k=1, job=None, past
     if passed.any() and not passed.all():
         mu, std = gp_fit(X, passed, rng, steps=20)(Q)
         chance = _phi((mu - 0.5) / np.maximum(std, 0.05))[1]
-    at = [i for i, o in enumerate(obs) if o["y"] is not None and not o["refused"]]
+    near = [i for i, o in enumerate(obs) if o.get("slack")]
+    if len(near) >= 4:                                   # each limit guessed by itself, in place of one yes or no
+        chance = np.ones(len(draw))
+        came = np.array([o.get("slack") is not None for o in obs], float)
+        if not came.all():
+            mu, std = gp_fit(X, came, rng, steps=20)(Q)
+            chance = _phi((mu - 0.5) / np.maximum(std, 0.05))[1]
+        for j in range(len(obs[near[0]]["slack"])):
+            mu, std = gp_fit(X[near], np.array([obs[i]["slack"][j] for i in near]), rng)(Q)
+            chance = chance * _phi(mu / std)[1]
+    at = [i for i, o in enumerate(obs) if o["y"] is not None and (o.get("slack") or not o["refused"])]
     if len(at) < 4:
         return [draw[i] for i in np.argsort(-chance - 0.05 * rng.random(len(draw)))[:k]]
     y = np.array([obs[i]["y"] for i in at], float)
@@ -381,13 +392,15 @@ def propose(axes, seen, observations, rng, acquisition="ei", k=1, job=None, past
         y = np.log(y)
     elif y.max() < 0:
         y = -np.log(-y)
-    mine = [v for v, i in zip(y, at) if i < len(own)]
+    mine = [v for v, i in zip(y, at) if i < len(own) and not own[i]["refused"]]
     X, guess, out = X[at], None, []
     for _ in range(min(k, len(draw))):                   # a pick counts as tried, at its guess, for the next pick
         guess = gp_fit(X, y, rng, guess and guess.theta)
         mu, std = guess(Q)
         best = min(mine) if mine else mu[int(np.argmax(chance))]
         gain = ucb_score(mu, std) - ucb_score(mu, std).min() if acquisition == "ucb" else expected_improvement(mu, std, best)
+        if near and not mine:
+            gain = np.ones(len(draw))                    # nothing passes yet: look for what does
         gain = gain * chance + 1e-15 * chance
         gain[out] = -1
         i = int(np.argmax(gain))
@@ -626,7 +639,7 @@ def _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_l
     res = dict(model=model, variants=len(rows), passed=count["pass"], failed=count["fail"], errors=count["error"],
                objective=[f"{'min' if s > 0 else 'max'} {k}" for k, s in want], best=best,
                rows=[short(r) for r in rows[:top]], csv=str(out / "sweep.csv"), csv_sha256=record.sha(out / "sweep.csv"),
-               out_dir=str(out), cores=why, seconds=round(time.time() - t0, 1), notes=notes)
+               out_dir=str(out), model_code=memory.code(model), cores=why, seconds=round(time.time() - t0, 1), notes=notes)
     if extra:
         res.update(extra)
         notes.extend(extra.get("notes_extra") or [])
@@ -653,6 +666,18 @@ def _cores(n):
     return cores, why
 
 
+def _share(cores):
+    os.environ["SCOTTY_CORES"] = str(cores)
+
+
+def _pool(n):
+    """The sweep's workers, each told its own share of the cores: a model that starts workers itself (robot_motor's search,
+    CalculiX's threads) would else start a whole computer's worth in every one of them."""
+    cores, why = _cores(n)
+    total = cores if cores < n else _cores(os.cpu_count() or 1)[0]
+    return ProcessPoolExecutor(cores, initializer=_share, initargs=(max(1, total // cores),)), why
+
+
 def _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s):
     """The original two-pass Cartesian sweep. Default calls land here and match the previous answers."""
     from .. import cad, record
@@ -666,11 +691,11 @@ def _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s)
     def cells(r):
         return _cells_from(record, shown, r)
 
-    cores, why = _cores(len(combos))
     deadline, rows = t0 + time_limit_s, []
     _prebuild(model, decl, spec, combos, deadline)
     out.mkdir(parents=True, exist_ok=True)
-    with ProcessPoolExecutor(cores) as ex:
+    pool, why = _pool(len(combos))
+    with pool as ex:
         got = [answer(f) for f in [ex.submit(sized, model, {**(spec or {}), **c}, str(out), deadline) for c in combos]]
         for n, (c, r) in enumerate(zip(combos, got), 1):
             rows.append(_row_from_size(n, c, r, shown, cells))
@@ -743,7 +768,7 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
     def cells(r):
         return _cells_from(record, shown, r)
 
-    cores, why = _cores(min(n_space, budget if use == "bo" else n_space))
+    pool, why = _pool(min(n_space, budget if use == "bo" else n_space))
     deadline = t0 + time_limit_s
     out.mkdir(parents=True, exist_ok=True)
     counts = dict(size=0, coarse=0, full=0, refused=0)
@@ -752,7 +777,7 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         v = row.get(name0)
         return None if v is None else sign0 * v
 
-    with ProcessPoolExecutor(cores) as ex:
+    with pool as ex:
         # materialise the candidate list
         if use == "grid":
             combos, err = grid(decl, spec, vary)

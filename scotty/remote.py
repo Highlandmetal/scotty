@@ -338,6 +338,9 @@ def finish(run, res):
     if (run / "refused.json").is_file():
         res["refused_files"] = json.loads((run / "refused.json").read_bytes())
     res.update(ran_on="Highland's computers", tool=job["tool"])
+    if job["tool"] == "sweep_model" and "error" not in res:
+        from .models import memory
+        memory.keep_rented(run, res)                     # the next search here starts from it
     return res
 
 

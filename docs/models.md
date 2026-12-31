@@ -92,7 +92,35 @@ good). "After other jobs" had seen 180 variants sized for three other jobs first
 | motor, lightest, 60 tries only (2 repeats) | 1.02 | 1.02 | 1.01 | 1.01 |
 
 Limits: a search is not proof of the best design, one objective steers it, a variant that was not built has no record of
-its own (its row is in the CSV), and what a sweep on Highland's computers tried is not kept for the next one.
+its own (its row is in the CSV). A sweep on Highland's computers is kept for the next one too, once its result is back and
+if the same version of the model's code ran there.
+
+### When only a simulation can tell
+
+`search_design` does the same for a part no model covers: your own `build_cad` script, its params searched against
+`stress_and_modes`, `heat_check` or `airflow`. You give the objective (`min build.mass_g`) and the limits
+(`{"stress_and_modes.safety_factor": [2, null]}`), each number named by the tool that gives it.
+
+A full run is dear, so most tries are quick: one mesh and no mesh check, or airflow's coarse mesh. The guesses learn how
+far each try came inside or outside every limit, not only pass or fail. The best three are then run in full, how far full
+runs read from quick ones corrects the rest of the search, and the best three left are run in full again. `best` is only
+ever a design whose full run held every limit. A row that says `looks good` had a quick run only.
+
+Its tries are kept on this computer like a sweep's, for the same script (any change to it starts afresh) and the same
+tools.
+
+Measured on 2026-12-30 on a bracket (six sizes, 41.5 million combinations, 6061-T6, safety factor 2 and 1 mm at most
+under 600 N): the lightest design that held in a full run after 40 quick tries, for three different starts.
+
+| | Start 1 | Start 2 | Start 3 |
+|---|---|---|---|
+| Random picks | 79.4 g | 91.5 g | 64.1 g |
+| Search | 41.7 g | 42.2 g | 44.6 g |
+
+Each took 50 to 85 s on four worker processes, full runs included.
+
+Limits: it runs on this computer only, one objective steers it, and a full run is no better than the loads and limits you
+gave it. Pick held and loaded faces by `box`: face ids change with the shape.
 
 ## On Highland's computers
 
