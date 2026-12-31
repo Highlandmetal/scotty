@@ -91,7 +91,7 @@ def drawing(spec: dict, r: dict) -> tuple[dict, dict]:
     params = {k: p4(v) for k, v in dict(stack=L, ro=d["ro"], ra=g["ra"], rb=lap, ri=g["ri"], open=d["open"], tooth=s["tooth"], yoke=s["yoke"], ring=s["ring"], rg=g["rg"],
                                         rm=g["rm"], arc=d["arc"], ring_h=g["ring_h"], coat=spec["coat_mm"], coil=r["coil"], end=g["end"], d_sh=d["d_sh"], bear_od=d["bear_od"], bear_w=d["bear_w"],
                                         zc=g["zc"], cap=g["cap"], zb=g["zb"], plate=g["plate"], wall=g["wall"], tube=g["tube"], tall=g["tall"], hub=g["hub"], hub_h=g["hub_h"],
-                                        skirt_i=g["skirt_i"], skirt_o=g["skirt_o"], bell_open=r["window"], base_open=r["window"]).items()}
+                                        skirt_i=g["skirt_i"], skirt_o=g["skirt_o"], bell_open=r["window"], base_open=r["window"], bore=r["bore"]).items()}
     params |= dict(slots=d["slots"], poles=d["poles"], halbach=d["halbach"])
     if spec["back_screws"]:
         params["back"] = dict(n=spec["back_screws"], circle=spec["back_circle_mm"], drill=SCREW[spec["back_screw"]][0], boss=SCREW[spec["back_screw"]][1], deep=2 * float(spec["back_screw"][1:]), web=p4(g["web"]), low=p4(g["low"]), fins=g["fins"] and {k: p4(v) if k != "k" else v for k, v in g["fins"].items()})
@@ -192,7 +192,7 @@ def check(spec: dict, sized: dict) -> dict:
                   motor_constant=round(km, 4), constant_per_kg=round(km / kg, 3), torque_per_kg=round(spec["torque_nm"] / kg, 2),
                   winding_turning_C=round(turning[0], 1), winding_still_C=round(still[0], 1), rotor_C=round(turning[2], 1),
                   current_peak_A=round(wd["amps_peak"], 3), current_density_A_mm2=round(r["j"], 2), resistance_phase_hot_ohm=round(wd["ohm_phase"], 4), volts_phase_peak=round(wd["volts_phase"], 2),
-                  slot_fill=round(wd["fill"], 3), tooth_T=round(r["q"]["b_tooth"], 2), yoke_T=round(r["q"]["b_yoke"], 2), electrical_hz=round(r["hz"], 1),
+                  slot_fill=round(wd["slot_fill"], 3), coil_packing=round(wd["fill"], 3), tooth_T=round(r["q"]["b_tooth"], 2), yoke_T=round(r["q"]["b_yoke"], 2), electrical_hz=round(r["hz"], 1),
                   ripple=round(r["ripple"], 4), cogging_nm=round(r["cogging"], 4), end_loss=round(1 - r["keep"], 3),
                   peak=dict(nm=r["peak_nm"], times_current=r["peak_current"] and round(r["peak_current"], 2), curve=[[a, round(b, 3)] for a, b in r["curve"]]),
                   magnets=dict(reverse_kA_m=round(r["back"] / 1e3), coercivity_kA_m=round(hcj / 1e3)),
@@ -259,6 +259,30 @@ def verify(spec: dict, sized: dict, facts: dict) -> dict:
     return dict(checks=out, findings=f)
 
 
+def turning_part(spec: dict, sized: dict) -> tuple[list, dict | None]:
+    """The drawn bell in 3D, held at its hub, with the ring and the magnets on its rim: the peak torque with a 20 g knock across and along, and the
+    magnets' pull with the rotor a tenth of the gap off centre. How far the ring's far end swings in is taken from the disc's tilt."""
+    from ... import fea
+    from ...checks import finding
+    p, metal, grams = sized["params"], sized["materials"]["bell"], sized["sizing"]["parts_g"]
+    step = str(Path(sized["built"]["out_dir"]) / next(q["step"] for q in sized["built"]["parts"] if q["id"] == "bell"))
+    seen = fea.run(dict(step=step, material=metal, faces_only=True))
+    bore = [f["id"] for f in seen.get("faces", []) if f["kind"] == "cylinder" and abs(f["radius_mm"] - p["d_sh"] / 2) < 0.03]
+    rim = [f["id"] for f in seen.get("faces", []) if f["kind"] == "plane" and f["normal"][2] < -0.99 and f["centre"][2] < min(q["centre"][2] for q in seen["faces"] if q["kind"] == "plane") + 0.05]
+    if not bore or not rim: return [finding("structure", "function", "bell", f"the bell could not be solved in 3D: {seen.get('error', 'its bore or rim was not found')[-300:]}")], None
+    gap, L, grams, z = p["rg"] - p["ro"], p["stack"], grams["back_iron"] + grams["magnets"], -p["back"]["low"]
+    pull = math.pi * p["rg"] * L * 1e-6 * 0.5 / (2 * 4e-7 * math.pi) * 0.1 * gap / (gap + p["rm"] - p["rg"])          # N, at 0.5 T2 mean in the gap
+    knock = grams * 1e-3 * 20 * 9.80665
+    F = knock + pull
+    arm = sized["checks"]["peak"]["nm"] * 1e3 / F                       # the torque: the pull across set off to one side
+    run = lambda way, at: fea.run(dict(step=step, material=metal, modes=0, mesh_check=False, fixed=[dict(faces=bore)], accel_g=[x * F / grams / 9.80665e-3 for x in way], masses=[dict(faces=rim, mass_g=grams, at=at)]))
+    got = [run([1, 0, 0], [0, 0, z]), run([1, 0, 0], [0, arm, z]), run([0, 0, 1], [0, 0, z])]
+    if e := next((q["error"] for q in got if "error" in q), None): return [finding("structure", "function", "bell", f"the bell could not be solved in 3D: {e[-300:]}")], None
+    top, allowed = max((q["peak_away_MPa"] for q in got), key=lambda q: q["von_mises"]), fea.TABLE[metal]["yield_MPa"] / 1.5
+    out = dict(stress_MPa=top["von_mises"], at=top["at"], allowed_MPa=round(allowed, 1), tilts_mm=got[0]["max_deflection_mm"]["value"] / p["skirt_i"] * (p["zc"] + L / 2))
+    return [finding("structure", "safety", "bell", f"the bell reaches {top['von_mises']:.0f} MPa with the peak torque and a 20 g knock, over the {allowed:.0f} MPa allowed ({metal}, yield / 1.5): raise bell_min_mm")] if top["von_mises"] > allowed else [], out
+
+
 def stressed(spec: dict, sized: dict) -> tuple[dict, list]:
     """The drawn base in 3D (stress_and_modes' solver), held at its tapped holes: the peak torque, and with it a 20 g knock across and along the
     axis on all that the base carries. The load is a weight held to the bearing seats, set off to one side until its pull is the torque too, so
@@ -281,7 +305,13 @@ def stressed(spec: dict, sized: dict) -> tuple[dict, list]:
     with ThreadPoolExecutor(3) as pool:
         got = dict(zip(ways, pool.map(run, ways.values())))
     if e := next((r["error"] for r in got.values() if "error" in r), None): return bad(e)
+    more, spin = turning_part(spec, sized)
     top = max((r["peak_away_MPa"] for r in got.values()), key=lambda q: q["von_mises"])
     allowed = fea.TABLE[metal]["yield_MPa"] / 1.5
     num = dict(stress_MPa=top["von_mises"], at=top["at"], allowed_MPa=round(allowed, 1), safety=round(1.5 * allowed / top["von_mises"], 2), moves_mm=max(r["max_deflection_mm"]["value"] for r in got.values()))
-    return num, [finding("structure", "safety", "base", f"the base reaches {top['von_mises']:.0f} MPa with the peak torque and a 20 g knock, over the {allowed:.0f} MPa allowed ({metal}, yield / 1.5): raise wall_min_mm")] if top["von_mises"] > allowed else []
+    if spin:
+        num["rotor"], gap = spin, sized["sizing"]["gap_mm"]
+        spin["gap_closes_mm"] = round(spin.pop("tilts_mm") + num["moves_mm"], 3)
+        if spin["gap_closes_mm"] > gap / 4:
+            more.append(finding("gap_closes", "function", "bell", f"a 20 g knock and the magnets' pull close the {gap:.2f} mm gap by {spin['gap_closes_mm']:.2f} mm, over a quarter of it: raise bell_min_mm or gap_mm"))
+    return num, more + ([finding("structure", "safety", "base", f"the base reaches {top['von_mises']:.0f} MPa with the peak torque and a 20 g knock, over the {allowed:.0f} MPa allowed ({metal}, yield / 1.5): raise wall_min_mm")] if top["von_mises"] > allowed else [])

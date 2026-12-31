@@ -92,6 +92,8 @@ def run(spec: dict) -> dict:
     import tempfile
     work = Path(tempfile.mkdtemp(prefix="scotty-fea-"))                     # all a run may write in; a failed one's input stays
     res = uv_python(uv, __file__, PKGS, dict(spec, work=str(work), surface=str(work / "skin.npz")), 3600, fence=work)
+    if any(w in str(res.get("error")) for w in ("ScaledJac", "nonpositive jacobian")):      # curved elements turned inside out in a thin wall's tight corners (gmsh gives up and takes the program with it, or CalculiX does): straight-edged ones, finer round curves
+        res = uv_python(uv, __file__, PKGS, dict(spec, straight=True, work=str(work), surface=str(work / "skin.npz")), 3600, fence=work)
     if "error" not in res:
         if (work / "skin.npz").is_file():
             res["surface_file"] = str(shutil.move(work / "skin.npz", surface_file()))   # the skin's von Mises and deflection
@@ -478,6 +480,7 @@ def main():
         gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", max(6, round(12 * size / 30 / h)))   # 12 a circle at the default size, finer with h, so the check sees holes refine too
         gmsh.option.setNumber("Mesh.ElementOrder", 2)
         gmsh.option.setNumber("Mesh.HighOrderOptimize", 2)                  # curved edges can turn an element inside out
+        if s.get("straight"): gmsh.option.setNumber("Mesh.HighOrderOptimize", 0); gmsh.option.setNumber("Mesh.SecondOrderLinear", 1); gmsh.option.setNumber("Mesh.OptimizeNetgen", 1); gmsh.option.setNumber("Mesh.MeshSizeFromCurvature", 1.7 * max(6, round(12 * size / 30 / h)))
         if bolts:                                                            # finer at each bolt, for the seats under it
             cyl = []
             for b in bolts:

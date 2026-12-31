@@ -29,17 +29,19 @@ from scotty.heat import EPS, film
 # slots, poles: all repeat at least twice a turn, or the pull is lopsided; six slots to seven poles and nine to ten run smoothly (three to four does not: 20 % ripple)
 FAMILIES = [(12, 14), (18, 20), (24, 28), (36, 42), (36, 40), (48, 56), (54, 60), (60, 70), (72, 84), (72, 80)]
 VARS = dict(ro=(0.72, 1.0),            # of the widest stator the envelope allows
-            lm=(1.0, 4.5),             # mm, magnet thickness
-            arc=(0.45, 0.94),          # radially magnetised share of the pole
-            ht=(0.05, 0.28),           # tooth length / stator radius
+            lm=(0.7, 4.0),             # mm, magnet thickness
+            arc=(0.45, 0.97),          # radially magnetised share of the pole
+            ht=(0.035, 0.25),           # tooth length / stator radius
             j=(2.0, 20.0),             # A/mm2 RMS in the copper
-            b_tooth=(1.1, 1.95), b_yoke=(0.9, 1.8), b_ring=(1.2, 2.0),       # T the iron is shaped to
-            shoe=(0.35, 1.6),          # mm
-            open=(0.15, 0.5),          # slot opening / slot pitch
+            b_tooth=(1.0, 1.95), b_yoke=(0.9, 1.8), b_ring=(1.2, 2.0),       # T the iron is shaped to
+            shoe=(0.3, 1.4),          # mm
+            open=(0.08, 0.5),          # slot opening / slot pitch
             fins=(0.0, 1.0))           # cooling webs between the screws' own, share of the most that leave air room between them
 RHO_CU, CU_TC = 1.724e-8, 0.00393
 D_CU, D_FE, D_CO, D_MAG, D_STEEL, D_BEARING = 8960, 7650, 8120, 7550, 7850, 5100   # kg/m3
 METAL = dict(aluminium=(2810, 2700, 150.0, 503), magnesium=(1770, 1770, 96.0, 200), auto=(1770, 1770, 96.0, 200))      # the bell's and the base's density, W/m K, the bell's yield MPa: both are as thin as they can be cut, so the lighter metal wins
+METAL_E = dict(aluminium=70e3, magnesium=45e3)               # MPa
+BELL_TILT = 3.0
 RESIN = 1.04                           # winding mass / copper mass: enamel and varnish (est)
 AIR = 25.0
 LIB = {k: v["value"] for k, v in json.loads((Path(__file__).parent / "library.json").read_text()).items() if k != "note"}     # published numbers, with their sources
@@ -48,6 +50,7 @@ IRON_W, EDDY_W, IRON_F = 12.0, 2.6, 400.0                     # W/kg at 1 T and 
 COBALT_W = 1.6                                                # x silicon's loss at the same field, 0.2 mm 49 % Co (est from data sheets)
 BUILT = LIB["iron_built"]                                     # built stator / its sheet
 SHAFTS = [(3, 6, 2.5), (4, 7, 2.5), (5, 8, 2.5), (6, 10, 3), (8, 12, 3.5), (10, 15, 4), (12, 18, 4), (15, 24, 5), (20, 32, 7), (25, 37, 7), (30, 42, 7)]
+BORE = 0.66                                                  # the shaft's bore / its diameter
 SHAFT_TAU = 100e6                                             # shear at the peak torque, Pa: hardened steel shafting, yield over 800 MPa (est)
 AWG = [(g, math.pi / 4 * (0.127 * 92 ** ((36 - g) / 39)) ** 2) for g in range(18, 37)]
 SCREW = {"M2.5": (2.05, 2.2), "M3": (2.5, 2.6), "M4": (3.3, 3.4), "M5": (4.2, 4.2)}      # tap drill, the boss round it (radius), mm
@@ -65,7 +68,7 @@ def cross_section(x, fam, halbach, spec):
     room = spec["max_diameter_mm"] / 2
     ro = x["ro"] * (room - 0.5 - x["lm"] - spec["ring_min_mm"])
     gap = spec["gap_mm"] or max(0.4, 0.25 + 0.006 * ro)
-    d_sh, od, bw = next((s for s in SHAFTS if s[0] >= (17 * (spec["peak_nm"] or 3 * spec["torque_nm"]) / math.pi / SHAFT_TAU) ** (1 / 3) * 1e3), SHAFTS[-1])
+    d_sh, od, bw = next((s for s in SHAFTS if s[0] >= (16 / (1 - BORE ** 4) * (spec["peak_nm"] or 3 * spec["torque_nm"]) / math.pi / SHAFT_TAU) ** (1 / 3) * 1e3), SHAFTS[-1])
     return dict(slots=slots, poles=poles, ro=ro, gap=gap, lm=x["lm"], arc=x["arc"], halbach=halbach, shoe=x["shoe"], ht=x["ht"] * ro,
                 open=max(1.0, x["open"] * 2 * math.pi * ro / slots), br=remanence(spec["magnet_grade"], spec["magnet_c"]), iron=spec["iron"],
                 b_tooth=x["b_tooth"] * (1.18 if spec["iron"] == "cobalt" else 1), b_yoke=x["b_yoke"] * (1.18 if spec["iron"] == "cobalt" else 1),
@@ -83,6 +86,15 @@ def slot(d, s):
     side = (room - COAT * edge) / 2
     coil = side / d["ht"]
     return side, coil, 2 * (wt + 4 * COAT) + math.pi * max(coil, 0)
+
+
+def bare(d, s):
+    """The whole slot between the teeth, coat and all, mm2."""
+    ra, rb = d["ro"] - d["shoe"], d["ro"] - d["shoe"] - d["ht"]
+    return math.pi * (ra * ra - rb * rb) / d["slots"] - s["tooth"].mean() * d["ht"]
+
+
+PACKED = 0.62                                                 # round enamelled wire laid side by side, no better (est)
 
 
 def bent(y, r, n=200):
@@ -161,6 +173,10 @@ def structure(d, s, L, coil, spec):
     # six spokes carry the peak torque into the hub in bending, each root as wide as WINDOW leaves it (est: 0.7 of the moment at the root)
     root = (1 - WINDOW) * 2 * math.pi * (hub + 1.5) / 6
     cap = max(cap, 0.7 * (spec["peak_nm"] or 3 * spec["torque_nm"]) * 1e3 / 6 * 6 / root ** 2 / (0.6 * METAL[spec["structure"]][3]))
+    if spec["back_screws"]:                                             # and thick enough that the ring's far end does not swing into the teeth: the disc tilts as BELL_TILT x moment / (E t3), read off the 3D solution of drawn bells
+        far, grams = zc + L / 2, bent(s["ring"], rm) * (L + 0.6) * D_STEEL * 1e-6 + math.pi * (rm ** 2 - (rm - d["lm"]) ** 2) * (1 if d["halbach"] else d["arc"]) * L * D_MAG * 1e-6
+        push = grams * 0.19613 + math.pi * (d["ro"] + d["gap"]) * L * 1e-6 * 0.5 / (2 * MU0) * 0.1 * d["gap"] / (d["gap"] + d["lm"])      # N: 20 g, and the magnets' pull a tenth of the gap off centre
+        cap = max(cap, (BELL_TILT * push * zc * far / METAL_E[spec["structure"]] / max(0.24 * d["gap"] - 0.04, 0.02)) ** (1 / 3))
     wall, tube = max(1.0, 0.03 * ri), d["bear_od"] / 2 + 1.0
     web, fins = 0.0, None
     if n := spec["back_screws"]:                                        # no plate: webs from ring to tube, one through each screw's boss, all ending in the flat back
@@ -207,7 +223,7 @@ def masses(d, s, L, side, turn, fill, g, spec):
                    + pi * (g["hub"] ** 2 - d["d_sh"] ** 2 / 4) * g["hub_h"]) * METAL[spec["structure"]][0],
              base=webbed(d, g, L, spec) * METAL[spec["structure"]][1] if spec["back_screws"] else (disc(g["ri"], g["tube"], g["plate"], g["wall"] + 1) + pi * (g["ri"] ** 2 - (g["ri"] - g["wall"]) ** 2) * (L / 2 - g["zb"])
                    + pi * (g["tube"] ** 2 - d["bear_od"] ** 2 / 4) * g["tall"]) * METAL[spec["structure"]][1],
-             shaft=pi / 4 * d["d_sh"] ** 2 * 0.75 * (g["length"] + spec["shaft_out_mm"]) * D_STEEL,          # bored through at half its diameter
+             shaft=pi / 4 * d["d_sh"] ** 2 * (1 - BORE ** 2) * (g["length"] + spec["shaft_out_mm"]) * D_STEEL,          # bored through
              bearings=2 * pi / 4 * (d["bear_od"] ** 2 - d["d_sh"] ** 2) * d["bear_w"] * D_BEARING)
     return {k: x * 1e-6 for k, x in v.items()}
 
@@ -252,7 +268,8 @@ def heat(d, s, g, L, side, turn, fill, spec, amps_mm2, rpm, iron, copper_t=None)
         if n := spec["back_screws"]:                                       # the pockets between the webs, open to the front; a web is cooler towards its far end
             high, k, u = L / 2 - g["low"], METAL[spec["structure"]][2], math.sqrt(2 * (spec["air_w_m2k"] or 6) / METAL[spec["structure"]][2] / m)
             good = lambda t, long: 2 * long * math.tanh(u / math.sqrt(t) * long * m) / (u / math.sqrt(t) * long * m)
-            skin = 2 * pi * g["ri"] * high + n * good(g["web"], g["ri"] - g["wall"] - g["tube"]) * high + (n * g["fins"]["k"] * good(g["wall"], g["fins"]["long"]) * g["fins"]["h"] if g["fins"] else 0)
+            boss = SCREW[spec["back_screw"]][1]
+            skin = 2 * pi * (g["ri"] - g["wall"]) * high + 2 * pi * g["tube"] * g["tall"] + n * (2 * pi - 4) * boss * high + n * good(g["web"], g["ri"] - g["wall"] - g["tube"]) * high + (n * g["fins"]["k"] * good(g["wall"], g["fins"]["long"]) * g["fins"]["h"] if g["fins"] else 0)
         gb = still(spec, skin * m * m or 2 * base + 2 * pi * g["ri"] * L * m * m * .5, 0 if spec["back_screws"] else disc, tb) or film(skin * m * m or 2 * base + 2 * pi * g["ri"] * L * m * m * .5, 2 * g["ri"] * m, 0.0, base, 5e-3, g["ri"] / 2 * m, EPS, tb, AIR)
         ge = film(ends, d["ht"] * m, air, 0.0, 2 * g["end"] * m, d["ht"] / 2 * m, 0.5 * EPS, tc, AIR) * OPEN if not spec["air_w_m2k"] else spec["air_w_m2k"] * WINDOW * pi * (g["ra"] ** 2 - g["rb"] ** 2) * m * m      # with a given film, what the bell's windows show
         gg = K_GAP / (d["gap"] * m) * 2 * pi * d["ro"] * L * m * m + K_GAP / 2e-3 * pi * (d["ro"] ** 2 - g["rb"] ** 2) * m * m
@@ -310,19 +327,22 @@ def judge(x, fam, halbach, spec, level="coarse", passes=2, plain=False, full=Fal
         s = F.shape0(d)
         side, coil, turn = slot(d, s)
         if side <= .3 or d["ro"] - d["shoe"] - d["ht"] < d["bear_od"] / 2 + 4: raise ValueError("no slot")
-        at = math.sqrt(2) * d["j"] * spec["slot_fill"] * side           # x["j"] is in the first guess's slot; the field then moves the teeth
+        room = min(PACKED, spec["slot_fill"] * bare(d, s) / 2 / side)      # slot_fill is copper over the whole slot; this, over the coil's own room in it
+        at = math.sqrt(2) * d["j"] * room * side           # x["j"] is in the first guess's slot; the field then moves the teeth
         s, q = solve(d, s, at, level, passes, plain)
         side, coil, turn = slot(d, s)
         if side <= .3: raise ValueError("no slot")
-        j = at / math.sqrt(2) / spec["slot_fill"] / side
+        room = min(PACKED, spec["slot_fill"] * bare(d, s) / 2 / side)      # slot_fill is copper over the whole slot; this, over the coil's own room in it
+        j = at / math.sqrt(2) / room / side
         L = stack(d, q["pull"], spec["torque_nm"])
         keep = end_loss(d, L)
         g = structure(d, s, L, coil, spec)
-        wd = wind(d, side, turn, L, spec["slot_fill"], spec, q["flux0"] * keep, q["flux1"] * keep, at, 100.0)
+        wd = wind(d, side, turn, L, room, spec, q["flux0"] * keep, q["flux1"] * keep, at, 100.0)
         if wd is None: raise ValueError("no winding")
     except (ValueError, FloatingPointError, RuntimeError, ArithmeticError) as e:
         return dict(cost=1e6 if "narrow" not in str(e) else 1e5 * (2 - block / spec["magnet_min_mm"]), why=str(e))
-    fill, j = wd["fill"], j * spec["slot_fill"] / wd["fill"]
+    fill, j = wd["fill"], j * room / wd["fill"]
+    wd["slot_fill"] = fill * 2 * side / bare(d, s)
     M = masses(d, s, L, side, turn, fill, g, spec)
     hz = d["poles"] / 2 * spec["rpm"] / 60
     rate = ((IRON_W - EDDY_W) * hz / IRON_F + EDDY_W * (hz / IRON_F) ** 2) * (spec["iron_built"] or BUILT) * (COBALT_W if spec["iron"] == "cobalt" else 1)
@@ -382,6 +402,12 @@ def design(spec, pool):
     n, groups, looked = 14, {}, 0
     # the starts are even over every variable (a Latin square), the same for each family
     start = np.stack([lo[k] + (hi[k] - lo[k]) * (rng.permutation(n) + rng.random(n)) / n for k in range(len(lo))], 1)
+    # and from the best motors of other joints, nearest in torque for their size first: a third of each family's starts
+    if SEEDS and spec.get("seeds", True):
+        size = lambda m: math.log(m["torque_nm"] / m["max_diameter_mm"] ** 3)
+        near = sorted(SEEDS, key=lambda m: abs(size(m) - size(spec)))
+        for q, m in enumerate(near[:n // 3]):
+            start[q] = np.clip([m["x"].get(k, (a + b) / 2) for k, a, b in zip(VARS, lo, hi)], lo, hi)
     costs = pool([(x, *key, spec) for key in keys for x in start])
     for q, key in enumerate(keys):
         groups[key] = start.copy(), np.array(costs[q * n:(q + 1) * n], float)
@@ -391,6 +417,9 @@ def design(spec, pool):
         looked += gens * sum(len(X) for X, _ in groups.values())
         groups = dict(sorted(groups.items(), key=lambda kv: kv[1][1].min())[:left])
     return sorted(((float(c.min()), key, X[int(np.argmin(c))]) for key, (X, c) in groups.items()), key=lambda t: t[0]), looked
+
+
+SEEDS = json.loads(p.read_text()) if (p := Path(__file__).parent / "seeds.json").is_file() else []      # the best motors of long searches on other joints: their joint and their x
 
 
 EFFORT = dict(glance=[(0, 3), (3, 1)], quick=[(3, 4), (8, 1), (8, 1)], normal=[(5, 5), (10, 2), (22, 2)], long=[(8, 8), (16, 3), (50, 2)])
@@ -403,6 +432,18 @@ def finish(best, spec):
     r = judge(x, fam, h, spec, "fine", 3, full=True)
     if "d" not in r:
         return r
+    # the fine mesh moves the winner a percent or two off its limits: its current is set again until the first of heat and loss just fits
+    best = None
+    for _ in range(4):
+        hot = max(r["turning"][0], r["still"][0]) if spec["hold_still"] else r["turning"][0]
+        free = min((spec["winding_max_c"] - 0.4 - AIR) / (hot - AIR), 0.995 * (spec["max_loss_w"] or 1e9) / r["loss"])
+        if free >= 1 and (best is None or r["total"] < best[1]["total"]): best = x, r
+        if 1 <= free < 1.006: break
+        x = dict(x, j=x["j"] * min(1.15, max(0.8, free ** 0.8)))
+        t = judge(x, fam, h, spec, "fine", 3, full=True)
+        if "d" not in t: break
+        r = t
+    if best: x, r = best
     plain = judge(x, fam, h, spec, "coarse", 3, plain=True, full=True)
     d, s, L, keep = r["d"], r["s"], r["L"], r["keep"]
     S = F.Section(d, s, "fine")
@@ -426,10 +467,10 @@ def finish(best, spec):
         if curve[-1][1] > peak * 1.05: break
     t = [spec["torque_nm"]] + [c[1] for c in curve]
     mult = float(np.interp(peak, t, [1.0] + [c[0] for c in curve])) if peak <= max(t) else None
-    r.update(ripple=float(np.ptp(run) / 2 / np.mean(run)), cogging=float(np.ptp(cog) / 2 * L * 1e-3), two_ways=float(np.mean(run) / r["q"]["pull"]), peak_nm=peak, peak_current=mult,
+    r.update(x=x, ripple=float(np.ptp(run) / 2 / np.mean(run)), cogging=float(np.ptp(cog) / 2 * L * 1e-3), two_ways=float(np.mean(run) / r["q"]["pull"]), peak_nm=peak, peak_current=mult,
              curve=[(a, float(b)) for a, b, *_ in curve], back=float(np.interp(mult or curve[-1][0], [c[0] for c in curve], [c[3] for c in curve])),
              flux_peak=float(np.interp(mult or curve[-1][0], [c[0] for c in curve], [c[2] for c in curve])),
-             window=WINDOW, phases=F.phases(d["slots"], d["poles"]), plain_g=plain.get("total"), plain_w=plain.get("loss"), left=S.left)
+             window=WINDOW, bore=BORE, phases=F.phases(d["slots"], d["poles"]), plain_g=plain.get("total"), plain_w=plain.get("loss"), left=S.left)
     return r
 
 
@@ -453,7 +494,7 @@ def main(spec):
     spec = dict(spec, effort=EFFORT[spec["effort"]])
     n = spec.pop("cores", 4)
     with get_context("spawn").Pool(n) as p:
-        top, looked = design(spec, lambda jobs: p.map(job, jobs, chunksize=2))
+        top, looked = design(spec, lambda jobs: p.map(job, jobs, chunksize=1))
         done = sorted((r for r in p.starmap(finish, [(b, spec) for b in top]) if "d" in r), key=lambda r: r["cost"])
     if not done or top[0][0] >= 1e5:
         _, (fam, h), x = top[0]

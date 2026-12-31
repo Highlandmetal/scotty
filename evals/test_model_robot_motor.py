@@ -1,6 +1,7 @@
 """The robot motor model: its field solver against another team's and against itself, its heat against a tested motor, what its
 spec refuses, the drive it brings, and one motor sized, built, weighed and checked. The solver runs under uv (numpy, scipy)."""
 import json
+import math
 import shutil
 
 import pytest
@@ -42,7 +43,7 @@ for fam in R.FAMILIES:
         z = (S.solve(S.at(1), [0, 0, 0]) * F.VEC).sum() / (R.axis(S, 1) * F.VEC).sum()
         out["axis"].append(math.degrees(abs(np.angle(z))))
 # shaped iron against plain iron at one loading
-x = dict(zip(R.VARS, (.97, 1.6, .85, .2, 11., 1.5, 1.4, 1.7, .7, .3)))
+x = dict(zip(R.VARS, (.97, 1.6, .85, .2, 11., 1.5, 1.4, 1.7, .7, .3, 0.)))
 spec = dict(torque_nm=.814, rpm=1146, volts=48, throttle=.9, max_diameter_mm=90, max_length_mm=None, peak_nm=None, hold_still=True, winding_max_c=120, magnet_grade=48, magnet_c=70, iron="silicon",
             slot_fill=.42, gap_mm=None, magnet_min_mm=1.5, ring_min_mm=.5, yoke_min_mm=.8, max_loss_w=None, grams_per_watt=0, structure="aluminium", back_screws=0, back_screw="M3",
             back_circle_mm=40, shaft_out_mm=0, wall_min_mm=1, air_w_m2k=None, coil_w_mk=None, joint_w_m2k=None, iron_built=None, coat_mm=.2, bell_min_mm=1.)
@@ -55,6 +56,7 @@ side, coil, turn = R.slot(d, s); g = R.structure(d, s, 10., coil, dict(spec, tor
 for _ in range(30):
     h = R.heat(d, s, g, 10., side, turn, .35, spec, j, 0, 0.); j *= math.sqrt(15.7 / h[3])
 out["u8_K_W"] = (h[1] + (h[0] - h[1]) / 2 - 25) / 15.7
+out["webs"] = [(ri, f) for ri in (22, 28, 35, 48, 70) for q in (.3, .6, 1.) if (f := R.finned(ri, .8, 6., 18., 2.6, 6, q, -10, 5))]
 print(json.dumps(out))
 '''
 
@@ -166,6 +168,16 @@ def test_its_design_lacks_only_the_robots_supply_and_bus(built):
     assert not [x for x in checks.check(d) if x["level"] != "improve"]
 
 
+def test_cooling_webs_leave_the_air_its_way(bench):
+    """Five millimetres between neighbours where they are closest, and round each screw's boss."""
+    assert len(bench["webs"]) > 4
+    for ri, f in bench["webs"]:
+        off = 2 * math.pi / 6 / (f["k"] + 1)
+        r = max(f["a"], 18 * math.cos(off))
+        assert 2 * f["a"] * math.sin(off / 2) - .8 >= 5 and f["long"] > 3
+        assert math.dist((r * math.cos(off), r * math.sin(off)), (18, 0)) - 2.6 - .4 >= 5
+
+
 def test_without_a_drive_the_design_check_asks_for_one():
     """A motor nobody can power or control: the owner's own complaint."""
     d = dict(parts=[dict(id="stator"), dict(id="winding")], **M.UNDRIVEN)
@@ -177,7 +189,7 @@ def test_without_a_drive_the_design_check_asks_for_one():
 def test_with_a_flat_back_the_arm_holds_it(tmp_path):
     """No drive or plate behind: tapped holes in a flat back at z = 0, the shaft standing out in front, and the base solved in 3D as drawn."""
     spec = dict(torque_nm=.9, rpm=900, volts=48, max_diameter_mm=95, max_length_mm=40, peak_nm=2.2, max_loss_w=20, structure="magnesium", wall_min_mm=.8,
-                back_screws=6, back_screw="M3", back_circle_mm=36, shaft_out_mm=8, effort="glance")
+                back_screws=6, back_screw="M3", back_circle_mm=36, shaft_out_mm=8, air_w_m2k=6, coil_w_mk=.5, joint_w_m2k=6000, iron_built=1.5, effort="glance")
     s = models.size("robot_motor", spec, "unused")
     assert "error" not in s, s
     r = models.build(s, str(tmp_path))
@@ -185,5 +197,6 @@ def test_with_a_flat_back_the_arm_holds_it(tmp_path):
     box = [p["bbox_mm"] for p in checks.load(r["design"])["parts"] if "bbox_mm" in p]
     assert not box or min(b[0][2] for b in box) > -.01
     hold = r["checks"]["structure"]
+    assert hold["rotor"]["gap_closes_mm"] < s["sizing"]["gap_mm"] / 4 and hold["rotor"]["stress_MPa"] < hold["rotor"]["allowed_MPa"]          # the rule that sizes the bell, against the bell solved
     assert hold["stress_MPa"] < hold["allowed_MPa"] and "drive" not in {p["id"] for p in r["parts"]}
     assert "drive_to_place" in {f["code"] for f in r["findings"]}

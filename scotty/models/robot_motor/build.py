@@ -152,7 +152,7 @@ for x in [] if back else windows(p["tube"] + 1.5, p["ri"] - p["wall"] - 1.0, 4 i
 k = p["drive"]
 low, high = zb - plate, zb - plate + p["tall"] - p["bear_w"]
 foot, tip = low - (k["stub"] if k else 0), top + p["hub_h"] - p["cap"] + p.get("shaft_out", 0)
-shaft = Pos(0, 0, (tip + foot) / 2) * (Cylinder(shaft_r, tip - foot) - Cylinder(shaft_r / 2, 999))
+shaft = Pos(0, 0, (tip + foot) / 2) * (Cylinder(shaft_r, tip - foot) - Cylinder(shaft_r * p["bore"], 999))
 bearings = tube(p["bear_od"] / 2, shaft_r, p["bear_w"], low) + tube(p["bear_od"] / 2, shaft_r, p["bear_w"], high)
 
 parts = {"stator": stator, "winding": winding, "magnets": magnets, "back_iron": back_iron, "bell": bell, "base": base, "shaft": shaft, "bearings": bearings}
