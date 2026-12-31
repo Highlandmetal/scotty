@@ -9,9 +9,10 @@ A number only the build gives (the propeller's mass_g) is empty for a variant th
 every passing variant. docs/models.md has the how-to.
 
 Optional, off by default so a call with no extra arguments is the same grid as before:
-  strategy="grid" | "bo" | "auto"   grid is the Cartesian product (capped at 200). bo samples with a Gaussian-process
-                                    surrogate (Expected Improvement or UCB) and a refusal filter once 20 observations
-                                    exist. auto uses the grid when the product is at most 200, else bo.
+  strategy="grid" | "bo" | "auto"   grid is the Cartesian product (capped at 200). bo guesses each untried variant's
+                                    number and its chance to pass (Gaussian processes on what was tried, here and in this
+                                    computer's earlier sweeps of the model: memory.py), and tries the most promising, a
+                                    batch at a time. auto uses the grid when the product is at most 200, else bo.
   multifidelity=True / stages=2     size() first (refuse before any build), then a coarse voxel/mesh when the model
                                     has one, then full resolution on the top `promote` fraction (0.2 unless set).
                                     A model with no resolution field falls back to a single full-resolution stage.
@@ -29,16 +30,19 @@ from pathlib import Path
 
 import numpy as np
 
-from . import build, declaration, names, size, validate
+from . import build, declaration, memory, names, size, validate
 
 CAP = 200                 # variants in one sweep
 SHOWN = 160               # characters of a finding in the returned rows (the CSV has it whole)
 FRONT = 30                # Pareto rows returned (the CSV marks them all)
 LATE = "not run: the sweep's time limit passed first"
-N_GP = 20                 # observations before the GP and the refusal filter are used
+N_GP = 20                 # variants spread over the space before the guesses choose
+BATCH = 8                 # variants chosen at once, so the cores work side by side; the same on every computer
+MOST = 300                # observations one guess learns from: its time grows with their cube
+DRAWS = 1600              # untried variants weighed for each batch
+TRIES = 5000              # the most variants in one search
 PROMOTE = 0.2             # share of coarse survivors promoted to full resolution
 COARSE = 2.0              # coarse voxel / mesh is this times the fine value
-REFUSE_P = 0.40           # skip a candidate whose predicted refusal probability is over this
 RES_NAMES = ("voxel_mm", "mesh_mm", "resolution_mm")
 STRATEGIES = ("grid", "bo", "auto")
 ACQUIRE = ("ei", "ucb")
@@ -68,7 +72,7 @@ def grid(decl: dict, spec: dict | None, vary) -> tuple[list[dict], str | None]:
     n = math.prod(len(v) for v in lists.values())
     if n > CAP:
         return [], f"{' x '.join(str(len(v)) for v in lists.values())} = {n} variants is over the limit of {CAP} in " \
-                   f"one sweep: vary fewer fields or give fewer values"
+                   f"one sweep: vary fewer fields, give fewer values, or say how many to try (tries)"
     for name, vs in lists.items():
         for i, v in enumerate(vs):
             clean, bad = validate(decl, {**(spec or {}), name: v})
@@ -187,66 +191,81 @@ def _phi(z):
     return pdf, cdf
 
 
-def encode(combo: dict, axes: dict[str, list]) -> np.ndarray:
-    """Map a candidate onto the unit cube, one coordinate a varied field."""
-    x = []
-    for name, vs in axes.items():
-        v = combo[name]
-        if len(vs) == 1:
-            x.append(0.5)
-            continue
-        if all(isinstance(t, (int, float)) and not isinstance(t, bool) for t in vs):
+def scales(rows: list[dict], names_) -> dict:
+    """How each field becomes numbers: 0 to 1 (by its logarithm when it spans over three times), or one column a word."""
+    out = {}
+    for k in names_:
+        vs = [r[k] for r in rows]
+        if all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in vs):
             lo, hi = min(vs), max(vs)
-            x.append(0.5 if hi == lo else (float(v) - lo) / (hi - lo))
+            log = lo > 0 and hi / lo > 3
+            out[k] = (math.log(lo), math.log(hi), True) if log else (lo, hi, False)
         else:
-            try:
-                i = vs.index(v)
-            except ValueError:
-                i = 0
-            x.append(i / (len(vs) - 1))
-    return np.asarray(x, dtype=float)
+            out[k] = sorted(set(map(str, vs)))
+    return out
 
 
-def gp_fit(X: np.ndarray, y: np.ndarray, noise: float = 1e-6):
-    """RBF Gaussian process. Returns a predictor x -> (mean, std), or None when the fit fails."""
-    X = np.asarray(X, dtype=float)
-    y = np.asarray(y, dtype=float).reshape(-1)
-    if X.ndim != 2 or len(X) < 2 or len(X) != len(y):
-        return None
-    y_mean, y_std = float(y.mean()), float(y.std())
-    if y_std < 1e-12:
-        y_std = 1.0
-    yn = (y - y_mean) / y_std
-    d2 = ((X[:, None, :] - X[None, :, :]) ** 2).sum(-1)
-    # median heuristic on pairwise distances; fall back to 0.3 of the unit cube
-    tri = d2[np.triu_indices(len(X), 1)]
-    med = float(np.median(tri)) if len(tri) else 0.0
-    length = math.sqrt(max(med, 1e-6) / 2.0) if med > 0 else 0.3
-    K = np.exp(-0.5 * d2 / (length * length))
-    K.flat[:: len(X) + 1] += noise
-    try:
-        L = np.linalg.cholesky(K)
-    except np.linalg.LinAlgError:
-        K.flat[:: len(X) + 1] += 1e-4
+def encode(rows: list[dict], how: dict) -> np.ndarray:
+    cols = []
+    for k, h in how.items():
+        if isinstance(h, list):
+            cols += [[0.7 * (str(r[k]) == w) for r in rows] for w in h]
+        else:
+            lo, hi, log = h
+            cols.append([((math.log(r[k]) if log else r[k]) - lo) / ((hi - lo) or 1) for r in rows])
+    return np.array(cols, float).T
+
+
+class gp_fit:
+    """A Gaussian process (Matern 5/2, a length of its own for every column, so a field that hardly matters stops
+    counting) fitted by maximum likelihood from a seeded search. Called with points, it gives their mean and std."""
+
+    def __init__(self, X, y, rng=None, theta=None, steps: int = 40):
+        self.X, y = np.asarray(X, float), np.asarray(y, float).reshape(-1)
+        self.mean, self.std = float(y.mean()), float(y.std()) or 1.0
+        self.y, n = (y - self.mean) / self.std, self.X.shape[1]
+        if theta is None:
+            rng, best = rng or np.random.default_rng(0), None
+            first = [np.r_[np.full(n, math.log(v)), math.log(1e-4)] for v in (0.3, 0.8, 2.0)]
+            for i in range(steps):
+                t = first[i] if i < 3 else best[1] + rng.normal(0, 0.5, n + 1) * (rng.random(n + 1) < 0.5)
+                t = np.r_[np.clip(t[:n], math.log(0.05), math.log(20)), np.clip(t[n], math.log(1e-6), math.log(0.3))]
+                loss = self._loss(t)
+                if best is None or loss < best[0]:
+                    best = (loss, t)
+            theta = best[1]
+        self.theta = theta
+        self._loss(theta, keep=True)
+
+    @staticmethod
+    def _near(A, B):
+        d2 = (A * A).sum(1)[:, None] + (B * B).sum(1)[None] - 2 * A @ B.T
+        d = np.sqrt(5 * np.maximum(d2, 0))
+        return (1 + d + d * d / 3) * np.exp(-d)
+
+    def _loss(self, t, keep=False):
+        long = np.exp(t[:-1])
+        K = self._near(self.X / long, self.X / long)
+        K.flat[::len(K) + 1] += math.exp(t[-1]) + 1e-8
         try:
             L = np.linalg.cholesky(K)
         except np.linalg.LinAlgError:
-            return None
-    alpha = np.linalg.solve(L.T, np.linalg.solve(L, yn))
+            if keep:
+                raise
+            return math.inf
+        z = np.linalg.solve(L, self.y)
+        size = z @ z / len(z) + 1e-12
+        if keep:
+            self.long, self.L, self.a, self.size = long, L, np.linalg.solve(L.T, z), size
+        return 0.5 * len(z) * math.log(size) + np.log(np.diag(L)).sum() + 0.02 * (t[:-1] ** 2).sum()
 
-    def predict(Xs):
-        Xs = np.atleast_2d(np.asarray(Xs, dtype=float))
-        d2s = ((X[:, None, :] - Xs[None, :, :]) ** 2).sum(-1)
-        Ks = np.exp(-0.5 * d2s / (length * length))
-        mu = Ks.T @ alpha
-        v = np.linalg.solve(L, Ks)
-        var = np.maximum(1.0 + noise - (v * v).sum(0), 1e-12)
-        return mu * y_std + y_mean, np.sqrt(var) * y_std
-
-    return predict
+    def __call__(self, Q):
+        K = self._near(self.X / self.long, np.atleast_2d(np.asarray(Q, float)) / self.long)
+        v = np.linalg.solve(self.L, K)
+        return K.T @ self.a * self.std + self.mean, np.sqrt(np.maximum(1 - (v * v).sum(0), 1e-9) * self.size) * self.std
 
 
-def expected_improvement(mu, std, best: float, xi: float = 0.01):
+def expected_improvement(mu, std, best: float, xi: float = 0.0):
     """EI for minimisation. mu, std, best are already in the minimised sign."""
     mu, std = np.asarray(mu, dtype=float), np.maximum(np.asarray(std, dtype=float), 1e-12)
     z = (best - mu - xi) / std
@@ -300,69 +319,81 @@ def lhs_combos(axes: dict[str, list], n: int, rng: np.random.Generator) -> list[
     return out
 
 
-def random_unseen(axes: dict[str, list], seen: set, rng: np.random.Generator, pool: list[dict] | None) -> dict | None:
-    if pool is not None:
-        left = [c for c in pool if combo_key(c, axes) not in seen]
-        if not left:
-            return None
-        return left[int(rng.integers(0, len(left)))]
-    names_ = list(axes)
-    for _ in range(200):
-        combo = {name: axes[name][int(rng.integers(0, len(axes[name])))] for name in names_}
-        if combo_key(combo, axes) not in seen:
-            return combo
-    return None
+def step_from(combo: dict, axes: dict[str, list], rng: np.random.Generator) -> dict:
+    """The combo with one or a few fields moved a step or several along their lists."""
+    names_ = [k for k in axes if len(axes[k]) > 1]
+    out = dict(combo)
+    for k in [k for k in names_ if rng.random() < 0.35] or [names_[int(rng.integers(len(names_)))]]:
+        vs = axes[k]
+        step = max(1, round(abs(rng.normal(0, 0.12 * len(vs)))))
+        out[k] = vs[int(np.clip(vs.index(combo[k]) + step * rng.choice((-1, 1)), 0, len(vs) - 1))]
+    return out
 
 
-def propose(axes, seen, observations, rng, acquisition="ei", pool=None, refuse_cut=REFUSE_P) -> dict | None:
-    """Next candidate: space-filling until N_GP observations, then GP + EI/UCB with a refusal filter."""
-    n = len(observations)
-    if n < N_GP:
-        return random_unseen(axes, seen, rng, pool)
-    X = np.vstack([encode(o["combo"], axes) for o in observations])
-    refused = np.array([1.0 if o.get("refused") else 0.0 for o in observations])
-    scored = [o for o in observations if o.get("y") is not None and not o.get("refused")]
-    pred_y = gp_fit(np.vstack([encode(o["combo"], axes) for o in scored]),
-                    np.array([o["y"] for o in scored])) if len(scored) >= 2 else None
-    pred_r = gp_fit(X, refused) if refused.min() != refused.max() else None
-    refused_X = X[refused > 0.5]
-    accepted_X = X[refused < 0.5]
-    # draw a pool of unseen candidates and pick the best acquisition among those unlikely to be refused
-    draw = []
-    if pool is not None:
-        draw = [c for c in pool if combo_key(c, axes) not in seen]
-    else:
-        for _ in range(min(256, max(32, 8 * len(axes)))):
-            c = random_unseen(axes, seen | {combo_key(d, axes) for d in draw}, rng, None)
-            if c is None:
-                break
-            draw.append(c)
+def untried(axes, seen, good, rng) -> list[dict]:
+    """Variants not tried yet: all of a small space, else some from anywhere and more from around the best so far."""
+    if math.prod(len(v) for v in axes.values()) <= DRAWS:
+        every = (dict(zip(axes, c)) for c in itertools.product(*axes.values()))
+        return [c for c in every if combo_key(c, axes) not in seen]
+    keys, out = set(seen), []
+    for i in range(DRAWS):
+        c = step_from(good[int(rng.integers(len(good)))], axes, rng) if good and i % 4 else \
+            {k: v[int(rng.integers(len(v)))] for k, v in axes.items()}
+        if (key := combo_key(c, axes)) not in keys:
+            keys.add(key)
+            out.append(c)
+    return out
+
+
+def propose(axes, seen, observations, rng, acquisition="ei", k=1, job=None, past=()) -> list[dict]:
+    """The k untried variants worth trying next: the expected gain on the best so far, times the chance to pass.
+    job: the fields held fixed; past: observations of the model's earlier sweeps, whose combo is the whole spec, so what
+    another job taught counts here as far as the jobs are alike."""
+    tried = sorted((o for o in observations if o["y"] is not None and not o["refused"]), key=lambda o: o["y"])
+    draw = untried(axes, seen, [o["combo"] for o in tried[:8]], rng)
     if not draw:
-        return None
-    Xs_all = np.vstack([encode(c, axes) for c in draw])
-    keep = np.ones(len(draw), dtype=bool)
-    if pred_r is not None:
-        mu_r, _ = pred_r(Xs_all)
-        keep &= np.clip(mu_r, 0.0, 1.0) <= refuse_cut
-    if len(refused_X) and len(accepted_X):
-        # nearer a refused observation than any accepted one: treat as inside the refusal region
-        d_ref = ((Xs_all[:, None, :] - refused_X[None, :, :]) ** 2).sum(-1).min(1)
-        d_ok = ((Xs_all[:, None, :] - accepted_X[None, :, :]) ** 2).sum(-1).min(1)
-        keep &= d_ref > d_ok
-    if keep.any():
-        draw = [c for c, k in zip(draw, keep) if k]
-    if pred_y is None:
-        return draw[int(rng.integers(0, len(draw)))]
-    Xs = np.vstack([encode(c, axes) for c in draw])
-    mu, std = pred_y(Xs)
-    if acquisition == "ucb":
-        scores = ucb_score(mu, std)
-        i = int(np.argmax(scores))
-    else:
-        best = min(o["y"] for o in scored)
-        scores = expected_improvement(mu, std, best)
-        i = int(np.argmax(scores))
-    return draw[i]
+        return []
+
+    def some(rows, n):                                   # the best half of them as they are, the rest at random
+        if len(rows) <= n:
+            return rows
+        rows = sorted(rows, key=lambda o: (o["refused"] or o["y"] is None, o["y"] or 0))
+        return rows[:n // 2] + [rows[i] for i in rng.choice(np.arange(n // 2, len(rows)), n - n // 2, replace=False)]
+
+    own = some(observations, MOST)
+    past = some(list(past), MOST - len(own))
+    job = job or {}
+    use = [{**job, **o["combo"]} for o in own] + [o["combo"] for o in past]
+    drawn, obs = [{**job, **c} for c in draw], own + past
+    fields = [*axes, *(f for f in job if len({str(r[f]) for r in use}) > 1)]
+    how = scales(use + drawn, fields)
+    X, Q = encode(use, how), encode(drawn, how)
+    passed = np.array([not o["refused"] for o in obs], float)
+    chance = np.ones(len(draw))
+    if passed.any() and not passed.all():
+        mu, std = gp_fit(X, passed, rng, steps=20)(Q)
+        chance = _phi((mu - 0.5) / np.maximum(std, 0.05))[1]
+    at = [i for i, o in enumerate(obs) if o["y"] is not None and not o["refused"]]
+    if len(at) < 4:
+        return [draw[i] for i in np.argsort(-chance - 0.05 * rng.random(len(draw)))[:k]]
+    y = np.array([obs[i]["y"] for i in at], float)
+    if y.min() > 0:                                      # a mass spans decades over a space: its logarithm is smoother
+        y = np.log(y)
+    elif y.max() < 0:
+        y = -np.log(-y)
+    mine = [v for v, i in zip(y, at) if i < len(own)]
+    X, guess, out = X[at], None, []
+    for _ in range(min(k, len(draw))):                   # a pick counts as tried, at its guess, for the next pick
+        guess = gp_fit(X, y, rng, guess and guess.theta)
+        mu, std = guess(Q)
+        best = min(mine) if mine else mu[int(np.argmax(chance))]
+        gain = ucb_score(mu, std) - ucb_score(mu, std).min() if acquisition == "ucb" else expected_improvement(mu, std, best)
+        gain = gain * chance + 1e-15 * chance
+        gain[out] = -1
+        i = int(np.argmax(gain))
+        out.append(i)
+        X, y = np.vstack([X, Q[i]]), np.r_[y, mu[i]]
+    return [draw[i] for i in out]
 
 
 def search(axes: dict[str, list], evaluate, *, strategy: str = "bo", budget: int = CAP, seed: int = 0,
@@ -378,9 +409,7 @@ def search(axes: dict[str, list], evaluate, *, strategy: str = "bo", budget: int
     rng = np.random.default_rng(seed)
     names_ = list(axes)
     space_n = math.prod(len(axes[k]) for k in names_)
-    pool = None
-    if space_n <= ENUM:
-        pool = [dict(zip(names_, c)) for c in itertools.product(*(axes[k] for k in names_))]
+    every = [dict(zip(names_, c)) for c in itertools.product(*(axes[k] for k in names_))] if space_n <= ENUM else None
     budget = max(1, min(int(budget), space_n))
     counts = dict(size=0, coarse=0, full=0, refused=0)
     observations, rows = [], []
@@ -428,7 +457,7 @@ def search(axes: dict[str, list], evaluate, *, strategy: str = "bo", budget: int
 
     n_init = min(budget, space_n, max(N_GP, 2 * len(axes) + 2) if strategy == "bo" else budget)
     if strategy == "grid":
-        todo = pool if pool is not None else lhs_combos(axes, budget, rng)
+        todo = every if every is not None else lhs_combos(axes, budget, rng)
         todo = todo[:budget]
     else:
         todo = lhs_combos(axes, n_init, rng)
@@ -439,10 +468,10 @@ def search(axes: dict[str, list], evaluate, *, strategy: str = "bo", budget: int
 
     if strategy == "bo":
         while len(seen) < budget:
-            nxt = propose(axes, seen, observations, rng, acquisition=acquisition, pool=pool)
-            if nxt is None:
+            nxt = propose(axes, seen, observations, rng, acquisition=acquisition)
+            if not nxt:
                 break
-            consider(nxt)
+            consider(nxt[0])
 
     if multifidelity:
         coarse_ok = [r for r in rows if r["fidelity"] == "coarse" and r["result"] == "pass" and r["y"] is not None]
@@ -469,6 +498,13 @@ def _strategy(strategy, n) -> tuple[str, str | None]:
     if strategy == "auto":
         return ("grid" if n <= CAP else "bo"), None
     return strategy, None
+
+
+def searching(tries, plan=False) -> dict:
+    """sweep_model's tries as run()'s options (or plan()'s): 0 is the grid as ever."""
+    if type(tries) is int and tries == 0:
+        return {}
+    return dict(strategy="auto") if plan else dict(strategy="auto", budget=tries)
 
 
 def plan(model: str, spec: dict | None, vary, out_dir: str, objective, strategy: str = "grid"):
@@ -662,6 +698,7 @@ def _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s)
                 r.update(result="error", worst=f"not built: {res['error']}")
             else:
                 r.update(cells(res), built=name)
+    memory.keep(model, decl, spec, vary, rows)
     return _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_limit_s, why, top)
 
 
@@ -698,8 +735,6 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         multifidelity = False
         notes_extra.append("multifidelity asked for, but this model has no voxel or mesh field: one full-resolution stage")
     budget = CAP if budget is None else int(budget)
-    if budget < 1:
-        return {"error": "budget is the number of variants to try, 1 or more"}
     if acquisition not in ACQUIRE:
         return {"error": f'acquisition is "ei" or "ucb": got {acquisition!r}'}
     if not 0 < promote <= 1:
@@ -712,24 +747,12 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
     deadline = t0 + time_limit_s
     out.mkdir(parents=True, exist_ok=True)
     counts = dict(size=0, coarse=0, full=0, refused=0)
-    cache_size: dict[tuple, dict] = {}
 
     def y_of(row):
         v = row.get(name0)
         return None if v is None else sign0 * v
 
     with ProcessPoolExecutor(cores) as ex:
-        def size_one(combo):
-            key = combo_key(combo, axes)
-            if key in cache_size:
-                return cache_size[key]
-            r = answer(ex.submit(sized, model, {**(spec or {}), **combo}, str(out), deadline))
-            cache_size[key] = r
-            counts["size"] += 1
-            if "error" in r or not r.get("passed"):
-                counts["refused"] += 1
-            return r
-
         # materialise the candidate list
         if use == "grid":
             combos, err = grid(decl, spec, vary)
@@ -738,35 +761,34 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         else:
             combos = None
 
-        pool = None
-        if n_space <= ENUM:
-            pool = [dict(zip(axes, c)) for c in itertools.product(*axes.values())]
-
         rng = np.random.default_rng(seed)
         if use == "grid":
             todo = list(combos)
         else:
             n_init = min(budget, n_space, max(N_GP, 2 * len(axes) + 2))
-            todo = lhs_combos(axes, n_init, rng)
+            job, past = memory.recall(model, decl, spec, axes, name0, sign0)
+            todo = lhs_combos(axes, n_init // 2 if past else n_init, rng)
         _prebuild(model, decl, spec, todo, deadline)
 
         rows, got_size, seen = [], {}, set()
         observations = []
 
-        def add_sized(combo):
-            key = combo_key(combo, axes)
-            if key in seen:
-                return None, None
-            n = len(rows) + 1
-            r = size_one(combo)
-            got_size[n] = r
-            row = _row_from_size(n, combo, r, shown, cells)
-            row["fidelity"] = "size"
-            rows.append(row)
-            seen.add(key)
-            refused = row["result"] != "pass"
-            observations.append(dict(combo=combo, refused=refused, y=None if refused else y_of(row)))
-            return row, r
+        def add_sized(todo):
+            """A batch sized side by side: its rows, each an observation too."""
+            futs, new = [ex.submit(sized, model, {**(spec or {}), **c}, str(out), deadline) for c in todo], []
+            for combo, f in zip(todo, futs):
+                n, r = len(rows) + 1, answer(f)
+                counts["size"] += 1
+                if "error" in r or not r.get("passed"):
+                    counts["refused"] += 1
+                got_size[n] = r
+                row = dict(_row_from_size(n, combo, r, shown, cells), fidelity="size")
+                rows.append(row)
+                seen.add(combo_key(combo, axes))
+                refused = row["result"] != "pass"
+                observations.append(dict(combo=combo, refused=refused, y=None if refused else y_of(row)))
+                new.append((row, observations[-1]))
+            return new
 
         def apply_build(row, res, built_name=None):
             if "error" in res:
@@ -782,54 +804,32 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
                 return False
             return True
 
-        if use == "grid":
-            futs = [ex.submit(sized, model, {**(spec or {}), **c}, str(out), deadline) for c in todo]
-            for combo, f in zip(todo, futs):
-                n = len(rows) + 1
-                r = answer(f)
-                cache_size[combo_key(combo, axes)] = r
-                counts["size"] += 1
-                if "error" in r or not r.get("passed"):
-                    counts["refused"] += 1
-                got_size[n] = r
-                row = _row_from_size(n, combo, r, shown, cells)
-                row["fidelity"] = "size"
-                rows.append(row)
-                seen.add(combo_key(combo, axes))
-                refused = row["result"] != "pass"
-                observations.append(dict(combo=combo, refused=refused, y=None if refused else y_of(row)))
-        else:
-            for combo in todo:
-                if time.time() > deadline:
-                    n = len(rows) + 1
-                    rows.append(dict(n=n, **combo, **dict.fromkeys(shown), result="error", worst=LATE,
-                                     built="", fidelity="size"))
-                    seen.add(combo_key(combo, axes))
-                    observations.append(dict(combo=combo, refused=True, y=None))
+        def score(new):
+            """Rows whose number only the solid gives, built now: the next guess needs it."""
+            new = [(r, o) for r, o in new if r["result"] == "pass" and y_of(r) is None]
+            if use != "bo" or not new or time.time() > deadline:
+                return
+            try:
+                cad.python()
+            except RuntimeError:
+                pass
+            futs = [ex.submit(built, got_size[r["n"]], str(out / f"{model}-{r['n']:03d}"), deadline) for r, _ in new]
+            for (r, o), f in zip(new, futs):
+                if (b := answer(f)) is None:
                     continue
-                add_sized(combo)
+                counts["full"] += 1
+                apply_build(r, b.get("out", b), f"{model}-{r['n']:03d}")
+                r["fidelity"] = "full"
+                o["refused"] = r["result"] != "pass"
+                o["y"] = None if o["refused"] else y_of(r)
 
-        if use == "bo":
-            while len(seen) < min(budget, n_space) and time.time() <= deadline:
-                nxt = propose(axes, seen, observations, rng, acquisition=acquisition, pool=pool)
-                if nxt is None:
-                    break
-                row, _ = add_sized(nxt)
-                if row and row["result"] == "pass" and y_of(row) is None and time.time() <= deadline:
-                    # build-only objective: score this candidate before the next proposal
-                    s = got_size[row["n"]]
-                    try:
-                        cad.python()
-                    except RuntimeError:
-                        pass
-                    b = answer(ex.submit(built, s, str(out / f"{model}-{row['n']:03d}"), deadline))
-                    if b is not None:
-                        counts["full"] += 1
-                        res = b.get("out", b)
-                        apply_build(row, res, f"{model}-{row['n']:03d}")
-                        row["fidelity"] = "full"
-                        observations[-1]["refused"] = row["result"] != "pass"
-                        observations[-1]["y"] = None if row["result"] != "pass" else y_of(row)
+        score(add_sized(todo))
+        while use == "bo" and len(seen) < min(budget, n_space) and time.time() <= deadline:
+            k = min(max(BATCH, len(seen) // 20), min(budget, n_space) - len(seen))
+            nxt = propose(axes, seen, observations, rng, acquisition=acquisition, k=k, job=job, past=past)
+            if not nxt:
+                break
+            score(add_sized(nxt))
 
         passing = [r for r in _ranked(rows, want) if r["result"] == "pass"]
         by_build = _needs_build(want, rows, shown)
@@ -931,12 +931,14 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
                  notes_extra=notes_extra)
     if use == "bo":
         extra["notes_extra"] = notes_extra + [
-            f"Bayesian search: {len(rows)} of {n_space} candidates sized"
-            + (f", Gaussian process after {N_GP} observations" if len(rows) >= N_GP else "")]
+            f"searched, not a full grid: {len(rows)} of {n_space} variants sized and checked, each batch picked by guesses "
+            f"learned from the ones before"
+            + (f" and from {len(past)} variants of earlier sweeps on this computer" if past else "")]
     if multifidelity and res_name:
         extra["notes_extra"] = extra.get("notes_extra", notes_extra) + [
             f"multi-fidelity: coarse {res_name} first, top {promote:g} promoted to full resolution "
             f"({counts['coarse']} coarse, {counts['full']} full)"]
+    memory.keep(model, decl, spec, vary, rows)
     return _finish(model, spec, vary, out, decl, want, rows, built_todo, by_build, t0, time_limit_s, why, top, extra)
 
 
@@ -965,8 +967,8 @@ def run(model: str, spec: dict | None, vary, out_dir: str, objective, n_build: i
         return {"error": f'acquisition is "ei" or "ucb": got {acquisition!r}'}
     if not 0 < promote <= 1:
         return {"error": "promote is the fraction of coarse survivors sent to full resolution, over 0 and at most 1"}
-    if budget is not None and (type(budget) is not int or budget < 1):
-        return {"error": "budget is the number of variants to try, 1 or more"}
+    if budget is not None and (type(budget) is not int or not 1 <= budget <= TRIES):
+        return {"error": f"budget is the number of variants to try (sweep_model's tries), 1 to {TRIES}: got {budget!r}"}
     return _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s,
                     strategy=strategy, multifidelity=multifidelity, promote=promote, budget=budget,
                     acquisition=acquisition, seed=seed)

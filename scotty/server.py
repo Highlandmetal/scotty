@@ -94,6 +94,8 @@ def anywhere(tool, refused=None):
             where, answer = args.pop("where", ""), args.pop("rented", None)
             if not remote.goes(tool, where):
                 return fn(*a, **k)
+            if args.get("tries") == 0:                   # the machine's Scotty is a fixed, maybe older one that lacks it
+                del args["tries"]
             if refused and (no := refused(args)):
                 return no
             return sim(answer, lambda: remote.start(tool, args))
@@ -739,7 +741,10 @@ def run_model(model: str, spec: dict | None = None, out_dir: str = "",
 
 def _sweep_refused(a):
     from .models import sweep
-    p = sweep.plan(a["model"], a["spec"], a["vary"], a["out_dir"], a["objective"])
+    tries = a.get("tries", 0)
+    if type(tries) is not int or not 0 <= tries <= sweep.TRIES:
+        return {"error": f"tries is 0 (the whole grid) or 1 to {sweep.TRIES}: got {tries!r}"}
+    p = sweep.plan(a["model"], a["spec"], a["vary"], a["out_dir"], a["objective"], **sweep.searching(tries, plan=True))
     return p if isinstance(p, dict) else None
 
 
@@ -750,13 +755,15 @@ def _sweep_refused(a):
 @anywhere("sweep_model", _sweep_refused)
 def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, out_dir: str = "",
                 objective: str | list[str] = "", build: int = 3, top: int = 10, time_limit_s: float = 900,
-                where: str = "", rented: Annotated[Answer, Resolve(RENT["models"])] = None) -> dict:
+                tries: int = 0, where: str = "", rented: Annotated[Answer, Resolve(RENT["models"])] = None) -> dict:
     """Try many sizes of a model at once and rank them: the computer runs the grid, with no language model in the loop.
     Use it instead of calling run_model over and over. spec: the fields held fixed, as run_model's. vary: the fields to
     step, each a list of values or {"min": , "max": , "steps": }, e.g. {"diameter_mm": {"min": 200, "max": 320,
     "steps": 7}, "blades": [2, 3]}; every combination is one variant, 200 at most (a larger grid is refused with its
-    count). Every value is checked against the model's ranges first and one outside is refused with the range: nothing
-    is clamped. objective: "min <number>" or "max <number>", or a list of two for the Pareto set too; the numbers are
+    count, unless tries is given). tries: for a space too big for a grid, the most variants to try (up to 5000): the
+    computer guesses from the ones tried, and from this computer's earlier sweeps of the model, which to try next, so give
+    wide ranges with many steps. A few hundred tries find a good design among millions; it is not proof of the best one.
+    Every value is checked against the model's ranges first and one outside is refused with the range: nothing is clamped. objective: "min <number>" or "max <number>", or a list of two for the Pareto set too; the numbers are
     the model's (list_models: the propeller's are rpm, thrust_n, power_w, figure_of_merit, mass_g, safety_factor).
     out_dir (needed): a folder of this sweep's own.
 
@@ -777,7 +784,7 @@ def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, 
     objectives) the passing rows no other beats on both. The whole table is out_dir/sweep.csv (csv_sha256 pins it in the
     record)."""
     from .models import sweep
-    return sweep.run(model, spec, vary, out_dir, objective, build, top, time_limit_s)
+    return sweep.run(model, spec, vary, out_dir, objective, build, top, time_limit_s, **sweep.searching(tries))
 
 
 @mcp.tool(annotations=ToolAnnotations(title="A part's faces", read_only_hint=True, open_world_hint=True))

@@ -44,7 +44,7 @@ sweep_model("propeller", {"thrust_n": 8},
 
 The computer tries the sizes, not the agent: no language model runs between variants. `vary` names the spec fields to
 step, each a list of values or `min`, `max` and `steps`; every combination is one variant. `spec` holds the fields kept
-fixed. A grid over 200 variants is refused with its count. Every value is checked against the model's ranges before
+fixed. A grid over 200 variants is refused with its count, unless you give `tries` (below). Every value is checked against the model's ranges before
 anything runs, and one outside is refused with the range, as `run_model` does.
 
 `objective` is `"min <number>"` or `"max <number>"`, the number one of the model's (`list_models` names them; the
@@ -71,8 +71,28 @@ broke, is a row with its reason and the sweep goes on. `best` is the first passi
 
 Measured on a 10-core laptop with 4 cores free under the limit: 6 propellers (3 built) in 13 s, 60 (3 built) in 54 s.
 
-Limits: a full grid only (no optimiser, no sampling), one objective for the ranking, and a variant that was not built
-has no record of its own (its row is in the CSV).
+### Searching a space too big for a grid
+
+`tries` (1 to 5000) is the most variants to try when the grid would be over 200, so give wide ranges with many steps.
+The first tries are spread over the space. From them the computer guesses every untried variant's number and its chance
+to pass (Gaussian processes, in scotty/models/sweep.py), tries the most promising few, and guesses again. A guess only
+picks what to try: every number in the answer is computed as in a grid, and the best few are built as usual.
+
+Sweeps also teach the next ones. Each variant's spec, pass or fail and numbers are kept on your computer
+(`~/.local/share/scotty/sweeps/`, one file for each version of a model's code; `SCOTTY_SWEEPS` names another folder, or
+`off`), and a later search of the same model starts from them, for another job too. Nothing in it is sent anywhere.
+
+Measured on 2026-12-30: the median best design after 60 and 120 tries, over the best one any search found (1.00 is as
+good). "After other jobs" had seen 180 variants sized for three other jobs first.
+
+| | Random, 60 / 120 | Search before this, 60 / 120 | Search, 60 / 120 | After other jobs, 60 / 120 |
+|---|---|---|---|---|
+| heatsink, lightest (7 repeats) | 3.99 / 3.99 | 3.13 / 2.82 | 1.49 / 1.30 | 1.35 / 1.16 |
+| heat_exchanger, least wall area (7 repeats) | 6.20 / 2.85 | 5.05 / 2.74 | 6.20 / 1.60 | 1.32 / 1.21 |
+| motor, lightest, 60 tries only (2 repeats) | 1.02 | 1.02 | 1.01 | 1.01 |
+
+Limits: a search is not proof of the best design, one objective steers it, a variant that was not built has no record of
+its own (its row is in the CSV), and what a sweep on Highland's computers tried is not kept for the next one.
 
 ## On Highland's computers
 

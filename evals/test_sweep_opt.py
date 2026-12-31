@@ -213,3 +213,60 @@ def test_stages_2_turns_multifidelity_on(tmp_path):
                   n_build=0, stages=2)
     assert "error" not in r and r["multifidelity"] is False   # heatsink still falls back
     assert any("no voxel or mesh field" in n for n in r["notes"])
+
+
+def test_a_batch_holds_different_variants_none_of_them_tried():
+    axes, rng = _axes_20(), np.random.default_rng(0)
+    obs = [dict(combo=c, refused=False, y=_bowl(c, "full")["y"]) for c in sweep.lhs_combos(axes, 20, rng) if not _bowl(c, "full")["refused"]]
+    seen = {sweep.combo_key(o["combo"], axes) for o in obs}
+    got = {sweep.combo_key(c, axes) for c in sweep.propose(axes, seen, obs, rng, k=8)}
+    assert len(got) == 8 and not got & seen
+
+
+def test_a_maximised_number_is_searched_the_right_way():
+    axes = _axes_20()
+    up = sweep.search(axes, lambda c, f: dict(refused=False, y=-(1 + c["x"] * c["y"]), result="pass"), strategy="bo", budget=40)
+    assert min(r["y"] for r in up["rows"]) == -2.0
+
+
+WIDE = dict(width_mm=dict(min=40, max=160, steps=25), length_mm=dict(min=40, max=160, steps=25), fins=list(range(4, 44)),
+            fin_height_mm=dict(min=4, max=40, steps=19))
+
+
+def test_tries_searches_a_space_the_grid_refuses_and_the_next_sweep_starts_from_it(tmp_path):
+    from scotty import server
+    job = dict(air_speed_m_s=2, base_max_c=75)
+    no = server.sweep_model("heatsink", job, WIDE, str(tmp_path / "no"), "min mass_g", build=0)
+    assert "over the limit of 200" in no["error"] and "tries" in no["error"]
+    a = server.sweep_model("heatsink", {**job, "heat_w": 12}, WIDE, str(tmp_path / "a"), "min mass_g", build=0, tries=60)
+    assert a["variants"] == 60 and a["space"] == 475_000 and a["passed"] > 10, a
+    assert not any("earlier sweeps" in n for n in a["notes"])
+    b = server.sweep_model("heatsink", {**job, "heat_w": 25}, WIDE, str(tmp_path / "b"), "min mass_g", build=0, tries=40)
+    assert any("60 variants of earlier sweeps" in n for n in b["notes"]), b["notes"]
+    row = b["best"]                                      # what it answers with is computed, not guessed
+    from scotty.models import size
+    again = size("heatsink", {**job, "heat_w": 25, **{k: row[k] for k in WIDE}}, str(tmp_path))
+    assert again["passed"] and row["mass_g"] == pytest.approx(sweep._cells_from(__import__("scotty.record").record, dict(m=sweep.declaration("heatsink")["numbers"]["mass_g"]), again)["m"])
+
+
+def test_tries_outside_its_range_is_refused(tmp_path):
+    from scotty import server
+    for bad in (-1, 5001, 2.5, True):
+        r = server.sweep_model("heatsink", {}, WIDE, str(tmp_path / "x"), "min mass_g", tries=bad)
+        assert "1 to 5000" in r["error"] and not (tmp_path / "x").exists(), r
+
+
+def test_memory_leaves_out_what_does_not_compare_and_can_be_switched_off(tmp_path, monkeypatch):
+    from scotty.models import declaration, memory
+    decl, axes = declaration("heatsink"), dict(width_mm=[80.0, 100.0])
+    row = dict(n=1, width_mm=80.0, result="pass", worst="", mass_g=50.0)
+    late = dict(n=2, width_mm=100.0, result="error", worst=sweep.LATE, mass_g=None)
+    memory.keep("heatsink", decl, dict(heat_w=10), axes, [row, late])
+    memory.keep("heatsink", decl, dict(heat_w=10, fins=12), axes, [row])                    # fins given: another question
+    with open(memory.file("heatsink"), "a") as f:
+        f.write('{"spec": {"wid')
+    job, past = memory.recall("heatsink", decl, dict(heat_w=20), axes, "mass_g", -1)
+    assert job["heat_w"] == 20 and [(o["combo"]["heat_w"], o["y"], o["refused"]) for o in past] == [(10, -50.0, False)]
+    assert memory.file("heatsink").stat().st_mode & 0o077 == 0
+    monkeypatch.setenv("SCOTTY_SWEEPS", "off")
+    assert memory.file("heatsink") is None and memory.recall("heatsink", decl, {}, axes, "mass_g", 1)[1] == []

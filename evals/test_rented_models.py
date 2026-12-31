@@ -63,7 +63,11 @@ def test_only_the_name_and_the_spec_go(site, tmp_path):
     job = case_job(site["cases"][1])
     assert names(site["cases"][1]) == ["run/job.json"] and job["tool"] == "sweep_model", s
     assert job["args"] == dict(model="propeller", spec=dict(thrust_n=8), vary=dict(blades=[2, 3]), out_dir="@files/s0",
-                               objective="min power_w", build=2, top=10, time_limit_s=900)
+                               objective="min power_w", build=2, top=10, time_limit_s=900)      # no tries: an older Scotty there lacks it
+    big = dict(diameter_mm=dict(min=100, max=400, steps=50), thrust_n=[2, 4, 6, 8, 10])
+    server.sweep_model("propeller", {}, big, str(tmp_path / "big"), "min power_w", tries=40)
+    assert case_job(site["cases"][2])["args"]["tries"] == 40
+    assert "1 to 5000" in server.sweep_model("propeller", {}, big, str(tmp_path / "far"), "min power_w", tries=9000)["error"]
 
 
 @needs_uv
