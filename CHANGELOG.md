@@ -5,6 +5,8 @@ Releases from 0.33 on are tagged and built on GitHub with provenance and an SBOM
 
 ## Unreleased
 
+## 0.47.0 (2026-12-31)
+
 - sweep_model takes `tries` (up to 5000): a space too big for a grid is searched, each batch picked by guesses learned from the variants before and from this computer's earlier sweeps of the model (kept in ~/.local/share/scotty/sweeps, never sent). Every number in the answer is still computed. docs/models.md has the measurements
 - New tool `search_design`: a part's sizes searched by simulation (your build_cad script against stress_and_modes, heat_check or airflow). Quick runs explore, full runs confirm, and only a design whose full run held every limit is the answer. On a six-size bracket, 80 tries found 36.4 to 36.5 g where random picks found 60 to 91 g (four starts)
 - A sweep on Highland's computers teaches the next search here too, when the same version of the model ran there
