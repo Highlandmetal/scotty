@@ -134,6 +134,14 @@ def test_a_rented_table_is_kept_only_from_the_same_model_code_and_as_numbers(tmp
     assert len(past) == kept and [p["y"] for p in past] == [31.5, None][:kept], past
 
 
+def test_a_rented_pass_on_sizes_alone_is_not_kept_for_a_model_that_checks_its_built_shape(tmp_path):
+    vary = dict(core_max_mm=[60, 80, 100])
+    (tmp_path / "case.json").write_text(json.dumps(dict(tool="sweep_model", args=dict(model="heat_exchanger", spec={}, vary=vary))))
+    (tmp_path / "sweep.csv").write_text("n,core_max_mm,result,worst,built\n1,60,pass,,\n2,80,pass,,heat_exchanger-002\n3,100,fail,leaks,\n")
+    memory.keep_rented(tmp_path, {"csv": str(tmp_path / "sweep.csv"), "model_code": memory.code("heat_exchanger")})
+    assert {k["spec"]["core_max_mm"]: k["ok"] for k in memory.last(memory.file("heat_exchanger"))} == {80: True, 100: False}
+
+
 def test_the_machine_takes_only_a_model_by_name(tmp_path, monkeypatch):
     """A case that was changed on the way can name no code of its own: the name is one of Scotty's models or nothing runs."""
     monkeypatch.chdir(tmp_path)

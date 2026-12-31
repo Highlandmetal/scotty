@@ -20,7 +20,6 @@ Optional, off by default so a call with no extra arguments is the same grid as b
 from __future__ import annotations
 
 import csv
-import importlib
 import itertools
 import math
 import os
@@ -31,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import build, declaration, memory, names, size, validate
+from . import build, checks_built, declaration, memory, names, size, validate
 
 CAP = 200                 # variants in one sweep
 SHOWN = 160               # characters of a finding in the returned rows (the CSV has it whole)
@@ -657,7 +656,7 @@ def _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_l
         return {**r, "worst": r["worst"] if len(r["worst"]) <= SHOWN else r["worst"][:SHOWN] + "..."}
 
     count, top = Counter(r["result"] for r in rows), max(1, top)
-    checked = _measured(model)                           # its built shape has checks of its own: a size alone proves nothing
+    checked = checks_built(model)                        # its built shape has checks of its own: a size alone proves nothing
     best = next((short(r) for r in rows if r["result"] == "pass" and (r["built"] or not checked)), None)
     done = [r["built"] for r in rows if r["built"]]
     notes = [f"built: {', '.join(done) or 'none'} (folders in out_dir, each as run_model writes it). Every other row is "
@@ -709,11 +708,6 @@ def _share(cores):
     os.environ["SCOTTY_CORES"] = str(cores)
 
 
-def _measured(model):
-    """Does the model check its built shape as well (a verify in its code)?"""
-    return hasattr(importlib.import_module(f"{__package__}.{model}"), "verify")
-
-
 def _built_row(row, res, cells, name):
     """What a variant's build does to its row: the built shape's numbers, and a fail when its own checks (a model's verify) found one."""
     if "error" in res:
@@ -726,8 +720,8 @@ def _built_row(row, res, cells, name):
 
 
 def _build_best(ex, model, got, ranked, need, out, deadline, cells, t0):
-    """Builds the best of ranked until `need` built shapes pass or the time is up: one that fails its own checks is no pass, and
-    the next best is built instead. Returns the rows it tried. got[n - 1] is row n's size() answer."""
+    """Builds the best `need` of ranked. One whose built shape fails its own checks is no pass: the next best is built instead,
+    until the time is up. Returns the rows it tried. got[n - 1] is row n's size() answer."""
     from .. import cad, record
     todo, recs = [], record.folder(dict(out_dir=str(out)))
     if ranked and need > 0 and time.time() <= deadline:
@@ -750,7 +744,7 @@ def _build_best(ex, model, got, ranked, need, out, deadline, cells, t0):
             except OSError:
                 pass
             _built_row(r, res, cells, name)
-            need -= r["result"] == "pass"
+            need -= r["result"] != "fail"                # a build that broke says nothing about the next: no CAD here breaks all
         if time.time() > deadline:
             break
     return todo
@@ -788,7 +782,7 @@ def _run_grid(model, spec, vary, out_dir, objective, n_build, top, time_limit_s)
         passing = [r for r in _ranked(rows, want) if r["result"] == "pass"]
         by_build = [k for k, _ in want if passing and all(r[k] is None for r in passing)]   # only the solid gives it
         todo = _build_best(ex, model, got, passing, len(passing) if by_build else n_build, out, deadline, cells, t0)
-    memory.keep(model, decl, spec, vary, [r for r in rows if r["built"] or r["result"] != "pass" or not _measured(model)])
+    memory.keep(model, decl, spec, vary, rows)
     return _finish(model, spec, vary, out, decl, want, rows, todo, by_build, t0, time_limit_s, why, top)
 
 
@@ -1001,7 +995,7 @@ def _run_opt(model, spec, vary, out_dir, objective, n_build, top, time_limit_s, 
         extra["notes_extra"] = extra.get("notes_extra", notes_extra) + [
             f"multi-fidelity: coarse {res_name} first, top {promote:g} promoted to full resolution "
             f"({counts['coarse']} coarse, {counts['full']} full)"]
-    memory.keep(model, decl, spec, vary, [r for r in rows if r["built"] or r["result"] != "pass" or not _measured(model)])
+    memory.keep(model, decl, spec, vary, rows)
     return _finish(model, spec, vary, out, decl, want, rows, built_todo, by_build, t0, time_limit_s, why, top, extra)
 
 

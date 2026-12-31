@@ -15,7 +15,7 @@ import os
 from collections import deque
 from pathlib import Path
 
-from . import ROOT, declaration, names, validate
+from . import ROOT, checks_built, declaration, names, validate
 
 LAST = 20_000             # variants read back, the newest
 NOT_RUN = ("not run:", "the worker process stopped")          # these say nothing about the design
@@ -67,9 +67,9 @@ def last(f: Path | None):
 
 def keep(model: str, decl: dict, spec: dict | None, vary: dict, rows: list[dict]) -> None:
     """A sweep's rows added to the model's file. A file that can't be written never stops a sweep."""
-    out = []
+    out, unproven = [], checks_built(model)
     for r in rows:
-        if r["worst"].startswith(NOT_RUN):
+        if r["worst"].startswith(NOT_RUN) or unproven and r["result"] == "pass" and not r.get("built"):
             continue
         clean, bad = validate(decl, {**(spec or {}), **{k: r[k] for k in vary}})
         if not bad:
@@ -94,7 +94,8 @@ def keep_rented(run: Path, res: dict) -> None:
             table = list(csv.DictReader(f))[:LAST]
         decl = declaration(model)
         rows = [{**{k: number(r.get(k) or "") for k in decl["numbers"]},
-                 **{k: r[k] if (x := number(r[k])) is None else x for k in vary}, "result": r["result"], "worst": r["worst"]} for r in table]
+                 **{k: r[k] if (x := number(r[k])) is None else x for k in vary}, "result": r["result"], "worst": r["worst"],
+                 "built": r.get("built")} for r in table]
         keep(model, decl, args.get("spec"), vary, rows)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return

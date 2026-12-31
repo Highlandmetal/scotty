@@ -127,3 +127,6 @@ def test_a_built_shape_that_fails_its_own_checks_is_no_pass_no_best_and_not_lear
     r = sweep.run("heat_exchanger", {}, dict(core_max_mm=[60, 80, 100]), str(tmp_path / "none"), "min pressure_drop_pa", n_build=0, **how)
     assert r["best"] is None and any("3 rows pass on their sizes only" in n for n in r["notes"]), r
     assert len(list(memory.last(memory.file("heat_exchanger")))) == 3               # nothing learned from those
+    monkeypatch.setattr(sweep, "built", lambda s, folder, deadline: dict(t0=0, out={"error": "no CAD here"}))
+    r = sweep.run("heat_exchanger", {}, dict(core_max_mm=[60, 80, 100]), str(tmp_path / "broken"), "min pressure_drop_pa", n_build=1, **how)
+    assert (r["passed"], r["errors"], r["best"]) == (2, 1, None), r                 # a broken build is not tried on every row

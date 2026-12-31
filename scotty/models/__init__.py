@@ -147,6 +147,11 @@ def _call_verify(fn, spec, sized, facts, context):
     return _call_with_context(fn, (spec, sized, facts), context, 3)
 
 
+def checks_built(model: str) -> bool:
+    """Does the model check its built shape as well (a verify in its code)? Then a pass on its sizes alone proves nothing."""
+    return hasattr(importlib.import_module(f"{__name__}.{model}"), "verify")
+
+
 def _prebuild(model: str, spec: dict | None):
     from .. import knowledge
     return knowledge.prebuild(model, spec)
