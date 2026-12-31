@@ -421,7 +421,7 @@ def propose(axes, seen, observations, rng, acquisition="ei", k=1, job=None, past
     for _ in range(min(k, len(draw))):                   # a pick counts as tried, at its guess, for the next pick
         guess = gp_fit(X, y, rng, guess and guess.theta)
         mu, gain = worth(Q, chance)
-        for _ in range(0 if whole else CLIMBS):
+        for _ in range(0 if whole or not near else CLIMBS):   # on a yes or no alone it climbs into what fails
             new = []
             for i in np.argsort(-gain)[:10]:
                 for c in (step_from(draw[i], axes, rng) for _ in range(20)):
