@@ -131,7 +131,10 @@ smaller with one than without in every case.
 and ribs count as mass but not as cooling surface: use it for the size of a case, and the `heatsink` model for fins.
 
 An airflow try is one steady run on the coarse mesh, about a minute on one core. The full runs keep their mesh check and
-go on in time when the drag swings, so those take far longer.
+go on in time when the drag swings, up to a quarter of an hour or so for a small pod. Measured on 2026-12-31 on five smooth
+pods and a blunt cylinder at 20 m/s: quick runs put all six in the same order as steady runs on the normal mesh, each
+within 10 % of its drag, and read 1 to 4 % high of the three run in full on the coarse mesh. A search of a pod's length and
+width (20 tries, 2 full runs) took 9 minutes. Shapes whose drags are under 10 % apart need the full runs to tell them apart.
 
 Limits: it runs on this computer only, one objective steers it, and a full run is no better than the loads and limits you
 gave it. Pick held and loaded faces by `box`: face ids change with the shape.
