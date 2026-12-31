@@ -17,7 +17,7 @@
     {"name": "magnet_max_c", "unit": "C", "default": 120, "min": 80, "max": 200, "about": "The grade's working limit: 80 plain, 100 M, 120 H, 150 SH, 180 UH. Sets how much reverse field it stands"},
     {"name": "iron", "unit": "", "default": "silicon", "choices": ["silicon", "cobalt"], "about": "Stator laminations, 0.2 mm: silicon steel, or 49 % cobalt iron (more flux, about ten times the price)"},
     {"name": "slot_fill", "unit": "", "default": 0.42, "min": 0.2, "max": 0.7, "about": "Copper / the whole slot between two teeth, insulation and all: 0.42 measured on hand-wound outrunners, 0.6 for pressed or flat wire"},
-    {"name": "gap_mm", "unit": "mm", "default": null, "min": 0.25, "max": 2, "about": "Air gap. Left out: 0.25 mm + 0.6 % of the stator's radius, at least 0.4"},
+    {"name": "gap_mm", "unit": "mm", "default": null, "min": 0.25, "max": 2, "about": "Air gap. Left out: 0.3 mm + 0.3 % of the stator's radius, at least 0.4; with back_screws the bell is made stiff enough for it. The strongest lever on mass: 0.08 mm less took 4 to 12 % off six joints' motors"},
     {"name": "magnet_min_mm", "unit": "mm", "default": 1.5, "min": 0.8, "max": 20, "about": "Narrowest magnet block worth handling. Steered magnets need two sorts a pole, so this limits their pole count"},
     {"name": "ring_min_mm", "unit": "mm", "default": 0.5, "min": 0.3, "max": 5, "about": "Thinnest the steel ring may be made"},
     {"name": "yoke_min_mm", "unit": "mm", "default": 0.8, "min": 0.5, "max": 10, "about": "Thinnest the stator's inner ring may be made (0.79 mm has been built and run on a 44 mm stator, doi 10.3390/biomimetics11060412)"},

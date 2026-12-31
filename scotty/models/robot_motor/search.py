@@ -67,7 +67,7 @@ def cross_section(x, fam, halbach, spec):
     slots, poles = fam
     room = spec["max_diameter_mm"] / 2
     ro = x["ro"] * (room - 0.5 - x["lm"] - spec["ring_min_mm"])
-    gap = spec["gap_mm"] or max(0.4, 0.25 + 0.006 * ro)
+    gap = spec["gap_mm"] or max(0.4, 0.3 + 0.003 * ro)
     d_sh, od, bw = next((s for s in SHAFTS if s[0] >= (16 / (1 - BORE ** 4) * (spec["peak_nm"] or 3 * spec["torque_nm"]) / math.pi / SHAFT_TAU) ** (1 / 3) * 1e3), SHAFTS[-1])
     return dict(slots=slots, poles=poles, ro=ro, gap=gap, lm=x["lm"], arc=x["arc"], halbach=halbach, shoe=x["shoe"], ht=x["ht"] * ro,
                 open=max(1.0, x["open"] * 2 * math.pi * ro / slots), br=remanence(spec["magnet_grade"], spec["magnet_c"]), iron=spec["iron"],
