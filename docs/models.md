@@ -110,14 +110,17 @@ Its tries are kept on this computer like a sweep's, for the same script (any cha
 tools.
 
 Measured on 2026-12-30 on a bracket (six sizes, 41.5 million combinations, 6061-T6, safety factor 2 and 1 mm at most
-under 600 N): the lightest design that held in a full run after 40 quick tries, for three different starts.
+under 600 N): the lightest design that held in a full run after 40 quick tries, for four different starts.
 
-| | Start 1 | Start 2 | Start 3 |
-|---|---|---|---|
-| Random picks | 79.4 g | 91.5 g | 64.1 g |
-| Search | 41.7 g | 42.2 g | 44.6 g |
+| | Start 1 | Start 2 | Start 3 | Start 4 |
+|---|---|---|---|---|
+| Random picks | 79.4 g | 91.5 g | 64.1 g | 87.4 g |
+| Search | 41.7 g | 42.2 g | 44.6 g | 42.6 g |
+| Search, after one for a 900 N job | 37.1 g | 36.6 g | 51.8 g | not run |
 
-Each took 50 to 85 s on four worker processes, full runs included.
+Each took 40 to 85 s on four worker processes, full runs included. An earlier search of the script helped twice and hurt
+once, and the best found (36.6 g) shows 40 tries alone stop some way short of the best there is: give more tries when it
+matters. Airflow is far slower: four quick runs of a plain pod and one full one took most of 25 minutes.
 
 Limits: it runs on this computer only, one objective steers it, and a full run is no better than the loads and limits you
 gave it. Pick held and loaded faces by `box`: face ids change with the shape.
