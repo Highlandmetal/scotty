@@ -791,7 +791,7 @@ def sweep_model(model: str, spec: dict | None = None, vary: dict | None = None, 
                                       destructive_hint=False, open_world_hint=True))
 @recorded
 def search_design(script_path: str, vary: dict, study: list[dict], objective: str, limits: dict | None = None, out_dir: str = "",
-                  params: dict | None = None, material: str = "", tries: int = 40, confirm: int = 3,
+                  params: dict | None = None, material: str = "", tries: int = 80, confirm: int = 3,
                   time_limit_s: float = 3600) -> dict:
     """Find a part's best sizes when only a simulation can judge them: a build_cad script's params searched with no language
     model in the loop, on this computer. Use it instead of calling build_cad and a simulation over and over; sweep_model is
@@ -799,12 +799,14 @@ def search_design(script_path: str, vary: dict, study: list[dict], objective: st
     script_path: a build_cad script (read it first if you did not write it). vary: {param: [values] or {"min": , "max": ,
     "steps": }}, wide ranges with many steps. params: the ones held fixed. material: as build_cad's.
     study: [{tool: stress_and_modes, heat_check or airflow, args: that tool's own arguments without its file, part: which part's
-    STEP for stress_and_modes (the first if left out), quick: arguments for the quick runs only, e.g. {"mesh_mm": 5}}]. Pick
+    STEP for stress_and_modes (the first if left out), quick: arguments for the quick runs only, e.g. {"mesh_mm": 5}, design:
+    what each try's design.json starts from, which heat_check needs for the watts: {"parts": [{"id": the script's part,
+    "heat_W": 5, "thermal": {"limit_c": 80}}]}; parts the script does not build stay in it as given}]. Pick
     held and loaded faces by box, not by id: ids change with the shape.
     objective: "min build.mass_g", or max; numbers are named by tool, as in its answer: stress_and_modes.safety_factor,
     stress_and_modes.modes.0.hz, heat_check.parts.0.peak_c (the hottest), airflow.drag_N. limits: {number: [least, most]},
     null for none, e.g. {"stress_and_modes.safety_factor": [2, null]}.
-    Most of the tries (40 unless you say, up to 500) are quick runs (one mesh, or airflow's coarse one); each batch is picked by guesses learned
+    Most of the tries (80 unless you say, up to 500) are quick runs (one mesh, or airflow's coarse one); each batch is picked by guesses learned
     from the ones before and from this computer's earlier searches of the same script. The best `confirm` are then run in full,
     twice. best is only ever a design whose full run held every limit (null when none did), built in its folder in out_dir;
     a row that only looks good was not. The table is out_dir/search.csv. It answers when done: a stress try takes some

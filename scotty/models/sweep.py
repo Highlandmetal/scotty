@@ -40,6 +40,8 @@ N_GP = 20                 # variants spread over the space before the guesses ch
 BATCH = 8                 # variants chosen at once, so the cores work side by side; the same on every computer
 MOST = 300                # observations one guess learns from: its time grows with their cube
 DRAWS = 1600              # untried variants weighed for each batch
+CLOSE = 0.2 + 1e-9        # of each size's range
+CLIMBS = 4                # rounds of steps from the most promising of them, in a space with more than that
 TRIES = 5000              # the most variants in one search
 PROMOTE = 0.2             # share of coarse survivors promoted to full resolution
 COARSE = 2.0              # coarse voxel / mesh is this times the fine value
@@ -349,7 +351,10 @@ def propose(axes, seen, observations, rng, acquisition="ei", k=1, job=None, past
     """The k untried variants worth trying next: the expected gain on the best so far, times the chance to pass.
     job: the fields held fixed; past: observations of the model's earlier sweeps, whose combo is the whole spec, so what
     another job taught counts here as far as the jobs are alike. An observation may hold slack: how far inside each of
-    the limits it came out (below 0: outside), None where nothing came out. A near miss then teaches more than a fail."""
+    the limits it came out (below 0: outside), None where nothing came out. A near miss then teaches more than a fail.
+    In a space too big to weigh whole, the most promising of the variants drawn are climbed from: where sizes must change
+    together to stay inside a limit, a draw alone hardly ever lands on the best. Where slack is known, every other pick
+    stays close to the best so far: a limit with cliffs in it (a hole that grazes an edge) else keeps the rest gambling."""
     tried = sorted((o for o in observations if o["y"] is not None and not o["refused"]), key=lambda o: o["y"])
     draw = untried(axes, seen, [o["combo"] for o in tried[:8]], rng)
     if not draw:
@@ -364,26 +369,33 @@ def propose(axes, seen, observations, rng, acquisition="ei", k=1, job=None, past
     own = some(observations, MOST)
     past = some(list(past), MOST - len(own))
     job = job or {}
-    use = [{**job, **o["combo"]} for o in own] + [o["combo"] for o in past]
-    drawn, obs = [{**job, **c} for c in draw], own + past
-    fields = [*axes, *(f for f in job if len({str(r[f]) for r in use}) > 1)]
-    how = scales(use + drawn, fields)
-    X, Q = encode(use, how), encode(drawn, how)
+    use, obs = [{**job, **o["combo"]} for o in own] + [o["combo"] for o in past], own + past
+    ends = [{**job, **{a: v[min(i, len(v) - 1)] for a, v in axes.items()}} for i in range(max(map(len, axes.values())))]
+    how = scales(use + ends, [*axes, *(f for f in job if len({str(r[f]) for r in use}) > 1)])
+    X, Q = encode(use, how), encode([{**job, **c} for c in draw], how)
     passed = np.array([not o["refused"] for o in obs], float)
-    chance = np.ones(len(draw))
-    if passed.any() and not passed.all():
-        mu, std = gp_fit(X, passed, rng, steps=20)(Q)
-        chance = _phi((mu - 0.5) / np.maximum(std, 0.05))[1]
     near = [i for i, o in enumerate(obs) if o.get("slack")]
+    yes, inside = [], []                                 # guesses of a yes (1) or no (0), and of the room to a limit
     if len(near) >= 4:                                   # each limit guessed by itself, in place of one yes or no
-        chance = np.ones(len(draw))
         came = np.array([o.get("slack") is not None for o in obs], float)
         if not came.all():
-            mu, std = gp_fit(X, came, rng, steps=20)(Q)
-            chance = _phi((mu - 0.5) / np.maximum(std, 0.05))[1]
+            yes.append(gp_fit(X, came, rng, steps=20))
         for j in range(len(obs[near[0]]["slack"])):
-            mu, std = gp_fit(X[near], np.array([obs[i]["slack"][j] for i in near]), rng)(Q)
-            chance = chance * _phi(mu / std)[1]
+            inside.append(gp_fit(X[near], np.array([obs[i]["slack"][j] for i in near]), rng))
+    elif passed.any() and not passed.all():
+        yes.append(gp_fit(X, passed, rng, steps=20))
+
+    def chances(Q):
+        out = np.ones(len(Q))
+        for g in yes:
+            mu, std = g(Q)
+            out = out * _phi((mu - 0.5) / np.maximum(std, 0.05))[1]
+        for g in inside:
+            mu, std = g(Q)
+            out = out * _phi(mu / std)[1]
+        return out
+
+    chance = chances(Q)
     at = [i for i, o in enumerate(obs) if o["y"] is not None and (o.get("slack") or not o["refused"])]
     if len(at) < 4:
         return [draw[i] for i in np.argsort(-chance - 0.05 * rng.random(len(draw)))[:k]]
@@ -394,16 +406,38 @@ def propose(axes, seen, observations, rng, acquisition="ei", k=1, job=None, past
         y = -np.log(-y)
     mine = [v for v, i in zip(y, at) if i < len(own) and not own[i]["refused"]]
     X, guess, out = X[at], None, []
-    for _ in range(min(k, len(draw))):                   # a pick counts as tried, at its guess, for the next pick
-        guess = gp_fit(X, y, rng, guess and guess.theta)
+    whole = math.prod(len(v) for v in axes.values()) <= DRAWS
+    keys = {*seen, *(combo_key(c, axes) for c in draw)}
+    home = encode([{**job, **tried[0]["combo"]}], how) if tried else None
+
+    def worth(Q, chance):
         mu, std = guess(Q)
         best = min(mine) if mine else mu[int(np.argmax(chance))]
         gain = ucb_score(mu, std) - ucb_score(mu, std).min() if acquisition == "ucb" else expected_improvement(mu, std, best)
         if near and not mine:
-            gain = np.ones(len(draw))                    # nothing passes yet: look for what does
-        gain = gain * chance + 1e-15 * chance
+            gain = np.ones(len(Q))                       # nothing passes yet: look for what does
+        return mu, gain * chance + 1e-15 * chance
+
+    for _ in range(min(k, len(draw))):                   # a pick counts as tried, at its guess, for the next pick
+        guess = gp_fit(X, y, rng, guess and guess.theta)
+        mu, gain = worth(Q, chance)
+        for _ in range(0 if whole else CLIMBS):
+            new = []
+            for i in np.argsort(-gain)[:10]:
+                for c in (step_from(draw[i], axes, rng) for _ in range(20)):
+                    if (key := combo_key(c, axes)) not in keys:
+                        keys.add(key)
+                        new.append(c)
+            if not new:
+                break
+            q = encode([{**job, **c} for c in new], how)
+            draw, Q, chance = draw + new, np.vstack([Q, q]), np.r_[chance, chances(q)]
+            mu, gain = worth(Q, chance)
         gain[out] = -1
         i = int(np.argmax(gain))
+        if near and mine and len(out) % 2:               # every other pick from close around the best so far
+            close = np.where((np.abs(Q - home) <= CLOSE).all(1), gain, -1)
+            i = int(np.argmax(close)) if close.max() > 0 else i
         out.append(i)
         X, y = np.vstack([X, Q[i]]), np.r_[y, mu[i]]
     return [draw[i] for i in out]

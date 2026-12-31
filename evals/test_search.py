@@ -173,3 +173,74 @@ def test_a_real_bar_is_built_solved_and_confirmed(tmp_path):
                                  material="6061-T6", tries=4)
     assert "no number called build.weight" in wrong["error"] and "build.mass_g" in wrong["error"]
     json.dumps([r, wrong])
+
+
+def test_sizes_that_must_change_together_are_found():
+    """A cantilever of three steps (six sizes, 5.5 billion combinations), its best 68,512 mm3 by a long climb."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    import numpy as np
+    sweep, P = search.sweep, 50_000
+    at = lambda a, b, n: [a + (b - a) * i / (n - 1) for i in range(n)]
+    axes = {f"{k}{i}": at(*v) for i in range(3) for k, v in dict(b=(1, 8, 29), h=(20, 80, 61)).items()}
+
+    def ran(c):
+        vol, room, sag = 0, [], 0
+        for i, x in enumerate((500, 333, 167)):
+            b, h = c[f"b{i}"], c[f"h{i}"]
+            vol, sag = vol + b * h * 167, sag + P * (x**3 - (x - 167 if i < 2 else 0)**3) / (3 * 2e7 * b * h**3 / 12)
+            room += [search.slack(6 * P * x / (b * h * h), None, 14_000), search.slack(h / b, None, 20)]
+        room.append(search.slack(sag, None, 2.7))
+        return dict(combo=c, refused=min(room) < 0, y=vol, slack=room)
+
+    def best(seed):
+        rng = np.random.default_rng(seed)
+        obs = [ran(c) for c in sweep.lhs_combos(axes, 14, rng)]
+        while len(obs) < 40:
+            obs += [ran(c) for c in sweep.propose(axes, {sweep.combo_key(o["combo"], axes) for o in obs}, obs, rng, k=min(4, 40 - len(obs)))]
+        return min(o["y"] for o in obs if not o["refused"])
+    with ThreadPoolExecutor(3) as ex:
+        found = list(ex.map(best, range(3)))
+    assert max(found) < 1.03 * 68_512, found            # draws alone stopped 3 to 13 % short
+
+
+def test_a_best_that_came_late_is_said(faked, tmp_path):
+    r = go(faked, tmp_path / "s", tries=12)
+    assert any("best came late" in n for n in r["notes"]) == (r["best"]["n"] > 9), r
+
+
+def test_only_a_quick_airflow_run_skips_the_checks(tmp_path, monkeypatch):
+    from scotty import cad
+    asked = []
+    monkeypatch.setattr(cad, "build", lambda *a: dict(design=str(tmp_path / "design.json"), parts=[dict(id="pod", mass_g=1.0, volume_mm3=1.0, size_mm=[1, 1, 1])]))
+    monkeypatch.setattr(search, "airflow", lambda args, *_: asked.append(args) or dict(drag_N=1.0))
+    job = dict(script="", material="", names=["airflow.drag_N"], study=[dict(tool="airflow", args=dict(speed_ms=20, look=True), quick={}, part="")])
+    for full in (False, True):
+        search.tried(job, {}, str(tmp_path), full, time.time() + 9)
+    assert [a["look"] for a in asked] == [True, False] and asked[0]["mesh"] == "coarse" and "mesh" not in asked[1]
+
+
+CASE = """from build123d import *
+params = globals().get("params") or {}
+with BuildPart() as b:
+    Box(params["w"], params["w"], 20)
+parts = {"case": b.part}
+"""
+
+
+def test_a_real_heat_search_is_given_its_watts_and_sees_the_part_s_size(tmp_path):
+    (tmp_path / "case.py").write_text(CASE)
+    call = dict(script_path=str(tmp_path / "case.py"), vary=dict(w=list(range(30, 121, 10))), objective="min build.mass_g",
+                limits={"heat_check.parts.0.peak_c": [None, 60]}, material="6061-T6", tries=8, confirm=2)
+    study = dict(tool="heat_check", args=dict(phases=[dict(name="on", minutes=300)]))
+    assert "watts" in search.run(study=[study], out_dir=str(tmp_path / "no"), **call)["error"]
+    r = search.run(study=[dict(study, design=dict(parts=[dict(id="case", heat_W=8)]))], out_dir=str(tmp_path / "s"), **call)
+    best = r["best"]
+    assert best["run"] == "full" and 45 < best["heat_check.parts.0.peak_c"] <= 60 and 40 < best["w"] < 120, r
+
+
+def test_another_version_of_the_simulation_starts_afresh(faked, tmp_path, monkeypatch):
+    go(faked, tmp_path / "a", tries=8)
+    assert any("earlier searches" in n for n in go(faked, tmp_path / "b", tries=8)["notes"])
+    monkeypatch.setitem(search.CODE, "stress_and_modes", "heat.py")
+    assert not any("earlier searches" in n for n in go(faked, tmp_path / "c", tries=8)["notes"])

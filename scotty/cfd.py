@@ -902,7 +902,13 @@ def gci(phi, cells, order=2.0, dim=3):
                 band_pct=100 * fs * abs(e21 / phi[0]) / (rp - 1))
 
 
-def report(job, fine, rough, rougher=None):
+def newtons(x):
+    """A force to 0.001 N, a small one to four digits: a pod's 0.0364 N must not read as 0.036."""
+    return round(x, 3) if abs(x) >= 1 else float(f"{x:.4g}")
+
+
+def report(job, fine, rough=None, rougher=None):
+    """The result of an asked run. rough: the coarser mesh's run, None for a quick look, which has no mesh check."""
     import numpy as np
     M = np.array(job["axes"])
     U = job["speed_ms"]
@@ -915,12 +921,12 @@ def report(job, fine, rough, rougher=None):
     lo, hi = np.array(job["lo"]), np.array(job["hi"])
     L = float((hi - lo).max())
     change = {k: round((fine["force"][i] - rough["force"][i]) / max(abs(fine["force"][i]), 0.1 * abs(drag), 1e-9) * 100, 1)
-              for k, i in (("drag", 0), ("lift", 2))}                 # a lift near nothing: its change against a tenth of the drag
+              for k, i in (("drag", 0), ("lift", 2))} if rough else {}   # a lift near nothing: its change against a tenth of the drag
     out = dict(
         speed_ms=U, alpha_deg=job.get("alpha_deg", 0), beta_deg=job.get("beta_deg", 0), mach=round(mach, 3),
         transition=bool(job.get("transition")),
-        cells=fine["cells"], drag_N=round(drag, 3), lift_N=round(float(fc[2]), 3), side_N=round(float(fc[1]), 3),
-        cda_m2=round(drag / q, 6), cla_m2=round(float(fc[2]) / q, 6),
+        cells=fine["cells"], drag_N=newtons(drag), lift_N=newtons(float(fc[2])), side_N=newtons(float(fc[1])),
+        cda_m2=newtons(drag / q), cla_m2=newtons(float(fc[2]) / q),
         force_design_axes_N=[round(float(x), 3) for x in body_f],
         moment_about_mm=job["moment_about_mm"], moment_about=job["moment_about"],
         moment_design_axes_Nm=[round(float(x), 4) for x in body_m],
@@ -932,13 +938,13 @@ def report(job, fine, rough, rougher=None):
                      drag_std_pct=round(fine.get("std_pct", 0), 2),
                      **({"halves_differ_pct": round(fine["drift_pct"], 2), "cycles": CYCLES} if fine.get("drift_pct") is not None else {})),
         y_plus=fine["y_plus"],
-        mesh_check=dict(coarse_cells=rough["cells"], change_pct=change),
+        mesh_check=dict(coarse_cells=rough["cells"], change_pct=change) if rough else None,
         blockage_pct=None, minutes=round((time.time() - job["started"]) / 60, 1), run_dir=job["run"], findings=[], notes=[
             ("est: steady RANS, k-omega SST with Langtry-Menter transition (kOmegaSSTLM), the wall resolved (y+ about 1)" if job.get("transition")
              else "est: steady RANS, k-omega SST with Spalding's wall function") + ", sea-level air; props and anything moving are "
             "as drawn (leave_out the props for top-speed drag). A prediction until a tunnel, a coast-down or a flight log agrees"])
     runs = [fine, rough] + ([rougher] if rougher else [])
-    if all(x.get("cells") for x in runs):
+    if rough and all(x.get("cells") for x in runs):
         # two meshes: the formal order 2 (linearUpwind momentum, linear gradients and diffusion; k and omega are upwind,
         # first order, and the safety factor 3 still covers order 1 for refinement ratios up to about 2)
         g = gci([float(x["force"][0]) for x in runs], [x["cells"] for x in runs])
@@ -983,7 +989,7 @@ def report(job, fine, rough, rougher=None):
             "as a lower bound: on a sphere at Re 1.3e5 it read Cd 0.25 fully turbulent and 0.08 with transition: true, "
             "against 0.47 measured" + (" (transition places the laminar separation right, near 100 degrees, but the steady "
             "wake behind it closes)" if job.get("transition") else "") + ". A tunnel, a coast-down or a flight log settles it")))
-    if abs(change["drag"]) > 5:
+    if abs(change.get("drag", 0)) > 5:
         out["findings"].append(dict(code="mesh_unsettled", level="improve", where="airflow", msg=(
             f"the drag moved {change['drag']:+.1f} % from the coarser mesh: run mesh=fine before trusting it")))
     if mach > 0.3:
@@ -1027,7 +1033,8 @@ def work(run):
 
     try:
         got, prev = {}, None
-        levels = ((("check2", tuple(x - 2 for x in asked)),) if job.get("meshes") == 3 else ()) + (
+        # look: search.py's quick runs, one mesh and steady only: a drag to rank designs by, never an answer
+        levels = (("asked", asked),) if job.get("look") else ((("check2", tuple(x - 2 for x in asked)),) if job.get("meshes") == 3 else ()) + (
             ("check", tuple(x - 1 for x in asked)), ("asked", asked))
         for tag, lv in levels:
             case = run / tag
@@ -1035,10 +1042,10 @@ def work(run):
             write_case(case, job, lv)
             mesh_and_solve(job, case, lambda s: say(run, f"{'coarser mesh, ' if tag != 'asked' else ''}{s}", case=str(case)), prev)
             got[tag], prev = read(job, case), case
-        if unsteady(got["asked"], job["iterations"]):
+        if not job.get("look") and unsteady(got["asked"], job["iterations"]):
             got["asked"] = read(job, run / "asked", transient(job, run / "asked", lambda s: say(run, s, case=str(run / "asked")), asked))
         from .flight_sim import put
-        put(run / "result.json", json.dumps(report(job, got["asked"], got["check"], got.get("check2")), indent=1))
+        put(run / "result.json", json.dumps(report(job, got["asked"], got.get("check"), got.get("check2")), indent=1))
         for tag in got:
             tidy(run / tag)
         say(run, "done")

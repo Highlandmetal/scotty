@@ -26,6 +26,7 @@ from .models import memory, sweep
 BATCH = 4                 # tries side by side; the same on every computer, so the same call tries the same designs
 TRIES = 500
 QUICK = dict(stress_and_modes=dict(mesh_check=False), heat_check={}, airflow=dict(mesh="coarse", iterations=400))
+CODE = dict(stress_and_modes="fea.py", heat_check="heat.py", airflow="cfd.py")
 POLL_S = 2
 NO_NUMBER = "no number called"
 
@@ -81,6 +82,9 @@ def tried(job: dict, params: dict, folder: str, full: bool, deadline: float) -> 
         return {"error": sweep.LATE}
     from . import cad, fea, heat
     try:
+        if start := next((s["design"] for s in job["study"] if s.get("design")), None):       # build keeps its fields
+            Path(folder).mkdir(parents=True, exist_ok=True)
+            (Path(folder) / "design.json").write_text(json.dumps(start))
         b = cad.build(job["script"], folder, params, job["material"] or None)
         if "error" in b:
             return {"error": f"not built: {b['error']}"}
@@ -99,7 +103,7 @@ def tried(job: dict, params: dict, folder: str, full: bool, deadline: float) -> 
             elif s["tool"] == "heat_check":
                 r = heat.run(dict(args, design=b["design"], assembly_dir=""))
             else:
-                r = airflow(dict(args, design=b["design"]), folder, deadline)
+                r = airflow(dict(args, design=b["design"], look=not full), folder, deadline)
             if "error" in r:
                 return {"error": r["error"] if r["error"] == sweep.LATE else f"{s['tool']}: {str(r['error'])[:300]}"}
             out[s["tool"]] = r
@@ -128,6 +132,11 @@ def refused(script_path, vary, study, objective, limits, out_dir, params, tries,
     for s in study if isinstance(study, list) and study else [None]:
         if not isinstance(s, dict) or s.get("tool") not in QUICK or not isinstance(s.get("args", {}), dict) or not isinstance(s.get("quick", {}), dict):
             return {"error": f"study is a list of {{tool, args}}, tool one of {', '.join(QUICK)}: got {s!r}"}
+        parts = s["design"].get("parts") if isinstance(s.get("design"), dict) else []
+        if not isinstance(parts, list) or not all(isinstance(p, dict) and p.get("id") for p in parts) or s.get("design") is not None and not parts:
+            return {"error": 'a study\'s design is what a design.json holds, {"parts": [{"id": "sink", "heat_W": 5}]}: ' f"got {s['design']!r}"}
+        if s["tool"] == "heat_check" and not any(p.get("heat_W") for p in parts):
+            return {"error": 'heat_check needs each warm part\'s watts: add "design": {"parts": [{"id": <the script\'s part>, "heat_W": 5}]} to its study'}
     known = {"build", *(s["tool"] for s in study)}
     way, _, name = objective.strip().partition(" ") if isinstance(objective, str) else ("", "", "")
     if way not in ("min", "max") or name.split(".")[0] not in known or "." not in name:
@@ -142,13 +151,13 @@ def refused(script_path, vary, study, objective, limits, out_dir, params, tries,
 
 
 def run(script_path: str, vary: dict, study: list[dict], objective: str, limits: dict | None = None, out_dir: str = "",
-        params: dict | None = None, material="", tries: int = 40, confirm: int = 3, time_limit_s: float = 3600, seed: int = 0) -> dict:
+        params: dict | None = None, material="", tries: int = 80, confirm: int = 3, time_limit_s: float = 3600, seed: int = 0) -> dict:
     t0 = time.time()
     c = refused(script_path, vary, study, objective, limits, out_dir, params, tries, confirm)
     if "error" in c:
         return c
     axes, sign, name, params, limits = c["axes"], c["sign"], c["name"], params or {}, limits or {}
-    study = [dict(tool=s["tool"], args=s.get("args") or {}, quick=s.get("quick") or {}, part=s.get("part") or "") for s in study]
+    study = [dict(tool=s["tool"], args=s.get("args") or {}, quick=s.get("quick") or {}, part=s.get("part") or "", design=s.get("design") or {}) for s in study]
     job = dict(script=str(c["script"]), study=study, material=material, names=[name, *limits])
     out, deadline, rng = Path(out_dir).expanduser().resolve(), t0 + time_limit_s, np.random.default_rng(seed)
     out.mkdir(parents=True, exist_ok=True)
@@ -156,9 +165,12 @@ def run(script_path: str, vary: dict, study: list[dict], objective: str, limits:
     tries = min(tries, space)
 
     # what is held fixed, by name: a job other than this one's still teaches, as far as it is alike
-    fixed = flat(dict(params=params, material=material, study=[dict(s["args"], quick=s["quick"], part=s["part"]) for s in study]))
+    fixed = flat(dict(params=params, material=material, study=[dict(s["args"], quick=s["quick"], part=s["part"], design=s["design"]) for s in study]))
     fixed = {k: v for k, v in fixed.items() if v != ""}
-    version = hashlib.sha256(c["script"].read_bytes() + json.dumps([s["tool"] for s in study]).encode() + json.dumps(QUICK, sort_keys=True).encode())
+    # the script, and the code of what judges it: another version of either may give other numbers
+    version = hashlib.sha256(c["script"].read_bytes() + json.dumps(QUICK, sort_keys=True).encode())
+    for t in [s["tool"] for s in study]:
+        version.update(t.encode() + (Path(__file__).parent / CODE[t]).read_bytes())
     book = memory.file("script", version.hexdigest()[:12])
     rows, reads = [], {}                                  # reads: a number's full reading over its quick one
 
@@ -259,6 +271,9 @@ def run(script_path: str, vary: dict, study: list[dict], objective: str, limits:
         notes.append("full runs against quick ones (median): " + ", ".join(f"{k} {v:+g} %" for k, v in off.items()))
     if not good:
         notes.append("no design held every limit in a full run: widen vary, or see worst and the limits missed in the table")
+    if good and len(rows) < space and good[0]["n"] > 0.75 * len(rows):
+        notes.append(f"best came late (try {good[0]['n']} of {len(rows)}): more tries may well find better; the same call with another "
+                     "out_dir and more tries starts from these")
     if time.time() > deadline:
         notes.append(f"the time limit of {time_limit_s:g} s ended it with {len(rows)} of {tries} tries made")
     best = dict(row(good[0]), folder=str(out / f"design-{good[0]['n']:03d}")) if good else None

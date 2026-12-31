@@ -270,6 +270,23 @@ def test_grid_convergence_index_never_raises():
     assert mc["drag_gci"]["meshes"] == 3 and round(mc["drag_gci"]["band_pct"], 1) == 2.2, mc
     notes = cfd.report(job, dict(run(1.0, 8000), transient=True), run(0.9, 1000))["notes"]   # a time mean against steady values
     assert any("unlike values" in n for n in notes) and not any("unlike" in n for n in cfd.report(job, run(1.0, 8000), run(0.9, 1000))["notes"])
+    look = cfd.report(job, run(0.03642, 8000))           # search_design's quick look: one mesh, and a small drag keeps its digits
+    assert look["mesh_check"] is None and look["drag_N"] == 0.03642 and "mesh_unsettled" not in {f["code"] for f in look["findings"]}
+
+
+def test_a_quick_look_runs_one_mesh_and_never_goes_on_in_time(tmp_path, monkeypatch):
+    ran, going = [], []
+    monkeypatch.setattr(cfd, "write_case", lambda case, job, lv: case.mkdir(parents=True))
+    monkeypatch.setattr(cfd, "mesh_and_solve", lambda job, case, say, prev: ran.append(case.name))
+    monkeypatch.setattr(cfd, "read", lambda *a, **k: dict(spread_pct=50.0, iterations=400))      # a drag that swings
+    monkeypatch.setattr(cfd, "transient", lambda *a: going.append(1))
+    monkeypatch.setattr(cfd, "report", lambda *a: {})
+    for look in (True, False):
+        run = tmp_path / str(look)
+        run.mkdir()
+        (run / "job.json").write_text(json.dumps(dict(mesh="coarse", iterations=400, look=look, openfoam=str(tmp_path), cores=1)))
+        cfd.work(run)
+    assert ran == ["asked", "check", "asked"] and going == [1]
 
 
 def test_two_runs_in_one_second_never_share_a_folder(tmp_path):

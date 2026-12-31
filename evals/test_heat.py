@@ -43,6 +43,19 @@ def test_a_warm_part_in_still_air_settles_where_the_sums_say(tmp_path):
     assert abs(bare["parts"][0]["steady_c"] - surface(5, (0.05,) * 3, eps=0.1)) < 0.05, bare
 
 
+def test_a_part_with_a_mesh_and_no_box_has_the_size_of_its_mesh(tmp_path):
+    """As build_cad leaves one. It had no outside to lose heat through, and read 1,900 C with no word of warning."""
+    import numpy as np
+
+    from scotty.drop_sim import box_tris
+    t = np.asarray(box_tris(np.array([-25.0] * 3), np.array([25.0] * 3)), float)
+    (tmp_path / "c.stl").write_text("solid c\n" + "".join(
+        "facet normal 0 0 0\nouter loop\n" + "".join("vertex %g %g %g\n" % tuple(v) for v in tri) + "endloop\nendfacet\n" for tri in t) + "endsolid c\n")
+    part, on = dict(id="esc", mass_g=100, heat_W=5), [dict(name="on", minutes=60)]
+    by_mesh, by_box = (H.run(dict(design=design(tmp_path, [dict(part, **k)]), phases=on))["parts"][0]["steady_c"] for k in (dict(mesh="c.stl"), dict(box=[50, 50, 50])))
+    assert by_mesh == by_box
+
+
 def test_a_part_in_a_sealed_box_heats_through_three_films(tmp_path):
     """3 W in a 40 x 30 x 10 mm board inside a 100 mm cube of skin: board to air 10 x A_board, air to skin 10 x A_box,
     in series with the skin's outside films."""

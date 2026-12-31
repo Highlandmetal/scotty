@@ -44,7 +44,23 @@ def boxes(d, asm):
         elif p.get("box"):
             c, b = p.get("pos", [0, 0, 0]), p["box"]
             out[p["id"]] = ([c[i] - b[i] / 2 for i in range(3)], [c[i] + b[i] / 2 for i in range(3)])
+        elif p.get("lo") and p.get("hi"):                                 # measured() from its mesh
+            out[p["id"]] = (p["lo"], p["hi"])
     return out
+
+
+def measured(d, base):
+    """The design with lo and hi on each part that has a mesh and no box (build_cad's parts): without a size a part has no
+    skin to lose heat through, and read 1,900 C."""
+    import numpy as np
+
+    from .drop_sim import read_stl
+    for p in d.get("parts", []):
+        files = [p["mesh"]] if isinstance(p.get("mesh"), str) else p.get("mesh") or []
+        if not p.get("box") and files and all((base / f).is_file() for f in files):
+            pts = np.concatenate([read_stl(base / f).reshape(-1, 3) for f in files]) + np.array(p.get("pos") or (0, 0, 0), float)
+            p.update(lo=pts.min(0).tolist(), hi=pts.max(0).tolist())
+    return d
 
 
 def inside(a, b):
@@ -271,7 +287,7 @@ def run(spec):
     if not design.is_file():
         return {"error": f"no design file at {design}"}
     asm_p = Path(spec.get("assembly_dir") or design.parent / "assembly") / "assembly.json"
-    d = json.loads(design.read_bytes())
+    d = measured(json.loads(design.read_bytes()), design.parent)
     if not any(p.get("heat_W") for p in d.get("parts", [])):
         return {"error": "no part has a heat_W: give each part that warms (ESC, boards, motors, the pack, lights) its watts, "
                          "one number or {phase name: W}"}
